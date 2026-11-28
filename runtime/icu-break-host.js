@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=e0932d3cf1f5';
+import { APKError } from './apk-error.js?v=8f23ffc94c84';
 
 export const ICU_BREAK = 'Landroid/icu/text/BreakIterator;';
 export const ICU_BREAK_INSTANCE = 'Lapkweb/bridge/ICUBreakIterator;';

@@ -1,5 +1,5 @@
-import {APKError} from './apk-error.js?v=e0932d3cf1f5';
-import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=e0932d3cf1f5';
+import {APKError} from './apk-error.js?v=8f23ffc94c84';
+import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=8f23ffc94c84';
 
 const PATTERN='Lcom/android/icu/util/regex/PatternNative;',MATCHER='Lcom/android/icu/util/regex/MatcherNative;',REGISTRY='Llibcore/util/NativeAllocationRegistry;';
 const FINALIZERS=new Map([[0x5245475001n,'pattern'],[0x5245474d01n,'matcher']]);

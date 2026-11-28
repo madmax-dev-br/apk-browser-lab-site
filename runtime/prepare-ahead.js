@@ -32,6 +32,7 @@ export class PrepareAhead {
     this.linker = runtime?.wasm?.linker ?? null; this.runtime = runtime;
     this.classes = Array.isArray(profile?.classes) ? profile.classes : []; this.methods = Array.isArray(profile?.methods) ? profile.methods : [];
     this.classAt = 0; this.methodAt = 0;
+    this.preparedTypes = new Set();   // the classes this preparation laid out (src/apk-usage.js tells them from those the run itself reached)
     this.stats = { classes: 0, classesKnown: 0, classesSkipped: 0, classesFailed: 0, methods: 0, methodsSkipped: 0, slices: 0, ms: 0, metaBytes: 0, done: this.linker === null, stopped: null };
   }
   get done() { return this.stats.done; }
@@ -50,7 +51,7 @@ export class PrepareAhead {
         if (linker.classes.has(type)) { stats.classesKnown++; continue; }
         if (!this.runtime.classes.has(type)) { stats.classesSkipped++; continue; }   // not a class of this APK's DEX files (another build): nothing to prepare
         // a failed layout stays failed in the linker: the app's own first use reports the same error. Nothing more is prepared after one (it may be the room running out).
-        try { linker.classOf(type); stats.classes++; } catch (error) { stats.classesFailed++; stats.done = true; stats.stopped = `layout of ${type} failed: ${String(error?.message ?? error).slice(0, 200)}`; return true; }
+        try { linker.classOf(type); stats.classes++; this.preparedTypes.add(type); } catch (error) { stats.classesFailed++; stats.done = true; stats.stopped = `layout of ${type} failed: ${String(error?.message ?? error).slice(0, 200)}`; return true; }
       }
       for (; this.methodAt < this.methods.length; this.methodAt++) {
         if ((this.methodAt & 15) === 0 && performance.now() >= deadline) return false;

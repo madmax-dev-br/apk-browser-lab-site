@@ -6,10 +6,10 @@
 // Responsiveness: every list and the viewer are virtualized (only the rows in view are in the DOM, painted per frame); the search runs in the Worker in steps of about
 // 30 ms with a cursor; the page never loops over a whole class or result set on an event. DOM only through `root` (index.html #code-browser) and its document.
 // The debugger UI and the plugin / MCP APIs build on src/code-browser-api.js (open, reveal, gutter clicks, markers, selection), not on this module's internals.
-import { tokenizeSmaliLine, smaliReferences, lineDiff } from './smali-tools.js?v=e0932d3cf1f5';
-import { createCodeEditor } from './code-editor.js?v=e0932d3cf1f5';
-import { CODE_BROWSER } from './method-hooks-panel.js?v=e0932d3cf1f5';
-import { createCodePanes } from './code-panes.js?v=e0932d3cf1f5';
+import { tokenizeSmaliLine, smaliReferences, lineDiff } from './smali-tools.js?v=8f23ffc94c84';
+import { createCodeEditor } from './code-editor.js?v=8f23ffc94c84';
+import { CODE_BROWSER } from './method-hooks-panel.js?v=8f23ffc94c84';
+import { createCodePanes } from './code-panes.js?v=8f23ffc94c84';
 
 const LINE_H = 18, ROW_H = 24, OVERSCAN = 12, MAX_RESULTS = 3000, AUTO_RESULTS = 400, CHECK_MS = 500;
 const KIND_LABEL = { class: 'Classes', method: 'Methods', field: 'Fields', string: 'Strings', file: 'Files' };
@@ -65,7 +65,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
   // ---- markup ------------------------------------------------------------------------------------------------------------------------------------------------------------
   const query = h('input', { class: 'cb-query', type: 'search', placeholder: 'Search code and files', title: 'Classes, methods, fields, string constants and APK files', 'aria-label': 'Search the code and files of the app', spellcheck: 'false', autocomplete: 'off' });
   const frameworkBox = h('input', { type: 'checkbox', class: 'cb-framework' });
-  const modeButtons = ['classes', 'files'].map(mode => h('button', { type: 'button', class: 'cb-mode', role: 'tab', 'data-mode': mode, 'aria-selected': String(mode === 'classes'), text: mode === 'classes' ? 'Classes' : 'Files' }));
+  const modeButtons = ['classes', 'files', 'usage'].map(mode => h('button', { type: 'button', class: 'cb-mode', role: 'tab', 'data-mode': mode, 'aria-selected': String(mode === 'classes'), text: mode === 'classes' ? 'Classes' : mode === 'files' ? 'Files' : 'Usage', title: mode === 'usage' ? 'Size of the APK\'s folders, files and packages, the classes the run reached, and a trimmed copy without the rest (docs/USAGE-CLEANUP.md)' : null }));
   const list = h('div', { class: 'cb-list', role: 'listbox', tabindex: '0', 'aria-label': 'Classes' }), listSpacer = h('div', { class: 'cb-spacer' }), listRows = h('div', { class: 'cb-rows' });
   list.append(listSpacer, listRows);
   const sideStatus = h('p', { class: 'cb-side-status', role: 'status' });
@@ -86,6 +86,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
   view.append(viewSpacer, viewRows);
   const info = h('div', { class: 'cb-info', hidden: true });
   const image = h('div', { class: 'cb-image', hidden: true });
+  const usageBox = h('div', { class: 'cb-info cb-usage', hidden: true, role: 'region', 'aria-label': 'Usage and size' });   // src/usage-panel.js, imported when the Usage view is first shown
   const empty = h('div', { class: 'cb-empty' }, h('p', { class: 'cb-empty-title', text: 'Open an APK to read its code.' }), h('p', { text: 'Then search for a class, a method, a string or a file, or open a package on the left.' }));
   // the editor of a method body or of a file
   const editTitle = h('div', { class: 'cb-edit-title' }), editNote = h('p', { class: 'cb-edit-note' }), editErrors = h('ul', { class: 'cb-errors', hidden: true });
@@ -98,7 +99,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
   const diffPane = h('div', { class: 'cb-diff', hidden: true, role: 'region', 'aria-label': 'Original and modified' });
   const editPane = h('div', { class: 'cb-edit', hidden: true }, h('div', { class: 'cb-edit-head' }, editTitle, h('div', { class: 'cb-actions' }, diffButton, cancelButton, applyButton)), editNote,
     h('div', { class: 'cb-edit-body' }, h('div', { class: 'cb-edit-code' }, editorBox, editorBar, editErrors), diffPane));
-  const main = h('div', { class: 'cb-main' }, head, findBar, h('div', { class: 'cb-stage' }, view, info, image, empty, editPane));
+  const main = h('div', { class: 'cb-main' }, head, findBar, h('div', { class: 'cb-stage' }, view, info, image, usageBox, empty, editPane));
   const body = root.querySelector('.cb-body') ?? root.appendChild(h('div', { class: 'cb-body' }));
   body.replaceChildren(side, main);
   const panes = createCodePanes({ body, side, doc, win });   // drag handles between the list, the code and the debugger column (src/code-panes.js)
@@ -267,11 +268,27 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
     if (S.query) { query.value = ''; startSearch(''); }
     list.setAttribute('aria-label', mode === 'files' ? 'Files' : 'Classes'); list.scrollTop = 0;
     if (mode === 'files') loadFiles().catch(error => setSideStatus(error.message)); else scheduleList();
+    if (mode === 'usage') showUsage(); else if (!usageBox.hidden) { if (S.doc) open(S.doc.kind === 'file' ? S.doc.path : S.doc.descriptor, { push: false }).catch(() => {}); else showStage('empty'); renderHead(); }
   }
 
   // ---- the viewer -------------------------------------------------------------------------------------------------------------------------------------------------------
   /** The document on screen: { kind: 'class' | 'file', descriptor?, path?, lines, language, pcOfLine?, methodOfLine?, methods?, ... } for the current tab. */
-  function showStage(which) { view.hidden = which !== 'view'; info.hidden = which !== 'info'; image.hidden = which !== 'image'; empty.hidden = which !== 'empty'; editPane.hidden = which !== 'edit'; }
+  function showStage(which) { view.hidden = which !== 'view'; info.hidden = which !== 'info'; image.hidden = which !== 'image'; usageBox.hidden = which !== 'usage'; empty.hidden = which !== 'empty'; editPane.hidden = which !== 'edit'; }
+  // the Usage view: loaded on first use; the side list keeps the class tree
+  let usagePanel = null, usageLoading = null;
+  async function showUsage() {
+    if (!S.attached) { setSideStatus('Open an APK first.'); return; }
+    if (S.edit) closeEditor();
+    showStage('usage'); title.textContent = 'Usage and size'; meta.textContent = 'What the run reached, and how big each part of the APK is';
+    for (const t of tabs) t.hidden = true; editButton.hidden = true; revertButton.hidden = true;
+    if (!usagePanel) {
+      usageLoading ??= import('./usage-panel.js?v=8f23ffc94c84').then(({ createUsagePanel }) => (usagePanel = createUsagePanel({ root: usageBox, doc, vm, packageName: () => S.packageName,
+        openClass: descriptor => open(descriptor).catch(error => setNote(error.message)),
+        save: (name, blob) => { const url = URL.createObjectURL(blob), link = h('a', { href: url, download: name, hidden: true }); doc.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); } })));
+      try { await usageLoading; } catch (error) { usageLoading = null; usageBox.replaceChildren(h('p', { text: `The Usage view could not load: ${error.message}` })); return; }
+    }
+    usagePanel.show();
+  }
   function currentText() { const d = S.doc; if (!d) return null; return d.kind === 'file' ? d.file : S.tab === 'java' ? d.java ?? d.javaWait ?? null : d.smali; }
   function paintView() {
     viewFrame = false;
@@ -672,7 +689,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
   function setCount(text) { if (countNode) countNode.textContent = text; }
   async function attach(inventory) {
     S.attached = true; S.packageName = inventory?.packageName ?? getPackage() ?? null;
-    S.treeLoaded.clear(); S.tree = []; S.files = null; S.doc = null; S.history = []; S.search = null; S.fileEdits = new Map();
+    S.treeLoaded.clear(); S.tree = []; S.files = null; S.doc = null; S.history = []; S.search = null; S.fileEdits = new Map(); usagePanel?.reset();
     // the method edits of this package came back with the persistent changes (src/method-hooks-panel.js attach); the ones of another package are not in effect
     for (const [key, mod] of S.modified) if (mod.packageName !== S.packageName) S.modified.delete(key);
     const reapplied = [];
@@ -703,7 +720,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
     scheduleList(); scheduleView(); editor.refresh();
   });
   function vmEnded() {
-    S.attached = false; S.doc = null; S.tree = []; S.files = null; S.search = null; S.treeLoaded.clear(); closeEditor(true);
+    S.attached = false; S.doc = null; S.tree = []; S.files = null; S.search = null; S.treeLoaded.clear(); closeEditor(true); usagePanel?.reset();
     setCount('no app'); showStage('empty'); empty.firstChild.textContent = 'Open an APK to read its code.'; renderHead(); scheduleList();
   }
   showStage('empty'); renderHead(); setCount('no app');

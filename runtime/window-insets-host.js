@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e0932d3cf1f5';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=e0932d3cf1f5';
+import { APKError } from './apk-runtime.js?v=8f23ffc94c84';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=8f23ffc94c84';
 
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', INSETS = 'Landroid/view/WindowInsets;', RECT = 'Landroid/graphics/Rect;';
 const LISTENER = 'Landroid/view/View$OnApplyWindowInsetsListener;';

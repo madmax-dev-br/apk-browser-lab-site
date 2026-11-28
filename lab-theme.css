@@ -1114,6 +1114,12 @@ code.lr-text{padding:0;background:none;color:var(--ink);font:400 12px/18px var(-
 .cb-table{border-collapse:collapse;width:100%;font:400 12px/1.5 var(--mono)}
 .cb-table td{padding:3px 12px 3px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .cb-table tr.is-modified td:first-child{box-shadow:inset 3px 0 0 var(--amber);padding-left:8px}
+.cb-usage-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.cb-usage-status{margin:0 0 8px;color:var(--muted)}.cb-usage-status:empty{display:none}
+.cb-usage-warn{margin:0 0 12px;padding:6px 10px;border-left:3px solid var(--amber);color:var(--soft);max-width:90ch}
+.cb-usage-table th{padding:3px 12px 3px 0;text-align:left;font:500 11px/1.5 var(--sans);color:var(--muted);border-bottom:1px solid var(--line)}
+.cb-usage-table td.cb-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cb-usage-table td:first-child{overflow-wrap:anywhere}
 .cb-link{padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
 .cb-link:hover{text-decoration-color:currentColor}
 .cb-image{flex:1;overflow:auto;padding:16px;background:var(--surface-2)}

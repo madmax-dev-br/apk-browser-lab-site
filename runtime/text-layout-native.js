@@ -1,5 +1,5 @@
-import {APKError} from './apk-error.js?v=e0932d3cf1f5';
-import {getPaintStateByHandle} from './paint-host.js?v=e0932d3cf1f5';
+import {APKError} from './apk-error.js?v=8f23ffc94c84';
+import {getPaintStateByHandle} from './paint-host.js?v=8f23ffc94c84';
 
 // The natives of android.graphics.text.MeasuredText, MeasuredText.Builder and LineBreaker (frameworks/base libs/hwui/jni/text/MeasuredText.cpp and LineBreaker.cpp,
 // android-13.0.0_r1) over AOSP Minikin itself, compiled to wasm32 with HarfBuzz and ICU (src/minikin-provider.js, src/minikin-text.js): MeasuredTextBuilder, StyleRun /

@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=e0932d3cf1f5';
-import { bitsFloat, floatBits } from './host-contract.js?v=e0932d3cf1f5';
-import { FORMAT, rgbaToYuv420, withExifOrientation, exifOrientation } from './camera-frames.js?v=e0932d3cf1f5';
-import { IntCells } from './java-arrays.js?v=e0932d3cf1f5';
-import { allocateNativeBlock, freeNativeBlock, writeNativeBytes } from './unsafe-native.js?v=e0932d3cf1f5';
+import { APKError } from './apk-error.js?v=8f23ffc94c84';
+import { bitsFloat, floatBits } from './host-contract.js?v=8f23ffc94c84';
+import { FORMAT, rgbaToYuv420, withExifOrientation, exifOrientation } from './camera-frames.js?v=8f23ffc94c84';
+import { IntCells } from './java-arrays.js?v=8f23ffc94c84';
+import { allocateNativeBlock, freeNativeBlock, writeNativeBytes } from './unsafe-native.js?v=8f23ffc94c84';
 
 // The consumers a camera stream ends in (android-13.0.0_r1 TextureView.java, SurfaceView.java, SurfaceHolder.java, ImageReader.java, Image.java), over the lab's frame path:
 //

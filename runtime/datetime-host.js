@@ -1,10 +1,10 @@
-import { APKError } from './apk-error.js?v=e0932d3cf1f5';
-import { gcRoot } from './heap-gc.js?v=e0932d3cf1f5';
-import { createHostRegistry, parseSignature } from './host-contract.js?v=e0932d3cf1f5';
-import { JavaException } from './apk-runtime.js?v=e0932d3cf1f5';
-import { bestDateTimePattern } from './date-skeleton.js?v=e0932d3cf1f5';
-import { Invoke } from './interpreter.js?v=e0932d3cf1f5';
-import { Blocked } from './scheduler.js?v=e0932d3cf1f5';
+import { APKError } from './apk-error.js?v=8f23ffc94c84';
+import { gcRoot } from './heap-gc.js?v=8f23ffc94c84';
+import { createHostRegistry, parseSignature } from './host-contract.js?v=8f23ffc94c84';
+import { JavaException } from './apk-runtime.js?v=8f23ffc94c84';
+import { bestDateTimePattern } from './date-skeleton.js?v=8f23ffc94c84';
+import { Invoke } from './interpreter.js?v=8f23ffc94c84';
+import { Blocked } from './scheduler.js?v=8f23ffc94c84';
 
 // java.util.Date / java.util.TimeZone / java.text.SimpleDateFormat for the browser VM.
 // Contract reimplementation over JavaScript's Intl (IANA tz database, English month/day names unless the Locale names another language).
