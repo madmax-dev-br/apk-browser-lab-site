@@ -1,22 +1,22 @@
-import { APKError } from './apk-error.js?v=8f23ffc94c84';
-import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=8f23ffc94c84';
-import { constantField, nonConstantField } from './framework-constants.js?v=8f23ffc94c84';
-import { JavaException } from './apk-runtime.js?v=8f23ffc94c84';
-import { JNI_FUNCTIONS } from './jni-function-table.js?v=8f23ffc94c84';
-import { buildElfDescriptor } from './native-descriptor.js?v=8f23ffc94c84';
-import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=8f23ffc94c84';
-import { NativeLinker, LinkError } from './native-linker.js?v=8f23ffc94c84';
-import { hostFunction } from './wasm-host-function.js?v=8f23ffc94c84';
-import { parseWasm } from './wasm-dylink.js?v=8f23ffc94c84';
-import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=8f23ffc94c84';
-import { BUCKET, inBucket } from './time-breakdown.js?v=8f23ffc94c84';
-import { Blocked } from './scheduler.js?v=8f23ffc94c84';
-import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=8f23ffc94c84';
-import { installDirectBuffers } from './direct-buffers.js?v=8f23ffc94c84';
-import { writeSkPath } from './skia-path-layout.js?v=8f23ffc94c84';
-import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=8f23ffc94c84';
-import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=8f23ffc94c84';
-import { withVariants } from './native-provider-variants.js?v=8f23ffc94c84';
+import { APKError } from './apk-error.js?v=48371d72ecf5';
+import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=48371d72ecf5';
+import { constantField, nonConstantField } from './framework-constants.js?v=48371d72ecf5';
+import { JavaException } from './apk-runtime.js?v=48371d72ecf5';
+import { JNI_FUNCTIONS } from './jni-function-table.js?v=48371d72ecf5';
+import { buildElfDescriptor } from './native-descriptor.js?v=48371d72ecf5';
+import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=48371d72ecf5';
+import { NativeLinker, LinkError } from './native-linker.js?v=48371d72ecf5';
+import { hostFunction } from './wasm-host-function.js?v=48371d72ecf5';
+import { parseWasm } from './wasm-dylink.js?v=48371d72ecf5';
+import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=48371d72ecf5';
+import { BUCKET, inBucket } from './time-breakdown.js?v=48371d72ecf5';
+import { Blocked } from './scheduler.js?v=48371d72ecf5';
+import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=48371d72ecf5';
+import { installDirectBuffers } from './direct-buffers.js?v=48371d72ecf5';
+import { writeSkPath } from './skia-path-layout.js?v=48371d72ecf5';
+import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=48371d72ecf5';
+import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=48371d72ecf5';
+import { withVariants } from './native-provider-variants.js?v=48371d72ecf5';
 
 // JNI -> WebAssembly bridge.
 //

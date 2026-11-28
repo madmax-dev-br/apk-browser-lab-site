@@ -14,10 +14,10 @@
 // What it does not do: remove methods or fields of a kept class, shrink the identifier tables, or touch resources. Classes the run did not reach may still be needed by a path the
 // run did not take (another screen, a push, an error path, reflection on a name built at run time): the copy is a test of how small the app gets, not a release build.
 // Imported by src/code-service.js on its first 'usage-*' operation only. Worker and Node tests: no DOM, no process.*.
-import { APKError } from './apk-error.js?v=8f23ffc94c84';
-import { crc32 } from './zip-entry.js?v=8f23ffc94c84';
-import { parseManifest } from './apk-loader.js?v=8f23ffc94c84';
-import { sha1 } from './websocket-bridge.js?v=8f23ffc94c84';
+import { APKError } from './apk-error.js?v=48371d72ecf5';
+import { crc32 } from './zip-entry.js?v=48371d72ecf5';
+import { parseManifest } from './apk-loader.js?v=48371d72ecf5';
+import { sha1 } from './websocket-bridge.js?v=48371d72ecf5';
 
 const fail = (code, message) => Object.assign(new APKError(message), { code });
 const dotted = descriptor => descriptor.slice(1, -1).replaceAll('/', '.');
@@ -286,17 +286,20 @@ async function deflateRaw(bytes) {
  * and stored entries are aligned as zipalign -p does (4 bytes; 16 KiB for native libraries) with an alignment extra field (0xd935). No signature: apksigner signs it.
  */
 export async function rebuildApk(archive, replace = new Map()) {
+  // `replace` values may be functions that make the new contents when the entry is written: one DEX is expanded, trimmed and compressed at a time, and only its compressed
+  // bytes stay. The archive is assembled as a Blob of parts (the entries copied as they were are views of the original archive, not copies).
   const parts = [], central = []; let offset = 0, dropped = [];
   const encoder = new TextEncoder();
   for (const [name, entry] of archive.entries) {
     if (SIGNATURE_FILE.test(name)) { dropped.push(name); continue; }
     let method = entry.method, data, crc = entry.crc, size = entry.size;
-    const replacement = replace.get(name);
+    let replacement = replace.get(name); if (typeof replacement === 'function') replacement = replacement();
     if (replacement) {
       size = replacement.length; crc = crc32(replacement) >>> 0;
       const packed = method === 8 ? await deflateRaw(replacement) : null;
       if (packed && packed.length < replacement.length) data = packed; else { data = replacement; method = 0; }
-    } else data = archive.payload(name).compressed;
+    } else { const { start } = archive.payload(name); data = archive.reader.bytes.subarray(start, start + entry.compressed); }
+    replacement = null;
     const nameBytes = encoder.encode(name), flags = entry.flags & 0x0800;   // keep only the UTF-8 name flag: sizes are in the header, no data descriptor
     let extra = new Uint8Array(0);
     if (method === 0) {
@@ -321,8 +324,7 @@ export async function rebuildApk(archive, replace = new Map()) {
   const end = new Uint8Array(22), ev = new DataView(end.buffer);
   ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true); ev.setUint32(12, offset - directoryStart, true); ev.setUint32(16, directoryStart, true);
   parts.push(end); offset += 22;
-  const out = new Uint8Array(offset); let p = 0; for (const part of parts) { out.set(part, p); p += part.length; }
-  return { bytes: out, dropped };
+  return { blob: new Blob(parts, { type: 'application/vnd.android.package-archive' }), size: offset, dropped };
 }
 
 // ---- what the run reached ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -355,12 +357,12 @@ function manifestClasses(rt, defined) {
   };
   walk(manifest); return out;
 }
-const cache = new WeakMap(), readDex = (archive, name) => archive.readEntrySync(name, 256 * 1024 * 1024);
+const readDex = (archive, name) => archive.readEntrySync(name, 256 * 1024 * 1024);
 function analyse(rt, archive) {
   const dexes = baseDexes(rt, archive);
   if (dexes.length === 0) throw fail('unsupported', 'No DEX file of the base APK is loaded');
-  const key = rt; let perDex = cache.get(key);
-  if (!perDex) { perDex = dexes.map(({ name }) => { const bytes = readDex(archive, name); return { name, size: bytes.length, classes: dexClasses(bytes) }; }); cache.set(key, perDex); }   // the class sizes are kept for this VM, not the bytes
+  // measured again on every call (about 0.26 s for 22 MB of DEX): nothing is kept between two reports, so the view costs no memory while it is closed
+  const perDex = dexes.map(({ name }) => { const bytes = readDex(archive, name); return { name, size: bytes.length, classes: dexClasses(bytes) }; });   // the class sizes are kept for this VM, not the bytes
   const all = new Map(); for (const d of perDex) for (const c of d.classes) if (!all.has(c.descriptor)) all.set(c.descriptor, { ...c, dex: d.name });
   const reached = reachedSets(rt), manifest = manifestClasses(rt, all);
   { const s = reached.sources; s.linker = s.linkerTypes.filter(t => all.has(t)).length; s.prepared = s.preparedTypes.filter(t => all.has(t)).length; delete s.linkerTypes; delete s.preparedTypes; }   // the APK's classes only
@@ -414,14 +416,11 @@ export function usageList(rt, archive, which = 'kept') {
   const names = which === 'reached' ? [...reached.classes].filter(d => all.has(d)) : which === 'removable' ? [...all.keys()].filter(d => !kept.has(d)) : [...kept];
   return names.map(dotted).sort().join('\n') + '\n';
 }
-/** The trimmed, unsigned copy of the APK: { bytes, before, after, dex: [{ name, before, after, kept, removed }], dropped }. */
+/** The trimmed, unsigned copy of the APK: { blob, before, after, dex: [{ name, before, after, kept, removed }], dropped }. One DEX in memory at a time. */
 export async function trimApk(rt, archive) {
   const { perDex, kept } = analyse(rt, archive);
   const replace = new Map(), dex = [];
-  for (const d of perDex) { const t = trimDex(readDex(archive, d.name), descriptor => kept.has(descriptor)); replace.set(d.name, t.bytes); dex.push({ name: d.name, before: d.size, after: t.bytes.length, kept: t.kept, removed: t.removed }); }
-  const { bytes, dropped } = await rebuildApk(archive, replace);
-  const before = archive.reader?.length ?? archive.reader?.bytes?.length ?? null;
-  return { bytes, before, after: bytes.length, dex, dropped, unsigned: true };
+  for (const d of perDex) replace.set(d.name, () => { const t = trimDex(readDex(archive, d.name), descriptor => kept.has(descriptor)); dex.push({ name: d.name, before: d.size, after: t.bytes.length, kept: t.kept, removed: t.removed }); return t.bytes; });
+  const { blob, size, dropped } = await rebuildApk(archive, replace);
+  return { blob, before: archive.reader.length, after: size, dex, dropped, unsigned: true };
 }
-/** Forgets the per-DEX sizes of a VM (a new APK). */
-export function forgetUsage(rt) { cache.delete(rt); }

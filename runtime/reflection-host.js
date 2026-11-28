@@ -1,7 +1,7 @@
-import { gcRoot } from './heap-gc.js?v=8f23ffc94c84';
-import { APKError } from './apk-error.js?v=8f23ffc94c84';
-import { Invoke } from './interpreter.js?v=8f23ffc94c84';
-import { createHostRegistry } from './host-contract.js?v=8f23ffc94c84';
+import { gcRoot } from './heap-gc.js?v=48371d72ecf5';
+import { APKError } from './apk-error.js?v=48371d72ecf5';
+import { Invoke } from './interpreter.js?v=48371d72ecf5';
+import { createHostRegistry } from './host-contract.js?v=48371d72ecf5';
 
 // Generic-type reflection and java.lang.reflect.Proxy for the libraries that wire themselves up with reflection at launch (Retrofit, Gson, Moshi, Koin, Dagger,
 // Room, WorkManager). Contracts: java.lang.Class / java.lang.reflect.{Method,Constructor,Field,Proxy,Type,ParameterizedType,TypeVariable,WildcardType,GenericArrayType}

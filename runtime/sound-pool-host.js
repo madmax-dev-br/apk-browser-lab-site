@@ -1,5 +1,5 @@
-import { mixerOf } from './audio-native.js?v=8f23ffc94c84';
-import { bitsFloat } from './host-contract.js?v=8f23ffc94c84';
+import { mixerOf } from './audio-native.js?v=48371d72ecf5';
+import { bitsFloat } from './host-contract.js?v=48371d72ecf5';
 
 // android.media.SoundPool (android-13.0.0_r1 SoundPool.java over the native SoundPool service), for the lab's AudioTrack mixer (src/audio-native.js).
 //   * load(...) reads the sample (a raw resource, an asset descriptor, a file path or a file descriptor range) and decodes it; the result is reported later through

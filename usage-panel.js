@@ -39,7 +39,7 @@ export function createUsagePanel({ root, doc = globalThis.document, vm, openClas
       if (kind === 'apk') {
         setStatus('Writing the trimmed copy…');
         const t = await vm.codeService('usage-trim', {});
-        save(`${base()}-trimmed-unsigned.apk`, new Blob([t.bytes], { type: 'application/vnd.android.package-archive' }));
+        save(`${base()}-trimmed-unsigned.apk`, t.blob);
         setStatus(`Trimmed copy: ${formatBytes(t.before)} → ${formatBytes(t.after)}, ${t.dex.reduce((n, d) => n + d.removed, 0)} classes left out. It is unsigned: sign it with apksigner to install it.`);
       } else {
         const { text } = await vm.codeService('usage-list', { which: kind });

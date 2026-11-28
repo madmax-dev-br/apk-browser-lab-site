@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=8f23ffc94c84';
-import { createHostRegistry, bitsFloat } from './host-contract.js?v=8f23ffc94c84';
-import { AnimatedFrames, parseGifStructure, declaredFrameCount } from './animated-image.js?v=8f23ffc94c84';
-import { snapshotPaintColorFilter } from './color-filter-native.js?v=8f23ffc94c84';
-import { getSolidPaint } from './paint-host.js?v=8f23ffc94c84';
+import { APKError } from './apk-error.js?v=48371d72ecf5';
+import { createHostRegistry, bitsFloat } from './host-contract.js?v=48371d72ecf5';
+import { AnimatedFrames, parseGifStructure, declaredFrameCount } from './animated-image.js?v=48371d72ecf5';
+import { snapshotPaintColorFilter } from './color-filter-native.js?v=48371d72ecf5';
+import { getSolidPaint } from './paint-host.js?v=48371d72ecf5';
 
 // android.graphics.drawable.AnimatedImageDrawable (API 28) and android.graphics.Movie (API 1, deprecated in 28) over src/animated-image.js.
 //

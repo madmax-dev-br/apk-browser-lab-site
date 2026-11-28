@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=8f23ffc94c84';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=8f23ffc94c84';
-import { isTrustedRasterURL } from './raster-cache.js?v=8f23ffc94c84';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=8f23ffc94c84';
+import { updateWebViewSlot } from './webview-slot.js?v=48371d72ecf5';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=48371d72ecf5';
+import { isTrustedRasterURL } from './raster-cache.js?v=48371d72ecf5';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=48371d72ecf5';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {

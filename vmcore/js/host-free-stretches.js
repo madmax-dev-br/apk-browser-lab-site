@@ -21,7 +21,7 @@
 // env.resolve (the linker: a method's code or a constant on first use) and env.exception are JavaScript too, but interp.c does not publish the instruction count there, so they
 // cannot end a stretch: they are counted (`links`, `exceptionEvents`), their time is taken out of the stretch, and a stretch with one inside is counted as `linked` (its real
 // host-free length is shorter than recorded). The shares over a duration are given for all stretches and for the ones with no such call inside.
-import { Blocked } from '../../runtime/scheduler.js?v=8f23ffc94c84';
+import { Blocked } from '../../runtime/scheduler.js?v=48371d72ecf5';
 
 const THREAD_STEPS = 32, CALL_CALLER = 4, CALL_CONSTANT = 8;   // abi.h Thread.steps (u64); host.h HostCall.caller, .constant
 const OK = 0, OUT_OF_MEMORY = 5, UNCAUGHT = 48, HOST_STOPPED = 64, HOST_FAILED = 65, HOST_BLOCKED = 66, THREAD_BLOCKED = 80, YIELDED = 81, BREAKPOINT = 96, EXCEPTION_EVENT = 98;

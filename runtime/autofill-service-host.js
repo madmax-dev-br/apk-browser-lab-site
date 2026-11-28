@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=8f23ffc94c84';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=8f23ffc94c84';
+import { APKError } from './apk-runtime.js?v=48371d72ecf5';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=48371d72ecf5';
 
 const MANAGER = 'Landroid/view/autofill/AutofillManager;';
 const VIEW = 'Landroid/view/View;';
