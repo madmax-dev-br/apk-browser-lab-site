@@ -1,9 +1,9 @@
 // The APK's ZIP container (central directory, bounded entry expansion with CRC checks), apart from the loader so the page can open an archive (an App Bundle's
 // base module, src/aab-bundle.js) without loading the VM. src/apk-loader.js re-exports it. Imports only the light ZIP helpers and APKError.
-import { APKError } from './apk-error.js?v=475ded00fc8b';
-import { BinaryReader } from './binary-reader.js?v=475ded00fc8b';
-import { inflateRaw } from './inflate.js?v=475ded00fc8b';
-import { crc32, inflateEntry } from './zip-entry.js?v=475ded00fc8b';
+import { APKError } from './apk-error.js?v=95614ab694aa';
+import { BinaryReader } from './binary-reader.js?v=95614ab694aa';
+import { inflateRaw } from './inflate.js?v=95614ab694aa';
+import { crc32, inflateEntry } from './zip-entry.js?v=95614ab694aa';
 
 const fail = message => { throw new APKError(message); };
 const utf8 = new TextDecoder('utf-8', { fatal: true });

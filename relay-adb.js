@@ -11,12 +11,17 @@
 // Every command runs in the page's own adb interpreter (src/adb-commands.js runShell: the device shell line as adbd receives it, never split again into adb words), and every file
 // operation in its file view (adb push / pull / install). What the lab does not have fails by name (exit status 127, "not implemented in APK Web Lab: …"), never as something else.
 // Nothing here talks to anything but the relay on this computer. DOM-free and VM-free, no process.*: testable in Node.
-import { MCP_RETRY_STEPS } from './mcp-link.js?v=475ded00fc8b';
-import { probeRelay, RELAY_AUTO_BASE } from './relay-detect.js?v=475ded00fc8b';
+import { MCP_RETRY_STEPS } from './mcp-link.js?v=95614ab694aa';
+import { probeRelay, RELAY_AUTO_BASE } from './relay-detect.js?v=95614ab694aa';
 
 export const ADB_CHANNEL_VERSION = 1;
 export const KIND_IN = 1, KIND_OUT = 2, KIND_ERR = 3;
 const CHUNK = 64 * 1024, HIGH_WATER = 4 * 1024 * 1024, READY_MS = 8000;
+/** How long the channel stays closed when the device's properties change: longer than the relay's grace (8 s), so adb sees the device leave and come back and Android Studio
+ *  reads its properties (the ABIs) again. */
+export const REANNOUNCE_MS = 9500;
+const ANNOUNCED = /^ro\.(product\.cpu\.|build\.version\.(sdk|release)$|build\.fingerprint$|build\.characteristics$)/;
+const announced = props => JSON.stringify(Object.entries(props ?? {}).filter(([key]) => ANNOUNCED.test(key)).sort(([a], [b]) => a < b ? -1 : 1));
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /** The relay's base address for the adb channel: the loopback address typed in the Proxy field (its scheme, host and port), else the relay found by itself (127.0.0.1:8787). */
@@ -82,8 +87,8 @@ function refusal(service) {
  */
 export function createRelayAdb({ adb, props = async () => ({}), controls = {}, framebuffer = null, trace = () => {}, onState = () => {}, base = () => RELAY_AUTO_BASE, allowed = async () => true,
   visible = () => globalThis.document?.visibilityState !== 'hidden', probe = at => probeRelay({ base: at }), create = url => new globalThis.WebSocket(url),
-  timers = { setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id) } }) {
-  const S = { state: 'off', serial: null, name: null, message: '', socket: null, watching: false, timer: null, attempt: 0, looking: null, replaced: false, readyTimer: null };
+  timers = { setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id) }, reannounceMs = REANNOUNCE_MS }) {
+  const S = { state: 'off', serial: null, name: null, message: '', socket: null, watching: false, timer: null, attempt: 0, looking: null, replaced: false, readyTimer: null, sent: null, pauseMs: 0 };
   const streams = new Map(), writes = new Map(), encoder = new TextEncoder();
   const emit = (state, extra = {}) => { Object.assign(S, { state, message: '', ...extra }); try { onState({ state: S.state, serial: S.serial, name: S.name, message: S.message }); } catch { /* the page's listener */ } };
 
@@ -115,6 +120,7 @@ export function createRelayAdb({ adb, props = async () => ({}), controls = {}, f
     const say = value => { if (S.socket === socket && socket.readyState === 1) socket.send(JSON.stringify(value)); };
     socket.onopen = async () => {
       let device = {}; try { device = (await props()) ?? {}; } catch { device = {}; }
+      S.sent = announced(device);
       say({ t: 'hello', v: ADB_CHANNEL_VERSION, props: device });
       S.readyTimer = timers.setTimeout(() => { if (S.socket === socket && S.state !== 'connected') { try { socket.close(); } catch { /* closing */ } } }, READY_MS);
     };
@@ -125,7 +131,9 @@ export function createRelayAdb({ adb, props = async () => ({}), controls = {}, f
       S.socket = null; if (S.readyTimer !== null) { timers.clearTimeout(S.readyTimer); S.readyTimer = null; }
       for (const stream of streams.values()) stream.cancel(); streams.clear(); writes.clear(); adb.setBridge?.(null);
       if (S.replaced) { emit('replaced', { message: 'Another lab tab took over the adb device. Reload this page to take it back.' }); return; }
-      const was = S.state; emit('off', { serial: null, name: null }); S.attempt = 0; schedule(was === 'connected');
+      const was = S.state; emit('off', { serial: null, name: null }); S.attempt = 0;
+      if (S.pauseMs) { const pause = S.pauseMs; S.pauseMs = 0; if (S.timer !== null) timers.clearTimeout(S.timer); S.timer = timers.setTimeout(() => { S.timer = null; look(); }, pause); return; }
+      schedule(was === 'connected');
     };
   }
   function onMessage(message, say) {
@@ -293,6 +301,14 @@ export function createRelayAdb({ adb, props = async () => ({}), controls = {}, f
     watch() { if (S.replaced) return; S.watching = true; if (!S.socket) { S.attempt = 0; look(); } },
     /** Look again now (the relay was found by the page's detector, the tab became visible, the Proxy field changed). */
     nudge() { if (!S.watching || S.socket || S.replaced) return; S.attempt = 0; if (S.timer !== null) { timers.clearTimeout(S.timer); S.timer = null; } look(); },
+    /** The device's properties may have changed (another ABI configuration, a custom identity): when what adb was told differs, the device leaves adb and comes back with them. */
+    async recheck() {
+      if (!S.socket || S.state !== 'connected' || S.sent === null) return false;
+      let now = {}; try { now = (await props()) ?? {}; } catch { return false; }
+      if (announced(now) === S.sent || !S.socket) return false;
+      trace('adb: the device\'s properties changed (ABIs, build); it leaves adb for a few seconds so adb and Android Studio read them again');
+      S.pauseMs = reannounceMs; try { S.socket.close(); } catch { /* closing */ } return true;
+    },
     /** Close the channel and stop looking. */
     stop() { S.watching = false; if (S.timer !== null) { timers.clearTimeout(S.timer); S.timer = null; } const socket = S.socket; if (socket) { try { socket.close(); } catch { /* closing */ } } },
     get state() { return { state: S.state, serial: S.serial, name: S.name, message: S.message, replaced: S.replaced }; },

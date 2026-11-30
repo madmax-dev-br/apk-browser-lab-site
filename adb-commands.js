@@ -7,9 +7,10 @@
 // createAdb(device).run({ command | args }, io) -> { stdout, stderr, code, images: [{ blob, type }], notes: [] }
 //   io.localFile(path) -> File of the machine that runs the bridge (adb install / push); io.writeLocal(path, blob, { append }) writes one there (adb pull, `> file`).
 // The command-line syntax (quotes, | grep, &&, >) is src/adb-shell.js. No process.*.
-import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=475ded00fc8b';
-import { formatThreadtime } from './logcat.js?v=475ded00fc8b';
-import { kindOf, directoryOf } from './shared-storage.js?v=475ded00fc8b';
+import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=95614ab694aa';
+import { formatThreadtime } from './logcat.js?v=95614ab694aa';
+import { kindOf, directoryOf } from './shared-storage.js?v=95614ab694aa';
+import { storedZip } from './zip-store.js?v=95614ab694aa';
 
 export const SERIAL = 'apkweb-lab';
 const SHARED_ROOT = '/storage/emulated/0', SHARED_ALIASES = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];
@@ -172,7 +173,7 @@ export const ADB_HELP = `adb commands interpreted by APK Web Lab (the device is 
     am force-stop <package> | am kill <package> | am get-current-user
     monkey -p <package> [-c android.intent.category.LAUNCHER] 1      opens the app
     pm list packages [-3 -s] [filter] | pm clear <package> | pm grant|revoke <package> <permission> | pm uninstall [-k] <package>
-    pm install [-r -t -d -g] <path on the device> | pm install-create / install-write / install-commit (one APK, from what adb push wrote)
+    pm install [-r -t -d -g] <path on the device> ... | pm install-create / install-write / install-commit (an APK, or a base with its splits, from what adb push wrote)
     input tap x y | input swipe x1 y1 x2 y2 [ms] | input text <text> | input keyevent <code or name> ...
     screencap -p [file] | uiautomator dump [file | /dev/tty]
     dumpsys activity [activities|top] | dumpsys window [windows|displays] | dumpsys package <package> | dumpsys battery [set level N | set status N | set ac|usb|wireless 0|1 | unplug | reset]
@@ -211,6 +212,19 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
   async function installBlob(blob, name, grant) {
     const file = new File([blob], /\.apk$/i.test(name) ? name : `${name}.apk`, { type: 'application/vnd.android.package-archive' });
     try { await device.install(file, { grant }); } catch (error) { return { stdout: `Failure [INSTALL_PARSE_FAILED_NOT_APK: ${String(error?.message ?? error).replace(/\s+/g, ' ')}]\n`, code: 1 }; }
+    return ok('Success\n');
+  }
+  /**
+   * Installs the APKs of one install (name -> Blob): one APK as adb install does; a base with its splits (Android Studio's install of an app bundle) as the APK set the page opens
+   * (.apks, src/apk-loader.js installSplits: configuration and feature splits read with the base, as PackageManager installs them).
+   */
+  async function installApks(apks, grant) {
+    if (apks.size === 1) { const [[name, blob]] = apks; return installBlob(blob, name, grant); }
+    const files = []; for (const [name, blob] of apks) files.push({ name: /\.apk$/i.test(name) ? name : `${name}.apk`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    let set; try { set = storedZip(files); } catch (error) { return { stdout: `Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE: ${error.message}]\n`, code: 1 }; }
+    const base = files.find(file => /^base(-master)?\.apk$/i.test(file.name))?.name ?? files[0].name;
+    try { await device.install(new File([set], base.replace(/\.apk$/i, '.apks'), { type: 'application/octet-stream' }), { grant }); }
+    catch (error) { return { stdout: `Failure [INSTALL_FAILED_INVALID_APK: ${String(error?.message ?? error).replace(/\s+/g, ' ')}]\n`, code: 1 }; }
     return ok('Success\n');
   }
   /** `logcat` without -d for a caller that streams (the relay's adb): what there is now, then each new line as it arrives, until the caller stops (follow.signal) or -m is reached. */
@@ -344,10 +358,14 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
       if (sub === 'install') {
         const { rest: paths, has } = readOptions(rest, PM_INSTALL_OPTIONS, 'pm install');
         if (has('--instant')) throw unsupported('pm install --instant');
-        if (paths.length !== 1) { if (!paths.length) throw unsupported('pm install from stdin', 'push the APK to /data/local/tmp/ and give its path (what adb install does here)'); return { stdout: `Failure [INSTALL_FAILED_INVALID_APK: the lab installs one APK at a time; split APKs are not supported (${paths.join(', ')})]\n`, code: 1 }; }
-        const path = devicePath(paths[0]), file = await findFile(path);
-        if (!file) return { stdout: `Failure [INSTALL_FAILED_INVALID_URI: ${paths[0]}: No such file (the lab installs from what adb push wrote)]\n`, code: 1 };
-        return installBlob(file.scratch ? scratch.get(path).blob : await device.sharedBlob(file.shared.id), basename(path), has('-g'));
+        if (!paths.length) throw unsupported('pm install from stdin', 'push the APK to /data/local/tmp/ and give its path (what adb install does here)');
+        const apks = new Map();
+        for (const given of paths) {
+          const path = devicePath(given), file = await findFile(path);
+          if (!file) return { stdout: `Failure [INSTALL_FAILED_INVALID_URI: ${given}: No such file (the lab installs from what adb push wrote)]\n`, code: 1 };
+          apks.set(basename(path), file.scratch ? scratch.get(path).blob : await device.sharedBlob(file.shared.id));
+        }
+        return installApks(apks, has('-g'));
       }
       if (sub === 'install-create') {
         const { rest: extra, has } = readOptions(rest, PM_INSTALL_OPTIONS, 'pm install-create'); if (extra.length) throw usage(`pm install-create: extra arguments: ${extra.join(' ')}`);
@@ -366,9 +384,8 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
         if (rest.length !== 1) throw usage(`pm ${sub} <session>`);
         const id = Number(rest[0]), session = sessions.get(id); if (!session) throw new AdbError(`Exception occurred while executing '${sub}':\njava.lang.SecurityException: Session ${rest[0]} does not exist`, { code: 255 });
         sessions.delete(id); if (sub !== 'install-commit') return ok('Success\n');
-        const names = [...session.files.keys()];
-        if (names.length !== 1) return { stdout: `Failure [INSTALL_FAILED_INVALID_APK: ${names.length ? `the lab loads a single APK and does not load split APKs (this session has ${names.join(', ')})` : 'the session has no APK'}]\n`, code: 1 };
-        return installBlob(session.files.get(names[0]), names[0], session.grant);
+        if (!session.files.size) return { stdout: 'Failure [INSTALL_FAILED_INVALID_APK: the session has no APK]\n', code: 1 };
+        return installApks(session.files, session.grant);
       }
       throw unsupported(`pm ${sub ?? ''}`.trim());
     },

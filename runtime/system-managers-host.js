@@ -1,7 +1,7 @@
-import { floatBits } from './host-contract.js?v=475ded00fc8b';
-import { gcRoot } from './heap-gc.js?v=475ded00fc8b';
-import { createServiceKit, OBJECT, STRING, LIST } from './service-kit.js?v=475ded00fc8b';
-import { createAccountStore } from './account-store.js?v=475ded00fc8b';
+import { floatBits } from './host-contract.js?v=95614ab694aa';
+import { gcRoot } from './heap-gc.js?v=95614ab694aa';
+import { createServiceKit, OBJECT, STRING, LIST } from './service-kit.js?v=95614ab694aa';
+import { createAccountStore } from './account-store.js?v=95614ab694aa';
 
 // Software system services of an API 33 phone with no SIM, no accounts, no device admin, no role holders and no usage access (android-13.0.0_r1 sources of each manager and
 // of the system service behind it): AppOpsManager, UsageStatsManager, CaptioningManager, TextClassificationManager, RoleManager, DevicePolicyManager, SubscriptionManager,

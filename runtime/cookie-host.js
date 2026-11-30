@@ -1,5 +1,5 @@
-import { gcRoot } from './heap-gc.js?v=475ded00fc8b';
-import { createHostRegistry } from './host-contract.js?v=475ded00fc8b';
+import { gcRoot } from './heap-gc.js?v=95614ab694aa';
+import { createHostRegistry } from './host-contract.js?v=95614ab694aa';
 
 // android.webkit.CookieManager / CookieSyncManager for the browser VM: a real in-memory RFC 6265 cookie jar per app, as on Android (each app process has its own CookieManager and
 // its own WebView cookie store; with a companion package installed, e.g. microG, each package gets its own jar). The same jar serves the app's CookieManager calls, React Native's

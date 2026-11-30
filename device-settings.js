@@ -1,14 +1,14 @@
-import { coreMemorySetting } from './core-memory.js?v=475ded00fc8b';
-import { isMemoryStep } from './memory-budget.js?v=475ded00fc8b';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=475ded00fc8b';
-import { sanitizeHostMap } from './host-map.js?v=475ded00fc8b';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=475ded00fc8b';
-import { sanitizeLocation } from './runtime-permissions.js?v=475ded00fc8b';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=475ded00fc8b';
-import { sanitizeMicrogServices } from './microg-services.js?v=475ded00fc8b';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=475ded00fc8b';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=475ded00fc8b';
-import { checkCustomIdentity } from './device-identity.js?v=475ded00fc8b';
+import { coreMemorySetting } from './core-memory.js?v=95614ab694aa';
+import { isMemoryStep } from './memory-budget.js?v=95614ab694aa';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=95614ab694aa';
+import { sanitizeHostMap } from './host-map.js?v=95614ab694aa';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=95614ab694aa';
+import { sanitizeLocation } from './runtime-permissions.js?v=95614ab694aa';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=95614ab694aa';
+import { sanitizeMicrogServices } from './microg-services.js?v=95614ab694aa';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=95614ab694aa';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=95614ab694aa';
+import { checkCustomIdentity } from './device-identity.js?v=95614ab694aa';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };

@@ -7,8 +7,8 @@
 // own origin or a srcdoc is an opaque origin that cannot touch the lab's DOM, Worker or storage. Scripts run only when the app enabled JavaScript. The frame gets no
 // permissions policy features (`allow=""`), no referrer, and no ambient credentials where the browser supports `credentialless`.
 
-import { bridgeMarkup, injectIntoHead } from './webview-bridge.js?v=475ded00fc8b';
-import { rewriteDocument, RESOURCE_MAX_BYTES } from './webview-resources.js?v=475ded00fc8b';
+import { bridgeMarkup, injectIntoHead } from './webview-bridge.js?v=95614ab694aa';
+import { rewriteDocument, RESOURCE_MAX_BYTES } from './webview-resources.js?v=95614ab694aa';
 
 export const FRAME_SANDBOX = Object.freeze({ scripts: 'allow-scripts', forms: 'allow-forms' });
 export const FRAME_ATTRIBUTES = Object.freeze({ allow: '', referrerpolicy: 'no-referrer', loading: 'eager', 'aria-label': 'WebView' });

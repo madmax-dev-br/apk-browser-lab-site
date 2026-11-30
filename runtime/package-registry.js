@@ -1,7 +1,7 @@
-import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=475ded00fc8b';
-import { APKError } from './apk-error.js?v=475ded00fc8b';
-import { gcRoot } from './heap-gc.js?v=475ded00fc8b';
-import { Blocked } from './scheduler.js?v=475ded00fc8b';
+import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=95614ab694aa';
+import { gcRoot } from './heap-gc.js?v=95614ab694aa';
+import { Blocked } from './scheduler.js?v=95614ab694aa';
 
 /**
  * Thrown by a host method that needs another package's process while that process starts on the main thread (ensureProcess off the main thread): the Java call site that
@@ -10,9 +10,9 @@ import { Blocked } from './scheduler.js?v=475ded00fc8b';
 export class ProcessStartPending extends Error {
   constructor(blocked) { super(blocked.reason); this.name = 'ProcessStartPending'; this.blocked = blocked; }
 }
-import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=475ded00fc8b';
-import { AndroidResources } from './android-resources.js?v=475ded00fc8b';
-import { isSystemActivityCode } from './system-activities.js?v=475ded00fc8b';
+import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=95614ab694aa';
+import { AndroidResources } from './android-resources.js?v=95614ab694aa';
+import { isSystemActivityCode } from './system-activities.js?v=95614ab694aa';
 
 // The installed packages of the virtual device beyond the app being run (docs/MULTI-PACKAGE.md). Without a companion this registry is inert: `multi` is false and every
 // caller keeps its single-package path, so a device with one package behaves exactly as before.

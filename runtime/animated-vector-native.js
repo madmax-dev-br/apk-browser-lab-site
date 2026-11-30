@@ -1,5 +1,5 @@
-import {APKError} from './apk-error.js?v=475ded00fc8b';
-import {getVectorGraphics} from './vector-native.js?v=475ded00fc8b';
+import {APKError} from './apk-error.js?v=95614ab694aa';
+import {getVectorGraphics} from './vector-native.js?v=95614ab694aa';
 const AVD='Landroid/graphics/drawable/AnimatedVectorDrawable;';
 /** Original AVD constructs an RT set before choosing its CPU fallback. The set
  * has real, bounded VM allocation/refcount ownership, but no RT executor (rtAnimatorBindings). Java/UI animation is selected
