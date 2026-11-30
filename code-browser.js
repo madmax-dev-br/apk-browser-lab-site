@@ -6,10 +6,10 @@
 // Responsiveness: every list and the viewer are virtualized (only the rows in view are in the DOM, painted per frame); the search runs in the Worker in steps of about
 // 30 ms with a cursor; the page never loops over a whole class or result set on an event. DOM only through `root` (index.html #code-browser) and its document.
 // The debugger UI and the plugin / MCP APIs build on src/code-browser-api.js (open, reveal, gutter clicks, markers, selection), not on this module's internals.
-import { tokenizeSmaliLine, smaliReferences, lineDiff } from './smali-tools.js?v=48371d72ecf5';
-import { createCodeEditor } from './code-editor.js?v=48371d72ecf5';
-import { CODE_BROWSER } from './method-hooks-panel.js?v=48371d72ecf5';
-import { createCodePanes } from './code-panes.js?v=48371d72ecf5';
+import { tokenizeSmaliLine, smaliReferences, lineDiff } from './smali-tools.js?v=475ded00fc8b';
+import { createCodeEditor } from './code-editor.js?v=475ded00fc8b';
+import { CODE_BROWSER } from './method-hooks-panel.js?v=475ded00fc8b';
+import { createCodePanes } from './code-panes.js?v=475ded00fc8b';
 
 const LINE_H = 18, ROW_H = 24, OVERSCAN = 12, MAX_RESULTS = 3000, AUTO_RESULTS = 400, CHECK_MS = 500;
 const KIND_LABEL = { class: 'Classes', method: 'Methods', field: 'Fields', string: 'Strings', file: 'Files' };
@@ -282,7 +282,7 @@ export function createCodeBrowser({ root, vm, hooks, trace = () => {}, getPackag
     showStage('usage'); title.textContent = 'Usage and size'; meta.textContent = 'What the run reached, and how big each part of the APK is';
     for (const t of tabs) t.hidden = true; editButton.hidden = true; revertButton.hidden = true;
     if (!usagePanel) {
-      usageLoading ??= import('./usage-panel.js?v=48371d72ecf5').then(({ createUsagePanel }) => (usagePanel = createUsagePanel({ root: usageBox, doc, vm, packageName: () => S.packageName,
+      usageLoading ??= import('./usage-panel.js?v=475ded00fc8b').then(({ createUsagePanel }) => (usagePanel = createUsagePanel({ root: usageBox, doc, vm, packageName: () => S.packageName,
         openClass: descriptor => open(descriptor).catch(error => setNote(error.message)),
         save: (name, blob) => { const url = URL.createObjectURL(blob), link = h('a', { href: url, download: name, hidden: true }); doc.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); } })));
       try { await usageLoading; } catch (error) { usageLoading = null; usageBox.replaceChildren(h('p', { text: `The Usage view could not load: ${error.message}` })); return; }

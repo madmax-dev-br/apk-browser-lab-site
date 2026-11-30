@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=48371d72ecf5';
-import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=48371d72ecf5';
+import { APKError } from './apk-runtime.js?v=475ded00fc8b';
+import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=475ded00fc8b';
 
 const VIEW='Landroid/view/View;', CHOREOGRAPHER='Landroid/view/Choreographer;', TOKEN='Lapkweb/bridge/WindowToken;',DISPLAY='Landroid/view/Display;';
 const RUNNABLE='Ljava/lang/Runnable;', CALLBACK='Landroid/view/Choreographer$FrameCallback;';

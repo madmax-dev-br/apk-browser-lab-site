@@ -16,11 +16,11 @@
 // credentials typed into an app or into microG's login, the files added to the device's shared storage, the debugger's breakpoints, what a plugin produced or stored while it ran (its
 // output, console, errors), the method changes plugins and MCP make with lab.hook (they belong to a plugin's session), the denial counters of the permission dialog, and the
 // viewer's own preferences (theme, zoom, panel sizes, the MCP connection fields, the launcher icon's Activity).
-import { sanitizeSettings } from './device-settings.js?v=48371d72ecf5';
-import { validateMock, normalizeMock, MAX_MOCKS } from './endpoint-mocks.js?v=48371d72ecf5';
-import { validateBlock, normalizeBlock, MAX_BLOCKS, BLOCK_SCOPES } from './blocked-calls.js?v=48371d72ecf5';
-import { parseMethodSpec, parseReturnValue } from './method-overrides.js?v=48371d72ecf5';
-import { validatePlugin, normalizePlugin, blockHeight, MAX_PLUGINS } from './plugin-store.js?v=48371d72ecf5';
+import { sanitizeSettings } from './device-settings.js?v=475ded00fc8b';
+import { validateMock, normalizeMock, MAX_MOCKS } from './endpoint-mocks.js?v=475ded00fc8b';
+import { validateBlock, normalizeBlock, MAX_BLOCKS, BLOCK_SCOPES } from './blocked-calls.js?v=475ded00fc8b';
+import { parseMethodSpec, parseReturnValue } from './method-overrides.js?v=475ded00fc8b';
+import { validatePlugin, normalizePlugin, blockHeight, MAX_PLUGINS } from './plugin-store.js?v=475ded00fc8b';
 
 export const CONFIG_FORMAT = 'apkweb-lab-configuration';
 export const CONFIG_VERSION = 1;

@@ -64,25 +64,25 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=48371d72ecf5';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=48371d72ecf5';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=48371d72ecf5';
-import { HandleTable } from './handles.js?v=48371d72ecf5';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=48371d72ecf5';
-import { coreImports } from './boundary-imports.js?v=48371d72ecf5';
-import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=48371d72ecf5';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=48371d72ecf5';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=48371d72ecf5';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=48371d72ecf5';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=48371d72ecf5';
-import { timedExports, timedBridge } from './core-timing.js?v=48371d72ecf5';
-import { HostFreeStretches } from './host-free-stretches.js?v=48371d72ecf5';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=48371d72ecf5';
-import { Blocked } from '../../runtime/scheduler.js?v=48371d72ecf5';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=48371d72ecf5';
-import { CoreDebugAdapter } from './core-debug.js?v=48371d72ecf5';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=48371d72ecf5';
-import { PaintRecords } from './paint-record.js?v=48371d72ecf5';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=475ded00fc8b';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=475ded00fc8b';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=475ded00fc8b';
+import { HandleTable } from './handles.js?v=475ded00fc8b';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=475ded00fc8b';
+import { coreImports } from './boundary-imports.js?v=475ded00fc8b';
+import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=475ded00fc8b';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=475ded00fc8b';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=475ded00fc8b';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=475ded00fc8b';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=475ded00fc8b';
+import { timedExports, timedBridge } from './core-timing.js?v=475ded00fc8b';
+import { HostFreeStretches } from './host-free-stretches.js?v=475ded00fc8b';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=475ded00fc8b';
+import { Blocked } from '../../runtime/scheduler.js?v=475ded00fc8b';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=475ded00fc8b';
+import { CoreDebugAdapter } from './core-debug.js?v=475ded00fc8b';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=475ded00fc8b';
+import { PaintRecords } from './paint-record.js?v=475ded00fc8b';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */

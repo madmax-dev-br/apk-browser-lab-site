@@ -47,7 +47,7 @@ export function splitLine(line) {
 
 /**
  * A split line as a list of pipelines: [{ join: null | '&&' | '||' | ';', stages: [argv, ...], redirect: { file, append } | null }]. `2>&1` is accepted (the two streams are
- * one text here); `2> file`, `<` and `&` are refused.
+ * one text here); `< /dev/null` is accepted (an empty stdin); `2> file`, any other `<` and `&` are refused.
  */
 export function parseLine(line) {
   const list = []; let stages = [[]], redirect = null, join = null;
@@ -64,6 +64,7 @@ export function parseLine(line) {
     else if (token.op === '>' || token.op === '>>') { const file = tokens[++i]; if (!file || file.op) throw usage(`${token.op} without a file`); redirect = { file: file.text, append: token.op === '>>' }; }
     else if (token.op === '2>&1') { /* one stream here */ }
     else if (token.op === '2>' || token.op === '2>>') { const file = tokens[++i]; if (file?.text !== '/dev/null') throw unsupported(`${token.op} ${file?.text ?? ''}`.trim(), 'only 2>/dev/null and 2>&1'); }
+    else if (token.op === '<') { const file = tokens[++i]; if (file?.text !== '/dev/null') throw unsupported(`< ${file?.text ?? ''}`.trim(), 'only < /dev/null (an empty stdin), which adb adds to some commands'); }   // no command here reads stdin: an empty one changes nothing
     else throw unsupported(`operator ${token.op}`);
   }
   close(null);

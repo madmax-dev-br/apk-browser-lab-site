@@ -8,10 +8,10 @@
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=48371d72ecf5") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=48371d72ecf5">
-  <link rel="stylesheet" href="./lab-theme.css?v=48371d72ecf5">
-  <meta name="apk-browser-build" content="48371d72ecf5">
+  <style>@import url("./styles.css?v=475ded00fc8b") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=475ded00fc8b">
+  <link rel="stylesheet" href="./lab-theme.css?v=475ded00fc8b">
+  <meta name="apk-browser-build" content="475ded00fc8b">
 </head>
 <body>
   <header class="topbar">
@@ -147,6 +147,7 @@
               <section class="cp-sub" id="cp-sub-proxy" aria-labelledby="cp-sub-proxy-title"><h4 class="cp-subtitle" id="cp-sub-proxy-title">Proxy and relay</h4>
                 <div class="cp-item cp-stack" data-keywords="relay cors http"><label for="dev-proxy">Proxy (optional)</label><input id="dev-proxy" type="text" spellcheck="false" autocomplete="off" placeholder="empty: the APK Lab Relay, found by itself" aria-describedby="dev-proxy-note"><p id="dev-proxy-note" class="cp-note" role="status"></p></div>
                 <div class="cp-item" data-keywords="relay multiplex websocket"><label for="dev-relay-channel">Parallel relay channel</label><input id="dev-relay-channel" type="checkbox" role="switch" aria-describedby="dev-relay-channel-note"><p id="dev-relay-channel-note" class="cp-note" role="status"></p></div>
+                <p id="dev-relay-adb-note" class="cp-note" role="status" hidden></p>
                 <div class="cp-item cp-stack" data-keywords="mtls tls client certificate keystore keymanager"><label for="dev-client-cert">Client certificate (mTLS) <span id="dev-client-cert-state" class="mtls-pill" data-state="off" title="Whether the client certificate (mTLS) is on and was presented">Off</span></label><input id="dev-client-cert" type="text" spellcheck="false" autocomplete="off" placeholder="automatic; or hosts: api.example.com, mtls.example.com:8443" aria-describedby="dev-client-cert-note"><p id="dev-client-cert-status" class="cp-note" role="status"></p></div>
                 <div class="cp-item" data-keywords="mtls tls client certificate automatic keymanager"><label for="dev-client-cert-auto">Client certificate: automatic</label><input id="dev-client-cert-auto" type="checkbox" role="switch" aria-describedby="dev-client-cert-note"></div>
                 <p id="dev-client-cert-note" class="cp-note">Client certificate: on a TLS connection the device presents the client certificate the app's KeyManager chooses (the key and chain the app registered, from its KeyStore), as a server that asks for one would get it. Automatic (on by default): for any host, whenever the app sets up its connection with its own KeyManager; nothing to type, and the line above says which host got which certificate and until when it is valid. The hosts field adds hosts where the device asks the KeyManager even for a connection the app did not set up that way. It needs the relay (the browser cannot present a client certificate): the key and chain go to the relay on this computer (which answers the lab's pages only), only for these hosts, and live there in memory only. Other hosts never see them.</p>
@@ -391,7 +392,7 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"></div>
   </div>
-  <script type="module" src="./app.js?v=48371d72ecf5"></script>
+  <script type="module" src="./app.js?v=475ded00fc8b"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>

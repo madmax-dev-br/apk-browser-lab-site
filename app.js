@@ -1,74 +1,75 @@
-import { APKWorkerClient } from './apk-worker-client.js?v=48371d72ecf5';
-import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=48371d72ecf5';
-import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=48371d72ecf5';
-import { drawFrameGraph } from './frame-graph.js?v=48371d72ecf5';
-import { clientIdentityStatus } from './client-identity.js?v=48371d72ecf5';
-import { loadDeviceSettings, saveDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=48371d72ecf5';
-import { initCollapsibleSections } from './panel-sections.js?v=48371d72ecf5';
-import { warmupLabel } from './warmup.js?v=48371d72ecf5';
-import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=48371d72ecf5';
-import { ISO_COUNTRIES } from './iso-codes-data.js?v=48371d72ecf5';
-import { initHelpTips } from './help-tips.js?v=48371d72ecf5';
-import { initControlPanelUI } from './control-panel-ui.js?v=48371d72ecf5';
-import { createToolDock } from './tool-dock.js?v=48371d72ecf5';
-import { createPermissionsPanel } from './permissions-panel.js?v=48371d72ecf5';
-import { createSharedFilesPanel } from './shared-files-panel.js?v=48371d72ecf5';
-import { createAppDataPanel } from './app-data-panel.js?v=48371d72ecf5';
-import { createCameraLab } from './camera-lab.js?v=48371d72ecf5';
-import { createOverridesPanel } from './overrides-panel.js?v=48371d72ecf5';
-import { createMethodHooksPanel } from './method-hooks-panel.js?v=48371d72ecf5';
-import { createCodeTool } from './code-tool-loader.js?v=48371d72ecf5';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
-import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=48371d72ecf5';
-import { createMicrogServicesPanel } from './microg-services-panel.js?v=48371d72ecf5';
-import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=48371d72ecf5';
-import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=48371d72ecf5';
-import { MICROG_SERVICES } from './microg-services.js?v=48371d72ecf5';
-import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=48371d72ecf5';
-import { createOrientationLock } from './orientation-lock.js?v=48371d72ecf5';
-import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=48371d72ecf5';
-import { createHostMapPanel } from './host-map-panel.js?v=48371d72ecf5';
-import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=48371d72ecf5';
-import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=48371d72ecf5';
-import { MAX_PLUGINS } from './plugin-store.js?v=48371d72ecf5';
-import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=48371d72ecf5';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=48371d72ecf5';
-import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=48371d72ecf5';
-import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=48371d72ecf5';
-import { createDeviceView, createViewState } from './device-view.js?v=48371d72ecf5';
-import { createTaskSwitcher } from './task-switcher.js?v=48371d72ecf5';
-import { createDeviceZoom } from './device-zoom.js?v=48371d72ecf5';
-import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=48371d72ecf5';
-import { formatApiGapReport } from './api-gap-scan.js?v=48371d72ecf5';
-import { createLogcatPanel } from './logcat-panel.js?v=48371d72ecf5';
-import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=48371d72ecf5';
-import { createNetlogPanel, addAllowedHost } from './netlog-panel.js?v=48371d72ecf5';
-import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=48371d72ecf5';
-import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=48371d72ecf5';
-import { createAppPalette } from './app-palette.js?v=48371d72ecf5';
-import { createScreenRecorder } from './screen-recorder.js?v=48371d72ecf5';
-import { createDeviceMedia } from './device-media.js?v=48371d72ecf5';
-import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=48371d72ecf5';
-import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=48371d72ecf5';
-import { createAdb } from './adb-commands.js?v=48371d72ecf5';
-import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=48371d72ecf5';
-import { createCustomIdentityPanel } from './custom-identity-panel.js?v=48371d72ecf5';
-import { createAdbTerminal } from './adb-terminal.js?v=48371d72ecf5';
-import { memorySummary } from './worker-memory.js?v=48371d72ecf5';
-import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=48371d72ecf5';
-import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=48371d72ecf5';
-import { createPluginNetRoutes } from './plugin-net-routes.js?v=48371d72ecf5';
-import { createModalHost } from './lab-modal.js?v=48371d72ecf5';
-import { openPackageModal, defaultActivity } from './package-modal.js?v=48371d72ecf5';
-import { createCustomScreenPanel } from './custom-screen-panel.js?v=48371d72ecf5';
-import { createDeviceFullscreen } from './device-fullscreen.js?v=48371d72ecf5';
-import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=48371d72ecf5';
-import { createDragLayer } from './lab-drag.js?v=48371d72ecf5';
-import { createLabScroll } from './lab-scroll.js?v=48371d72ecf5';
-import { createGlSurfaces } from './gl-surfaces.js?v=48371d72ecf5';
-import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=48371d72ecf5';
-import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=48371d72ecf5';
-import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=48371d72ecf5';
-import { resolveIntentFields } from './intent-resolver.js?v=48371d72ecf5';
+import { APKWorkerClient } from './apk-worker-client.js?v=475ded00fc8b';
+import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=475ded00fc8b';
+import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=475ded00fc8b';
+import { drawFrameGraph } from './frame-graph.js?v=475ded00fc8b';
+import { clientIdentityStatus } from './client-identity.js?v=475ded00fc8b';
+import { loadDeviceSettings, saveDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=475ded00fc8b';
+import { initCollapsibleSections } from './panel-sections.js?v=475ded00fc8b';
+import { warmupLabel } from './warmup.js?v=475ded00fc8b';
+import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=475ded00fc8b';
+import { ISO_COUNTRIES } from './iso-codes-data.js?v=475ded00fc8b';
+import { initHelpTips } from './help-tips.js?v=475ded00fc8b';
+import { initControlPanelUI } from './control-panel-ui.js?v=475ded00fc8b';
+import { createToolDock } from './tool-dock.js?v=475ded00fc8b';
+import { createPermissionsPanel } from './permissions-panel.js?v=475ded00fc8b';
+import { createSharedFilesPanel } from './shared-files-panel.js?v=475ded00fc8b';
+import { createAppDataPanel } from './app-data-panel.js?v=475ded00fc8b';
+import { createCameraLab } from './camera-lab.js?v=475ded00fc8b';
+import { createOverridesPanel } from './overrides-panel.js?v=475ded00fc8b';
+import { createMethodHooksPanel } from './method-hooks-panel.js?v=475ded00fc8b';
+import { createCodeTool } from './code-tool-loader.js?v=475ded00fc8b';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
+import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=475ded00fc8b';
+import { createMicrogServicesPanel } from './microg-services-panel.js?v=475ded00fc8b';
+import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=475ded00fc8b';
+import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=475ded00fc8b';
+import { MICROG_SERVICES } from './microg-services.js?v=475ded00fc8b';
+import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=475ded00fc8b';
+import { createOrientationLock } from './orientation-lock.js?v=475ded00fc8b';
+import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=475ded00fc8b';
+import { createHostMapPanel } from './host-map-panel.js?v=475ded00fc8b';
+import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=475ded00fc8b';
+import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=475ded00fc8b';
+import { MAX_PLUGINS } from './plugin-store.js?v=475ded00fc8b';
+import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=475ded00fc8b';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=475ded00fc8b';
+import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=475ded00fc8b';
+import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=475ded00fc8b';
+import { createDeviceView, createViewState } from './device-view.js?v=475ded00fc8b';
+import { createTaskSwitcher } from './task-switcher.js?v=475ded00fc8b';
+import { createDeviceZoom } from './device-zoom.js?v=475ded00fc8b';
+import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=475ded00fc8b';
+import { formatApiGapReport } from './api-gap-scan.js?v=475ded00fc8b';
+import { createLogcatPanel } from './logcat-panel.js?v=475ded00fc8b';
+import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=475ded00fc8b';
+import { createNetlogPanel, addAllowedHost } from './netlog-panel.js?v=475ded00fc8b';
+import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=475ded00fc8b';
+import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=475ded00fc8b';
+import { createAppPalette } from './app-palette.js?v=475ded00fc8b';
+import { createScreenRecorder } from './screen-recorder.js?v=475ded00fc8b';
+import { createDeviceMedia } from './device-media.js?v=475ded00fc8b';
+import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=475ded00fc8b';
+import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=475ded00fc8b';
+import { createAdb } from './adb-commands.js?v=475ded00fc8b';
+import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=475ded00fc8b';
+import { createCustomIdentityPanel } from './custom-identity-panel.js?v=475ded00fc8b';
+import { createAdbTerminal } from './adb-terminal.js?v=475ded00fc8b';
+import { memorySummary } from './worker-memory.js?v=475ded00fc8b';
+import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=475ded00fc8b';
+import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=475ded00fc8b';
+import { createRelayAdb, relayAdbBase } from './relay-adb.js?v=475ded00fc8b';
+import { createPluginNetRoutes } from './plugin-net-routes.js?v=475ded00fc8b';
+import { createModalHost } from './lab-modal.js?v=475ded00fc8b';
+import { openPackageModal, defaultActivity } from './package-modal.js?v=475ded00fc8b';
+import { createCustomScreenPanel } from './custom-screen-panel.js?v=475ded00fc8b';
+import { createDeviceFullscreen } from './device-fullscreen.js?v=475ded00fc8b';
+import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=475ded00fc8b';
+import { createDragLayer } from './lab-drag.js?v=475ded00fc8b';
+import { createLabScroll } from './lab-scroll.js?v=475ded00fc8b';
+import { createGlSurfaces } from './gl-surfaces.js?v=475ded00fc8b';
+import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=475ded00fc8b';
+import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=475ded00fc8b';
+import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=475ded00fc8b';
+import { resolveIntentFields } from './intent-resolver.js?v=475ded00fc8b';
 const apkVM = new APKWorkerClient();
 // The device's home screen keeps every APK opened here (src/apk-shelf.js: this browser's IndexedDB, with the file handle where the browser gives one), one icon beside the other.
 const apkShelf = (() => { try { const backend = indexedDbShelfBackend(); return backend ? createApkShelf(backend) : null; } catch { return null; } })();
@@ -689,17 +690,19 @@ window.apkLabVM = apkVM;   // test and console access: await apkLabVM.screenStat
 window.apkLabOpen = (url, name = String(url).split('/').pop()) => importSource({ name, url: new URL(url, location.href).href }, true);   // test and console access: open and run an APK by URL (scripts/capture-plugin-examples.mjs)
 // The Worker streams Logcat lines while the Logcat panel is open or a running plugin listens to 'log'; opening the panel always asks again (it shows the ring's recent lines).
 let logcatPanelOpen = false, logcatStreamingSent = false;
+const adbLogcatWatchers = new Set();   // `adb logcat` without -d from adb on this computer (src/relay-adb.js): the lines reach the page only while one follows
+let adbLogcatHold = 0, adbLogcatHoldTimer = null;   // `adb logcat -d` with the panel closed: the lines stream to the page for 30 s, then the Worker keeps them in its ring again
 function syncLogcatStreaming(force = false) {
-  const wanted = logcatPanelOpen || pluginHost.wantsLogs || !!mcpLink?.connected; if (!force && wanted === logcatStreamingSent) return Promise.resolve();
+  const wanted = logcatPanelOpen || pluginHost.wantsLogs || !!mcpLink?.connected || adbLogcatWatchers.size > 0 || Date.now() < adbLogcatHold; if (!force && wanted === logcatStreamingSent) return Promise.resolve();
   logcatStreamingSent = wanted; return apkVM.setLogcatStreaming(wanted);
 }
-const logcatPanel = createLogcatPanel({ root: $('logcat'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', setStreaming: open => { logcatPanelOpen = !!open; return syncLogcatStreaming(!!open); } });   // src/logcat-panel.js; closed, the Worker keeps the lines in its ring and posts only a counter
+const logcatPanel = createLogcatPanel({ root: $('logcat'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', setStreaming: open => { logcatPanelOpen = !!open; return syncLogcatStreaming(!!open); }, keep: () => logcatStreamingSent });   // src/logcat-panel.js; closed, the Worker keeps the lines in its ring and posts only a counter
 const composeInspector = createComposeInspectorPanel({ root: $('compose-inspector'), inspect: () => apkVM.inspectCompose(), recompositions: { sync: on => apkVM.syncRecompositions(on), reset: () => apkVM.resetRecompositions() }, getSnapshot: () => state.apkRunning ? state.lastSnapshot : null, getHost: id => state.viewElements.get(String(id)) ?? null, getScreen: () => $('android-screen'),
   domImage: async (element, canvas) => { const host = state.viewElements.get(String(element.id)) ?? null; if (!drawnByDom(element, host)) return false; await renderDomElement(host, canvas, { limit: 720 }); return true; },   // an XML View the page draws with its DOM
   resourceNames: ids => adbDevice.resourceNames(ids) });   // src/compose-inspector-panel.js: nothing runs while it is closed
 apkVM.onRecompositions = update => composeInspector.recomposed(update);
 window.apkLabComposeInspector = composeInspector;   // test and console access: .state
-apkVM.onLogcat = message => { logcatPanel.push(message); pluginHost.logcat(message); };
+apkVM.onLogcat = message => { logcatPanel.push(message); pluginHost.logcat(message); for (const watcher of adbLogcatWatchers) watcher(); };
 const netlogPanel = createNetlogPanel({ openModal: options => modalHost.open(options), root: $('netlog'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', getAllowedHosts: () => deviceState.settings.network.allowedHosts,
   allowHost: host => { if ($('dev-hosts-all').checked) return; $('dev-hosts').value = addAllowedHost($('dev-hosts').value, host); $('dev-hosts').dispatchEvent(new Event('input')); },
   // right click on a request: a mock of it (the dialog opens filled; nothing is saved until Save) or a host redirect rule with that origin
@@ -858,7 +861,7 @@ async function importSource(source, autoRun = false) {
  */
 async function bundleAsApk(file) {
   if (!/\.aab$/i.test(file.name)) return file;
-  const { appBundleToApk } = await import('./aab-bundle.js?v=48371d72ecf5');
+  const { appBundleToApk } = await import('./aab-bundle.js?v=475ded00fc8b');
   const { bytes, notes } = appBundleToApk(new Uint8Array(await file.arrayBuffer()));
   if (notes.length) console.warn(`App Bundle ${file.name}: ${notes.join('; ')}`);
   return new File([bytes], file.name.replace(/\.aab$/i, '.apk'), { type: 'application/vnd.android.package-archive' });
@@ -1292,7 +1295,7 @@ const adbDevice = {
     deviceView.queueComposeAction(field.ownerViewId, field.nodeId, 'ime', [op]); await flushPendingInputs();
     return op.kind === 'key' ? 'cursor key through the focused field\'s InputConnection (sendKeyEvent)' : op.kind === 'enter' ? 'keyboard action (Enter) on the focused field' : op.kind === 'commit' ? `"${character}" by the keyboard (commitText) in the focused field` : 'delete in the focused field';
   },
-  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=48371d72ecf5')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
+  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=475ded00fc8b')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
   async nav(button) {
     await waitIdle(); const done = await taskSwitcher?.navigate?.(button);
     if (!done) throw adbFail(button === 'back' ? 'BACK: there is no app in front.' : button === 'home' ? 'HOME: the device is already on the home screen.' : 'APP_SWITCH: there is no open app.');
@@ -1301,7 +1304,15 @@ const adbDevice = {
   async screenshot() { return pluginHost.query('screenshot', {}); },
   async snapshot() { await flushPendingInputs(); return state.lastSnapshot; },
   async resourceNames(ids) { const names = new Map(); for (let i = 0; i < ids.length; i += 256) { const reply = await pluginHost.query('resourceIds', { ids: ids.slice(i, i + 256) }).catch(() => null); for (const [id, name] of Object.entries(reply?.names ?? {})) if (name) names.set(Number(id), name); } return names; },
-  async logcat() { return logcatPanel.store.entries; },
+  async logcat() {
+    if (apkVM.worker && !logcatStreamingSent) {   // the Worker posts its ring's recent lines before it answers: they are in the store when this resolves
+      adbLogcatHold = Date.now() + 30000; clearTimeout(adbLogcatHoldTimer); adbLogcatHoldTimer = setTimeout(() => { syncLogcatStreaming().catch(() => {}); }, 30050);
+      await syncLogcatStreaming().catch(() => {});
+    }
+    return logcatPanel.store.entries;
+  },
+  /** `adb logcat` that follows: listener() after each batch of lines; while one listens the Worker streams its lines to the page. -> stop() */
+  watchLogcat(listener) { adbLogcatWatchers.add(listener); if (adbLogcatWatchers.size === 1) syncLogcatStreaming().catch(() => {}); return () => { if (adbLogcatWatchers.delete(listener) && !adbLogcatWatchers.size) syncLogcatStreaming().catch(() => {}); }; },
   async clearLogcat() { logcatPanel.reset(); },
   async settings() { return deviceState.settings; },
   async setSettings(patch) { applyDeviceSettings(sanitizeSettings({ ...deviceState.settings, ...patch })); await waitIdle(); },
@@ -1329,6 +1340,26 @@ mcpControls.adb = (input, io) => runAdb('MCP', input, io);
 const runAdb = (who, input, io) => { appendTrace(`adb (${who}): ${typeof input.command === 'string' ? input.command : (input.args ?? []).join(' ')}`.slice(0, 400)); return adbInterpreter.run(input, io); };
 if ($('adb-terminal')?.querySelector?.('.adb-output')) window.apkLabTerminal = createAdbTerminal({ root: $('adb-terminal'), run: (command, io) => runAdb('terminal', { command }, io) });
 window.apkLabAdb = adbInterpreter;   // test and console access: await apkLabAdb.run({ command: 'adb shell wm size' })
+// The lab as an adb device of this computer (src/relay-adb.js): while the APK Lab Relay runs with --platform android, adb and Android Studio see the device APK-LAB and every
+// command they send runs in the interpreter above. Connected by itself; nothing is opened while no such relay answers, and the page looks again with a growing pause.
+function showRelayAdbState({ state, serial, name, message } = relayAdb.state) {
+  const note = $('dev-relay-adb-note'); if (!note) return;
+  const text = state === 'connected' ? `adb: ${name} (${serial}) connected: adb and Android Studio on this computer see this page as a device` : state === 'replaced' ? 'adb: another tab took over the device APK-LAB. Reload this page to take it back.' : state === 'error' ? `adb: the relay could not list the device (${message})` : '';
+  note.hidden = !text; note.textContent = text; note.dataset.state = state === 'connected' ? 'ok' : state === 'off' ? '' : 'warn';
+}
+const relayAdb = createRelayAdb({ adb: adbInterpreter, props: () => adbDevice.buildProps(), trace: line => appendTrace(line), onState: state => showRelayAdbState(state),
+  base: () => relayAdbBase($('dev-proxy')?.value ?? deviceState.settings?.network?.proxyUrl ?? ''),
+  allowed: async () => { const access = await localNetworkAccess(); return access === 'granted' || access === 'unsupported'; },   // a page that would make the browser ask looks only after the user's "Look for the relay"
+  controls: { settings: () => adbDevice.settings(), setSettings: patch => adbDevice.setSettings(patch),
+    setLocation: async (latitude, longitude) => { const block = { ...deviceState.settings.location, enabled: true, latitude, longitude }; deviceState.settings = { ...deviceState.settings, location: block }; saveDeviceSettings(deviceState.settings); permissionsPanel.refreshLocation(); if (apkVM.worker) await apkVM.setPermissions({ location: block }).catch(() => {}); } },
+  framebuffer: async () => {   // Android Studio's screenshot: the screen's PNG as RGBA pixels
+    if (!state.runtime || !state.apkRunning || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') return null;
+    const shot = await adbDevice.screenshot(), bitmap = await createImageBitmap(shot.blob), canvas = new OffscreenCanvas(bitmap.width, bitmap.height), context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0); bitmap.close?.();
+    return { width: canvas.width, height: canvas.height, rgba: new Uint8Array(context.getImageData(0, 0, canvas.width, canvas.height).data.buffer) };
+  } });
+relayAdb.watch();
+document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'visible') relayAdb.nudge(); });
 const mcpTools = createMcpTools({ debug: { controller: () => codeTool.debugger, actions: debugActions, owner: mcpCaller }, hook: spec => methodHooksPanel.add(mcpCaller, spec), controls: mcpControls, input: mcpInput, actions: { mock: spec => pluginActions.mock(mcpCaller, spec), unmock: id => pluginActions.unmock(mcpCaller, { id }), mocks: () => pluginActions.mocks(mcpCaller), reload: mode => pluginActions.reload(mcpCaller, { mode }) }, query: (method, args) => pluginHost.query(method, args), plugins: () => pluginHost.list?.() ?? [], pluginStore: { list: () => pluginsPanel?.list?.() ?? [], save: spec => { const saved = pluginsPanel.save(spec); appendTrace(`MCP (save_plugin): plugin "${saved.plugin.name}" ${saved.created ? 'created' : 'changed'}${saved.plugin.enabled ? '' : ' (off)'}`); return saved; } }, clickButton: (id, button) => pluginHost.clickButton(id, button, { by: 'mcp' }), logcat: () => logcatPanel.store.entries, network: () => netlogPanel.store.entries, frameStats: () => frameMeter.enabled ? frameMeter.summary() : null,
   status: () => ({ running: !!apkVM.worker, packageName: state.inventory?.packageName ?? null, file: state.fileName ?? null, appModified: methodHooksPanel?.summary() ?? { count: 0 } }) });
 window.apkLabMcpTools = mcpTools;   // test and console access: await apkLabMcpTools.execute('plugins', {})
@@ -1543,7 +1574,7 @@ function showProxyState() {
 function showRelayChannelState() { const note = $('dev-relay-channel-note'); if (!note) return; const { state, text } = relayChannelState($('dev-relay-channel')?.checked === true, $('dev-proxy')?.value ?? '', relayDetection()); note.textContent = text; note.dataset.state = state === 'warn' ? 'warn' : state === 'on' ? 'ok' : ''; }
 // The APK Lab Relay found by itself (src/relay-detect.js): the device's Proxy while the field is empty. Looked for on load, when Device opens, and before an APK is loaded or
 // launched; the proxy a run was given is state.runProxy (recorded in the execution log), changed only at a load, a launch or a device change, never mid-exchange.
-const relayDetector = createRelayDetector({ onChange: () => { try { showProxyState(); } catch { /* the panel is not built yet */ } } });
+const relayDetector = createRelayDetector({ onChange: detection => { try { showProxyState(); } catch { /* the panel is not built yet */ } if (detection?.found) { try { relayAdb.nudge(); } catch { /* not created yet */ } } } });
 function relayDetection() { try { return relayDetector.state; } catch { return null; } }   // null while the detector is not created yet (early callers)
 /** The proxy the device uses for these settings: the field (custom), else the relay found by itself, else none. */
 function proxyInUse(settings = deviceState.settings) { return effectiveProxy(settings?.network?.proxyUrl, relayDetection()); }

@@ -7,9 +7,9 @@
 // createAdb(device).run({ command | args }, io) -> { stdout, stderr, code, images: [{ blob, type }], notes: [] }
 //   io.localFile(path) -> File of the machine that runs the bridge (adb install / push); io.writeLocal(path, blob, { append }) writes one there (adb pull, `> file`).
 // The command-line syntax (quotes, | grep, &&, >) is src/adb-shell.js. No process.*.
-import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=48371d72ecf5';
-import { formatThreadtime } from './logcat.js?v=48371d72ecf5';
-import { kindOf, directoryOf } from './shared-storage.js?v=48371d72ecf5';
+import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=475ded00fc8b';
+import { formatThreadtime } from './logcat.js?v=475ded00fc8b';
+import { kindOf, directoryOf } from './shared-storage.js?v=475ded00fc8b';
 
 export const SERIAL = 'apkweb-lab';
 const SHARED_ROOT = '/storage/emulated/0', SHARED_ALIASES = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];
@@ -53,20 +53,38 @@ const shortComponent = (pkg, cls) => `${pkg}/${cls && cls.startsWith(`${pkg}.`) 
 const PRIORITIES = 'VDIWEFS', priorityOf = level => level === 'A' ? 5 : Math.max(0, PRIORITIES.indexOf(level));
 const two = value => String(value).padStart(2, '0'), stamp = wall => { const d = new Date(wall); return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`; };
 const LOG_FORMATS = {
-  threadtime: entry => formatThreadtime(entry), brief: entry => `${entry.level}/${entry.tag}(${String(entry.pid).padStart(5)}): ${entry.message}`, tag: entry => `${entry.level}/${entry.tag}: ${entry.message}`,
+  threadtime: (entry, time) => time ? `${time(entry.wall)} ${String(entry.pid).padStart(5)} ${String(entry.tid).padStart(5)} ${entry.level} ${entry.tag}: ${entry.message}` : formatThreadtime(entry), brief: entry => `${entry.level}/${entry.tag}(${String(entry.pid).padStart(5)}): ${entry.message}`, tag: entry => `${entry.level}/${entry.tag}: ${entry.message}`,
   process: entry => `${entry.level}(${String(entry.pid).padStart(5)}) ${entry.message}  (${entry.tag})`, thread: entry => `${entry.level}(${String(entry.pid).padStart(5)}:${String(entry.tid).padStart(5)}) ${entry.message}`,
-  raw: entry => entry.message, time: entry => `${stamp(entry.wall)} ${entry.level}/${entry.tag}(${String(entry.pid).padStart(5)}): ${entry.message}`,
-  long: entry => `[ ${stamp(entry.wall)} ${String(entry.pid).padStart(5)}:${String(entry.tid).padStart(5)} ${entry.level}/${entry.tag} ]\n${entry.message}\n`,
+  raw: entry => entry.message, time: (entry, time) => `${(time ?? stamp)(entry.wall)} ${entry.level}/${entry.tag}(${String(entry.pid).padStart(5)}): ${entry.message}`,
+  long: (entry, time) => `[ ${(time ?? stamp)(entry.wall)} ${String(entry.pid).padStart(5)}:${String(entry.tid).padStart(5)} ${entry.level}/${entry.tag} ]\n${entry.message}\n`,
 };
-/** `logcat` arguments -> { clear, dump, tail, format, accept(entry), follow }. */
+/** The format modifiers of `logcat -v` the lab applies to the time column (AOSP logprint.cpp): epoch (seconds since 1970), year, usec (the lab's clock has milliseconds: the last three digits are 000); printable is a no-op (the lines are text). */
+const LOG_MODIFIERS = ['epoch', 'year', 'usec', 'printable'];
+function timeColumn(modifiers) {
+  if (!modifiers.size || (modifiers.size === 1 && modifiers.has('printable'))) return null;
+  const fraction = ms => modifiers.has('usec') ? `${String(ms).padStart(3, '0')}000` : String(ms).padStart(3, '0');
+  if (modifiers.has('epoch')) return wall => `${String(Math.floor(wall / 1000)).padStart(5)}.${fraction(((wall % 1000) + 1000) % 1000)}`;
+  return wall => { const d = new Date(wall); return `${modifiers.has('year') ? `${d.getFullYear()}-` : ''}${stamp(wall).slice(0, -4)}.${fraction(d.getMilliseconds())}`; };
+}
+/** A `-t` / `-T` value: a count of lines, or a time (`MM-DD hh:mm:ss.mmm`, `YYYY-MM-DD hh:mm:ss.mmm`, or epoch seconds `sss.mmm`) -> { count } | { since: epoch ms }. */
+function logcatStart(text, option) {
+  const value = String(text).trim();
+  if (/^\d+$/.test(value)) return { count: Number(value) };
+  if (/^\d+\.\d+$/.test(value)) return { since: Math.round(Number(value) * 1000) };
+  const match = /^(?:(\d{4})-)?(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)(?:\.(\d{1,9}))?$/.exec(value);
+  if (!match) throw unsupported(`logcat ${option} '${value}'`, 'a number of lines, MM-DD hh:mm:ss.mmm, YYYY-MM-DD hh:mm:ss.mmm or epoch seconds');
+  const [, year, month, day, hour, minute, second, fraction = '0'] = match;
+  return { since: new Date(Number(year ?? new Date().getFullYear()), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second), Number(fraction.padEnd(3, '0').slice(0, 3))).getTime() };
+}
+/** `logcat` arguments -> { clear, dump, tail, since, format, time, accept(entry) }: -d and -t dump and stop; -T starts the same way but keeps following, as logcat does. */
 export function parseLogcat(argv) {
   const { options, rest, has, get } = readOptions(argv, { '-d': 0, '-c': 0, '--clear': 0, '-t': 1, '-T': 1, '-s': 0, '-v': 1, '--format': 1, '-b': 1, '--buffer': 1, '-e': 1, '--regex': 1, '-m': 1, '--max-count': 1, '--pid': 1 }, 'logcat');
-  let format = 'threadtime';
+  let format = 'threadtime'; const modifiers = new Set();
   for (const [name, value] of options) {
-    if (name === '-v' || name === '--format') for (const part of String(value).split(',')) { if (Object.hasOwn(LOG_FORMATS, part)) format = part; else throw unsupported(`logcat -v ${part}`, `formats: ${Object.keys(LOG_FORMATS).join(', ')}`); }
+    if (name === '-v' || name === '--format') for (const part of String(value).split(',')) { if (Object.hasOwn(LOG_FORMATS, part)) format = part; else if (LOG_MODIFIERS.includes(part)) modifiers.add(part); else throw unsupported(`logcat -v ${part}`, `formats: ${Object.keys(LOG_FORMATS).join(', ')}; modifiers: ${LOG_MODIFIERS.join(', ')}`); }
     if ((name === '-b' || name === '--buffer') && !String(value).split(',').every(buffer => ['main', 'default', 'all'].includes(buffer))) throw unsupported(`logcat -b ${value}`, 'the lab has a single buffer, main');
   }
-  const tailText = get('-t') ?? get('-T'); if (tailText !== undefined && !/^\d+$/.test(tailText)) throw unsupported(`logcat -t '${tailText}'`, 'only -t <number of lines>');
+  const tailText = get('-t') ?? get('-T'), start = tailText === undefined ? null : logcatStart(tailText, has('-t') ? '-t' : '-T');
   const pid = get('--pid') === undefined ? null : integer(get('--pid'), 'logcat --pid'), max = get('-m') ?? get('--max-count');
   let regex = null; const pattern = get('-e') ?? get('--regex'); if (pattern !== undefined) { try { regex = new RegExp(pattern); } catch (error) { throw usage(`logcat -e: ${error.message}`); } }
   // filterspecs: TAG[:PRIORITY]; `*` sets the priority of every tag not named; -s is `*:S` (and a tag without a priority there is TAG:V)
@@ -76,7 +94,7 @@ export function parseLogcat(argv) {
     if (priority < 0) throw usage(`logcat: invalid priority in "${spec}" (V D I W E F S)`);
     if (tag === '*') fallback = priority; else byTag.set(tag, priority);
   }
-  return { clear: has('-c') || has('--clear'), dump: has('-d') || tailText !== undefined, tail: tailText === undefined ? null : Number(tailText), max: max === undefined ? null : integer(max, 'logcat -m'), format,
+  return { clear: has('-c') || has('--clear'), dump: has('-d') || has('-t'), tail: start?.count ?? null, since: start?.since ?? null, max: max === undefined ? null : integer(max, 'logcat -m'), format, time: timeColumn(modifiers),
     accept: entry => priorityOf(entry.level) >= (byTag.has(entry.tag) ? byTag.get(entry.tag) : fallback) && (pid === null || entry.pid === pid) && (!regex || regex.test(entry.message)) };
 }
 
@@ -118,7 +136,7 @@ export function uiHierarchyXml(snapshot, { packageName = '', resourceNames = new
 
 // ---- intents (am start) ------------------------------------------------------------------------------------------------------------------------------------------------
 const NEW_TASK = 0x10000000;
-const AM_START_OPTIONS = { '-W': 0, '-S': 0, '-N': 0, '--user': 1, '--display': 1, '-a': 1, '-d': 1, '-t': 1, '-c': 1, '-n': 1, '-p': 1, '-f': 1, '-e': 2, '--es': 2, '--ez': 2, '--ei': 2, '--activity-brought-to-front': 0 };
+const AM_START_OPTIONS = { '-W': 0, '-S': 0, '-N': 0, '--user': 1, '--display': 1, '-a': 1, '-d': 1, '-t': 1, '-c': 1, '-n': 1, '-p': 1, '-f': 1, '-e': 2, '--es': 2, '--ez': 2, '--ei': 2, '--activity-brought-to-front': 0, '-D': 0, '--splashscreen-show-icon': 0 };
 /** The Intent of an `am start` command line -> { intent: { action, data, type, category, extras, component }, packageName, wait, stopFirst }. */
 export function parseIntentArgs(argv, tool = 'am start') {
   const { options, rest, has } = readOptions(argv, AM_START_OPTIONS, tool);
@@ -132,6 +150,7 @@ export function parseIntentArgs(argv, tool = 'am start') {
     else if (name === '--user' && !['0', 'current', 'cur'].includes(a)) throw unsupported(`${tool} --user ${a}`, 'the device has one user, 0');
     else if (name === '--display' && a !== '0') throw unsupported(`${tool} --display ${a}`);
     else if (name === '-N') throw unsupported(`${tool} -N`);
+    else if (name === '-D') throw unsupported(`${tool} -D`, 'the lab has no JDWP, so there is no debugger to wait for: run the app without Debug');
   }
   if (rest.length > 1) throw usage(`${tool}: extra arguments: ${rest.slice(1).join(' ')}`);
   if (rest.length) { const last = rest[0]; if (last.includes(':')) intent.data = last; else if (last.includes('/')) intent.component = last; else packageName = last; }   // Intent.parseCommandArgs: a URI, a component, or a package
@@ -153,6 +172,7 @@ export const ADB_HELP = `adb commands interpreted by APK Web Lab (the device is 
     am force-stop <package> | am kill <package> | am get-current-user
     monkey -p <package> [-c android.intent.category.LAUNCHER] 1      opens the app
     pm list packages [-3 -s] [filter] | pm clear <package> | pm grant|revoke <package> <permission> | pm uninstall [-k] <package>
+    pm install [-r -t -d -g] <path on the device> | pm install-create / install-write / install-commit (one APK, from what adb push wrote)
     input tap x y | input swipe x1 y1 x2 y2 [ms] | input text <text> | input keyevent <code or name> ...
     screencap -p [file] | uiautomator dump [file | /dev/tty]
     dumpsys activity [activities|top] | dumpsys window [windows|displays] | dumpsys package <package> | dumpsys battery [set level N | set status N | set ac|usb|wireless 0|1 | unplug | reset]
@@ -165,6 +185,7 @@ app's private files (use the app_data tool), pm path, forward / reverse (use hos
 screenrecord, install-multiple, interactive shell.
 1 px = 1 dp in the lab (160 dpi): the coordinates of input and uiautomator are the window's.`;
 
+const PM_INSTALL_OPTIONS = { '-r': 0, '-t': 0, '-d': 0, '-g': 0, '-l': 0, '-f': 0, '-R': 0, '--user': 1, '-i': 1, '--install-reason': 1, '-S': 1, '--abi': 1, '-p': 1, '--pkg': 1, '--instant': 0, '--full': 0, '--dont-kill': 0, '--skip-verification': 0, '--force-queryable': 0 };
 const SETTINGS_KEYS = 'global animator_duration_scale | transition_animation_scale | window_animation_scale; system font_scale | time_12_24 | user_rotation | accelerometer_rotation; secure ui_night_mode';
 const SCALE_KEYS = ['animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'];
 // getprop: the device identity's properties (device.buildProps(), src/device-identity.js: the build.prop of the lab's Android 13 user image), the display density, locale and time zone
@@ -184,6 +205,39 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
   const scratch = new Map();   // files adb tools wrote at a path the shared storage cannot hold (screencap, uiautomator dump): path -> { blob, modified }; only adb reads them back
   let batteryBefore = null, screenBefore = null, radios = null;
   const current = async () => device.info();
+  const sessions = new Map(); let nextSession = 1000000 + Math.floor(Math.random() * 900000000);   // pm install-create sessions: id -> { grant, files: name -> Blob }
+  let bridge = null;   // the relay's adb device (src/relay-adb.js): { serial, props } while adb on this computer sees the lab as a device
+  /** Installs an APK the device has as a file (pm install, install-commit): the same path as adb install. */
+  async function installBlob(blob, name, grant) {
+    const file = new File([blob], /\.apk$/i.test(name) ? name : `${name}.apk`, { type: 'application/vnd.android.package-archive' });
+    try { await device.install(file, { grant }); } catch (error) { return { stdout: `Failure [INSTALL_PARSE_FAILED_NOT_APK: ${String(error?.message ?? error).replace(/\s+/g, ' ')}]\n`, code: 1 }; }
+    return ok('Success\n');
+  }
+  /** `logcat` without -d for a caller that streams (the relay's adb): what there is now, then each new line as it arrives, until the caller stops (follow.signal) or -m is reached. */
+  async function followLogcat(options, pick, line, follow) {
+    let lastSeq = -Infinity, written = 0, header = false, chain = Promise.resolve(), done = null;
+    const finished = new Promise(resolve => { done = resolve; });
+    const emit = entries => {
+      if (options.max !== null) entries = entries.slice(0, options.max - written);
+      if (!entries.length) return;
+      written += entries.length; follow.write(`${header ? '' : '--------- beginning of main\n'}${entries.map(line).join('')}`); header = true;
+      if (options.max !== null && written >= options.max) done();
+    };
+    const fresh = all => {   // the entries after the last one seen (the store only grows at its end; a cleared store starts again)
+      if (all.length && all.at(-1).seq < lastSeq) lastSeq = -Infinity;
+      let at = all.length; while (at > 0 && all[at - 1].seq > lastSeq) at--;
+      if (all.length) lastSeq = all.at(-1).seq;
+      return all.slice(at).filter(entry => options.accept(entry) && (options.since === null || entry.wall >= options.since));
+    };
+    const stop = device.watchLogcat(() => { chain = chain.then(async () => emit(fresh(await device.logcat()))).catch(() => {}); });
+    try {
+      const all = await device.logcat(), first = pick(all); if (all.length) lastSeq = all.at(-1).seq;
+      emit(first);
+      if (follow.signal.aborted) return ok();
+      follow.signal.addEventListener('abort', () => done(), { once: true });
+      await finished; return ok();
+    } finally { stop(); }
+  }
   const requirePackage = async (packageName, what) => { const known = await device.packages(); if (!known.some(item => item.packageName === packageName)) throw new AdbError(`${what}: package ${packageName} is not installed. Installed: ${known.map(item => item.packageName).join(', ') || 'none'}`); };
   /** Loads the package's APK when another one (or none) is in the VM: one app at a time. */
   const load = async (packageName, notes) => { const info = await current(); if (info.packageName === packageName && info.loaded) return; const note = await device.ensureLoaded(packageName); if (note) notes.push(note); };
@@ -194,11 +248,11 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
   const findFile = async path => (await listFiles()).find(file => file.path === path) ?? null;
   const readFile = async (path, what) => { const file = await findFile(path); if (!file) throw new AdbError(`${what}: ${shortPath(path)}: No such file or directory (the lab only reads back what adb push, screencap and uiautomator dump wrote; files created by the app do not reach the page)`); return file.scratch ? scratch.get(path).blob : device.sharedBlob(file.shared.id); };
   /** Writes a tool's output file: into the shared storage when the path is where the lab keeps that kind of file (apps see it), else as an adb-only scratch file (said in a note). */
-  async function writeToolFile(path, blob, mime, notes) {
+  async function writeToolFile(path, blob, mime, notes, modified = undefined) {
     const dir = `${SHARED_ROOT}/${directoryOf(kindOf(mime))}`, name = basename(path);
-    if (path === `${dir}/${name}`) { const old = await findFile(path); if (old?.shared) await device.removeShared(old.shared.id); await device.pushShared(new File([blob], name, { type: mime })); return; }
+    if (path === `${dir}/${name}`) { const old = await findFile(path); if (old?.shared) await device.removeShared(old.shared.id); await device.pushShared(new File([blob], name, { type: mime, ...(modified !== undefined ? { lastModified: modified } : {}) })); return; }
     if (!(path.startsWith(`${SHARED_ROOT}/`) || path.startsWith('/data/local/tmp/'))) throw new AdbError(`${shortPath(path)}: Permission denied (write to /sdcard/… or /data/local/tmp/…)`);
-    scratch.set(path, { blob, modified: now() });
+    scratch.set(path, { blob, modified: modified ?? now() });
     notes.push(`${shortPath(path)} was kept for adb only (pull, cat, rm): the lab's shared storage keeps this kind of file in ${shortPath(dir)}/, so apps do not see this path.`);
   }
 
@@ -206,6 +260,10 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
   const SHELL = {
     async echo(argv) { const bare = argv[0] === '-n'; return ok((bare ? argv.slice(1) : argv).join(' ') + (bare ? '' : '\n')); },
     async true() { return ok(); }, async ':'() { return ok(); }, async false() { return { stdout: '', code: 1 }; },
+    /** `export ANDROID_LOG_TAGS=""`, which adb puts before logcat: an empty filter changes nothing. The shell here keeps no variables, so any other export is refused by name. */
+    async export(argv) { for (const arg of argv) if (arg !== 'ANDROID_LOG_TAGS=' && arg !== "ANDROID_LOG_TAGS=''") throw unsupported(`export ${arg}`, 'the shell here keeps no variables; only an empty ANDROID_LOG_TAGS, which adb sends before logcat'); return ok(); },
+    /** `exec cmd …` (adb logcat sends `exec logcat …`): the command, as the shell's last. */
+    async exec(argv, env) { if (!argv.length) return ok(); const command = SHELL[argv[0]]; if (!command || !Object.hasOwn(SHELL, argv[0]) || argv[0] === 'exec') throw new AdbError(`/system/bin/sh: ${argv[0]}: inaccessible or not found (not implemented in APK Web Lab)`, { code: 127, kind: 'unsupported' }); return command(argv.slice(1), env); },
     async sleep(argv) { const seconds = number(argv[0] ?? '', 'sleep'); if (seconds < 0 || seconds > 60) throw unsupported(`sleep ${argv[0]}`, 'up to 60 s per command'); await sleep(seconds * 1000); return ok(); },
 
     async am(argv, env) {
@@ -283,7 +341,35 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
       }
       if (sub === 'dump') return SHELL.dumpsys(['package', ...rest], env);
       if (sub === 'path') throw unsupported('pm path', 'the page does not know the APK path inside the VM');
-      if (sub === 'install') throw unsupported('pm install', 'install with adb install <file.apk>: the file comes from the computer, not from a path on the device');
+      if (sub === 'install') {
+        const { rest: paths, has } = readOptions(rest, PM_INSTALL_OPTIONS, 'pm install');
+        if (has('--instant')) throw unsupported('pm install --instant');
+        if (paths.length !== 1) { if (!paths.length) throw unsupported('pm install from stdin', 'push the APK to /data/local/tmp/ and give its path (what adb install does here)'); return { stdout: `Failure [INSTALL_FAILED_INVALID_APK: the lab installs one APK at a time; split APKs are not supported (${paths.join(', ')})]\n`, code: 1 }; }
+        const path = devicePath(paths[0]), file = await findFile(path);
+        if (!file) return { stdout: `Failure [INSTALL_FAILED_INVALID_URI: ${paths[0]}: No such file (the lab installs from what adb push wrote)]\n`, code: 1 };
+        return installBlob(file.scratch ? scratch.get(path).blob : await device.sharedBlob(file.shared.id), basename(path), has('-g'));
+      }
+      if (sub === 'install-create') {
+        const { rest: extra, has } = readOptions(rest, PM_INSTALL_OPTIONS, 'pm install-create'); if (extra.length) throw usage(`pm install-create: extra arguments: ${extra.join(' ')}`);
+        const id = nextSession++; sessions.set(id, { grant: has('-g'), files: new Map() });
+        return ok(`Success: created install session [${id}]\n`);
+      }
+      if (sub === 'install-write') {
+        const { rest: operands } = readOptions(rest, { '-S': 1 }, 'pm install-write'); if (operands.length !== 3) throw usage('pm install-write [-S size] <session> <name> <path>');
+        const session = sessions.get(Number(operands[0])); if (!session) throw new AdbError(`Exception occurred while executing 'install-write':\njava.lang.SecurityException: Session ${operands[0]} does not exist`, { code: 255 });
+        if (operands[2] === '-') throw unsupported('pm install-write from stdin', 'push the APK to /data/local/tmp/ and give its path');
+        const path = devicePath(operands[2]), file = await findFile(path); if (!file) throw new AdbError(`Error: Unable to open file: ${operands[2]}\nConsider using a file under /data/local/tmp/`);
+        const blob = file.scratch ? scratch.get(path).blob : await device.sharedBlob(file.shared.id); session.files.set(operands[1], blob);
+        return ok(`Success: streamed ${blob.size} bytes\n`);
+      }
+      if (sub === 'install-commit' || sub === 'install-abandon' || sub === 'install-destroy') {
+        if (rest.length !== 1) throw usage(`pm ${sub} <session>`);
+        const id = Number(rest[0]), session = sessions.get(id); if (!session) throw new AdbError(`Exception occurred while executing '${sub}':\njava.lang.SecurityException: Session ${rest[0]} does not exist`, { code: 255 });
+        sessions.delete(id); if (sub !== 'install-commit') return ok('Success\n');
+        const names = [...session.files.keys()];
+        if (names.length !== 1) return { stdout: `Failure [INSTALL_FAILED_INVALID_APK: ${names.length ? `the lab loads a single APK and does not load split APKs (this session has ${names.join(', ')})` : 'the session has no APK'}]\n`, code: 1 };
+        return installBlob(session.files.get(names[0]), names[0], session.grant);
+      }
       throw unsupported(`pm ${sub ?? ''}`.trim());
     },
 
@@ -411,6 +497,7 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
       const settings = await device.settings(), build = await device.buildProps(), props = new Map();
       if (build) for (const [key, value] of Object.entries(build)) if (value !== undefined && value !== null) props.set(key, String(value));
       props.set('ro.sf.lcd_density', String((await current()).densityDpi)); props.set('persist.sys.locale', settings.locale ?? ''); if (settings.timeZone) props.set('persist.sys.timezone', settings.timeZone);
+      if (bridge) for (const [key, value] of Object.entries(bridge.props ?? {})) props.set(key, String(value));   // the name adb and Android Studio list the device by (the relay's, src/relay-adb.js)
       if (!argv.length) { if (!build) env.notes.push('Only the properties the page knows: the device identity (ro.product.*, ro.build.*) is not available to the page.'); return ok([...props].sort(([a], [b]) => a < b ? -1 : 1).map(([key, value]) => `[${key}]: [${value}]\n`).join('')); }
       if (argv.length > 2) throw usage('getprop [key [default]]');
       if (props.has(argv[0])) return ok(`${props.get(argv[0])}\n`);
@@ -462,11 +549,13 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
     },
 
     async logcat(argv, env) {
-      const options = parseLogcat(argv);
+      const options = parseLogcat(argv), line = entry => `${LOG_FORMATS[options.format](entry, options.time)}\n`;
       if (options.clear) { await device.clearLogcat(); return ok(); }
-      let entries = (await device.logcat()).filter(options.accept); if (options.tail !== null) entries = entries.slice(-options.tail); if (options.max !== null) entries = entries.slice(0, options.max);
-      if (!options.dump) env.notes.push('adb logcat without -d follows the log without stopping; here the response carries what there is now (like -d). To follow it, use the MCP logcat tool with since and wait_ms.');
-      return ok(entries.length ? `--------- beginning of main\n${entries.map(entry => `${LOG_FORMATS[options.format](entry)}\n`).join('')}` : '');
+      const pick = all => { let entries = all.filter(entry => options.accept(entry) && (options.since === null || entry.wall >= options.since)); if (options.tail !== null) entries = entries.slice(-options.tail); return entries; };
+      if (!options.dump && env.follow && typeof device.watchLogcat === 'function') return followLogcat(options, pick, line, env.follow);
+      let entries = pick(await device.logcat()); if (options.max !== null) entries = entries.slice(0, options.max);
+      if (!options.dump) env.notes.push('adb logcat without -d follows the log without stopping; here the response carries what there is now (like -d). To follow it, use the MCP logcat tool with since and wait_ms, or adb on this computer through the relay.');
+      return ok(entries.length ? `--------- beginning of main\n${entries.map(line).join('')}` : '');
     },
 
     async ls(argv) {
@@ -503,19 +592,21 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
 
   // ---- adb itself ----
   const GLOBAL = { '-s': 1, '-d': 0, '-e': 0, '-a': 0, '-H': 1, '-P': 1, '-L': 1, '-t': 1, '--one-device': 1, '--exit-on-write-error': 0 };
+  const serial = () => bridge?.serial ?? SERIAL;
   async function adb(argv, env, io) {
     let args = [...argv]; if (args[0] === 'adb') args.shift();
-    while (args.length && Object.hasOwn(GLOBAL, args[0])) { const [name, value] = args.splice(0, 1 + GLOBAL[args[0]]); if (name === '-s' && value !== SERIAL) env.notes.push(`-s ${value}: the lab has a single device (${SERIAL}); the command went to it.`); }
+    while (args.length && Object.hasOwn(GLOBAL, args[0])) { const [name, value] = args.splice(0, 1 + GLOBAL[args[0]]); if (name === '-s' && value !== serial() && value !== SERIAL) env.notes.push(`-s ${value}: the lab has a single device (${serial()}); the command went to it.`); }
     const [sub, ...rest] = args;
     switch (sub) {
       case undefined: case 'help': case '--help': case '-h': return ok(`${ADB_HELP}\n`);
       case 'version': case '--version': return ok('APK Web Lab: adb command interpreter (not the Android Debug Bridge)\n');
       case 'devices': {
         const build = rest.includes('-l') ? await device.buildProps() : null, detail = build ? ` product:${String(build['ro.product.name']).replace(/\s+/g, '_')} model:${String(build['ro.product.model']).replace(/\s+/g, '_')} device:${String(build['ro.product.device']).replace(/\s+/g, '_')} transport_id:1` : rest.includes('-l') ? ' transport_id:1' : '';
-        return ok(rest.includes('-l') ? `List of devices attached\n${SERIAL.padEnd(22)} device${detail}\n\n` : `List of devices attached\n${SERIAL}\tdevice\n\n`);
+        if (bridge && rest.includes('-l')) { const p = bridge.props ?? {}, word = value => String(value ?? '').replace(/\s+/g, '_'); return ok(`List of devices attached\n${serial().padEnd(22)} device product:${word(p['ro.product.name'])} model:${word(p['ro.product.model']).replace(/-/g, '_')} device:${word(p['ro.product.device'])} transport_id:1\n\n`); }
+        return ok(rest.includes('-l') ? `List of devices attached\n${serial().padEnd(22)} device${detail}\n\n` : `List of devices attached\n${serial()}\tdevice\n\n`);
       }
       case 'get-state': return ok('device\n');
-      case 'get-serialno': return ok(`${SERIAL}\n`);
+      case 'get-serialno': return ok(`${serial()}\n`);
       case 'wait-for-device': case 'wait-for-any-device': case 'wait-for-local-device': case 'wait-for-usb-device': return rest.length ? adb(rest, env, io) : ok();
       case 'start-server': case 'kill-server': case 'reconnect': env.notes.push(`adb ${sub}: there is no adb server here; nothing to do.`); return ok();
       case 'install': {
@@ -555,8 +646,71 @@ export function createAdb(device, { sleep = ms => new Promise(resolve => setTime
     }
   }
 
+  // ---- the device's files as adb's sync protocol sees them (src/relay-adb.js: push, pull, ls of adb on this computer) ----
+  const FOLDER = 0o40771, FILE = 0o100660, SHARED_DIRS = ['Alarms', 'DCIM', 'Documents', 'Download', 'Movies', 'Music', 'Notifications', 'Pictures', 'Podcasts', 'Ringtones'];
+  const FIXED_DIRS = new Set(['/', '/sdcard', '/storage', '/storage/emulated', SHARED_ROOT, ...SHARED_DIRS.map(dir => `${SHARED_ROOT}/${dir}`), '/data', '/data/local', '/data/local/tmp']);
+  const seconds = ms => Math.floor((Number(ms) || now()) / 1000);
+  /** The folders there are: the fixed ones and those that hold a file. */
+  const folders = files => { const out = new Set(FIXED_DIRS); for (const file of files) for (let at = file.path.lastIndexOf('/'); at > 0; at = file.path.lastIndexOf('/', at - 1)) out.add(file.path.slice(0, at)); return out; };
+  const files = {
+    /** -> { mode, size, mtime } | null (no such path). */
+    async stat(path) {
+      const clean = devicePath(path), all = await listFiles(), file = all.find(item => item.path === clean);
+      if (file) return { mode: FILE, size: file.size, mtime: seconds(file.modified) };
+      return folders(all).has(clean) || String(path).replace(/\/+$/, '') === '/sdcard' ? { mode: FOLDER, size: 0, mtime: seconds(now()) } : null;
+    },
+    /** -> [{ name, mode, size, mtime }] | null (not a folder). */
+    async list(path) {
+      const clean = devicePath(path), all = await listFiles(), dirs = folders(all); if (!dirs.has(clean)) return null;
+      const prefix = clean === '/' ? '/' : `${clean}/`, names = new Map();
+      for (const dir of dirs) if (dir.startsWith(prefix) && dir !== clean && !dir.slice(prefix.length).includes('/')) names.set(dir.slice(prefix.length), { name: dir.slice(prefix.length), mode: FOLDER, size: 0, mtime: seconds(now()) });
+      for (const file of all) if (file.path.startsWith(prefix) && !file.path.slice(prefix.length).includes('/')) names.set(file.path.slice(prefix.length), { name: file.path.slice(prefix.length), mode: FILE, size: file.size, mtime: seconds(file.modified) });
+      if (clean === '/') names.set('sdcard', { name: 'sdcard', mode: FOLDER, size: 0, mtime: seconds(now()) });
+      return [...names.values()].sort((a, b) => a.name < b.name ? -1 : 1);
+    },
+    /** -> Blob; an AdbError for a path the lab has no file at. */
+    async read(path) { return readFile(devicePath(path), 'adb: error: failed to stat remote object'); },
+    /** Writes a file adb pushed: into the shared storage where the lab keeps that kind of file, else an adb-only scratch file (/sdcard/…, /data/local/tmp/…). -> notes */
+    async write(path, blob, { mtime = null } = {}) {
+      const clean = devicePath(path), name = basename(clean), notes = [], mime = MIME_BY_EXTENSION[extension(name)] ?? '';
+      if (!name || FIXED_DIRS.has(clean)) throw new AdbError(`${shortPath(clean)}: Is a directory`);
+      const old = await findFile(clean); if (old?.scratch) scratch.delete(clean);
+      await writeToolFile(clean, new Blob([blob], { type: mime }), mime, notes, mtime === null ? undefined : mtime * 1000);
+      return notes;
+    },
+  };
+
   return {
     help: () => ADB_HELP,
+    files,
+    /** The relay made the lab a device of adb on this computer: its serial and properties (ro.product.model APK-LAB, ro.serialno …) answer get-serialno, devices and getprop; null takes them away. */
+    setBridge(value) { bridge = value && typeof value === 'object' ? { serial: String(value.serial ?? SERIAL), props: value.props && typeof value.props === 'object' ? { ...value.props } : {} } : null; },
+    get serial() { return serial(); },
+    /**
+     * One line of the device shell, as adb shell / exec-out send it (adbd runs it with sh -c): not split again into adb words. io.follow: { write(text), signal } lets a command that
+     * keeps going (logcat without -d) write as it goes until the signal aborts. Never throws. -> { stdout, stderr, code, binary: Blob | null, notes }
+     */
+    async runShell(line, io = {}) {
+      const env = { notes: [] }; let stderr = '';
+      try {
+        const list = parseLine(String(line ?? ''));
+        if (!list.length) return { stdout: '', stderr: '', code: 0, binary: null, notes: [] };
+        const last = list.at(-1);   // a command that keeps going is the line's last, after nothing that writes (adb logcat sends `export ANDROID_LOG_TAGS="" ; exec logcat …`)
+        if (io.follow && last.stages.length === 1 && !last.redirect && list.slice(0, -1).every(item => item.stages.length === 1 && item.stages[0][0] === 'export' && !item.redirect)) env.follow = io.follow;
+        const result = await runList(list, async argv => {
+          try {
+            const command = SHELL[argv[0]];
+            if (FILTERS[argv[0]] && !command) throw unsupported(`${argv[0]} as the first command`, 'the text filters only read the output of another command');
+            if (!command || !Object.hasOwn(SHELL, argv[0])) throw new AdbError(`/system/bin/sh: ${argv[0]}: inaccessible or not found (not implemented in APK Web Lab)`, { code: 127, kind: 'unsupported' });
+            return await command(argv.slice(1), env);
+          } catch (error) { if (!(error instanceof AdbError)) throw error; stderr += `${error.message}\n`; return { stdout: '', code: error.exitCode }; }
+        }, { describeStage: name => `${name} in a shell pipe` });
+        return { stdout: result.stdout, stderr, code: result.code, binary: result.binary ?? null, notes: env.notes };
+      } catch (error) {
+        if (error instanceof AdbError) return { stdout: '', stderr: stderr + `${error.message}\n`, code: error.exitCode, binary: null, notes: env.notes };
+        return { stdout: '', stderr: stderr + `${error?.message ?? error}\n`, code: 1, binary: null, notes: env.notes };
+      }
+    },
     /** Runs a command line (`command`: quotes, pipes, && and > as in a terminal) or one adb invocation given as words (`args`). Never throws: a failure is the exit status and stderr. */
     async run({ command = null, args = null } = {}, io = {}) {
       const env = { notes: [] }, files = { localFile: io.localFile ?? (async path => { throw new AdbError(`adb: local file ${path}: this call has no access to the computer's files (use the MCP adb tool through the lab-mcp bridge)`); }), writeLocal: io.writeLocal ?? (async path => { throw new AdbError(`adb: write ${path}: this call has no access to the computer's files (use the MCP adb tool through the lab-mcp bridge)`); }) };

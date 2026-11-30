@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=48371d72ecf5';
-import { getSolidPaint } from './paint-host.js?v=48371d72ecf5';
-import { getMatrixValues } from './matrix-native.js?v=48371d72ecf5';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=48371d72ecf5';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=48371d72ecf5';
+import { APKError } from './apk-error.js?v=475ded00fc8b';
+import { getSolidPaint } from './paint-host.js?v=475ded00fc8b';
+import { getMatrixValues } from './matrix-native.js?v=475ded00fc8b';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=475ded00fc8b';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=475ded00fc8b';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));

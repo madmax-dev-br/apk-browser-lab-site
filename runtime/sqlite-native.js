@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=48371d72ecf5';
-import { JavaException } from './apk-runtime.js?v=48371d72ecf5';
-import { bitsDouble, doubleBits } from './host-contract.js?v=48371d72ecf5';
+import { APKError } from './apk-error.js?v=475ded00fc8b';
+import { JavaException } from './apk-runtime.js?v=475ded00fc8b';
+import { bitsDouble, doubleBits } from './host-contract.js?v=475ded00fc8b';
 
 // Host bindings for the framework's SQLite natives.
 //

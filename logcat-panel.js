@@ -1,7 +1,7 @@
 // The "Logcat" panel of the lab page: the app's log lines (src/logcat.js batches from the Worker) in `logcat -v threadtime` format, coloured by level, with a text filter,
 // a minimum level, autoscroll, "Limpar" and "Salvar". The formatting and filter functions are pure (tested without a DOM); createLogcatPanel() wires them to the page.
-import { LEVELS, MAX_LINES, formatThreadtime, rowToEntry } from './logcat.js?v=48371d72ecf5';
-import { createReadingHold } from './reading-hold.js?v=48371d72ecf5';
+import { LEVELS, MAX_LINES, formatThreadtime, rowToEntry } from './logcat.js?v=475ded00fc8b';
+import { createReadingHold } from './reading-hold.js?v=475ded00fc8b';
 
 export const RENDER_MAX = 2000;   // rows kept in the DOM; the whole buffer is still saved by "Salvar"
 export const LEVEL_NAMES = { V: 'Verbose', D: 'Debug', I: 'Info', W: 'Warning', E: 'Error', A: 'Assert' };
@@ -53,8 +53,9 @@ function download(name, text) {
  * root: the <details id="logcat"> element (see index.html). Returns { push(message), reset(), store }.
  * setStreaming(open): tells the Worker that the panel opened or closed (src/logcat.js setStreaming). While the panel is closed the Worker keeps the lines in its ring and only posts
  * a counter, and the page keeps no lines and does no DOM work; opening asks for the ring's recent lines, then the panel streams. Without setStreaming the panel always streams.
+ * keep(): another reader wants the lines while the panel is closed (the Worker streams for it): the rows are kept in the store, still without DOM work.
  */
-export function createLogcatPanel({ root, getPackage = () => 'app', save = download, setStreaming = null } = {}) {
+export function createLogcatPanel({ root, getPackage = () => 'app', save = download, setStreaming = null, keep = () => false } = {}) {
   const q = selector => root.querySelector(selector), out = q('.logcat-lines'), count = q('.logcat-count'), filterInput = q('.logcat-filter'), levelSelect = q('.logcat-level'), scopeSelect = q('.logcat-scope'), auto = q('.logcat-autoscroll');
   const store = createLogcatStore(); let lastSeq = -1, timer = null, visibleCount = 0, workerTotal = 0, waiting = false;
   const gated = typeof setStreaming === 'function', live = () => !gated || !!root.open;
@@ -111,7 +112,10 @@ export function createLogcatPanel({ root, getPackage = () => 'app', save = downl
     store,
     push(message) {
       if (Number.isFinite(message.total)) workerTotal = message.total;
-      if (!live()) { if (message.reset && !message.count) store.apply({ reset: true, rows: [] }); updateCount(); return; }   // closed: only the counter
+      if (!live()) {   // closed: only the counter, unless another reader asked for the rows (keep(): MCP, adb logcat, a plugin), which then go to the store without DOM work
+        if (!message.count && keep()) store.apply(message); else if (message.reset && !message.count) store.apply({ reset: true, rows: [] });
+        updateCount(); return;
+      }
       if (message.count) return;   // a counter that crossed the opening: the rows follow
       if (message.reset) waiting = false;
       store.apply(message); if (message.reset) renderAll(); else schedule();
