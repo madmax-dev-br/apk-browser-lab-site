@@ -1,14 +1,14 @@
-import { coreMemorySetting } from './core-memory.js?v=95614ab694aa';
-import { isMemoryStep } from './memory-budget.js?v=95614ab694aa';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=95614ab694aa';
-import { sanitizeHostMap } from './host-map.js?v=95614ab694aa';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=95614ab694aa';
-import { sanitizeLocation } from './runtime-permissions.js?v=95614ab694aa';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=95614ab694aa';
-import { sanitizeMicrogServices } from './microg-services.js?v=95614ab694aa';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=95614ab694aa';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=95614ab694aa';
-import { checkCustomIdentity } from './device-identity.js?v=95614ab694aa';
+import { coreMemorySetting } from './core-memory.js?v=e44fdce1c71a';
+import { isMemoryStep } from './memory-budget.js?v=e44fdce1c71a';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=e44fdce1c71a';
+import { sanitizeHostMap } from './host-map.js?v=e44fdce1c71a';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=e44fdce1c71a';
+import { sanitizeLocation } from './runtime-permissions.js?v=e44fdce1c71a';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=e44fdce1c71a';
+import { sanitizeMicrogServices } from './microg-services.js?v=e44fdce1c71a';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=e44fdce1c71a';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=e44fdce1c71a';
+import { checkCustomIdentity } from './device-identity.js?v=e44fdce1c71a';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };
@@ -91,6 +91,7 @@ export function sanitizeSettings(input = {}) {
   out.hardwareWindow = input.hardwareWindow !== false;   // "Hardware-accelerated windows" (View.isHardwareAccelerated, src/view-window-host.js): on by default, as on a device; off draws the app through the software Canvas; read by the next load, recorded in the trace
   out.glesCpu = input.glesCpu === true;   // "OpenGL ES on the CPU" (src/cpu-gl/, docs/OPENGL-ES-ON-CPU.md): off by default (WebGL2 when the Worker has it, the CPU otherwise); read by the next load, recorded in the trace, never part of the device model the app sees
   out.loadImage = input.loadImage === true;   // "Load image" (src/load-image.js): off by default (docs/PERFORMANCE-STRATEGY.md, step 1: it did not pay on the large examples); read by the next load, never part of the device model the app sees
+  out.realThreads = input.realThreads === true;   // "Real multithreading (SharedArrayBuffer + COOP)" (vmcore/js/real-threads.js, src/coop-isolation.js): off by default; runs background Java threads in parallel Workers over shared Wasm memory when COOP/COEP isolation is active; applies at the next load
   out.microg = input.microg === true;   // "Com microG" (src/microg-device.js, docs/MICROG.md): off by default; read by the next load (the Worker installs the microG packages), never applied live
   out.customIdentity = sanitizeCustomIdentity(input.customIdentity);   // "Custom device identity" (src/device-identity.js checkCustomIdentity): off by default, only what the user typed; read by the next load, never applied live
   out.microgServices = sanitizeMicrogServices(input.microgServices);  // "microG services" (src/microg-services.js): each online service of microG off by default; read by the next load and sent live to a VM that runs microG (vm.setMicrogServices), never part of the device model

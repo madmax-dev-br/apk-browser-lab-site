@@ -1,17 +1,17 @@
 // The compact block at the very top of "Copy diagnostics" and "Screen state": what a person photographing the screen needs first -- memory, who holds it, the one-line uncaught exceptions,
 // the main thread and the busiest methods. The long sections (threads, queue, profile, log) follow it.
-import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=95614ab694aa';
-import { staticRetentionLines } from './heap-gc.js?v=95614ab694aa';
-import { overrideSummaryLines } from './method-overrides.js?v=95614ab694aa';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=95614ab694aa';
-import { endpointMockSummaryLines } from './endpoint-mocks.js?v=95614ab694aa';
-import { blockedCallSummaryLines } from './blocked-calls.js?v=95614ab694aa';
-import { configImportSummaryLines } from './config-import-note.js?v=95614ab694aa';
-import { networkRouteSummaryLines } from './network-routes.js?v=95614ab694aa';
-import { hostMapSummaryLines } from './host-map.js?v=95614ab694aa';
-import { attributeGap } from './worker-task-log.js?v=95614ab694aa';
-import { loadImageText } from './load-image.js?v=95614ab694aa';
-import { identityText } from './device-identity.js?v=95614ab694aa';
+import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=e44fdce1c71a';
+import { staticRetentionLines } from './heap-gc.js?v=e44fdce1c71a';
+import { overrideSummaryLines } from './method-overrides.js?v=e44fdce1c71a';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=e44fdce1c71a';
+import { endpointMockSummaryLines } from './endpoint-mocks.js?v=e44fdce1c71a';
+import { blockedCallSummaryLines } from './blocked-calls.js?v=e44fdce1c71a';
+import { configImportSummaryLines } from './config-import-note.js?v=e44fdce1c71a';
+import { networkRouteSummaryLines } from './network-routes.js?v=e44fdce1c71a';
+import { hostMapSummaryLines } from './host-map.js?v=e44fdce1c71a';
+import { attributeGap } from './worker-task-log.js?v=e44fdce1c71a';
+import { loadImageText } from './load-image.js?v=e44fdce1c71a';
+import { identityText } from './device-identity.js?v=e44fdce1c71a';
 const dotted = type => String(type ?? '?').replace(/^L|;$/g, '').replaceAll('/', '.');
 const MiB = 1048576, BYTES_PER_OBJECT = 1600;
 
@@ -70,6 +70,12 @@ export function reportSummary(runtime, { heartbeat = null, error = null, tela = 
     }
     const live = runtime.heap.size, limit = runtime.maxHeapObjects, last = runtime.gcPhases?.[0];
     out.push(`Memory: ${live} of ${limit} live objects (${Math.round(100 * live / limit)}%), ~${Math.round(live * BYTES_PER_OBJECT / MiB)} MiB estimated; ${last ? `the last collection freed ${last.before - last.after} (${last.before} → ${last.after}); ${runtime.gcStats?.collections ?? 0} collections` : 'no collection yet'}${runtime.gcDeferralStats ? `, ${runtime.gcDeferralStats.episodes} deferred during motion (${runtime.gcDeferralStats.idle} at rest, ${runtime.gcDeferralStats.forced} forced by the ceiling)` : ''}${runtime.oomCount ? `; OutOfMemoryError ${runtime.oomCount}×` : ''}`);
+  });
+  part(() => {   // real multithreading (vmcore/js/real-threads.js): off by default; reported whenever active or requested
+    const rt = runtime.wasm?.realThreads?.status?.() ?? runtime.realThreadsStatus; if (!rt) return;
+    out.push(rt.active
+      ? `Real multithreading (SharedArrayBuffer + COOP): active (${rt.workers} parallel Worker(s) + main Worker, ${rt.cpuCount} CPUs; ${rt.stats.dispatches} dispatches, ${rt.stats.rpcs} RPCs, ${rt.stats.worldStops} GC stops)`
+      : `Real multithreading: off (green threads in one Worker) — ${rt.reason ?? 'not available'}`);
   });
   part(() => {   // renderer (src/gpu-raster.js): only when the experimental GPU replay was selected in this session; a fallback to CPU is never silent
     const gpu = runtime.gpuRaster; if (!gpu) return; const s = gpu.status();

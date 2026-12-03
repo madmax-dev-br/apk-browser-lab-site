@@ -4,7 +4,7 @@
 // (the ABIs the device really runs), as a 32-bit image and a 64-bit one of the same build differ.
 // android.os.Build reads its fields from these properties as Build.java does (src/build-host.js); Java's SystemProperties and native code read the same table
 // (src/framework-provider.js, src/arm64/glue.js), so every reader sees one device.
-import { DEVICE_IDENTITY_TAG, DEVICE_IDENTITY_PROPERTIES, DEVICE_IDENTITY_ABI_PROPERTIES, FINGERPRINT_PARTS, BUILD_FIELD_PROPERTIES, VARIANT_RULES, RELEASE_TAG_CHANGES, LAB_PLATFORM_CERTIFICATE_SHA256 } from './device-identity-data.js?v=95614ab694aa';
+import { DEVICE_IDENTITY_TAG, DEVICE_IDENTITY_PROPERTIES, DEVICE_IDENTITY_ABI_PROPERTIES, FINGERPRINT_PARTS, BUILD_FIELD_PROPERTIES, VARIANT_RULES, RELEASE_TAG_CHANGES, LAB_PLATFORM_CERTIFICATE_SHA256 } from './device-identity-data.js?v=e44fdce1c71a';
 
 export { BUILD_FIELD_PROPERTIES, FINGERPRINT_PARTS, LAB_PLATFORM_CERTIFICATE_SHA256 };
 export const IDENTITY_PROPERTIES = new Map(DEVICE_IDENTITY_PROPERTIES);
@@ -18,6 +18,10 @@ export const ABI_PROPERTY_NAMES = Object.freeze([...new Set([...ABI.default.keys
 // /proc/cpuinfo and /sys/devices/system/cpu (src/procfs.js). Possible, present and online are the same set.
 export const DEVICE_CPU_COUNT = 1;
 export const DEVICE_CPUS = Object.freeze(Array.from({ length: DEVICE_CPU_COUNT }, (_, id) => id));
+/** The device's CPU count for `runtime`: 1 by default (one Worker, green threads), or 1 + real Worker count when real multithreading is active. */
+export function deviceCpuCount(runtime = null) { return runtime?.wasm?.realThreads?.cpuCount ?? DEVICE_CPU_COUNT; }
+/** The device's online CPU indices for `runtime` (`[0]` by default, `[0..N-1]` when real multithreading is active). */
+export function deviceCpus(runtime = null) { const n = deviceCpuCount(runtime); return n === DEVICE_CPU_COUNT ? DEVICE_CPUS : Array.from({ length: n }, (_, id) => id); }
 /** The CPU every thread of the VM is running on (sched_getcpu, getcpu, /proc/<pid>/stat's processor): the first online one, as there is only the one. */
 export const deviceCurrentCpu = () => DEVICE_CPUS[0];
 /** A CPU set as the kernel prints cpulists (lib/vsprintf.c bitmap_list_string, drivers/base/cpu.c): "0", "0-3", "0,2-3". */

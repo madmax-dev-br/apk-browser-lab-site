@@ -1,12 +1,12 @@
-import { createHostRegistry } from './host-contract.js?v=95614ab694aa';
-import { APKError } from './apk-error.js?v=95614ab694aa';
-import { cleartextPermitted } from './network-native.js?v=95614ab694aa';
-import { probeIsoBmff, sniffContainer, videoSampleTable } from './media-container.js?v=95614ab694aa';
-import { parseAvcConfigurationRecord, avcCodecString } from './media-mp4.js?v=95614ab694aa';
-import { rotateRGBA } from './camera-frames.js?v=95614ab694aa';
-import { Blocked } from './scheduler.js?v=95614ab694aa';
-import { IntCells } from './java-arrays.js?v=95614ab694aa';
-import { state as ioState } from './libcore-io-native.js?v=95614ab694aa';
+import { createHostRegistry } from './host-contract.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { cleartextPermitted } from './network-native.js?v=e44fdce1c71a';
+import { probeIsoBmff, sniffContainer, videoSampleTable } from './media-container.js?v=e44fdce1c71a';
+import { parseAvcConfigurationRecord, avcCodecString } from './media-mp4.js?v=e44fdce1c71a';
+import { rotateRGBA } from './camera-frames.js?v=e44fdce1c71a';
+import { Blocked } from './scheduler.js?v=e44fdce1c71a';
+import { IntCells } from './java-arrays.js?v=e44fdce1c71a';
+import { state as ioState } from './libcore-io-native.js?v=e44fdce1c71a';
 
 // Small platform classes: android.os.WorkSource (a set of (uid, name) pairs the framework blames for work), and android.media.MediaMetadataRetriever (android.graphics.Movie is src/animated-image-host.js).
 // MediaMetadataRetriever reads the container metadata of MP4 / MOV / 3GP sources (src/media-container.js: duration, size, rotation, track kinds); a missing or unrecognised source fails the way

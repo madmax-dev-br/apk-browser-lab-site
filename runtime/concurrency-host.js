@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=95614ab694aa';
-import { createHostRegistry } from './host-contract.js?v=95614ab694aa';
-import { Blocked, VMThread } from './scheduler.js?v=95614ab694aa';
-import { Invoke } from './interpreter.js?v=95614ab694aa';
-import { GC_ROOTS } from './heap-gc.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { createHostRegistry } from './host-contract.js?v=e44fdce1c71a';
+import { Blocked, VMThread } from './scheduler.js?v=e44fdce1c71a';
+import { Invoke } from './interpreter.js?v=e44fdce1c71a';
+import { GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
 
 // Cooperative threads for the single-threaded VM.
 //
@@ -240,6 +240,7 @@ export function createConcurrencyHost(platform) {
     if (st.finished) return stateConstant(r, 'TERMINATED');
     if (!st.started) return stateConstant(r, 'NEW');
     if (st.state === 'blocked' && st.blocked) return stateConstant(r, st.blocked.reason === 'monitor' ? 'BLOCKED' : st.blocked.deadline === Infinity ? 'WAITING' : 'TIMED_WAITING');
+    if (st.state === 'remote' && r.wasm?.threads?.remoteState) return stateConstant(r, r.wasm.threads.remoteState(st));
     return stateConstant(r, 'RUNNABLE');
   });
   def(THREAD, 'getThreadGroup', '()Ljava/lang/ThreadGroup;', (r, _m, [self]) => { const st = state(r, self); return st.finished ? null : st.group ?? mainGroup(r); });

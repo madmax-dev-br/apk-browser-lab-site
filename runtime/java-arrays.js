@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
 
 // Java primitive arrays live in the VM heap as typed arrays: the storage of a byte[] of n elements is n bytes, not n boxed JavaScript numbers.
 //
@@ -84,6 +84,11 @@ export const cellBytes = cells => ArrayBuffer.isView(cells) ? cells.byteLength :
 export function unsignedBytes(cells, from = 0, to = cells.length) {
   if (ArrayBuffer.isView(cells)) return new Uint8Array(cells.buffer, cells.byteOffset + from, to - from);
   return Uint8Array.from(cells.slice(from, to), v => v & 255);   // a view backed by a plain array (a Proxy-backed view)
+}
+const HAS_SAB = typeof SharedArrayBuffer === 'function';
+/** An unshared Uint8Array over `bytes`: zero-copy when backed by an ordinary ArrayBuffer, copied when backed by a SharedArrayBuffer (for Web APIs like TextDecoder/Blob/crypto.subtle). */
+export function unsharedBytes(bytes) {
+  return HAS_SAB && ArrayBuffer.isView(bytes) && bytes.buffer instanceof SharedArrayBuffer ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice() : bytes;
 }
 
 /** A Map that cannot hold anything: the `fields` of an array record (a Java array has no instance fields; writing one is a VM bug, never silent). */

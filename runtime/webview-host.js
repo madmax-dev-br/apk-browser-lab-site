@@ -1,9 +1,10 @@
-import { gcRoot } from './heap-gc.js?v=95614ab694aa';
-import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=95614ab694aa';
-import { isInterfaceName } from './webview-bridge.js?v=95614ab694aa';
-import { APKError } from './apk-error.js?v=95614ab694aa';
-import { Invoke } from './interpreter.js?v=95614ab694aa';
-import { deviceProperty } from './device-identity.js?v=95614ab694aa';
+import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
+import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=e44fdce1c71a';
+import { isInterfaceName } from './webview-bridge.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { Invoke } from './interpreter.js?v=e44fdce1c71a';
+import { deviceProperty } from './device-identity.js?v=e44fdce1c71a';
+import { unsharedBytes } from './java-arrays.js?v=e44fdce1c71a';
 
 // android.webkit.WebView and its public companions for the browser VM (design: docs/APK-REAL-TASKS.md, task 33).
 //
@@ -308,7 +309,7 @@ export function createWebViewHost(platform) {
   def(WEBVIEW, 'restoreState', `(${BUNDLE})${LIST}`, (r, _m, [self, bundle]) => {
     if (isNull(bundle)) r.throwJava('Ljava/lang/NullPointerException;', 'inState == null');
     const array = call(r, bundle, BUNDLE, 'getByteArray', [STRING], '[B', [STATE_KEY]); if (isNull(array)) return null;
-    let saved; try { saved = JSON.parse(new TextDecoder().decode(r.bytesOf(array, 0, r.array(array).elements.length))); } catch { return null; }
+    let saved; try { saved = JSON.parse(new TextDecoder().decode(unsharedBytes(r.bytesOf(array, 0, r.array(array).elements.length)))); } catch { return null; }
     if (saved?.version !== 1 || !Array.isArray(saved.entries) || !saved.entries.length) return null;
     const s = stateOf(r, self);
     s.history = saved.entries.map(e => ({ url: e.url, originalUrl: e.originalUrl, title: e.title, request: { ...e.request, headers: new Map(e.request.headers ?? []), body: e.request.body ? Uint8Array.from(e.request.body) : undefined } }));

@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=95614ab694aa';
-import { snapshotPaintColorFilter } from './color-filter-native.js?v=95614ab694aa';
-import { colorLongToArgb } from './color-long.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { snapshotPaintColorFilter } from './color-filter-native.js?v=e44fdce1c71a';
+import { colorLongToArgb } from './color-long.js?v=e44fdce1c71a';
 
 const PAINT = 'Landroid/graphics/Paint;';
 const METRICS = 'Landroid/graphics/Paint$FontMetrics;', METRICS_INT = 'Landroid/graphics/Paint$FontMetricsInt;';

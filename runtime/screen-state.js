@@ -1,8 +1,8 @@
 // "Screen state": a plain-text picture of what the VM shows and why it may be blank, for "Copy diagnostics" and for a button that works without any error. Read-only on the VM.
 // Pure data: no app or library names are written here; class names come from the running app and only reach the user's clipboard.
-import { reportSummary, collapseThreads } from './report-summary.js?v=95614ab694aa';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=95614ab694aa';
-import { composeHostKind, zeroSizeLine, zeroSizeReason, viewLabel, idName } from './view-size-diagnosis.js?v=95614ab694aa';
+import { reportSummary, collapseThreads } from './report-summary.js?v=e44fdce1c71a';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=e44fdce1c71a';
+import { composeHostKind, zeroSizeLine, zeroSizeReason, viewLabel, idName } from './view-size-diagnosis.js?v=e44fdce1c71a';
 const MiB = 1024 * 1024, BYTES_PER_OBJECT = 1600;
 const STAGES = { 0: 'destroyed', 1: 'created', 2: 'stopped', 3: 'started/paused', 4: 'resumed (foreground)' };
 const dotted = type => String(type ?? '?').replace(/^L/, '').replace(/;$/, '').replaceAll('/', '.');

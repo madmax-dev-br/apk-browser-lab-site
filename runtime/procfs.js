@@ -25,11 +25,11 @@
 // - /proc/meminfo: MemTotal, MemFree, MemAvailable (the device's memory and what the app's process does not hold of it, as ActivityManager.getMemoryInfo reports them);
 //   Buffers, Cached, SwapCached, SwapTotal and SwapFree are 0 (the virtual device has no page cache and no swap); the kernel's other counters are left out
 // Anything else under the app's process directory is ENOENT, and the trace says the lab does not model it (once per path).
-import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=95614ab694aa';
-import { ART_BLOCKED } from './arm64/signals.js?v=95614ab694aa';
-import { DEVICE_CPUS, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=95614ab694aa';
-import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=95614ab694aa';
-import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=95614ab694aa';
+import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=e44fdce1c71a';
+import { ART_BLOCKED } from './arm64/signals.js?v=e44fdce1c71a';
+import { DEVICE_CPUS, deviceCpus, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=e44fdce1c71a';
+import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=e44fdce1c71a';
+import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=e44fdce1c71a';
 
 const encoder = new TextEncoder();
 const text = value => encoder.encode(value);
@@ -191,9 +191,9 @@ export function installProcfs(fs, platform) {
   fs.put('/proc/uptime', { type: 'file', buf: new Uint8Array(0), size: 0, mtime: fs.now(), mode: 0o444, uid: 0, gid: 0, generate: () => { const up = (platform.clock?.now() ?? 0) / 1000; return text(`${up.toFixed(2)} 0.00\n`); } });   // the app's /proc/self, /proc/<pid>, /proc/thread-self: read through fs.node / list (its trace lines go to the runtime that attaches)
   // the CPUs (src/device-identity.js: one source for Java, native code and the programs): /proc/cpuinfo, root:root 0444 like the kernel's; /sys/devices/system/cpu: sysfs directories 0755 and
   // attribute files 0444, one cpuN directory per CPU (its attributes are not modelled: reading one is ENOENT)
-  fs.put('/proc/cpuinfo', { type: 'file', buf: new Uint8Array(0), size: 0, mtime: fs.now(), mode: 0o444, uid: 0, gid: 0, generate: () => text(cpuinfoText()) });
+  fs.put('/proc/cpuinfo', { type: 'file', buf: new Uint8Array(0), size: 0, mtime: fs.now(), mode: 0o444, uid: 0, gid: 0, generate: () => text(cpuinfoText(deviceCpus(platform.vmRuntime ?? null))) });
   for (const path of ['/sys/devices', '/sys/devices/system', '/sys/devices/system/cpu']) dir(path, 0o755);
-  for (const [name, content] of Object.entries(cpuSysfs())) fs.put(`/sys/devices/system/cpu/${name}`, { type: 'file', buf: new Uint8Array(0), size: 0, mtime: fs.now(), mode: 0o444, uid: 0, gid: 0, generate: () => text(content) });
+  for (const name of ['possible', 'present', 'online', 'offline']) fs.put(`/sys/devices/system/cpu/${name}`, { type: 'file', buf: new Uint8Array(0), size: 0, mtime: fs.now(), mode: 0o444, uid: 0, gid: 0, generate: () => text(cpuSysfs(deviceCpus(platform.vmRuntime ?? null))[name]) });
   for (const id of DEVICE_CPUS) dir(`/sys/devices/system/cpu/cpu${id}`, 0o755);
   for (const prefix of ['/dev', '/sys', '/proc']) fs.readOnly.add(prefix);
   return fs.procfs;

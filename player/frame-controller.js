@@ -5,20 +5,20 @@
 // device settings -> setDevice, "Tempo máximo por evento" -> setTimeLimits, "Retornos de métodos" -> setMethodOverrides, "Activities ignoradas" -> setIgnoredActivities,
 // "Mock de endpoints" -> setEndpointMocks, "Permissões" / location / dialog -> setPermissions + permissionResponse, "Abrir" -> startIntent, Logcat -> setLogcatStreaming,
 // Compose -> inspectCompose, plugins -> src/plugin-host.js. The host page is another origin: everything it sends is validated here before it reaches the VM.
-import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=95614ab694aa';
-import { buildDiagnosticReport } from '../diagnostic-report.js?v=95614ab694aa';
-import { formatApiGapReport } from '../api-gap-scan.js?v=95614ab694aa';
-import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=95614ab694aa';
-import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=95614ab694aa';
-import { parseMethodSpec } from '../method-overrides.js?v=95614ab694aa';
-import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=95614ab694aa';
-import { normalizeIntentRequest } from '../intent-resolver.js?v=95614ab694aa';
-import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=95614ab694aa';
-import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=95614ab694aa';
-import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=95614ab694aa';
-import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=95614ab694aa';
-import { rowToEntry } from '../logcat.js?v=95614ab694aa';
-import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=95614ab694aa';
+import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=e44fdce1c71a';
+import { buildDiagnosticReport } from '../diagnostic-report.js?v=e44fdce1c71a';
+import { formatApiGapReport } from '../api-gap-scan.js?v=e44fdce1c71a';
+import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=e44fdce1c71a';
+import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=e44fdce1c71a';
+import { parseMethodSpec } from '../method-overrides.js?v=e44fdce1c71a';
+import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=e44fdce1c71a';
+import { normalizeIntentRequest } from '../intent-resolver.js?v=e44fdce1c71a';
+import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=e44fdce1c71a';
+import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=e44fdce1c71a';
+import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=e44fdce1c71a';
+import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=e44fdce1c71a';
+import { rowToEntry } from '../logcat.js?v=e44fdce1c71a';
+import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=e44fdce1c71a';
 
 export const SCREENSHOT_GAP_MS = 250, PLUGIN_OUTPUT_MS = 100, MAX_STREAM_BATCH = MAX_LOG_BATCH;
 const LAB_LIVE = ['methodOverrides', 'ignoredActivities', 'endpointMocks', 'permissions', 'location', 'permissionDialog'];
@@ -236,7 +236,7 @@ export function createFrameController({ vm, state, deviceState, post, fetchImpl 
     try {
       const keep = buffer.slice(0); source.bytes = keep;
       const settings = deviceState.settings; loaded = { memoryMiB: settings.memoryMiB ?? 0, strictCrash: config.strictCrash === true, engine: settings.engine ?? 'js' };
-      const result = await vm.load(buffer, { device: deviceForVM(settings), tolerateMissing: tolerateRunning, strictCrash: loaded.strictCrash, webview: config.webview === 'on', keepData: source.keepData, clearData: !!dataOptions.clearData, motionRaster: deviceState.motionRaster !== false, memoryMiB: loaded.memoryMiB, eventSeconds: settings.eventSeconds ?? 0, logcatStreaming: wantsLogcat(), renderer: settings.renderer ?? 'cpu', textScale: Math.min(4, Math.max(1, Math.ceil(globalThis.devicePixelRatio || 1))), engine: loaded.engine, coreMemory: settings.coreMemory, loadImage: settings.loadImage === true || config.loadImage === true, prepareFromLastRun: settings.prepareFromLastRun !== false && config.prepareFromLastRun !== false }); if (token !== state.operation) return; rendererStatus = result.renderer ?? null;
+      const result = await vm.load(buffer, { device: deviceForVM(settings), tolerateMissing: tolerateRunning, strictCrash: loaded.strictCrash, webview: config.webview === 'on', keepData: source.keepData, clearData: !!dataOptions.clearData, motionRaster: deviceState.motionRaster !== false, memoryMiB: loaded.memoryMiB, eventSeconds: settings.eventSeconds ?? 0, logcatStreaming: wantsLogcat(), renderer: settings.renderer ?? 'cpu', textScale: Math.min(4, Math.max(1, Math.ceil(globalThis.devicePixelRatio || 1))), engine: loaded.engine, coreMemory: settings.coreMemory, realThreads: settings.realThreads === true || config.realThreads === true, loadImage: settings.loadImage === true || config.loadImage === true, prepareFromLastRun: settings.prepareFromLastRun !== false && config.prepareFromLastRun !== false }); if (token !== state.operation) return; rendererStatus = result.renderer ?? null;
       logcatSent = wantsLogcat(); dataKey = null; reportData(result.appData);
       state.runtime = vm; state.inventory = result.inventory; inventory = result.inventory; packageName = String(result.inventory?.packageName || '');
       const rejected = []; await pushLab(loadKeys(), rejected); if (token !== state.operation) return;   // before any app code runs, as the panels' attach() does on the test page

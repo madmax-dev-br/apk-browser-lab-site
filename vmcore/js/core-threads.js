@@ -29,16 +29,17 @@
 //   - One flag and one set of monitors: Thread.interrupted of a VMThread is the record's word (thr_interrupt also takes the thread out of Object.wait); the runtime's monitor
 //     entry points used by host code (monitorTryEnter, monitorExit, monitorFree, monitorEnter, ownsMonitor) are the core's lock words; a thread that ends wakes whoever waits on
 //     its Thread object (ART's notifyAll at thread exit).
-import { Blocked } from '../../runtime/scheduler.js?v=95614ab694aa';
+import { Blocked } from '../../runtime/scheduler.js?v=e44fdce1c71a';
 const MAX_LIVE_THREADS = 1000;   // threads.h: tids 1..1022, the collector's thread table holds 1024 (host-bridge.js)
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=95614ab694aa';
-import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=95614ab694aa';
-import { CLASS } from './linker.js?v=95614ab694aa';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e44fdce1c71a';
+import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=e44fdce1c71a';
+import { CLASS } from './linker.js?v=e44fdce1c71a';
+import { REMOTE_CMD } from './real-threads.js?v=e44fdce1c71a';
 const CLASS_INIT_STATE = CLASS.initState, CLASS_INITIALIZING = 1;   // vmcore/abi.h CLASS_INITIALIZING
 
-export const CORE_STATUS = Object.freeze({ OK: 0, OUT_OF_MEMORY: 5, UNCAUGHT: 48, HOST_STOPPED: 64, HOST_FAILED: 65, HOST_BLOCKED: 66, THREAD_BLOCKED: 80, YIELDED: 81, BREAKPOINT: 96, STEPPED: 97, EXCEPTION_EVENT: 98, HOST_THROW: 0x7fff0110 });
+export const CORE_STATUS = Object.freeze({ OK: 0, OUT_OF_MEMORY: 5, INTERRUPTED: 7, UNCAUGHT: 48, HOST_STOPPED: 64, HOST_FAILED: 65, HOST_BLOCKED: 66, THREAD_BLOCKED: 80, YIELDED: 81, BREAKPOINT: 96, STEPPED: 97, EXCEPTION_EVENT: 98, HOST_THROW: 0x7fff0110 });
 const S = CORE_STATUS, CORE_UNSUPPORTED = 6;   // vmcore/abi.h: also what resume/resume_host answer for a record with nothing to resume (detail 0)
-const T = { status: 12, detail: 16, steps: 32, result: 48, calls: 56, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148,
+const T = { status: 12, detail: 16, interrupt: 20, steps: 32, result: 48, calls: 56, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148,
   tid: 2152, state: 2156, flags: 2160, blockWord: 2164, blockValue: 2168, blockedOn: 2172, waitNext: 2176, waitState: 2180, waitMonitor: 2184, waitCount: 2188, waitPhase: 2192,
   interrupted: 2196, gcSeen: 2200, waitMillis: 2204, quantum: 76 };
 // A background thread's quantum during a slice of the event pump (android-platform.js drainEvents): the slice's deadline is seen only where a quantum ends (YIELDED), and a
@@ -50,7 +51,7 @@ const QUANTUM_TARGET_MS = 1, QUANTUM_MIN = 256, QUANTUM_MAX = 20000;
 const LONG_WAIT_MS = 1000;   // host time the main thread's suspendable event may wait nested in the pump before it is suspended (waitFor)
 export const THREADS_STATE_BYTES = 96 + 4 * 1024, MONITOR_BYTES = 48, MONITORS = 4096;
 const FLAG_NO_BLOCK = 1, FLAG_GREEN = 2, WAIT_LISTED = 1, WAIT_REACQUIRE = 2;
-const PARKED = -1, YIELD = -2, DONE = -3;   // advance(): the thread is parked, yielded, or its work is done
+const PARKED = -1, YIELD = -2, DONE = -3, REMOTE = -4;   // advance(): the thread is parked, yielded, done, or running on a parallel Core Worker
 const STEP_WAIT = Object.freeze({ kind: 'step' }), DRIVE_STEP = Object.freeze({ kind: 'wait', wait: Object.freeze({ kind: 'drive' }) });
 /**
  * What waitFor throws when the main thread's event suspends (WasmEngine.suspendable): the run of a main-Looper message waits for something only the browser's event loop can
@@ -186,11 +187,21 @@ export class CoreThreads {
    * whose entry needs a class another thread is initializing -- the method's class or one of its superclasses -- stops before its first frame (THREAD_BLOCKED with Thread.frame
    * 0, vmcore/abi.h: "call run() again"), and advance() parks the thread until that class is ready and then starts the run again (parkEntry).
    */
-  runEntry(thread, id, words, init, stackTop, depth) {
+  /** Whether `thread` may be dispatched to a parallel Core Worker (real multithreading active, background thread, no debugger attached, not inside a nested host call). */
+  canDispatchRemote(thread) {
+    return this.engine.realThreads !== null && thread !== this.sched.main && thread.nestedDepth === 0 && !this.rt.debugger?.attached;
+  }
+  /** Restores green-thread flags on a background record before running it on the Owner Worker (e.g. when the Core Worker pool is full). */
+  ensureOwnerFlags(thread) {
+    if (this.engine.realThreads !== null && thread !== this.sched.main && thread.core !== undefined) this.u32[(thread.core.t + T.flags) >> 2] = FLAG_NO_BLOCK | FLAG_GREEN;
+  }
+  runEntry(thread, id, words, init, stackTop, depth, allowRemote = false) {
     const t = thread.core.t, u32 = this.u32, args = (t + this.engine.argsOffset) >> 2;
     for (let i = 0; i < words.length; i++) u32[args + i] = words[i] >>> 0;
     const entry = thread.core.entry ??= { method: 0, words: null, init: 0, stackTop: 0, depth: 0 };   // one per thread, reused (a few thousand nested runs a frame); parkEntry takes it. No key the host root walk reads as an object id (heap-gc.js ID_KEY): `method`, not `id`
     entry.method = id; entry.words = words; entry.init = init; entry.stackTop = stackTop; entry.depth = depth;
+    if (allowRemote && this.canDispatchRemote(thread) && this.engine.realThreads.dispatch(thread, REMOTE_CMD.RUN_NESTED, id, init)) return REMOTE;
+    this.ensureOwnerFlags(thread);
     const status = this.x.run_nested(t, id, t + this.engine.argsOffset, init) >>> 0;
     if (status !== S.THREAD_BLOCKED) entry.words = null;   // only a run that may start again keeps its argument words (no stale words outlive the run they were for)
     return status;
@@ -212,24 +223,31 @@ export class CoreThreads {
   /** A host's Blocked, met by a host step of the thread (`thread.core.steps` says where its value goes). */
   parkHost(thread, blocked) { thread.blocked = blocked; thread.waitSite = this.rt.lastHostCall ?? null; thread.state = 'blocked'; thread.coreWait = STEP_WAIT; this.stats.hostParks++; }
 
-  /** Continues a parked or preempted thread: a run status, PARKED (it waits again), or null (its driver's step is over: drive it). */
-  resume(thread) {
+  /** Continues a parked or preempted thread: a run status, PARKED (it waits again), REMOTE (dispatched to a Core Worker), or null (its driver's step is over: drive it). */
+  resume(thread, allowRemote = false) {
     const wait = thread.coreWait, t = thread.core.t, x = this.x; thread.coreWait = null;
     if (wait === null || wait === undefined) return null;
-    if (wait.kind === 'yield') return x.resume(t) >>> 0;
+    const remote = allowRemote && this.canDispatchRemote(thread);
+    if (wait.kind === 'yield') {
+      if (remote && this.engine.realThreads.dispatch(thread, REMOTE_CMD.RESUME)) return REMOTE;
+      this.ensureOwnerFlags(thread);
+      return x.resume(t) >>> 0;
+    }
     const blocked = thread.blocked, timedOut = thread.timedOut === true; thread.blocked = null; thread.state = 'runnable';
-    if (wait.kind === 'debug') return this.debugContinue(thread, wait.status);   // held by the debugger at a breakpoint, a step or an exception: go on past it
+    if (wait.kind === 'debug') { this.ensureOwnerFlags(thread); return this.debugContinue(thread, wait.status); }   // held by the debugger at a breakpoint, a step or an exception: go on past it
     if (wait.kind === 'entry') {   // parkEntry: the class is ready (or its initializer failed): the run starts again from the same stack
       const entry = wait.entry; thread.core.deadline = undefined;
       this.u32[(t + T.stackTop) >> 2] = entry.stackTop; this.u32[(t + T.depth) >> 2] = entry.depth;
-      return this.runEntry(thread, entry.method, entry.words, entry.init, entry.stackTop, entry.depth);
+      return this.runEntry(thread, entry.method, entry.words, entry.init, entry.stackTop, entry.depth, remote);
     }
     if (wait.kind === 'core') {
       thread.core.deadline = undefined;
       if (timedOut && this.u32[(t + T.waitPhase) >> 2] === WAIT_LISTED) x.thr_wait_timeout(t);
+      if (remote && this.engine.realThreads.dispatch(thread, REMOTE_CMD.RESUME)) return REMOTE;
+      this.ensureOwnerFlags(thread);
       return x.resume(t) >>> 0;
     }
-    return this.pump(thread, typeof blocked.coreRetry === 'function' ? blocked.coreRetry : () => blocked.finish(timedOut));
+    return this.pump(thread, typeof blocked.coreRetry === 'function' ? blocked.coreRetry : () => blocked.finish(timedOut), remote);
   }
   /**
    * The host steps of `thread`, as the JavaScript interpreter's pump takes them (interpreter.js pump): nothing here nests a run on the JavaScript stack, so the thread can park,
@@ -242,7 +260,7 @@ export class CoreThreads {
    * `produce` gives the outcome to go on from (a value, an Invoke, a PendingCall or a Blocked, or it throws). Returns the status of the run it started or resumed, PARKED (the
    * thread waits: a Blocked), or null (the driver's step is over).
    */
-  pump(thread, produce) {
+  pump(thread, produce, allowRemote = false) {
     const engine = this.engine, rt = this.rt, steps = thread.core.steps, mark = engine.pins.length;
     let action, value, error, failed = false;
     try {
@@ -285,7 +303,12 @@ export class CoreThreads {
       }
     } finally { if (engine.pins.length > mark) engine.pins.length = mark; }   // what the steps keep is in thread.core.steps, the record or thread.blocked (roots)
     if (action === null || action === PARKED) return action;
-    return action.how !== undefined ? this.x.resume_host(thread.core.t, action.how) >>> 0 : this.runEntry(thread, action.id, action.words, 0, action.stackTop, action.depth);
+    if (action.how !== undefined) {
+      if (allowRemote && this.canDispatchRemote(thread) && engine.realThreads.dispatch(thread, REMOTE_CMD.RESUME_HOST, action.how)) return REMOTE;
+      this.ensureOwnerFlags(thread);
+      return this.x.resume_host(thread.core.t, action.how) >>> 0;
+    }
+    return this.runEntry(thread, action.id, action.words, 0, action.stackTop, action.depth, allowRemote);
   }
   /** A DEX body a host step handed back: a run on the thread's record above its live frames (whose registers of the record come back when it ends: leave()). */
   enter(thread, pending) {
@@ -300,7 +323,7 @@ export class CoreThreads {
     return { id: mi.id, words, stackTop: saved.stackTop, depth: saved.depth };   // runEntry writes the words
   }
   /** The run of the thread's top step ended with `status`: the record is the caller's again, and the value or the exception goes on through the steps below. */
-  leave(thread, status) {
+  leave(thread, status, allowRemote = false) {
     const engine = this.engine, t = thread.core.t, view = engine.view, u32 = this.u32, entry = thread.core.steps.pop();
     if (entry === undefined || entry.kind !== 'run' || entry.t !== t) {
       if (entry !== undefined) thread.core.steps.push(entry);
@@ -309,8 +332,8 @@ export class CoreThreads {
     const raw = view.getBigUint64(t + T.result, true), detail = u32[(t + T.detail) >> 2], saved = entry.saved;
     u32[(t + T.frame) >> 2] = saved.frame; u32[(t + T.pc) >> 2] = saved.pc; u32[(t + T.depth) >> 2] = saved.depth; u32[(t + T.stackTop) >> 2] = saved.stackTop;
     u32[(t + T.throwing) >> 2] = saved.throwing; u32[(t + T.status) >> 2] = saved.status; u32[(t + T.detail) >> 2] = saved.detail; view.setBigUint64(t + T.result, saved.result, true);
-    if (status === S.OK) return this.pump(thread, () => engine.valueOf(entry.result, raw));
-    if (status === S.UNCAUGHT) return this.pump(thread, () => { const address = Number(raw & 0xffffffffn); throw new JavaException(engine.refValue(address), engine.messageOf(address)); });
+    if (status === S.OK) return this.pump(thread, () => engine.valueOf(entry.result, raw), allowRemote);
+    if (status === S.UNCAUGHT) return this.pump(thread, () => { const address = Number(raw & 0xffffffffn); throw new JavaException(engine.refValue(address), engine.messageOf(address)); }, allowRemote);
     throw engine.stopError(status, detail);
   }
   /** What a run that ended with nothing to take its outcome says: the status (the stop error a run gives, with its last calls), the record, and the thread's steps (top last). */
@@ -324,8 +347,8 @@ export class CoreThreads {
     const steps = thread.core.steps.map(step => step.kind === 'wait' ? `wait:${step.wait.kind}` : step.kind === 'run' && step.t !== t ? `run(record ${step.t})` : step.kind);
     return `${what}; record ${t}, frame ${frame ? 'live' : 'none'}, wait ${thread.coreWait?.kind ?? 'none'}, state ${thread.state}; steps ${steps.join(' > ') || 'none'}${entry !== undefined && entry.kind === 'run' ? `; the run on top belongs to record ${entry.t}` : ''}`;
   }
-  /** The thread's work (Scheduler.start's driver, as the JavaScript interpreter's pump asks it): DONE, PARKED, null (ask again), or the status of the run it started. */
-  drive(thread) {
+  /** The thread's work (Scheduler.start's driver, as the JavaScript interpreter's pump asks it): DONE, PARKED, REMOTE, null (ask again), or the status of the run it started. */
+  drive(thread, allowRemote = false) {
     const driver = thread.driver; if (driver === null || driver === undefined) return DONE;
     let R;
     try { R = driver(this.rt, thread); }
@@ -337,18 +360,18 @@ export class CoreThreads {
     }
     if (R === undefined) return DONE;
     thread.core.steps.push(DRIVE_STEP);
-    return this.pump(thread, () => R);
+    return this.pump(thread, () => R, allowRemote);
   }
 
   /**
-   * Takes `thread`'s run on from `status` until it parks (PARKED), yields (YIELD) or its work is done (DONE) -- or, for the owner of a run host code waits for (the base of its
+   * Takes `thread`'s run on from `status` until it parks (PARKED), yields (YIELD), is dispatched to a parallel Worker (REMOTE), or its work is done (DONE) -- or, for the owner of a run host code waits for (the base of its
    * steps is 'own'), until that run is over: its final status.
    */
   advance(thread, owner, status) {
-    const x = this.x, engine = this.engine, steps = thread.core.steps;
+    const x = this.x, engine = this.engine, steps = thread.core.steps, allowRemote = owner !== thread;
     for (let stuck = -1; ;) {
-      if (status === PARKED) return PARKED;
-      if (status === null) { status = this.drive(thread); if (status === DONE) { this.sched.terminate(thread); return DONE; } continue; }
+      if (status === PARKED || status === REMOTE) return status;
+      if (status === null) { status = this.drive(thread, allowRemote); if (status === DONE) { this.sched.terminate(thread); return DONE; } continue; }
       const t = thread.core.t;
       switch (status) {
         case S.OUT_OF_MEMORY: {
@@ -359,6 +382,11 @@ export class CoreThreads {
             status = x.throw_oom(t) >>> 0; stuck = -1; continue;
           }
           stuck = count; engine.collect('run'); status = x.resume(t) >>> 0; continue;
+        }
+        case S.INTERRUPTED: {   // real threads doorbell on Owner, or a recalled Core Worker
+          Atomics.store(engine.i32, (t + T.interrupt) >> 2, 0);
+          if (thread === this.sched.main) { engine.realThreads?.serviceDoorbell(); status = x.resume(t) >>> 0; continue; }
+          thread.coreWait = { kind: 'yield' }; thread.state = 'runnable'; this.stats.yields++; return YIELD;
         }
         case S.YIELDED:
           if (thread.coreQuantum !== 0) this.sizeQuantum(thread, t);
@@ -375,11 +403,11 @@ export class CoreThreads {
         case S.HOST_BLOCKED: {   // a host answered a step at a call site (a wait, a call into Java): the invoke is complete but for its value
           const parked = engine.takeParked();
           steps.push({ kind: 'wait', wait: { kind: 'host', result: parked.result } });
-          status = this.pump(thread, () => parked.step); continue;
+          status = this.pump(thread, () => parked.step, allowRemote); continue;
         }
       }
       if (steps.length !== 0 && steps[steps.length - 1].kind === 'own') return status;   // the end of a run host code waits for
-      status = this.leave(thread, status);
+      status = this.leave(thread, status, allowRemote);
     }
   }
   /** Past a debugger stop: the debugger's adapter resumes it (a breakpoint's instruction runs once); with no debugger left, the record's debug state is cleared and it resumes. */
@@ -417,6 +445,7 @@ export class CoreThreads {
       // nested in returns, which a long wait never does -- a main thread parked for minutes while the pump served millions of host tasks grew the pins past what a JavaScript
       // array can hold ("RangeError: Invalid array length"). What a turn keeps is in a rooted table, a record or a thread's steps, as at a bridge call's return.
       if (engine.pins.length > mark) engine.pins.length = mark;
+      engine.realThreads?.drain();
       // The debugger parked the main thread in the event that may suspend (src/debugger.js): it is suspended at once, the event pump returns and the Worker stays free.
       if (owner.blocked?.debugHold === true && engine.maySuspend(owner)) { engine.noteSuspend(owner, null, null, 'the debugger suspended it'); throw MAIN_SUSPEND; }
       // The main thread's event that may suspend (WasmEngine.suspendable) and has waited LONG_WAIT_MS of host time here: the wait is suspended as a network wait is, so the
@@ -451,23 +480,53 @@ export class CoreThreads {
     thread.coreQuantum = size; this.u32[(core.t + T.quantum) >> 2] = size;   // written every time: a nested run may have lent the thread another record (borrow)
     if (sliced) thread.coreQuantumAt = performance.now();
   }
-  /** One slice of `thread` (not the owner): it runs until it parks, yields, or its work is done. */
+  /** One slice of `thread` (not the owner): it runs until it parks, yields, dispatches to a Core Worker, or its work is done. */
   guest(thread, owner) {
     const rt = this.rt, previous = rt.thread;
     if (thread !== this.last) this.sched.switching(rt, this.last, thread);
     this.last = thread; rt.thread = thread; this.stats.slices++;
     const sliced = owner === null && rt.sliceDeadline !== 0 && rt.sliceDeadline !== undefined, cut = rt.coreCut;
     this.quantumFor(thread, sliced); rt.coreCut = sliced && thread.coreQuantum > 0;   // host-bridge.js cuts the quantum at the deadline only here, where the yield it causes ends the slice
-    try { return this.advance(thread, owner, this.resume(thread)); }
+    try { return this.advance(thread, owner, this.resume(thread, true)); }
     catch (error) { if (thread !== this.sched.mainThread()) rt.noteThreadFailure(thread, error); throw error; }   // a lab error on a background thread: recorded where it happens, whoever catches it
     finally { rt.thread = previous; rt.coreCut = cut; }
   }
-  /** runtime.runThreads(): one scheduling slice without an owner (the event pump's background work, Scheduler.resolveNested). */
+  /** Java Thread.State of a thread currently executing on a parallel Core Worker (read atomically from its core Thread record). */
+  remoteState(thread) {
+    const t = thread.core?.t; if (t === undefined) return 'RUNNABLE';
+    const i32 = this.engine.i32;
+    const phase = Atomics.load(i32, (t + T.waitPhase) >> 2);
+    if (phase === WAIT_LISTED) return Atomics.load(i32, (t + T.waitMillis) >> 2) > 0 ? 'TIMED_WAITING' : 'WAITING';
+    if (phase === WAIT_REACQUIRE || Atomics.load(i32, (t + T.blockedOn) >> 2) !== 0) return 'BLOCKED';
+    return 'RUNNABLE';
+  }
+  /** Completes a run that returned from a parallel Core Worker (`RealThreadPool.harvest`). */
+  finishRemote(thread, status) {
+    const rt = this.rt, engine = this.engine, previous = rt.thread;
+    if (thread.core.remoteParked) { engine.parked = thread.core.remoteParked; thread.core.remoteParked = null; }
+    if (thread.core.remoteError) { engine.lastError = thread.core.remoteError; thread.core.remoteError = null; }
+    if (status !== S.THREAD_BLOCKED && thread.core.entry) thread.core.entry.words = null;
+    rt.thread = thread;
+    try { return this.advance(thread, null, status); }
+    catch (error) { rt.noteThreadFailure(thread, error); return DONE; }
+    finally { rt.thread = previous; }
+  }
+  /** runtime.runThreads(): one scheduling slice without an owner (the event pump's background work, Scheduler.resolveNested). With real threads, launches all idle Core Workers in parallel. */
   slice() {
-    const rt = this.rt;
+    const rt = this.rt, real = this.engine.realThreads;
     if (rt.nestedRuns >= rt.maxNestedRuns) rt.throwJava('Ljava/lang/StackOverflowError;', 'native re-entry depth exceeded');
     if (++rt.nestedRuns === 1) this.sched.beginEvent(rt);   // as interpreter.js runSlice: a run is in progress (host code it calls is not a new event on main)
     try {
+      if (real !== null) {
+        real.drain();
+        for (let launched = 0; launched <= real.workerCount; launched++) {
+          const choice = this.sched.pick(this.last, null);
+          if (choice.thread === null) break;
+          const outcome = this.guest(choice.thread, null);
+          if (outcome !== REMOTE) break;   // ran a local green slice (pool full or parked immediately): stop this slice
+        }
+        return undefined;
+      }
       const choice = this.sched.pick(this.last, null);
       if (choice.thread !== null) this.guest(choice.thread, null);
       return undefined;

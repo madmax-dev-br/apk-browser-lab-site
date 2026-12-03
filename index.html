@@ -8,10 +8,10 @@
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=95614ab694aa") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=95614ab694aa">
-  <link rel="stylesheet" href="./lab-theme.css?v=95614ab694aa">
-  <meta name="apk-browser-build" content="95614ab694aa">
+  <style>@import url("./styles.css?v=e44fdce1c71a") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=e44fdce1c71a">
+  <link rel="stylesheet" href="./lab-theme.css?v=e44fdce1c71a">
+  <meta name="apk-browser-build" content="e44fdce1c71a">
 </head>
 <body>
   <header class="topbar">
@@ -226,6 +226,11 @@
               <section class="cp-sub" id="cp-sub-engine" aria-labelledby="cp-sub-engine-title"><h4 class="cp-subtitle" id="cp-sub-engine-title">Engine and memory</h4>
                 <label class="cp-field" for="vm-engine"><span>VM engine <em id="vm-engine-hint" class="vm-memory-hint" role="status" hidden>reopen the APK to apply</em><small>What runs the app's code; applies when the APK is opened again</small></span><select id="vm-engine" aria-describedby="vm-engine-note"><option value="wasm">WebAssembly core (default)</option><option value="js">JavaScript VM</option></select></label>
                 <p id="vm-engine-note" class="cp-note" role="status"></p>
+                <label class="cp-check" for="vm-real-threads" data-keywords="multithreading threads sharedarraybuffer coop coep workers parallel">
+                  <input id="vm-real-threads" type="checkbox" role="switch" aria-describedby="vm-real-threads-status">
+                  <span>Real multithreading (SharedArrayBuffer + COOP) <em id="vm-real-threads-hint" class="vm-memory-hint" role="status" hidden>reopen the APK to apply</em><small>Off by default. Runs background Java threads of the WebAssembly core in parallel Workers over shared memory. Enables COOP/COEP cross-origin isolation (via a same-origin Service Worker when the server does not send those headers, reloading the page once) so <code>SharedArrayBuffer</code> is available. Applies when the APK is opened again; shown in the trace and diagnostics.</small></span>
+                </label>
+                <p id="vm-real-threads-status" class="cp-note" role="status"></p>
                 <fieldset class="cp-core" id="vm-core" data-keywords="memory heap metaspace threads wasm">
                   <legend>Wasm core memory <em id="vm-core-hint" class="vm-memory-hint" role="status" hidden>reopen the APK to apply</em></legend>
                   <label class="cp-field cp-core-mode" for="vm-core-mode"><span>Mode<small>how the heap and threads use memory</small></span><select id="vm-core-mode" aria-describedby="vm-core-note"><option value="dynamic">Dynamic (default)</option><option value="fixed">Fixed</option></select></label>
@@ -392,7 +397,7 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"></div>
   </div>
-  <script type="module" src="./app.js?v=95614ab694aa"></script>
+  <script type="module" src="./app.js?v=e44fdce1c71a"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>

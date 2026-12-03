@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
 
 // Green-thread scheduler for the VM.
 //
@@ -179,9 +179,13 @@ export class Scheduler {
   /** Milliseconds until a thread needs the processor again: 0 if one is runnable, the earliest timed wait otherwise, null if none. */
   threadDelay() {
     if (!this.rt.multiThreaded) return null;
+    const real = this.rt.wasm?.realThreads;
+    if (real) real.drain();
     const earliest = this.wake();
     if (this.threads.some(thread => thread.state === 'runnable' && (this.held === null || !this.held.has(thread)) && thread.nestedDepth === 0 && thread !== this.main)) return 0;
-    return earliest === Infinity ? null : Math.max(0, earliest - this.clock.now());
+    const timed = earliest === Infinity ? null : Math.max(0, earliest - this.clock.now());
+    if (real && real.activeCount > 0) return timed === null ? 2 : Math.min(2, timed);
+    return timed;
   }
   hasOtherRunnable(current, owner) {
     // The main thread runs host events (UI, Looper callbacks) that assume they are not interleaved with other Java threads mid-event: it yields only by blocking or finishing.
@@ -275,6 +279,12 @@ export class Scheduler {
   idle(earliest, why) {
     const platform = this.rt.platform;
     if (this.rt.monitor?.active) this.rt.monitor.tick();   // a nested wait that keeps skipping the virtual clock and running events still ends with the operation budget
+    const real = this.rt.wasm?.realThreads;
+    if (real && real.activeCount > 0) {
+      real.waitSync(10);
+      this.wake();
+      return;
+    }
     // Readiness can change asynchronously now (a network worker thread writes shared memory while this run loop is deciding): look once more before concluding that nothing can run.
     // A wake-up seen here returns to the caller's loop, whoever it woke: the loop's own owner (parked in a run loop with an owner, nestedDepth > 0 and not a nested wait) is not
     // in the checks below, and a network read whose response ended during this wake() (its ready() refreshes the exchange) left network.pending at 0 -- concluding "deadlock"
@@ -344,12 +354,14 @@ export class Scheduler {
         const pins = this.rt.wasm?.pins, mark = pins?.length ?? 0;
         for (;;) {
           if (pins && pins.length > mark) pins.length = mark;   // a finished turn's handles (CoreThreads.waitFor: the pins of a host call that waits do not grow with every turn)
+          const real = this.rt.wasm?.realThreads; if (real) real.drain();
           const earliest = this.wake();
           if (thread.state === 'runnable') { timedOut = thread.timedOut; break; }
           this.checkNestedDeadlock(thread);
           const { thread: next } = this.pick(thread, null);
           if (next) { this.rt.runThreads(); this.serviceEvents(); idleRounds = 0; continue; }
           this.idle(earliest, `${thread.name} is waiting (${blocked.reason}) and cannot be woken: the threads that could do it are suspended below this host call`);
+          if (real && real.activeCount > 0) { idleRounds = 0; continue; }
           if (++idleRounds > 100000) throw new APKError(`Deadlock: ${thread.name} waited ${idleRounds} idle rounds (${blocked.reason})`, { kind: 'cooperative-deadlock' });
           this.checkEndlessMainWait(thread, blocked, skipStart, started);
         }

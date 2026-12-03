@@ -1,13 +1,14 @@
-import { APKError } from './apk-error.js?v=95614ab694aa';
-import { DEVICE_CPU_COUNT } from './device-identity.js?v=95614ab694aa';
-import { throwNew } from './java-throw.js?v=95614ab694aa';
-import { OS_CONSTANTS, STRERROR } from './os-constants-data.js?v=95614ab694aa';
-import { networkOf, isIpLiteral } from './network-native.js?v=95614ab694aa';
-import { Blocked } from './scheduler.js?v=95614ab694aa';
-import { installUdp } from './udp-native.js?v=95614ab694aa';
-import { createLoopback } from './loopback-socket.js?v=95614ab694aa';
-import { VirtualHttpSocket, SocketFailure, NotServed } from './virtual-http-socket.js?v=95614ab694aa';
-import { allocateNativeBlock, freeNativeBlock, readNativeBytes, writeNativeBytes } from './unsafe-native.js?v=95614ab694aa';
+import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { deviceCpuCount } from './device-identity.js?v=e44fdce1c71a';
+import { unsharedBytes } from './java-arrays.js?v=e44fdce1c71a';
+import { throwNew } from './java-throw.js?v=e44fdce1c71a';
+import { OS_CONSTANTS, STRERROR } from './os-constants-data.js?v=e44fdce1c71a';
+import { networkOf, isIpLiteral } from './network-native.js?v=e44fdce1c71a';
+import { Blocked } from './scheduler.js?v=e44fdce1c71a';
+import { installUdp } from './udp-native.js?v=e44fdce1c71a';
+import { createLoopback } from './loopback-socket.js?v=e44fdce1c71a';
+import { VirtualHttpSocket, SocketFailure, NotServed } from './virtual-http-socket.js?v=e44fdce1c71a';
+import { allocateNativeBlock, freeNativeBlock, readNativeBytes, writeNativeBytes } from './unsafe-native.js?v=e44fdce1c71a';
 
 // Natives of libcore.io.Linux (the real syscall layer under android.system.Os / libcore.io.Libcore.os), android.system.OsConstants, java.io.UnixFileSystem,
 // java.io.FileDescriptor and java.io.FileInputStream behind the original Android 13 libcore classes. libcore_io_Linux.cpp, OsConstants.cpp and the OpenJDK
@@ -138,7 +139,7 @@ function bufferAccess(runtime, buffer, offset, count) {
   return { get: () => readNativeBytes(runtime, address, count), put: bytes => writeNativeBytes(runtime, address, bytes) };
 }
 const stdLog = (runtime, desc, bytes) => {
-  const st = state(runtime), previous = st.lines.get(desc.name) ?? '', combined = previous + decoder.decode(bytes, { stream: true }), parts = combined.split('\n');
+  const st = state(runtime), previous = st.lines.get(desc.name) ?? '', combined = previous + decoder.decode(unsharedBytes(bytes), { stream: true }), parts = combined.split('\n');
   st.lines.set(desc.name, parts.pop());
   for (const line of parts) runtime.record(`LOG ${desc.name === 'stderr' ? 'W' : 'I'} System.${desc.name === 'stderr' ? 'err' : 'out'}: ${line}`);   // Android's AndroidPrintStream: one log line per newline
 };
@@ -555,7 +556,8 @@ export function createLibcoreIoNativeBindings() {
   L('getenv(Ljava/lang/String;)Ljava/lang/String;', (runtime, [, name]) => runtime.platform.environment[requireString(runtime, name)] ?? null);
   L('environ()[Ljava/lang/String;', runtime => { const entries = Object.entries(runtime.platform.environment).map(([k, v]) => `${k}=${v}`), array = runtime.newArray('[Ljava/lang/String;', entries.length); runtime.array(array).elements = entries; return array; });
   L('sysconf(I)J', (runtime, [, name]) => {
-    const table = { [C._SC_PAGESIZE]: 4096n, [C._SC_PAGE_SIZE]: 4096n, [C._SC_NPROCESSORS_CONF]: BigInt(DEVICE_CPU_COUNT), [C._SC_NPROCESSORS_ONLN]: BigInt(DEVICE_CPU_COUNT), [C._SC_CLK_TCK]: 100n, [C._SC_OPEN_MAX]: 1024n, [C._SC_ARG_MAX]: 131072n, [C._SC_IOV_MAX]: 1024n, [C._SC_NGROUPS_MAX]: 65536n };
+    const cpus = BigInt(deviceCpuCount(runtime));
+    const table = { [C._SC_PAGESIZE]: 4096n, [C._SC_PAGE_SIZE]: 4096n, [C._SC_NPROCESSORS_CONF]: cpus, [C._SC_NPROCESSORS_ONLN]: cpus, [C._SC_CLK_TCK]: 100n, [C._SC_OPEN_MAX]: 1024n, [C._SC_ARG_MAX]: 131072n, [C._SC_IOV_MAX]: 1024n, [C._SC_NGROUPS_MAX]: 65536n };
     return table[name] ?? -1n;                                                // sysconf returns -1 for a name the kernel does not report
   });
   L('uname()Landroid/system/StructUtsname;', runtime => {

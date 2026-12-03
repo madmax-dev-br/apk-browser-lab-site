@@ -1,4 +1,5 @@
-import { lookupCharset } from './charset-native.js?v=95614ab694aa';
+import { lookupCharset } from './charset-native.js?v=e44fdce1c71a';
+import { unsharedBytes } from './java-arrays.js?v=e44fdce1c71a';
 
 // java.lang.String <-> byte[] conversion for the charsets of the curated Android13 ICU profile
 // (UTF-8, UTF-16, UTF-16BE, UTF-16LE, UTF-32, UTF-32BE, UTF-32LE, ISO-8859-1, US-ASCII), following the Android/Java REPLACE actions:
@@ -45,7 +46,7 @@ export function encodeString(text, charset) {
 
 export function decodeBytes(bytes, charset) {
   // bytes: Uint8Array
-  if (charset === 'UTF-8') return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+  if (charset === 'UTF-8') return new TextDecoder('utf-8', { ignoreBOM: true }).decode(unsharedBytes(bytes));
   if (charset === 'ISO-8859-1') { let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192)); return text; }
   if (charset === 'US-ASCII') { let text = ''; for (const byte of bytes) text += byte > 0x7f ? '�' : String.fromCharCode(byte); return text; }
   if (charset === 'UTF-16' || charset === 'UTF-16BE' || charset === 'UTF-16LE') {
