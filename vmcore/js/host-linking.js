@@ -32,11 +32,16 @@
 //     it (TextPaint, an app's Paint) inherits the payload, its own fields after it, and the flag only when neither it nor a superclass declares one of the methods the paint
 //     natives stand for (natives.js PAINT_NATIVES): the natives then answer only where the JavaScript VM's routing selects the paint host's own bridge. `paintRecord` on the
 //     linker's record of every class with the payload (vmcore/js/paint-record.js finds records by it).
+// 10. android.graphics.Canvas (a host class) is laid out with the canvas payload (vmcore/canvas.h: its matrix and save stack, no reference) and the CLASS_CANVAS_RECORD flag; a
+//     DEX class below it (BaseRecordingCanvas, RecordingCanvas, an app's Canvas) inherits the payload and the flags on the same rule as Paint's (natives.js CANVAS_NATIVES), with
+//     isHardwareAccelerated() a group of its own (CLASS_CANVAS_HARDWARE: RecordingCanvas declares it and keeps CLASS_CANVAS_RECORD).
+//     `canvasRecord` on the linker's record of every class with the payload (vmcore/js/canvas-record.js finds records by it).
 //  5. Constructors of Throwable classes without DEX code are host methods like any other (not METHOD_THROWABLE_INIT): the JavaScript VM's constructor bridges keep the message,
 //     cause and captured stack on the record, which here is the companion, where Throwable's host methods read them.
 
-import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD } from './natives.js?v=e44fdce1c71a';
-import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=e44fdce1c71a';
+import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD } from './natives.js?v=6b7e15684c01';
+import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=6b7e15684c01';
+import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=6b7e15684c01';
 
 const OBJECT = 'Ljava/lang/Object;', STRING = 'Ljava/lang/String;';
 // natives.h HostState: boxClass[8] then boxCache[8], atomicIntegerClass, the thread identity (HOST_STATE_THREAD); the box payload sizes; the kinds with a boxPrimitive cache (B S C I J)
@@ -128,6 +133,10 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       info.refs = PAINT_REFERENCES.slice(); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));   // the references a paint holds: traced by the collector
       info.fields.set('mBidiFlags:I', { owner: info, static: false, offset: PAINT_RECORD.bidiFlags, type: 'I', key: `${PAINT}->mBidiFlags:I` });   // a real field: iget/iput and the facade read memory
     } else if (info.superInfo?.paintRecord) info.paintRecord = true;   // (9) a host class below Paint: the payload (its instance size counts it), not the flag
+    else if (type === CANVAS && !info.isInterface && info.instanceSize === OBJECT_HEADER) {   // (10)
+      info.instanceSize = CANVAS_RECORD.end; this.w32(info.address + CLASS_INSTANCE_SIZE, info.instanceSize);
+      this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_CANVAS_RECORD | CLASS_CANVAS_HARDWARE); info.canvasRecord = true;
+    } else if (info.superInfo?.canvasRecord) info.canvasRecord = true;   // (10) a host class below Canvas: the payload, not the flag
     if (type === OBJECT || type === STRING || info.isInterface) return info;
     let changed = false;
     info.vtable = info.vtable.map((mi, slot) => {
@@ -143,8 +152,35 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     return info;
   };
 
+  // The linker's record of a class rebuilt from memory (vmcore/js/linker-index.js, docs/SNAPSHOT-RESTORE.md stage 2): what (1), (7), (9) and (10) hang on the record, read back
+  // from what they wrote in memory (the HostState slots, the Class flags) and from the superclass's record, never by laying anything out again.
+  linker.materializeHost = info => {
+    const parent = info.superInfo, flags = linker.r32(info.address + CLASS_FLAGS);
+    if (info.cls) {
+      if (parent?.paintRecord && !info.isInterface) info.paintRecord = true;
+      if (parent?.canvasRecord && !info.isInterface) info.canvasRecord = true;
+      return;
+    }
+    if (info.type[0] === '[' || info.type.length === 1) return;
+    const box = BOX_CLASSES.indexOf(info.type), slot = offset => linker.r32(hostState + offset) === info.address;
+    if (box >= 0) info.boxKind = box;
+    else if (info.type === ATOMIC_INTEGER) info.memoryProperty = 'atomicValue';
+    else if (info.type === ATOMIC_LONG && slot(HOST_STATE_ATOMIC_LONG)) info.memoryProperty = 'atomicLong';
+    else if (info.type === ATOMIC_BOOLEAN && slot(HOST_STATE_ATOMIC_BOOLEAN)) info.memoryProperty = 'atomicBoolean';
+    else if (info.type === ATOMIC_REFERENCE) info.memoryProperty = 'atomicReference';
+    else if (info.type === ATOMIC_REFERENCE_ARRAY && slot(HOST_STATE_ATOMIC_ARRAY)) info.memoryProperty = 'atomicArray';
+    else if (info.type === ENUM && linker.r32(info.address + CLASS_INSTANCE_SIZE) === 16) info.memoryProperty = 'enumOrdinal';   // laid out as a class: its payload
+    else if (UPDATER_CLASSES.has(info.type) && slot(HOST_STATE_UPDATERS + 4 * UPDATER_CLASSES.get(info.type))) info.memoryProperty = 'updater';
+    else if (info.type === PAINT && flags & CLASS_PAINT_RECORD) {
+      info.paintRecord = true;
+      info.fields.set('mBidiFlags:I', { owner: info, static: false, offset: PAINT_RECORD.bidiFlags, type: 'I', key: `${PAINT}->mBidiFlags:I` });
+    } else if (parent?.paintRecord) info.paintRecord = true;
+    else if (info.type === CANVAS && flags & CLASS_CANVAS_RECORD) info.canvasRecord = true;
+    else if (parent?.canvasRecord) info.canvasRecord = true;
+  };
+
   // (9) a class with DEX code below Paint: the payload (its fields follow it), the flag when neither it nor a superclass declares one of the paint natives' methods
-  const PAINT_METHODS = new Set(PAINT_NATIVES), dexClass = linker.dexClass;
+  const PAINT_METHODS = new Set(PAINT_NATIVES), CANVAS_METHODS = new Set(CANVAS_NATIVES), CANVAS_HARDWARE_METHOD = 'isHardwareAccelerated()Z', dexClass = linker.dexClass;
   linker.dexClass = function (type, cls) {
     const info = dexClass.call(this, type, cls), parent = info.superInfo;
     // (7) Enum.ordinal() is final, so the ordinal native answers for every record below Enum. A class below Enum that declares ordinal() all the same (Android refuses to link
@@ -156,6 +192,14 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       info.paintRecord = true;
       let declares = false; for (const nameSig of info.methods.keys()) if (PAINT_METHODS.has(nameSig)) { declares = true; break; }
       if (!declares && this.r32(parent.address + CLASS_FLAGS) & CLASS_PAINT_RECORD) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_PAINT_RECORD);
+    }
+    if (parent?.canvasRecord && !info.isInterface) {   // (10) the same rule below Canvas
+      info.canvasRecord = true;
+      // two groups (canvas.h): isHardwareAccelerated() (RecordingCanvas declares it) and the rest, each flag kept while neither the class nor a superclass declares a method of its group
+      let declares = false; for (const nameSig of info.methods.keys()) if (CANVAS_METHODS.has(nameSig) && nameSig !== CANVAS_HARDWARE_METHOD) { declares = true; break; }
+      const inherited = this.r32(parent.address + CLASS_FLAGS);
+      const flags = (declares ? 0 : inherited & CLASS_CANVAS_RECORD) | (info.methods.has(CANVAS_HARDWARE_METHOD) ? 0 : inherited & CLASS_CANVAS_HARDWARE);
+      if (flags) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | flags);
     }
     return info;
   };

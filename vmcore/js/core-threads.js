@@ -29,12 +29,14 @@
 //   - One flag and one set of monitors: Thread.interrupted of a VMThread is the record's word (thr_interrupt also takes the thread out of Object.wait); the runtime's monitor
 //     entry points used by host code (monitorTryEnter, monitorExit, monitorFree, monitorEnter, ownsMonitor) are the core's lock words; a thread that ends wakes whoever waits on
 //     its Thread object (ART's notifyAll at thread exit).
-import { Blocked } from '../../runtime/scheduler.js?v=e44fdce1c71a';
+import { Blocked, defineWaitKind, waitFromData, deadlineData } from '../../runtime/scheduler.js?v=6b7e15684c01';
+// A wait in the core as data (docs/SNAPSHOT-RESTORE.md stage 3): parkCore describes it, CoreThreads.coreWait makes its closures (the same path at park time and from data).
+defineWaitKind('core', (runtime, _thread, data) => runtime.wasm.threads.coreWait(data));
 const MAX_LIVE_THREADS = 1000;   // threads.h: tids 1..1022, the collector's thread table holds 1024 (host-bridge.js)
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e44fdce1c71a';
-import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=e44fdce1c71a';
-import { CLASS } from './linker.js?v=e44fdce1c71a';
-import { REMOTE_CMD } from './real-threads.js?v=e44fdce1c71a';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=6b7e15684c01';
+import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=6b7e15684c01';
+import { CLASS } from './linker.js?v=6b7e15684c01';
+import { REMOTE_CMD } from './real-threads.js?v=6b7e15684c01';
 const CLASS_INIT_STATE = CLASS.initState, CLASS_INITIALIZING = 1;   // vmcore/abi.h CLASS_INITIALIZING
 
 export const CORE_STATUS = Object.freeze({ OK: 0, OUT_OF_MEMORY: 5, INTERRUPTED: 7, UNCAUGHT: 48, HOST_STOPPED: 64, HOST_FAILED: 65, HOST_BLOCKED: 66, THREAD_BLOCKED: 80, YIELDED: 81, BREAKPOINT: 96, STEPPED: 97, EXCEPTION_EVENT: 98, HOST_THROW: 0x7fff0110 });
@@ -143,6 +145,8 @@ export class CoreThreads {
     const t = core.t, view = this.engine.view;
     this.retired.steps += Number(view.getBigUint64(t + T.steps, true)); this.retired.calls += Number(view.getBigUint64(t + T.calls, true));
     this.engine.resetRecord(t); this.free.push(t);
+    // `last` must not keep a dead thread's record (no root: its Java objects are collected). A stand-in that is not in the list keeps the next pick and switch as they were.
+    if (this.last === thread) this.last = { name: thread.name, state: 'terminated', ended: true };
     // the record goes to the next thread: the flag stops being read from (and written to) it; a dead thread is never interrupted (Scheduler.terminate)
     Object.defineProperty(thread, 'interrupted', { configurable: true, enumerable: true, writable: true, value: false });
   }
@@ -162,15 +166,28 @@ export class CoreThreads {
     if (phase === WAIT_LISTED && millis) deadline = thread.core.deadline ??= this.sched.clock.now() + millis;
     const reason = on ? 'monitor' : phase === WAIT_LISTED ? 'Object.wait' : phase === WAIT_REACQUIRE ? 'Object.wait (reacquire)' : 'class initialization';
     if (reason === 'class initialization') this.engine.noteInitWait?.(t, u32[(t + T.blockWord) >> 2] - CLASS_INIT_STATE);   // the watched word is the Class's initState
-    let blocker = null;
-    if (on) blocker = this.engine.refValue(on - 4);
-    else if (phase !== 0) { const monitor = u32[(t + T.waitMonitor) >> 2]; if (monitor) blocker = this.engine.refValue(u32[monitor >> 2] - 4); }
-    thread.blocked = new Blocked({ ready: () => this.u32[word] !== value, deadline, reason, blocker, roots: blocker === null ? [] : [blocker] });
+    let object = 0;   // the object whose monitor the thread enters or waits on (0: none, a class initialization)
+    if (on) object = on - 4;
+    else if (phase !== 0) { const monitor = u32[(t + T.waitMonitor) >> 2]; if (monitor) object = u32[monitor >> 2] - 4; }
     // the thread that can end this wait, when one thread can (the one running the class's <clinit>, the monitor's owner): CoreThreads.waitFor reports a wait for a thread
     // whose run is suspended beneath this one on the JavaScript stack instead of serving events and threads on top of it for ever
-    if (reason === 'class initialization') { const klass = u32[(t + T.blockWord) >> 2] - CLASS_INIT_STATE; thread.blocked.holder = () => this.initializer(klass); thread.blocked.what = () => this.className(klass); }
-    else if (on || phase === WAIT_REACQUIRE) { const lock = on || (u32[(t + T.waitMonitor) >> 2] ? u32[u32[(t + T.waitMonitor) >> 2] >> 2] : 0); if (lock) thread.blocked.holder = () => this.threadOfTid(this.x.mon_owner(lock, 0)); }
+    let klass = 0, lock = 0;
+    if (reason === 'class initialization') klass = u32[(t + T.blockWord) >> 2] - CLASS_INIT_STATE;
+    else if (on || phase === WAIT_REACQUIRE) lock = on || (u32[(t + T.waitMonitor) >> 2] ? u32[u32[(t + T.waitMonitor) >> 2] >> 2] : 0);
+    thread.blocked = waitFromData(this.rt, thread, { kind: 'core', reason, word: word << 2, value, object, klass, lock, deadline: deadlineData(deadline) });
     thread.state = 'blocked'; thread.coreWait = { kind: 'core' }; this.stats.parks++;
+  }
+  /**
+   * The Blocked options of a wait in the core (wait kind 'core': a monitor, Object.wait, its reacquisition, a class another thread initializes), from its descriptor: ready when
+   * the watched word (`word`, a byte address) no longer holds `value`; `object`, the monitor's object (an address in the non-moving heap), is the blocker and a root; `klass`
+   * or `lock` name the thread that can end the wait (the <clinit>'s runner, the lock word's owner).
+   */
+  coreWait(data) {
+    const index = data.word >>> 2, value = data.value, blocker = data.object ? this.engine.refValue(data.object) : null;
+    const options = { ready: () => this.u32[index] !== value, blocker, roots: blocker === null ? [] : [blocker] };
+    if (data.klass) { const klass = data.klass; options.holder = () => this.initializer(klass); options.what = () => this.className(klass); }
+    else if (data.lock) { const lock = data.lock; options.holder = () => this.threadOfTid(this.x.mon_owner(lock, 0)); }
+    return options;
   }
   /** The thread running the <clinit> of the class at `klass` (null when none runs it now). */
   initializer(klass) { const u32 = this.u32; if (u32[(klass + CLASS.initState) >> 2] !== CLASS_INITIALIZING) return null; return this.threadOfRecord(u32[(klass + CLASS.initThread) >> 2]); }

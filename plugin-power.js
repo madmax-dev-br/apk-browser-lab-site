@@ -21,8 +21,8 @@ export const POWER = Object.freeze({
 });
 export const POWER_NOTES = Object.freeze({
   normal: 'Default: about 4 % of the VM thread, one query at a time.',
-  high: 'About 25 % of the VM thread for plugin reads, short pauses between queries.',
-  max: 'Up to 60 % of the VM thread for plugin reads. Input still waits for at most one query.',
+  high: 'About 25 % of the VM thread for extension reads, short pauses between queries.',
+  max: 'Up to 60 % of the VM thread for extension reads. Input still waits for at most one query.',
 });
 
 /** A stored or received value -> 'normal' | 'high' | 'max' (anything else is the default). */

@@ -1,10 +1,10 @@
-import {APKError} from './apk-runtime.js?v=e44fdce1c71a';
-import {measureSkiaParagraph} from './skia-paragraph.js?v=e44fdce1c71a';
-import {getVectorGraphics} from './vector-native.js?v=e44fdce1c71a';
-import {deferRaster} from './deferred-raster.js?v=e44fdce1c71a';
+import {APKError} from './apk-runtime.js?v=6b7e15684c01';
+import {measureSkiaParagraph} from './skia-paragraph.js?v=6b7e15684c01';
+import {getVectorGraphics} from './vector-native.js?v=6b7e15684c01';
+import {deferRaster,layerReplay} from './deferred-raster.js?v=6b7e15684c01';
 const VIEW='Landroid/view/View;',GROUP='Landroid/view/ViewGroup;',CANVAS='Landroid/graphics/Canvas;',DRAWABLE='Landroid/graphics/drawable/Drawable;',MATRIX='Landroid/graphics/Matrix;',PAINT='Landroid/graphics/Paint;';
 const NODE='Landroid/graphics/RenderNode;',DISPLAY='Landroid/graphics/RecordingCanvas;',HOST='Landroid/graphics/RenderNode$AnimationHost;';   // API 33 RenderNode/RecordingCanvas (the hardware frontend View.updateDisplayListIfDirty records into)
-import {isComposeOwner} from './compose-owner.js?v=e44fdce1c71a';
+import {isComposeOwner} from './compose-owner.js?v=6b7e15684c01';
 const keys=new Set();
 for(const signature of ['insertReorderBarrier()V','insertInorderBarrier()V'])keys.add('Landroid/graphics/Canvas;->'+signature);
 for(const [owner,signatures] of [[VIEW,['draw(Landroid/graphics/Canvas;)V','onDraw(Landroid/graphics/Canvas;)V','dispatchDraw(Landroid/graphics/Canvas;)V','getDrawingTime()J','updateDisplayListIfDirty()Landroid/graphics/RenderNode;']],[GROUP,['dispatchDraw(Landroid/graphics/Canvas;)V','drawChild(Landroid/graphics/Canvas;Landroid/view/View;J)Z']]])for(const signature of signatures)keys.add(owner+'->'+signature);
@@ -19,8 +19,7 @@ const fail=message=>{throw new APKError(message,{kind:'compose-canvas-boundary'}
 export function setContentRaster(r,view,graphics,target,width,height){
  // The deferred replay reads `target`, which is the View's own `contentCanvas` (see the callers): that record property keeps it alive for the collector.
  // force dark (src/force-dark-host.js): the replay takes the transform of the View's own RenderNode, decided when the raster is read
- const options=scale=>scale<1?{...r.contentRasterOptions,scale}:r.contentRasterOptions,forceDark=r.platform?.forceDarkHost;
- deferRaster(r,view,'contentRaster',scale=>graphics.snapshotCanvas(target,width,height,forceDark?forceDark.layerOptions(r,{ref:view.id},options(scale)):options(scale)));
+ deferRaster(r,view,'contentRaster',layerReplay(r,{ref:view.id},target,width,height,'content',graphics));
 }
 export function createComposeCanvasHost(platform){
   let drawingTime=0,cachedTextRasterBytes=0;const textRasterSizes=new Map();
@@ -300,7 +299,7 @@ export function createComposeCanvasHost(platform){
             const draws=graphics.get(r.object(target).nativeCanvasHandle,'canvas').draws,after=draws.splice(view.groupDrawSplit??draws.length);
             graphics.get(r.object(overlay).nativeCanvasHandle,'canvas').draws.push(...after);
             if(draws.length)setContentRaster(r,view,graphics,target,gw,gh);else view.contentRaster=null;
-            if(after.length){deferRaster(r,view,'overlaySVG',scale=>{const options=scale<1?{...r.layerRasterOptions,scale}:r.layerRasterOptions;return graphics.snapshotCanvas(overlay,gw,gh,platform.forceDarkHost?platform.forceDarkHost.layerOptions(r,receiver,options):options);});}else view.overlaySVG=null;
+            if(after.length){deferRaster(r,view,'overlaySVG',layerReplay(r,receiver,overlay,gw,gh,'layer'));}else view.overlaySVG=null;
             r.record(`DRAW ViewGroup draw override: original ${view.type} -> Skia CPU (${draws.length} under, ${after.length} over its children)`);
           }
         }

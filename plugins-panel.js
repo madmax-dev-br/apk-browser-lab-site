@@ -3,12 +3,12 @@
 // with colours and a syntax check, src/code-editor.js; a stored package filter is kept, not edited); the list lives in localStorage (src/plugin-store.js) and is handed to the host
 // (src/plugin-host.js), which runs each enabled plugin in its own Worker. The output panel shows one card per running or failed plugin: its blocks (rendered with textContent
 // and DOM building only, never HTML), badge, console and errors, with Parar / Reiniciar. Renders are coalesced (at most every RENDER_MS) and skipped while the panel is closed.
-import { RENDER_MS } from './plugin-host.js?v=e44fdce1c71a';
-import { syncButtons, buttonItems } from './plugin-buttons.js?v=e44fdce1c71a';
-import { POWER, POWER_NOTES, loadPower, savePower, sanitizePower } from './plugin-power.js?v=e44fdce1c71a';
-import { MAX_PLUGINS, normalizePlugin, validatePlugin, loadPlugins, savePlugins, blankPlugin } from './plugin-store.js?v=e44fdce1c71a';
-import { createCodeEditor, editKey } from './code-editor.js?v=e44fdce1c71a';
-import { listRow, detailList } from './list-rows.js?v=e44fdce1c71a';
+import { RENDER_MS } from './plugin-host.js?v=6b7e15684c01';
+import { syncButtons, buttonItems } from './plugin-buttons.js?v=6b7e15684c01';
+import { POWER, POWER_NOTES, loadPower, savePower, sanitizePower } from './plugin-power.js?v=6b7e15684c01';
+import { MAX_PLUGINS, normalizePlugin, validatePlugin, loadPlugins, savePlugins, blankPlugin } from './plugin-store.js?v=6b7e15684c01';
+import { createCodeEditor, editKey } from './code-editor.js?v=6b7e15684c01';
+import { listRow, detailList } from './list-rows.js?v=6b7e15684c01';
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const STATUS_LABEL = { rodando: 'running', iniciando: 'starting', parado: 'stopped', erro: 'error' };
@@ -35,7 +35,7 @@ export function renderBlock(doc, block) {
     table.append(head, body); wrap.append(table); return wrap;
   }
   if (block.kind === 'image') {
-    const figure = el('figure', 'po-image'), image = el('img'); image.alt = block.caption || 'Plugin image'; image.decoding = 'async';
+    const figure = el('figure', 'po-image'), image = el('img'); image.alt = block.caption || 'Extension image'; image.decoding = 'async';
     image.src = imageURL(block.blob); if (block.width) image.width = block.width; if (block.height) image.height = block.height;
     figure.append(image); if (block.caption) figure.append(el('figcaption', '', block.caption)); return figure;
   }
@@ -46,13 +46,13 @@ const imageURLs = new Map();
 function imageURL(blob) { let url = imageURLs.get(blob); if (!url) { url = URL.createObjectURL(blob); imageURLs.set(blob, url); } return url; }
 export function releaseImages(liveBlobs) { for (const [blob, url] of imageURLs) if (!liveBlobs.has(blob)) { URL.revokeObjectURL(url); imageURLs.delete(blob); } }
 
-const POWER_HELP = 'Plugins read at low priority: never during an operation or a VM event, never right after a tap.';
+const POWER_HELP = 'Extensions read at low priority: never during an operation or a VM event, never right after a tap.';
 /** "Plugin power High: 120 served, 3.1 s of VM time, 40 deferred, 0 rejected, longest 22 ms" (no Worker numbers yet: just the level). */
 export function powerStatsText(status) {
   if (!status) return '';
   const stats = status.stats ?? {}, name = POWER[sanitizePower(status.level)].label, round = value => Math.round((Number(value) || 0) * 10) / 10;
-  if (!stats.served && !stats.deferred && !stats.rejected) return `Plugin power ${name}: no plugin query yet.`;
-  return `Plugin power ${name}: ${stats.served} served${stats.batches ? ` (${stats.batches} batches of ${stats.batched} queries)` : ''}, ${round((stats.ms ?? 0) / 1000)} s of VM time, ${stats.deferred} deferred, ${stats.rejected} rejected, longest ${round(stats.maxMs)} ms${stats.queued ? `, ${stats.queued} waiting` : ''}.`;
+  if (!stats.served && !stats.deferred && !stats.rejected) return `Extension power ${name}: no extension query yet.`;
+  return `Extension power ${name}: ${stats.served} served${stats.batches ? ` (${stats.batches} batches of ${stats.batched} queries)` : ''}, ${round((stats.ms ?? 0) / 1000)} s of VM time, ${stats.deferred} deferred, ${stats.rejected} rejected, longest ${round(stats.maxMs)} ms${stats.queued ? `, ${stats.queued} waiting` : ''}.`;
 }
 export function createPluginsPanel({ $, host, save = download, outputRoot = $('plugins-output'), toolbarRoot = null, setTimer = (fn, ms) => setTimeout(fn, ms), now = () => performance.now(), modals = null, onPower = () => {} }) {
   const S = { plugins: loadPlugins(), editing: null, opener: null, submitted: false, dirty: new Set(), timer: null, lastRender: -Infinity, cards: new Map(), open: new Set(), expanded: new Set() };
@@ -83,7 +83,7 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
     ])];
     const last = host.get(plugin.id)?.errors?.at?.(-1);
     if (last) { const note = el('p', 'lr-problem', `${last.phase}: ${String(last.message ?? '').split('\n')[0].slice(0, 300)}`); note.dataset.state = 'error'; nodes.push(note); }
-    const edit = el('button', 'cp-button lr-edit', 'Edit plugin'); edit.type = 'button'; edit.addEventListener('click', event => openDialog(plugin, event.currentTarget)); nodes.push(edit);
+    const edit = el('button', 'cp-button lr-edit', 'Edit extension'); edit.type = 'button'; edit.addEventListener('click', event => openDialog(plugin, event.currentTarget)); nodes.push(edit);
     return nodes;
   }
   function updateMeta() {
@@ -96,14 +96,14 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
     renderToolbar();
     const runningCount = host.runningCount;
     $('pl-summary').textContent = S.plugins.length ? `${S.plugins.length} · ${runningCount} running` : '0';   // the section summary reads the leading number as the plugin count
-    $('pl-status').textContent = !S.plugins.length ? 'No plugins yet. A plugin is a short script that watches the app and shows what it finds in the Plugins panel below the device.' : runningCount ? 'The output of the running plugins is in the Plugins panel below the device.' : '';
+    $('pl-status').textContent = !S.plugins.length ? 'No extensions yet. An extension is a short script that watches the app and shows what it finds in the Extensions panel below the device. Browse the store for ready-made ones.' : runningCount ? 'The output of the running extensions is in the Extensions panel below the device.' : '';
     $('pl-status').dataset.empty = String(!S.plugins.length);
     $('pl-list').hidden = !S.plugins.length;
     if (outputRoot) { outputRoot.hidden = !S.plugins.length; const count = outputRoot.querySelector('.po-count'); if (count) count.textContent = `${runningCount} running`; }
   }
   function renderList() {
     $('pl-list').replaceChildren(...S.plugins.map((plugin, index) => {
-      const n = index + 1, label = `plugin ${n}: ${plugin.name}`, info = el('span', 'lr-state em-meta'); info.setAttribute('role', 'status');
+      const n = index + 1, label = `extension ${n}: ${plugin.name}`, info = el('span', 'lr-state em-meta'); info.setAttribute('role', 'status');
       const li = listRow({
         doc, key: `pl-${plugin.id}`, label, switchLabel: `Turn on ${label}`, checked: plugin.enabled,
         onToggle: on => { plugin.enabled = on; changed(); },
@@ -118,13 +118,13 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
           { label: 'Remove', danger: true, run: () => removeAt(index) },
         ],
       });
-      li.classList.add('pl-row'); li.append(buttonGroup(`Buttons of plugin ${plugin.name}`)); return li;
+      li.classList.add('pl-row'); li.append(buttonGroup(`Buttons of extension ${plugin.name}`)); return li;
     }));
     updateMeta();
   }
   function removeAt(index) {
     const plugin = S.plugins[index]; if (!plugin) return;
-    if (globalThis.confirm && !globalThis.confirm(`Remove the plugin "${plugin.name}"?`)) return;
+    if (globalThis.confirm && !globalThis.confirm(`Remove the extension "${plugin.name}"?`)) return;
     S.plugins.splice(index, 1); S.expanded.delete(plugin.id); changed();
     ($('pl-list').children[Math.min(index, S.plugins.length - 1)]?.querySelector('.lr-main') ?? $('pl-add')).focus();
   }
@@ -151,13 +151,13 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
   // and offers to drop the restriction; a new plugin applies to any app.
   function showPackage(filter) {
     S.packageFilter = String(filter ?? ''); const note = $('pl-package-note'); if (!note) return;
-    note.hidden = !S.packageFilter; const text = $('pl-package-text'); if (text) text.textContent = S.packageFilter ? `This plugin only runs when the open package is ${S.packageFilter}.` : '';
+    note.hidden = !S.packageFilter; const text = $('pl-package-text'); if (text) text.textContent = S.packageFilter ? `This extension only runs when the open package is ${S.packageFilter}.` : '';
   }
   $('pl-package-clear')?.addEventListener('click', () => { showPackage(''); $('pl-name').focus?.(); });
   function openDialog(plugin, opener, draft = null) {
     S.editing = plugin ? plugin.id : null; S.opener = opener ?? doc.activeElement; S.submitted = false;
     const data = plugin ?? draft ?? blankPlugin();
-    $('pl-dialog-title').textContent = plugin ? 'Edit plugin' : 'Add plugin';
+    $('pl-dialog-title').textContent = plugin ? 'Edit extension' : 'Add extension';
     $('pl-name').value = data.name; showPackage(data.packageFilter ?? ''); codeEditor.setValue(data.code, { silent: true }); S.draft = data; showErrors();
     const fixed = typeof data.height === 'number';
     $('pl-updates').value = data.updates === 'manual' ? 'manual' : 'auto'; $('pl-height').value = fixed ? 'fixed' : (data.height ?? 'wrap'); $('pl-height-px').value = String(fixed ? data.height : 240); $('pl-height-px').hidden = !fixed;
@@ -179,7 +179,7 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
     const plugin = normalizePlugin({ ...base, name: $('pl-name').value, packageFilter: S.packageFilter, code: codeEditor.value,
       updates: $('pl-updates').value, height: $('pl-height').value === 'fixed' ? Number($('pl-height-px').value) || 240 : $('pl-height').value });   // display options: never restart the plugin
     if (at >= 0) S.plugins[at] = plugin;
-    else { if (S.plugins.length >= MAX_PLUGINS) { $('pl-err-code').textContent = `At most ${MAX_PLUGINS} plugins.`; $('pl-err-code').hidden = false; return; } S.plugins.push(plugin); }
+    else { if (S.plugins.length >= MAX_PLUGINS) { $('pl-err-code').textContent = `At most ${MAX_PLUGINS} extensions.`; $('pl-err-code').hidden = false; return; } S.plugins.push(plugin); }
     closeDialog(); if (outputRoot && plugin.enabled) outputRoot.open = true;   // its output shows at once
     changed();
   }
@@ -201,7 +201,7 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
 
   // ---- section buttons ------------------------------------------------------------------------------------------------------------------------------------------------
   $('pl-add').addEventListener('click', event => {
-    if (S.plugins.length >= MAX_PLUGINS) { $('pl-status').textContent = `At most ${MAX_PLUGINS} plugins.`; return; }
+    if (S.plugins.length >= MAX_PLUGINS) { $('pl-status').textContent = `At most ${MAX_PLUGINS} extensions.`; return; }
     openDialog(null, event.currentTarget, blankPlugin());   // always blank: the examples are in plugins.html#exemplos
   });
 
@@ -246,17 +246,17 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
         setLoading(current, true); schedule(plugin.id);
         setTimer(() => { const entry = S.cards.get(plugin.id); if (entry?.loading) { entry.loading = null; setLoading(entry, false); } }, listens ? REFRESH_WAIT_MS : REFRESH_MIN_MS);
       });
-      const stop = button('Stop', 'po-stop', `Stop plugin ${plugin.name}`, () => { host.stop(plugin.id); schedule(plugin.id); }), restart = button('Restart', 'po-restart', `Restart plugin ${plugin.name}`, () => { host.restart(plugin.id); schedule(plugin.id); });
+      const stop = button('Stop', 'po-stop', `Stop extension ${plugin.name}`, () => { host.stop(plugin.id); schedule(plugin.id); }), restart = button('Restart', 'po-restart', `Restart extension ${plugin.name}`, () => { host.restart(plugin.id); schedule(plugin.id); });
       const expand = button('⤢ Expand', 'po-expand', `Open the output of ${plugin.name} in a large window`, () => {
         const current = S.cards.get(plugin.id); if (!current || !modals) return;
         if (current.expanded) { current.expanded.modal.close('code'); return; }
         const container = el('div', 'po-blocks po-expanded'); container.dataset.height = 'auto';
-        const modal = modals.open({ title: plugin.name, size: 'full', content: container, label: 'plugin output', onClose: () => { const entry = S.cards.get(plugin.id); if (entry) entry.expanded = null; } });
+        const modal = modals.open({ title: plugin.name, size: 'full', content: container, label: 'extension output', onClose: () => { const entry = S.cards.get(plugin.id); if (entry) entry.expanded = null; } });
         current.expanded = { modal, container }; current.force = true; schedule(plugin.id);
       });
       expand.hidden = !modals;
       tools.append(refresh, expand, stop, restart);
-      const actions = buttonGroup(`Buttons of plugin ${plugin.name}`);
+      const actions = buttonGroup(`Buttons of extension ${plugin.name}`);
       const blocks = el('div', 'po-blocks'), errors = el('div', 'po-errors'), consoleBox = el('details', 'po-console'), consoleSummary = el('summary', '', 'Console'), consoleLines = el('div', 'po-console-lines');
       consoleBox.append(consoleSummary, consoleLines); head.append(name, status, badge, fresh); root.append(head, tools, actions, errors, blocks, consoleBox);
       root.open = S.open.has(plugin.id);
@@ -277,7 +277,7 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
       if (changedBlocks && (hold || !visible)) entry.pending = true;   // closed or manual: shown later (on open / Atualizar)
       else if (changedBlocks && visible) {
         patchBlocks(entry.blocks, blocks); if (entry.expanded) patchBlocks(entry.expanded.container, blocks); entry.lastBlocks = [...blocks]; entry.lastStatus = status; entry.pending = false; entry.force = false;
-        if (!blocks.length) entry.blocks.replaceChildren(el('p', 'po-empty', status === 'rodando' ? 'No output yet (use lab.ui.text, kv, table or json).' : status === 'erro' ? 'The plugin stopped with an error.' : 'Plugin stopped.'));
+        if (!blocks.length) entry.blocks.replaceChildren(el('p', 'po-empty', status === 'rodando' ? 'No output yet (use lab.ui.text, kv, table or json).' : status === 'erro' ? 'The extension stopped with an error.' : 'Extension stopped.'));
       }
       entry.fresh.hidden = !(entry.pending && plugin.updates === 'manual'); entry.refresh.classList.toggle('has-news', !entry.fresh.hidden);
       if (entry.loading?.listens) {   // the refresh produced new output: done (after a minimum so the state is seen)
@@ -311,7 +311,7 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
     S.dirty.clear();
     if (cards.length !== container.children.length || cards.some((node, index) => container.children[index] !== node)) container.replaceChildren(...cards);
     if (typeof URL?.revokeObjectURL === 'function') releaseImages(new Set((host.list?.() ?? []).flatMap(plugin => plugin.output?.blocks ?? []).filter(block => block.kind === 'image').map(block => block.blob)));
-    if (!cards.length) container.replaceChildren(el('p', 'po-empty', S.plugins.length ? 'No plugin is on. Turn one on in Controls › Extensions › Plugins.' : 'No plugins.'));
+    if (!cards.length) container.replaceChildren(el('p', 'po-empty', S.plugins.length ? 'No extension is on. Turn one on in Controls › Extensions.' : 'No extensions.'));
   }
   function schedule(id) {
     if (id) S.dirty.add(id);
@@ -361,12 +361,12 @@ export function createPluginsPanel({ $, host, save = download, outputRoot = $('p
      */
     save(spec = {}) {
       const at = spec.id === undefined || spec.id === null ? -1 : S.plugins.findIndex(plugin => plugin.id === String(spec.id));
-      if (spec.id !== undefined && spec.id !== null && at < 0) throw Object.assign(new Error(`No plugin with id ${spec.id}.`), { code: 'not-found' });
+      if (spec.id !== undefined && spec.id !== null && at < 0) throw Object.assign(new Error(`No extension with id ${spec.id}.`), { code: 'not-found' });
       const base = at >= 0 ? S.plugins[at] : { enabled: true, packageFilter: '' }, fields = {};
       for (const key of ['name', 'code', 'enabled', 'packageFilter', 'updates', 'height']) if (spec[key] !== undefined) fields[key] = spec[key];
       const draft = { ...base, ...fields }, { errors } = validatePlugin(draft);
       if (errors.length) throw Object.assign(new Error(errors.map(error => error.message).join(' ')), { code: 'bad-args', errors });
-      if (at < 0 && S.plugins.length >= MAX_PLUGINS) throw Object.assign(new Error(`At most ${MAX_PLUGINS} plugins.`), { code: 'bad-args' });
+      if (at < 0 && S.plugins.length >= MAX_PLUGINS) throw Object.assign(new Error(`At most ${MAX_PLUGINS} extensions.`), { code: 'bad-args' });
       const plugin = normalizePlugin(at >= 0 ? draft : { ...draft, id: undefined });
       if (at >= 0) S.plugins[at] = plugin; else S.plugins.push(plugin);
       changed();

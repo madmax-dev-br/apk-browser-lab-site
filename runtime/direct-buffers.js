@@ -7,15 +7,18 @@
 // The visible difference from ART, recorded in the trace once: such a buffer has no backing array (hasArray() false, array() throws UnsupportedOperationException,
 // compact() fails as it does on ART for a NewDirectByteBuffer buffer). The block lives as long as the process (the lab does not observe the MemoryRef's collection).
 // Without a native process MemoryRef(int) runs its own body (a pinned array of the VM heap), as before.
-import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=e44fdce1c71a';
-import { allocateNativeBlock, nativeHeapKind, writeNativeBytes } from './unsafe-native.js?v=e44fdce1c71a';
+import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=6b7e15684c01';
+import { allocateNativeBlock, nativeHeapKind, writeNativeBytes } from './unsafe-native.js?v=6b7e15684c01';
+import { moduleFunction } from './snapshot-kinds.js?v=6b7e15684c01';
 
 export const MEMORY_REF_INIT = 'Ljava/nio/DirectByteBuffer$MemoryRef;-><init>(I)V';
 const REF = 'Ljava/nio/DirectByteBuffer$MemoryRef;';
 
 export function installDirectBuffers(runtime) {
   if (runtime.directBuffersInstalled) return; runtime.directBuffersInstalled = true;
-  setMethodInterceptor(runtime, MEMORY_REF_INIT, (rt, _definition, args) => {
+  setMethodInterceptor(runtime, MEMORY_REF_INIT, memoryRefInit);
+}
+const memoryRefInit = moduleFunction('src/direct-buffers.js MemoryRef.<init>(int)', (rt, _definition, args) => {
     const kind = nativeHeapKind(rt); if (kind === 'arena') return RUN_BODY;
     const self = args[0], capacity = Number(args[1]);
     if (capacity < 0) return RUN_BODY;   // the body's own NegativeArraySizeException
@@ -27,5 +30,4 @@ export function installDirectBuffers(runtime) {
     rt.storeField(fields, `${REF}->isAccessible:Z`, 1); rt.storeField(fields, `${REF}->isFreed:Z`, 0); rt.storeField(fields, `${REF}->originalBufferObject:Ljava/lang/Object;`, null);
     if (!rt.directBufferNoted) { rt.directBufferNoted = true; rt.record?.(`DIRECT BUFFER ByteBuffer.allocateDirect takes its memory from the ${kind} process's native heap (shared with native code at one address); such a buffer has no backing array (hasArray() false), unlike ART's non-movable byte[]`); }
     return undefined;
-  });
-}
+});

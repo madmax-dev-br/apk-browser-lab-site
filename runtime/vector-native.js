@@ -1,8 +1,10 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { getSolidPaint } from './paint-host.js?v=e44fdce1c71a';
-import { getMatrixValues } from './matrix-native.js?v=e44fdce1c71a';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=e44fdce1c71a';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { getSolidPaint, recordedPaint } from './paint-host.js?v=6b7e15684c01';
+import { getMatrixValues } from './matrix-native.js?v=6b7e15684c01';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=6b7e15684c01';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=6b7e15684c01';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));
@@ -40,9 +42,15 @@ export function preConcatCanvasMatrix(m,n){
  const [a0,b0,c0,d0,e0,f0]=m;m[0]=a0*n[0]+c0*n[1];m[1]=b0*n[0]+d0*n[1];m[2]=a0*n[2]+c0*n[3];m[3]=b0*n[2]+d0*n[3];m[4]=a0*n[4]+c0*n[5]+e0;m[5]=b0*n[4]+d0*n[5]+f0;
  if(m.length>6){const p0=m[6],p1=m[7],p2=m[8];m[6]=p0*n[0]+p1*n[1];m[7]=p0*n[2]+p1*n[3];m[8]=p0*n[4]+p1*n[5]+p2;}
 }
+/** The address of the core record a canvas state is bound to (vmcore/js/canvas-record.js CORE): set only on the WebAssembly core, where that record's payload is the truth for the
+ *  matrix, the clip count and the save stack. Every host reaches a canvas state through VectorGraphics.get, which pulls what the core's natives changed; a host that changes the
+ *  matrix, the clips or the stack pushes it back (pushCanvasMatrix, pushCanvasClips, syncCanvas) and reads the stack only after pullCanvasStack. */
+const CORE=Symbol.for('apkweb canvas record');
 const GROUP_DEFAULTS={rotation:0,pivotX:0,pivotY:0,scaleX:1,scaleY:1,translateX:0,translateY:0};
 const groupKeys=Object.keys(GROUP_DEFAULTS), propertyKeys=Object.keys(FULL_DEFAULTS);
-const states=new WeakMap();
+const states=runtimeStateMap('src/vector-native.js vector graphics');
+defineClosureKind('vector graphics collection pacing',(runtime,{graphics})=>()=>{graphics.atCollection=graphics.handles.size;graphics.collectionAsked=false;});
+defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas')graphics.handles.delete(handle);},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
 /** Graphics handles (Canvas, vector trees and nodes, path data) created since the last collection before they ask for one (VectorGraphics.create). */
 export const VECTOR_PACE_MIN=4096;
 
@@ -50,12 +58,22 @@ export class VectorGraphics {
  // No ceiling on the handles (Android has none on Canvas, VectorDrawable trees and path data): they are freed by their owners' finalizers, i.e. by collections. So, as ART paces
  // collections by native growth (NativeAllocationRegistry), handles that doubled since the last collection (at least VECTOR_PACE_MIN more) ask for one, once per collection.
  constructor(runtime){this.runtime=runtime;this.handles=new Map();this.next=0x200000000n;this.commandCount=0;this.pathChars=0;this.accountedBytes=0n;this.atCollection=0;this.collectionAsked=false;
-  (runtime.nativeCollectionHooks??=new Set()).add(()=>{this.atCollection=this.handles.size;this.collectionAsked=false;});}
+  (runtime.nativeCollectionHooks??=new Set()).add(closure(runtime,'vector graphics collection pacing',{graphics:this}));}
  create(kind,props={}){const handle=this.next++;this.handles.set(handle,{kind,refs:0,...props});
   if(!this.collectionAsked&&this.handles.size-this.atCollection>Math.max(VECTOR_PACE_MIN,this.atCollection)){this.collectionAsked=true;this.runtime.requestNativeCollection?.('vector');}
   return handle;}
  release(handle){this.get(handle);const pending=[handle],seen=new Set();while(pending.length){const h=pending.pop();if(seen.has(h)||!this.handles.has(h))continue;seen.add(h);const object=this.get(h);if(object.kind==='tree')pending.push(object.root);else if(object.kind==='group')pending.push(...object.children);this.pathChars-=(object.path||'').length;this.handles.delete(h);}}
- get(handle,kind=null){const value=this.handles.get(handle);if(!value||kind&&value.kind!==kind)problem(`Invalid ${kind||'graphics'} VM handle ${handle}`,'invalid-vector-handle');return value;}
+ get(handle,kind=null){const value=this.handles.get(handle);if(!value||kind&&value.kind!==kind)problem(`Invalid ${kind||'graphics'} VM handle ${handle}`,'invalid-vector-handle');if(value[CORE])this.runtime.wasm.canvases.pull(value);return value;}
+ /** The canvas state's save stack as the core's natives left it (a no-op without the core, or for a canvas no record is bound to). */
+ pullCanvasStack(state){if(state[CORE])this.runtime.wasm.canvases.pullStack(state);return state;}
+ /** A host changed the matrix (or the non-finite flag), the clip list, or the save stack (after pullCanvasStack, or replacing it): the bound record takes it. */
+ pushCanvasMatrix(state){if(state[CORE])this.runtime.wasm.canvases.pushMatrix(state);}
+ pushCanvasClips(state){if(state[CORE])this.runtime.wasm.canvases.pushClips(state);}
+ syncCanvas(state){if(state[CORE])this.runtime.wasm.canvases.sync(state);}
+ /** Canvas record `ref` made canvas `handle` (its constructor, a Picture's recording canvas, setBitmap(null)): on the core the record is bound to its state (vmcore/js/canvas-record.js). */
+ bindCanvas(ref,handle){const records=this.runtime.wasm?.canvases;if(records)records.bind(ref,this.get(handle,'canvas'),handle);}
+ /** Canvas record `ref` is about to take another handle than `handle` (setBitmap): it is unbound from that handle's state first. */
+ unbindCanvas(ref,handle){const records=this.runtime.wasm?.canvases;if(records)records.unbind(ref,handle==null?null:this.handles.get(handle)??null);}
  copy(handle,kind){const value=clone(this.get(handle,kind));value.refs=0;return this.create(kind,value);}
  setPath(handle,text){const value=this.get(handle);const commands=parsePath(text);this.pathChars+=text.length-(value.path||'').length;if(this.pathChars>8*1024*1024)problem('Aggregate vector path storage limit exceeded');value.commands=commands;value.path=pathString(commands);}
  snapshot(handle,{width=null,height=null,mirrored=false}={}){
@@ -93,7 +111,7 @@ export class VectorGraphics {
  createCanvas(){return this.create('canvas',{draws:[],matrix:[1,0,0,1,0,0],stack:[]});}
  /** The native canvas of a Java object (a Canvas, a Bitmap, a Picture's recording) goes with it: a cleaner on the owner's record releases the handle when the collector frees the owner,
   *  as Android's NativeAllocationRegistry frees an SkCanvas / SkBitmap. Without it every Canvas ever created kept its recorded draws (and their rasters) for the life of the VM. */
- releaseWithOwner(owner,handle){const record=this.runtime.object(owner),previous=record.onFree;record.onFree=()=>{if(typeof previous==='function')previous();const object=this.handles.get(handle);if(object?.kind==='canvas')this.handles.delete(handle);};}
+ releaseWithOwner(owner,handle){addCleaner(this.runtime,this.runtime.object(owner),'vector canvas handle',{handle});}
  canvasDraws(handle){return this.get(handle,'canvas').draws.slice();}
  captureVector(handle){const tree=this.get(handle,'tree'),active=new Set();let count=0;const capture=(pointer,depth=0)=>{if(depth>128||active.has(pointer)||++count>20000)problem('Cyclic/excessive vector draw snapshot');active.add(pointer);const node=this.get(pointer),copy={kind:node.kind,props:{...node.props},path:node.path??''};if(node.kind==='group')copy.children=node.children.map(child=>capture(child,depth+1));active.delete(pointer);return copy;};return {...tree,root:capture(tree.root)};}
  /** Every recorded command checks the storage of all live canvases' draws plus `extra` against the limit. Each canvas's sum is kept and extended by the draws appended since
@@ -108,7 +126,7 @@ export class VectorGraphics {
    if(used>32*1024*1024)problem('Aggregate recorded graphics storage limit exceeded');
   }
  }
- resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;}
+ resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
  snapshotCanvas(receiver,width,height,options){
   if(!(width>0&&height>0&&width*height<=16*1024*1024))problem('Invalid canvas snapshot extent');
   if(this.runtime.skia?.rasterizeCanvas)return this.runtime.skia.rasterizeCanvas(this.runtime,this,receiver,width,height,options);
@@ -188,7 +206,7 @@ export function createVectorCanvasHost(){
   supports:key=>keys.has(key),canAllocate:type=>type===owner,parent:type=>type===owner?'Ljava/lang/Object;':null,
   invoke(runtime,method,args){
    const object=runtime.object(args[0]),graphics=getVectorGraphics(runtime),name=method.name;
-   if(name==='<init>'){if(object.nativeCanvasHandle)problem('Canvas is already initialized');object.nativeCanvasHandle=graphics.createCanvas();graphics.releaseWithOwner(args[0],object.nativeCanvasHandle);object.canvasDensity=160;return;}
+   if(name==='<init>'){if(object.nativeCanvasHandle)problem('Canvas is already initialized');object.nativeCanvasHandle=graphics.createCanvas();graphics.releaseWithOwner(args[0],object.nativeCanvasHandle);object.canvasDensity=160;graphics.bindCanvas(args[0],object.nativeCanvasHandle);return;}
    runtime.skiaHost?.bitmaps?.flattenFullCanvas(object.nativeCanvasHandle);   // a Bitmap's command list is folded into one pixel command before it reaches the command limit
    const canvas=graphics.get(object.nativeCanvasHandle,'canvas');
    if(name==='getNativeCanvasWrapper')return object.nativeCanvasHandle;
@@ -206,14 +224,15 @@ export function createVectorCanvasHost(){
     // BlurMaskFilter(radius, Blur.NORMAL): a Gaussian blur of the shape with Skia's sigma (the Skia replay applies it from the paint; the SVG carries the same blur)
     const blur=solid.maskFilter?.blur??null,spread=blur?Math.ceil(blur.sigma*3):0,blurFilter=blur?`<filter id="blur" filterUnits="userSpaceOnUse" x="${-spread}" y="${-spread}" width="${width+2*spread}" height="${height+2*spread}"><feGaussianBlur stdDeviation="${blur.sigma}"/></filter>`:'';
     const fill=solid.style===1?'none':solid.color,stroke=solid.style===0?'':` stroke="${solid.color}" stroke-opacity="${solid.alpha}" stroke-width="${solid.strokeWidth||1}" stroke-miterlimit="${solid.strokeMiter}" stroke-linecap="${['butt','round','square'][solid.strokeCap]}" stroke-linejoin="${['miter','round','bevel'][solid.strokeJoin]}"${solid.strokeWidth===0?' vector-effect="non-scaling-stroke"':''}`;
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible">${blurFilter}<rect width="${width}" height="${height}" fill="${fill}" fill-opacity="${solid.alpha}"${stroke}${solid.flags&1?'':' shape-rendering="crispEdges"'}${blur?' filter="url(#blur)"':''}/></svg>`;graphics.reserveDrawStorage(svg.length);canvas.draws.push({kind:'svg',svg,x:left,y:top,width,height,matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),argb:solid.argb,paint:solid,source:'original-Drawable.draw/web-Paint/Canvas'});return;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible">${blurFilter}<rect width="${width}" height="${height}" fill="${fill}" fill-opacity="${solid.alpha}"${stroke}${solid.flags&1?'':' shape-rendering="crispEdges"'}${blur?' filter="url(#blur)"':''}/></svg>`;graphics.reserveDrawStorage(svg.length);canvas.draws.push({kind:'svg',svg,x:left,y:top,width,height,matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),argb:solid.argb,paint:recordedPaint(solid),source:'original-Drawable.draw/web-Paint/Canvas'});return;
    }
-   if(name==='getSaveCount')return canvas.stack.length+1;
-   if(name==='save'){if(canvas.stack.length>=256)problem('Canvas save stack limit exceeded');const count=canvas.stack.length+1;canvas.stack.push({matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice()});return count;}
+   if(name==='getSaveCount')return graphics.pullCanvasStack(canvas).stack.length+1;
+   if(name==='save'){graphics.pullCanvasStack(canvas);if(canvas.stack.length>=256)problem('Canvas save stack limit exceeded');const count=canvas.stack.length+1;canvas.stack.push({matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),saveMatrix:true,saveClips:true,layer:false,nonFinite:!!canvas.nonFinite});graphics.syncCanvas(canvas);return count;}   // the level the Skia host and the core's save keep (vmcore/js/canvas-record.js)
    if(name==='restore'||name==='restoreToCount'){
-    const count=name==='restore'?canvas.stack.length:args[1];if(count<1||count>canvas.stack.length+1)runtime.throwJava('Ljava/lang/IllegalStateException;','Underflow in restore');
-    while(canvas.stack.length+1>count){const state=canvas.stack.pop();canvas.matrix=state.matrix??state;canvas.clips=state.clips??[];}return;
+    graphics.pullCanvasStack(canvas);const count=name==='restore'?canvas.stack.length:args[1];if(count<1||count>canvas.stack.length+1)runtime.throwJava('Ljava/lang/IllegalStateException;','Underflow in restore');
+    while(canvas.stack.length+1>count){const state=canvas.stack.pop();if(state.saveMatrix!==false){canvas.matrix=state.matrix??state;canvas.nonFinite=!!state.nonFinite;}if(state.saveClips!==false)canvas.clips=state.clips??[];}graphics.syncCanvas(canvas);return;   // as the Skia host's restore and the core's: the matrix with its non-finite flag, the clips
    }
+   try{   // the matrix operations: what they change goes to the record bound to the canvas (pushCanvasMatrix), also when they fail half way
    if(name==='setMatrix'){   // Canvas.setMatrix(Matrix): replaces the current transform (null = identity); a perspective matrix keeps its third row (see preConcatCanvasMatrix)
     canvas.matrix.length=6;
     if(args[1]===null||args[1]===0){canvas.matrix[0]=1;canvas.matrix[1]=0;canvas.matrix[2]=0;canvas.matrix[3]=1;canvas.matrix[4]=0;canvas.matrix[5]=0;return;}
@@ -236,6 +255,7 @@ export function createVectorCanvasHost(){
    if(name==='skew'){matrix[0]=a+c*y;matrix[1]=b+d*y;matrix[2]=a*x+c;matrix[3]=b*x+d;return;}   // M x [1 sx 0; sy 1 0]: Canvas.skew(sx, sy)
    if(name==='rotate'){const radians=x*Math.PI/180,s=Math.sin(radians),cos=Math.cos(radians);matrix[0]=a*cos+c*s;matrix[1]=b*cos+d*s;matrix[2]=c*cos-a*s;matrix[3]=d*cos-b*s;return;}
    problem(`Unsupported Canvas operation ${name}`);
+   }finally{graphics.pushCanvasMatrix(canvas);}
   },
  };
 }

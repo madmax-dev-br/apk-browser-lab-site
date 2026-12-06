@@ -1,4 +1,4 @@
-import { APKError } from './apk-runtime.js?v=e44fdce1c71a';
+import { APKError } from './apk-runtime.js?v=6b7e15684c01';
 const PARSER = 'Landroid/content/res/XmlBlock$Parser;', PULL = 'Lorg/xmlpull/v1/XmlPullParser;', ATTRS = 'Landroid/util/AttributeSet;', RES_PARSER = 'Landroid/content/res/XmlResourceParser;';
 const ANDROID = 'http://schemas.android.com/apk/res/android';
 const methods = [
@@ -52,7 +52,7 @@ export class AndroidXmlHost {
     if (method.owner === 'Landroid/content/res/Resources;') { const tree = this.platform.xmlResource(runtime, args[1], `xml type ${{ getLayout: 'layout', getAnimation: 'anim' }[name] ?? 'xml'}`); this.parsingLayout = name === 'getLayout'; try { return this.create(runtime, tree, args[1]); } finally { this.parsingLayout = false; } }
     const parser = runtime.object(args[0]);
     if (name === 'getPooledString') { const text = parser.pooledStrings?.get(args[1]); if (text === undefined) fail(`pool index ${args[1]} is not prepared`); return text; }
-    if (name === 'close') { parser.closed = true; return; }
+    if (name === 'close') { parser.closed = true; if (parser.inflation) parser.inflation.closed = true; return; }   // inflation: what recovery keeps of the parser (src/android-platform.js parserSession)
     // The Parser a styled TypedArray keeps (mXml) is not a cursor over events: it names the AttributeSet's element for TypedArray.getPositionDescription and error messages (XmlBlock.Parser: "Binary XML file line #n")
     if (!parser.events && name === 'getPositionDescription') return `Binary XML file line #${parser.styledNode?.lineNumber ?? -1}`;
     if (!parser.events && name === 'getLineNumber') return parser.styledNode?.lineNumber ?? -1;

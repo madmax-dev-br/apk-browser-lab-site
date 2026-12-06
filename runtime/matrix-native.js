@@ -1,8 +1,9 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 const MATRIX = 'Landroid/graphics/Matrix;', RECT = 'Landroid/graphics/RectF;';
 const REGISTRY = 'Llibcore/util/NativeAllocationRegistry;', CLEANER = 'Lapkweb/bridge/MatrixCleaner;';
 const FINALIZER = 0x4d415452n;
-const states = new WeakMap(), float = new DataView(new ArrayBuffer(4));
+const states = runtimeStateMap('src/matrix-native.js matrices'), float = new DataView(new ArrayBuffer(4));
 const decode = value => { float.setInt32(0, value, true); return float.getFloat32(0, true); };
 const encode = value => { float.setFloat32(0, value, true); return float.getInt32(0, true); };
 const fail = message => { throw new APKError(message, { kind: 'matrix-backend-unsupported' }); };

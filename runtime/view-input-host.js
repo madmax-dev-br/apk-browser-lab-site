@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-runtime.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
 
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;';
 const SUPER_ERROR = 'Landroid/util/SuperNotCalledException;';
@@ -35,7 +35,7 @@ export function createViewInputHost(platform) {
     const view = runtime.object(receiver);
     if (runtime.isSubtype(view.type, GROUP)) for (const child of [...(view.children || [])]) cancel(runtime, child, seen);
   };
-  return {
+  return { registeredScrollContainers, cancellationStack,   // the host's state, on the host object so that a snapshot reaches it
     supports: key => keys.has(key),
     parent: type => type === SUPER_ERROR ? 'Ljava/lang/RuntimeException;' : null,
     afterAttach(runtime, receiver, attached) {

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('apkweb-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
-  <title>Plugins · APK Browser Lab</title>
+  <title>Extensions · APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
   <meta name="description" content="How to set up plugins in APK Browser Lab: where they live, how to add them, the lab API, cost limits, what is not allowed, and ready-made examples to copy.">
-  <link rel="stylesheet" href="./site-pages.css?v=e44fdce1c71a">
-  <link rel="stylesheet" href="./lab-tokens.css?v=e44fdce1c71a">
+  <link rel="stylesheet" href="./site-pages.css?v=6b7e15684c01">
+  <link rel="stylesheet" href="./lab-tokens.css?v=6b7e15684c01">
 </head>
 <body>
   <header class="topbar">
@@ -17,7 +17,7 @@
     <nav class="topnav" aria-label="Site pages">
       <a href="./">Lab</a>
       <a href="./arquitetura.html">Architecture</a>
-      <a href="./plugins.html" aria-current="page">Plugins</a>
+      <a href="./plugins.html" aria-current="page">Extensions</a>
       <a href="./player/example.html">Integration example</a>
     </nav>
     <a class="repo-link" href="https://github.com/madmax-dev-br/apk-browser-lab-site" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch between light and dark theme"><span aria-hidden="true">◐</span></button>
@@ -31,7 +31,7 @@
         <ol>
           <li><a href="#o-que-sao">What they are</a></li>
           <li><a href="#onde-ficam">Where they live</a></li>
-          <li><a href="#adicionar">Adding a plugin</a></li>
+          <li><a href="#adicionar">Adding an extension</a></li>
           <li><a href="#gerenciar">Turning on, stopping and editing</a></li>
           <li><a href="#pacote">Package filter</a></li>
           <li><a href="#json">Export and import</a></li>
@@ -50,7 +50,7 @@
               <li><a href="#h-rolar">Scrolling the app</a></li>
               <li><a href="#h-aba">Side tab</a></li>
               <li><a href="#h-arrastar">Dragging onto the device</a></li>
-              <li><a href="#h-botoes">Plugin buttons</a></li>
+              <li><a href="#h-botoes">Extension buttons</a></li>
               <li><a href="#h-sobreposicoes">Overlays and device position</a></li>
               <li><a href="#h-metodos">Calling an app method</a></li>
               <li><a href="#api-saida">Output and utilities</a></li>
@@ -82,10 +82,10 @@
     <article class="doc">
       <header class="intro">
         <a class="back" href="./">‹ Back to the lab</a>
-        <h1>Plugins: your own tools on the running app</h1>
-        <p class="lead">A plugin is a piece of JavaScript you write in the lab. It watches the active screen, the Compose tree, the ViewModels, the Logcat and the app's network, crops parts of the screen and shows the result in a panel below the device. It only reads: nothing a plugin does changes the app.</p>
+        <h1>Extensions: your own tools on the running app</h1>
+        <p class="lead">An extension is a piece of JavaScript you write in the lab. It watches the active screen, the Compose tree, the ViewModels, the Logcat and the app's network, crops parts of the screen and shows the result in a panel below the device. It only reads: nothing an extension does changes the app.</p>
         <ul class="jump">
-          <li><a href="#adicionar"><b>First plugin</b><span>Where to click and what to write.</span></a></li>
+          <li><a href="#adicionar"><b>First extension</b><span>Where to click and what to write.</span></a></li>
           <li><a href="#api"><b>API reference</b><span>Every <code>lab</code> call, by topic.</span></a></li>
           <li><a href="#exemplos"><b>Ready-made examples</b><span>Code to copy and paste.</span></a></li>
           <li><a href="#mcp"><b>MCP</b><span>Claude using the open page.</span></a></li>
@@ -94,77 +94,79 @@
 
       <section id="o-que-sao" aria-labelledby="h-oque">
         <h2 id="h-oque">What they are</h2>
-        <p>Each enabled plugin runs in a Web Worker of its own, separate from the page and from the VM. A slow plugin, or one stuck in a loop, only freezes its own Worker. Questions to the VM go through a queue with a cost limit, and the output becomes blocks of text, tables and images in the <b>Plugins</b> panel.</p>
+        <p>Each enabled extension runs in a Web Worker of its own, separate from the page and from the VM. A slow extension, or one stuck in a loop, only freezes its own Worker. Questions to the VM go through a queue with a cost limit, and the output becomes blocks of text, tables and images in the <b>Extensions</b> panel.</p>
         <figure class="diagram">
-          <div class="diagram-box"><!--SVG:plugins--><svg class="dg" viewBox="0 0 612 250" role="img" aria-labelledby="fig-plugins-cap" style="--min:520px;--max:700px"><defs><marker id="ah-plugins" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs><g class="anim"><rect class="lane-page" x="0" y="0" width="300" height="250" rx="12"/><rect class="lane-vm" x="312" y="0" width="300" height="250" rx="12"/><text class="t-lane ink-page" x="14" y="26">Page</text><text class="t-lane ink-vm" x="326" y="26">VM Web Worker</text><rect class="glow" x="11" y="41" width="278" height="52" rx="11" style="--d:0s;--cycle:6s"/><rect class="node page" x="14" y="44" width="272" height="46" rx="8"/><text x="26" y="63" font-weight="600">Plugin Worker</text><text class="t-small" x="26" y="80">your code, one Worker per plugin</text><rect class="glow" x="11" y="117" width="278" height="52" rx="11" style="--d:1.5s;--cycle:6s"/><rect class="node page" x="14" y="120" width="272" height="46" rx="8"/><text x="26" y="139" font-weight="600">Plugin host</text><text class="t-small" x="26" y="156">screen, Logcat, network; per-frame cache</text><rect class="glow" x="11" y="191" width="278" height="52" rx="11" style="--d:4.5s;--cycle:6s"/><rect class="node page" x="14" y="194" width="272" height="46" rx="8"/><text x="26" y="213" font-weight="600">Plugins panel</text><text class="t-small" x="26" y="230">text blocks, at most 10/s</text><rect class="glow" x="323" y="117" width="278" height="52" rx="11" style="--d:3s;--cycle:6s"/><rect class="node vm" x="326" y="120" width="272" height="46" rx="8"/><text x="338" y="139" font-weight="600">Query queue</text><text class="t-small" x="338" y="156">between events, 40 ms per second</text><path class="edge" d="M120 90 V118" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M120 90 V118" style="--d:0s;--dur:0.8s"/><path class="edge" d="M180 118 V90" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M180 118 V90" style="--d:4s;--dur:0.8s"/><path class="edge" d="M286 136 H324" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M286 136 H324" style="--d:1.6s;--dur:0.8s"/><path class="edge" d="M326 152 H288" marker-end="url(#ah-plugins)"/><path class="packet vm" pathLength="200" d="M326 152 H288" style="--d:3.4s;--dur:0.8s"/><path class="edge" d="M150 166 V192" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M150 166 V192" style="--d:4.6s;--dur:0.8s"/></g></svg><!--/SVG--></div>
+          <div class="diagram-box"><!--SVG:plugins--><svg class="dg" viewBox="0 0 612 250" role="img" aria-labelledby="fig-plugins-cap" style="--min:520px;--max:700px"><defs><marker id="ah-plugins" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs><g class="anim"><rect class="lane-page" x="0" y="0" width="300" height="250" rx="12"/><rect class="lane-vm" x="312" y="0" width="300" height="250" rx="12"/><text class="t-lane ink-page" x="14" y="26">Page</text><text class="t-lane ink-vm" x="326" y="26">VM Web Worker</text><rect class="glow" x="11" y="41" width="278" height="52" rx="11" style="--d:0s;--cycle:6s"/><rect class="node page" x="14" y="44" width="272" height="46" rx="8"/><text x="26" y="63" font-weight="600">Extension Worker</text><text class="t-small" x="26" y="80">your code, one Worker per extension</text><rect class="glow" x="11" y="117" width="278" height="52" rx="11" style="--d:1.5s;--cycle:6s"/><rect class="node page" x="14" y="120" width="272" height="46" rx="8"/><text x="26" y="139" font-weight="600">Extension host</text><text class="t-small" x="26" y="156">screen, Logcat, network; per-frame cache</text><rect class="glow" x="11" y="191" width="278" height="52" rx="11" style="--d:4.5s;--cycle:6s"/><rect class="node page" x="14" y="194" width="272" height="46" rx="8"/><text x="26" y="213" font-weight="600">Extensions panel</text><text class="t-small" x="26" y="230">text blocks, at most 10/s</text><rect class="glow" x="323" y="117" width="278" height="52" rx="11" style="--d:3s;--cycle:6s"/><rect class="node vm" x="326" y="120" width="272" height="46" rx="8"/><text x="338" y="139" font-weight="600">Query queue</text><text class="t-small" x="338" y="156">between events, 40 ms per second</text><path class="edge" d="M120 90 V118" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M120 90 V118" style="--d:0s;--dur:0.8s"/><path class="edge" d="M180 118 V90" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M180 118 V90" style="--d:4s;--dur:0.8s"/><path class="edge" d="M286 136 H324" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M286 136 H324" style="--d:1.6s;--dur:0.8s"/><path class="edge" d="M326 152 H288" marker-end="url(#ah-plugins)"/><path class="packet vm" pathLength="200" d="M326 152 H288" style="--d:3.4s;--dur:0.8s"/><path class="edge" d="M150 166 V192" marker-end="url(#ah-plugins)"/><path class="packet page" pathLength="200" d="M150 166 V192" style="--d:4.6s;--dur:0.8s"/></g></svg><!--/SVG--></div>
           <button type="button" class="motion-control" aria-pressed="false">Pause animation</button>
-          <figcaption id="fig-plugins-cap"><strong>Figure 1.</strong> The path a plugin query takes.</figcaption>
+          <figcaption id="fig-plugins-cap"><strong>Figure 1.</strong> The path an extension query takes.</figcaption>
           <ol class="steps">
-            <li>Your code runs in the plugin's Worker and calls the <code>lab</code> API.</li>
-            <li>The plugin host, on the page, answers whatever the page already has (the screen, the Logcat lines, the network, the drawn frame) with no work on the VM.</li>
+            <li>Your code runs in the extension's Worker and calls the <code>lab</code> API.</li>
+            <li>The extension host, on the page, answers whatever the page already has (the screen, the Logcat lines, the network, the drawn frame) with no work on the VM.</li>
             <li>What needs the VM (ViewModels, fields, the Compose tree) goes into a queue in the VM Worker and runs between app events, with a time budget per second.</li>
-            <li>The answer returns to the plugin; whatever it writes with <code>lab.ui</code> appears in the Plugins panel.</li>
+            <li>The answer returns to the extension; whatever it writes with <code>lab.ui</code> appears in the Extensions panel.</li>
           </ol>
         </figure>
-        <p>With no plugin enabled there is no Worker, timer, message to the VM or hook in the app's paths. How a plugin fits into the rest of the lab: <a href="./arquitetura.html#ferramentas">architecture, tools</a>.</p>
+        <p>With no extension enabled there is no Worker, timer, message to the VM or hook in the app's paths. How an extension fits into the rest of the lab: <a href="./arquitetura.html#ferramentas">architecture, tools</a>.</p>
       </section>
 
       <section id="onde-ficam" aria-labelledby="h-onde">
         <h2 id="h-onde">Where they live</h2>
         <ul>
-          <li><b>Configuration:</b> the lab's <b>Controls</b> panel, <b>Extensions</b> section, <b>Plugins</b> group. The title shows how many are running.</li>
-          <li><b>Output:</b> the <b>Plugins</b> panel below the device, next to Logcat, Network and Compose. It appears when there is at least one plugin in the list and shows one card per plugin: the output blocks, a short badge, the console and the errors.</li>
-          <li><b>Storage:</b> the list is kept in this browser's <code>localStorage</code> and applies to any APK (it is not per package). Up to 32 plugins fit, with up to 200,000 characters of code each.</li>
+          <li><b>Configuration:</b> the lab's <b>Controls</b> panel, <b>Extensions</b> section. The title shows how many are running. New ones come from the <b>Extensions</b> store at the top of the page or from <b>+ Add</b>.</li>
+          <li><b>Output:</b> the <b>Extensions</b> panel below the device, next to Logcat, Network and Compose. It appears when there is at least one extension in the list and shows one card per extension: the output blocks, a short badge, the console and the errors.</li>
+          <li><b>Storage:</b> the list is kept in this browser's <code>localStorage</code> and applies to any APK (it is not per package). Up to 32 extensions fit, with up to 200,000 characters of code each.</li>
         </ul>
       </section>
 
       <section id="adicionar" aria-labelledby="h-adicionar">
-        <h2 id="h-adicionar">Adding a plugin</h2>
+        <h2 id="h-adicionar">Adding an extension</h2>
+        <p id="loja"><b>From the store, in one click.</b> The <b>Extensions</b> button at the top of the lab page (and <b>Browse store</b> in Controls › Extensions) opens the extension store: every <a href="#exemplos">example</a> of this page, with its picture, a search and categories. <b>Code</b> shows what it runs; <b>Add</b> puts it in your list switched on, running on the open app. An extension marked <b>needs setup</b> names things of your app (an id, a method, a URL): <b>Add and edit</b> adds it switched off and opens it in the editor; turn it on after editing. The store reads its catalog from this page, so the two always list the same code.</p>
+        <p><b>Writing your own:</b></p>
         <ol>
-          <li>Open <b>Controls › Extensions › Plugins</b>.</li>
+          <li>Open <b>Controls › Extensions</b>.</li>
           <li>Click <b>+ Add</b>. The dialog opens blank, with a link to the examples: <b>Name</b>, the output options and <b>Code</b>. In the editor, Tab inserts two spaces and Esc closes.</li>
-          <li>Write the code, or copy one of the <a href="#exemplos">examples</a> (Current screen, Filtered logs, Observe a ViewModel, Screen components, Compose tree summary, Screenshot when the screen is ready, Plugin buttons, Reload button next to the device, Tip on a component and others).</li>
-          <li>Click <b>Save</b>. The new plugin comes enabled, applies to any app and starts running when an APK is open.</li>
+          <li>Write the code, or copy one of the <a href="#exemplos">examples</a> (Current screen, Filtered logs, Observe a ViewModel, Screen components, Compose tree summary, Screenshot when the screen is ready, Extension buttons, Reload button next to the device, Tip on a component and others).</li>
+          <li>Click <b>Save</b>. The new extension comes enabled, applies to any app and starts running when an APK is open.</li>
         </ol>
         <p>The code is the body of an async function: use <code>await</code> at the top level freely. A static <code>import</code> does not work; <code>await import(url)</code> does. The global <code>lab</code> object is the API.</p>
       </section>
 
       <section id="gerenciar" aria-labelledby="h-gerenciar">
         <h2 id="h-gerenciar">Turning on, stopping and editing</h2>
-        <h3 id="gerenciar-lista">In the list, under Controls › Extensions › Plugins</h3>
+        <h3 id="gerenciar-lista">In the list, under Controls › Extensions</h3>
         <ul>
-          <li><b>Checkbox</b> on the plugin's row: turns it on or off. When off, its Worker is terminated.</li>
+          <li><b>Checkbox</b> on the extension's row: turns it on or off. When off, its Worker is terminated.</li>
           <li><b>↑ and ↓</b> change the order of the list (and of the cards).</li>
-          <li><b>Edit</b> opens the same dialog; on save, the plugin restarts with the new code.</li>
-          <li><b>Remove</b> asks for confirmation and deletes the plugin from the list.</li>
+          <li><b>Edit</b> opens the same dialog; on save, the extension restarts with the new code.</li>
+          <li><b>Remove</b> asks for confirmation and deletes the extension from the list.</li>
           <li>The row shows the state: <i>running</i>, <i>starting</i>, <i>stopped</i> (with the reason: turned off, stopped in the panel, only for another package) or <i>error</i>, and how many errors there were.</li>
         </ul>
-        <h3 id="gerenciar-cartao">On the card, in the Plugins panel</h3>
+        <h3 id="gerenciar-cartao">On the card, in the Extensions panel</h3>
         <ul>
-          <li>On a card in the Plugins panel, <b>Stop</b> terminates the plugin's Worker (useful if it got into a loop) and <b>Restart</b> creates a new one from scratch.</li>
+          <li>On a card in the Extensions panel, <b>Stop</b> terminates the extension's Worker (useful if it got into a loop) and <b>Restart</b> creates a new one from scratch.</li>
           <li>Cards start <b>collapsed</b>: one click on the name opens one. While closed, the card only updates its header (state, badge, “new data”) and does not redraw the blocks.</li>
-          <li>A block with an <code>id</code> is updated in place and keeps its scroll position when the plugin writes again.</li>
-          <li><b>⤢ Expand</b> on the card opens the plugin's output in a large window that keeps updating; close it with × or Esc.</li>
+          <li>A block with an <code>id</code> is updated in place and keeps its scroll position when the extension writes again.</li>
+          <li><b>⤢ Expand</b> on the card opens the extension's output in a large window that keeps updating; close it with × or Esc.</li>
         </ul>
         <h3 id="gerenciar-saida">Output options</h3>
-        <p>When creating or editing the plugin, in the same dialog as the code:</p>
+        <p>When creating or editing the extension, in the same dialog as the code:</p>
         <ul>
-          <li><b>Output refresh</b> automatic (the blocks follow the plugin) or manual (they stay still until you click <b>Refresh</b> on the card, which shows “new data” when there is new output).</li>
+          <li><b>Output refresh</b> automatic (the blocks follow the extension) or manual (they stay still until you click <b>Refresh</b> on the card, which shows “new data” when there is new output).</li>
           <li><b>Block height</b>: <i>Limited</i> (up to 320 px, with scroll, the default), <i>Full content</i> or <i>Fixed</i> (80 to 2000 px).</li>
-          <li>The card stays simple: <b>Refresh</b>, <b>Stop</b> and <b>Restart</b>. <b>Refresh</b> also calls the plugin's <code>lab.on('refresh')</code>.</li>
-          <li>These options stay with the plugin (they go along in the export) and changing them does not restart the plugin.</li>
+          <li>The card stays simple: <b>Refresh</b>, <b>Stop</b> and <b>Restart</b>. <b>Refresh</b> also calls the extension's <code>lab.on('refresh')</code>.</li>
+          <li>These options stay with the extension (they go along in the export) and changing them does not restart the extension.</li>
         </ul>
       </section>
 
       <section id="pacote" aria-labelledby="h-pacote">
         <h2 id="h-pacote">Package filter</h2>
-        <p>A plugin created in the dialog applies to any app: the dialog no longer has a <b>Package</b> field. A plugin that already had a package filter (saved earlier, or imported from a JSON with <code>packageFilter</code>) keeps it: the plugin's row shows “package …”, and when the open APK does not match, the plugin stays stopped with the reason “only for …”. When you edit such a plugin, the dialog warns you and offers <b>Apply to any app</b>, which removes the filter on save.</p>
+        <p>An extension created in the dialog applies to any app: the dialog no longer has a <b>Package</b> field. An extension that already had a package filter (saved earlier, or imported from a JSON with <code>packageFilter</code>) keeps it: the extension's row shows “package …”, and when the open APK does not match, the extension stays stopped with the reason “only for …”. When you edit such an extension, the dialog warns you and offers <b>Apply to any app</b>, which removes the filter on save.</p>
         <p>In the JSON, an empty <code>packageFilter</code> or <code>*</code> means any app; several packages are separated by commas or spaces, and <code>*</code> works as a wildcard inside a name (for example <code>com.example.*</code>). Inside the code, <code>lab.info.packageName</code> tells you which app is open.</p>
       </section>
 
       <section id="json" aria-labelledby="h-json">
         <h2 id="h-json">Export and import</h2>
-        <p>Plugins have no Export or Import of their own: the Controls panel has <b>one</b> <b>Export</b> and <b>Import</b> for everything it keeps, and the plugins go in it as the <code>plugins</code> part of the document (code and settings: name, code, on or off, package filter, updates, height).</p>
+        <p>Extensions have no Export or Import of their own: the Controls panel has <b>one</b> <b>Export</b> and <b>Import</b> for everything it keeps, and the extensions go in it as the <code>plugins</code> part of the document (code and settings: name, code, on or off, package filter, updates, height).</p>
         <div class="code" data-name="file format (a part of the configuration document)"><pre><code>{
   "format": "apkweb-lab-configuration",
   "version": 1,
@@ -172,12 +174,12 @@
     { "name": "Current screen", "code": "lab.on('screen', screen => lab.ui.text(screen.activity ?? '—'));", "enabled": true, "packageFilter": "" }
   ]
 }</code></pre></div>
-        <p class="note">An import that carries plugins is never silent: the page lists them (name, size of the code, whether one replaces a plugin you have) and applies the file, plugins and the other parts together, only when you confirm. Each plugin replaces the one with the same id or name, else it is added; a plugin the file does not state <code>enabled</code> for starts on, like one you add by hand. What a plugin produced or stored while it ran (output, console) is not exported. Over MCP, <code>import_config</code> refuses a file with plugins unless <code>allowPlugins: true</code> is passed. At most 32 plugins.</p>
+        <p class="note">An import that carries extensions is never silent: the page lists them (name, size of the code, whether one replaces an extension you have) and applies the file, extensions and the other parts together, only when you confirm. Each extension replaces the one with the same id or name, else it is added; an extension the file does not state <code>enabled</code> for starts on, like one you add by hand. What an extension produced or stored while it ran (output, console) is not exported. Over MCP, <code>import_config</code> refuses a file with extensions unless <code>allowPlugins: true</code> is passed. At most 32 extensions.</p>
       </section>
 
       <section id="api" aria-labelledby="h-api">
         <h2 id="h-api">The lab API</h2>
-        <p>Everything a plugin does goes through the global <code>lab</code> object. Calls with <code>await</code> return a Promise; a query error carries <code>error.code</code> (see <a href="#codigos-de-erro">Error codes</a>). The formats of values read from the app are in <a href="#valores">Values and handles</a>, and what each call costs is in <a href="#custos">Costs and limits</a>.</p>
+        <p>Everything an extension does goes through the global <code>lab</code> object. Calls with <code>await</code> return a Promise; a query error carries <code>error.code</code> (see <a href="#codigos-de-erro">Error codes</a>). The formats of values read from the app are in <a href="#valores">Values and handles</a>, and what each call costs is in <a href="#custos">Costs and limits</a>.</p>
 
         <nav class="api-index" aria-label="API index">
           <div>
@@ -279,7 +281,7 @@
             </ul>
           </div>
           <div>
-            <a class="api-index-group" href="#h-botoes">Plugin buttons</a>
+            <a class="api-index-group" href="#h-botoes">Extension buttons</a>
             <ul>
               <li><a href="#api-button"><code>button</code></a></li>
               <li><a href="#api-button-click"><code>onClick</code></a></li>
@@ -343,7 +345,7 @@
         </nav>
 
         <h3 id="api-eventos">Events</h3>
-        <p>The plugin subscribes with <code>lab.on(name, fn)</code> and receives what the page already has, with no work on the VM.</p>
+        <p>The extension subscribes with <code>lab.on(name, fn)</code> and receives what the page already has, with no work on the VM.</p>
 
         <div class="api" id="api-on-screen">
           <h4 class="api-sig"><code>lab.on('screen', fn)</code></h4>
@@ -369,7 +371,7 @@
 
         <div class="api" id="api-on-refresh">
           <h4 class="api-sig"><code>lab.on('refresh', fn)</code></h4>
-          <p>You clicked <b>Refresh</b> on the plugin's card. For plugins that read on demand (with manual refresh, for example) instead of watching all the time.</p>
+          <p>You clicked <b>Refresh</b> on the extension's card. For extensions that read on demand (with manual refresh, for example) instead of watching all the time.</p>
         </div>
 
         <div class="api" id="api-off">
@@ -409,7 +411,7 @@
           <dl class="facts">
             <div><dt>Returns</dt><dd><code class="shape">{ owners: [{ nodes: [{ id, handle, parentId, depth, name, bounds, texts, editableText, role, testTag, actions, … }] }], totalNodes, truncated }</code></dd></div>
             <div><dt>Options</dt><dd>With <code>locals: ['LocalContentColor', 'LocalMyTheme']</code>, each node carries <code>locals.LocalX</code>: the value that composable sees, to tell components apart by a Local in a single call.</dd></div>
-            <div><dt>Cost</dt><dd>Tens of milliseconds on the VM: at most one per second per plugin.</dd></div>
+            <div><dt>Cost</dt><dd>Tens of milliseconds on the VM: at most one per second per extension.</dd></div>
           </dl>
         </div>
 
@@ -430,7 +432,7 @@
             <div><dt>Cropping</dt><dd>To crop any component: <code>bounds</code> with a rectangle in the window, <code>element</code> with an item from <code>lab.layoutBounds()</code>, or <code>node</code> with a node from <code>lab.composeTree()</code> (it uses the node's <code>boundsInWindow</code>); the crop is taken from all the rasters under the area, at their resolution.</dd></div>
             <div><dt>By id</dt><dd><code>target</code> with the component's id (the same target as <a href="#api-find"><code>lab.find</code></a>): this is what <a href="#api-capture"><code>lab.capture</code></a> does.</dd></div>
             <div><dt>Defaults</dt><dd><code>maxWidth</code> 1080, <code>type</code> <code>'image/png'</code>.</dd></div>
-            <div><dt>Limit</dt><dd>At most one every 500 ms per plugin.</dd></div>
+            <div><dt>Limit</dt><dd>At most one every 500 ms per extension.</dd></div>
             <div><dt>No raster</dt><dd>Views that the page draws with its own elements (simple XML widgets) have no raster: they are left out of the full screen (<code>notes</code> says how many) and their box answers <code>no-image</code>.</dd></div>
           </dl>
         </div>
@@ -453,7 +455,7 @@
             <div><dt>Returns</dt><dd><code class="shape">{ blob, width, height, type, notes, element, matches }</code>: <code>element</code> is the captured component and <code>matches</code> is how many matched.</dd></div>
             <div><dt>Options</dt><dd><code>padding</code> (0 to 64 px) includes some margin around it; <code>maxWidth</code> and <code>type</code> as in <code>screenshot</code>.</dd></div>
             <div><dt>XML Views</dt><dd>A View that the page draws with its own elements (text, button, backgrounds) is photographed from the page element, with its children; <code>notes</code> warns, <code>padding</code> does not apply and the limit is 600 elements per component. Compose components and Views with a raster are cropped from the raster.</dd></div>
-            <div><dt>Limit</dt><dd>The one for <code>screenshot</code>: one every 500 ms per plugin.</dd></div>
+            <div><dt>Limit</dt><dd>The one for <code>screenshot</code>: one every 500 ms per extension.</dd></div>
             <div><dt>Error</dt><dd><code>not-found</code> when nothing matches (the message says whether the APK has no such resource id), <code>no-image</code> when the area has no raster.</dd></div>
           </dl>
         </div>
@@ -465,8 +467,8 @@
             <div><dt>Returns</dt><dd><code class="shape">{ id, state: { matches, visible, elements, bounds, … }, update(changes), remove() }</code></dd></div>
             <div><dt>Options</dt><dd><code>color</code> (CSS color), <code>label</code> (text, or <code>false</code> for none), <code>fill</code> (fills with the color, translucent), line <code>width</code> (1 to 8), <code>padding</code> (0 to 32), <code>all</code> (every match, not just one), <code>durationMs</code> (disappears by itself), <code>id</code> (the same <code>id</code> again replaces the highlight), <code>required: false</code> (accepts a component that is not on the screen yet).</dd></div>
             <div><dt>Defaults</dt><dd>A 2 px line, no fill, a label with the component's <code>testTag</code> or name, until removed.</dd></div>
-            <div><dt>Managing</dt><dd><code>lab.highlights.list()</code> and <code>lab.highlights.clear()</code>. Highlights disappear when the plugin stops.</dd></div>
-            <div><dt>Limit</dt><dd>32 highlights per plugin, 64 boxes per highlight with <code>all</code>.</dd></div>
+            <div><dt>Managing</dt><dd><code>lab.highlights.list()</code> and <code>lab.highlights.clear()</code>. Highlights disappear when the extension stops.</dd></div>
+            <div><dt>Limit</dt><dd>32 highlights per extension, 64 boxes per highlight with <code>all</code>.</dd></div>
             <div><dt>Error</dt><dd><code>not-found</code> when nothing matches (without <code>required: false</code>); <code>unsupported</code> in the embedded player.</dd></div>
           </dl>
         </div>
@@ -591,7 +593,7 @@
           <p>Several read-only queries in one round trip and one VM task. Names: <code>activity</code>, <code>viewModels</code>, <code>fragments</code>, <code>inspect</code>, <code>field</code>, <code>statics</code>, <code>staticField</code>, <code>classes</code>, <code>compositionLocals</code>, <code>methods</code>, with the arguments of the <code>lab</code> call of that name; up to 50 items.</p>
           <dl class="facts">
             <div><dt>Returns</dt><dd><code class="shape">[{ ok: true, value } | { ok: false, error: { code, message } }]</code> in the same order; a failed item does not stop the others.</dd></div>
-            <div><dt>Cost</dt><dd>Cuts the round trips of a plugin that reads many objects. How much time the VM gives plugins is the <b>Plugin power</b> option in Controls › Extensions › Plugins › Advanced (Normal, High, Max).</dd></div>
+            <div><dt>Cost</dt><dd>Cuts the round trips of an extension that reads many objects. How much time the VM gives extensions is the <b>Extension power</b> option in Controls › Extensions › Advanced (Normal, High, Max).</dd></div>
           </dl>
         </div>
 
@@ -618,7 +620,7 @@
         </div>
 
         <h3 id="api-agir">Acting on the lab</h3>
-        <p>A plugin also uses the lab's own controls, as you would in Controls. Everything is visible there and in the Logcat; the app itself is still not changed from the inside.</p>
+        <p>An extension also uses the lab's own controls, as you would in Controls. Everything is visible there and in the Logcat; the app itself is still not changed from the inside.</p>
 
         <div class="api" id="api-reload">
           <h4 class="api-sig"><code>await lab.reload('recreate' | 'reopen')</code></h4>
@@ -654,7 +656,7 @@
               <code>route.abort('connection' | 'reset' | 'timeout' | 'unknown-host' | message)</code> fails it like a dropped connection.
               A handler that decides nothing lets the request go on.</dd></div>
             <div><dt>Change the response</dt><dd><code>const res = await route.fetch()</code> makes the real request and gives you the whole response (<code class="shape">{ status, reason, headers, headerList, body, text(), json() }</code>); then <code>route.fulfill({ response: res, json: changed })</code>. Content-Length is computed for the body you give.</dd></div>
-            <div><dt>Rules</dt><dd>Routes come before the endpoint mocks; what you continue or fetch still meets the mocks, the allow list and the offline state (a blocked host fails as on the device). A route never acts in silence: the request is marked <b>[ROUTE]</b> in the network log, the first one of each route is a Logcat warning, and the Resumo lists the active routes. They go away when the plugin stops; a plugin that does not answer within 30 s lets the request go on unchanged.</dd></div>
+            <div><dt>Rules</dt><dd>Routes come before the endpoint mocks; what you continue or fetch still meets the mocks, the allow list and the offline state (a blocked host fails as on the device). A route never acts in silence: the request is marked <b>[ROUTE]</b> in the network log, the first one of each route is a Logcat warning, and the Resumo lists the active routes. They go away when the extension stops; an extension that does not answer within 30 s lets the request go on unchanged.</dd></div>
             <div><dt>Returns</dt><dd>A function that removes the route (also <code>off.id</code>). <code>lab.routes()</code> lists <code class="shape">[{ id, name, filter, state, hits }]</code>.</dd></div>
           </dl>
         </div>
@@ -664,7 +666,7 @@
           <p>Runs an <code>adb</code> command line on the lab's device, through the same interpreter as the <b>Terminal</b> in the toolbar and the <a href="#mcp-adb"><code>adb</code> MCP tool</a>. The leading <code>adb</code> is optional; an array passes the words already split: <code>lab.adb(['shell', 'input', 'text', 'hello world'])</code>.</p>
           <dl class="facts">
             <div><dt>Returns</dt><dd><code class="shape">{ stdout, stderr, code, notes, images: [{ blob, type }] }</code> A command that fails or that the page cannot reach does not throw: it returns with a <code>code</code> other than 0 (127 for what is not implemented) and the reason in <code>stderr</code>. <code>notes</code> says which path the page used to serve it. <code>screencap -p</code> brings the image in <code>images</code>.</dd></div>
-            <div><dt>Files</dt><dd>A plugin has no access to the computer's files: <code>adb install</code>, <code>push</code>, <code>pull</code> and <code>&gt; file</code> answer that.</dd></div>
+            <div><dt>Files</dt><dd>An extension has no access to the computer's files: <code>adb install</code>, <code>push</code>, <code>pull</code> and <code>&gt; file</code> answer that.</dd></div>
             <div><dt>Example</dt><dd><code>await lab.adb('shell am start -a android.intent.action.VIEW -d myapp://item/42')</code> opens a link in the installed app that handles it.</dd></div>
           </dl>
         </div>
@@ -673,13 +675,13 @@
           <h4 class="api-sig"><code>const m = await lab.modal.open({ title, size, html })</code></h4>
           <p>Opens a window on the page, <code>small</code>, <code>medium</code> or <code>full</code> (full screen), with a close button and Esc. <code>html</code> is any HTML, CSS and JavaScript of your own: it runs isolated in the window (an iframe with no access to the lab page).</p>
           <dl class="facts">
-            <div><dt>In the window</dt><dd><code>window.lab.post(data)</code> sends to the plugin and <code>window.lab.on(fn)</code> receives.</dd></div>
+            <div><dt>In the window</dt><dd><code>window.lab.post(data)</code> sends to the extension and <code>window.lab.on(fn)</code> receives.</dd></div>
           </dl>
         </div>
 
         <div class="api" id="api-modal-handle">
           <h4 class="api-sig"><code>m.update({ title, size, html })</code><code>m.post(data)</code><code>m.close()</code><code>m.onMessage(fn)</code><code>m.onClose(fn)</code></h4>
-          <p>Replaces the content, talks to the window and finds out when it is closed (<code>user</code>, <code>code</code> or <code>stopped</code>, when the plugin stops).</p>
+          <p>Replaces the content, talks to the window and finds out when it is closed (<code>user</code>, <code>code</code> or <code>stopped</code>, when the extension stops).</p>
         </div>
 
         <div class="api" id="api-dataurl">
@@ -728,14 +730,14 @@
         </ul>
 
         <h3 id="h-aba">Side tab</h3>
-        <p>A handle on the edge of the lab, with the plugin's icon and name, that opens a panel with your own HTML, CSS and JavaScript (isolated in an iframe, as in the <code>lab.modal</code> window). The handles of several plugins are stacked on the same edge, without overlapping, and each side shows one panel at a time. The handle is a button: it opens and closes with a click, Enter or Space; Esc closes.</p>
+        <p>A handle on the edge of the lab, with the extension's icon and name, that opens a panel with your own HTML, CSS and JavaScript (isolated in an iframe, as in the <code>lab.modal</code> window). The handles of several extensions are stacked on the same edge, without overlapping, and each side shows one panel at a time. The handle is a button: it opens and closes with a click, Enter or Space; Esc closes.</p>
 
         <div class="api" id="api-tab-open">
           <h4 class="api-sig"><code>const tab = await lab.tab.open({ html, title, icon, side, width, height, mode, trigger, open, remember, id })</code></h4>
           <dl class="facts">
             <div><dt>Options</dt><dd>
               <ul class="params">
-                <li><code>title</code>: the name on the handle (default: the plugin's name).</li>
+                <li><code>title</code>: the name on the handle (default: the extension's name).</li>
                 <li><code>icon</code>: an emoji or up to two letters.</li>
                 <li><code>side</code>: <code>'right'</code> (default) or <code>'left'</code>.</li>
                 <li><code>width</code> and <code>height</code>: the open size, in px (<code>320</code>, <code>'320px'</code>) or as a % of the window (<code>'40%'</code>); default 320 px by 70 %.</li>
@@ -743,7 +745,7 @@
                 <li><code>trigger</code>: <code>'click'</code> (default) or <code>'hover'</code> (opens when the pointer passes over and closes when it leaves; a click pins it).</li>
                 <li><code>open: true</code> starts it open.</li>
                 <li><code>remember: true</code> keeps whether it was open or closed and returns that way.</li>
-                <li><code>id</code> tells a plugin's tabs apart (up to 4).</li>
+                <li><code>id</code> tells an extension's tabs apart (up to 4).</li>
               </ul>
             </dd></div>
           </dl>
@@ -751,7 +753,7 @@
 
         <div class="api" id="api-tab-handle">
           <h4 class="api-sig"><code>tab.update({ html, width, … })</code><code>tab.post(data)</code><code>tab.expand()</code><code>tab.collapse()</code><code>tab.setOpen(bool)</code><code>tab.close()</code><code>tab.isOpen</code></h4>
-          <p>Replaces the content or the configuration, talks to the panel, opens, collapses and removes the tab. The tab disappears when the plugin stops.</p>
+          <p>Replaces the content or the configuration, talks to the panel, opens, collapses and removes the tab. The tab disappears when the extension stops.</p>
         </div>
 
         <div class="api" id="api-tab-events">
@@ -761,11 +763,11 @@
 
         <div class="api" id="api-tab-panel">
           <h4 class="api-sig"><span class="api-where">In the panel</span><code>lab.post(data)</code><code>lab.on(fn)</code></h4>
-          <p>Messages to and from the plugin, as in the window.</p>
+          <p>Messages to and from the extension, as in the window.</p>
         </div>
 
         <h3 id="h-arrastar">Dragging from the panel onto the device</h3>
-        <p>Inside a tab's panel, an element can be dragged onto the simulated device. While dragging, the lab draws a label that follows the pointer, a frame around the device's screen and the position under the pointer; when you drop, the plugin receives where it landed and decides what to do (a mock, a scroll, just a note). Esc cancels.</p>
+        <p>Inside a tab's panel, an element can be dragged onto the simulated device. While dragging, the lab draws a label that follows the pointer, a frame around the device's screen and the position under the pointer; when you drop, the extension receives where it landed and decides what to do (a mock, a scroll, just a note). Esc cancels.</p>
 
         <div class="api" id="api-draggable">
           <h4 class="api-sig"><span class="api-where">In the panel</span><code>lab.draggable(element, data, { label, image })</code></h4>
@@ -795,8 +797,8 @@
           <p>The position comes from the screen's rectangle at that moment, so it holds with the device at any scale.</p>
         </div>
 
-        <h3 id="h-botoes">Plugin buttons</h3>
-        <p>A plugin can have buttons of its own without building HTML: it gives the text, the icon and what to do, and the lab draws real buttons (with keyboard focus, Enter and Space). With <code>placement: 'plugin'</code> (the default) they appear on the plugin's card, in the <b>Plugins</b> panel, and on its row in <b>Controls › Extensions › Plugins</b>; with <code>placement: 'toolbar'</code>, in the device bar, next to Full screen, with a dashed border and the plugin's name in the tooltip. While the click code runs, the button shows that it is busy and ignores new clicks. Everything is text, never HTML. The buttons disappear when the plugin stops, is turned off or is removed.</p>
+        <h3 id="h-botoes">Extension buttons</h3>
+        <p>An extension can have buttons of its own without building HTML: it gives the text, the icon and what to do, and the lab draws real buttons (with keyboard focus, Enter and Space). With <code>placement: 'plugin'</code> (the default) they appear on the extension's card, in the <b>Extensions</b> panel, and on its row in <b>Controls › Extensions</b>; with <code>placement: 'toolbar'</code>, in the device bar, next to Full screen, with a dashed border and the extension's name in the tooltip. While the click code runs, the button shows that it is busy and ignores new clicks. Everything is text, never HTML. The buttons disappear when the extension stops, is turned off or is removed.</p>
 
         <div class="api" id="api-button">
           <h4 class="api-sig"><code>const b = await lab.button({ label, icon, title, id, variant, disabled, placement }, onClick)</code><code>lab.button('Text', onClick)</code></h4>
@@ -812,15 +814,15 @@
                 <li><code>id</code>: the same <code>id</code> again updates that button (and replaces the click code, if one is given).</li>
               </ul>
             </dd></div>
-            <div><dt>Limit</dt><dd>Up to 12 buttons per plugin (a <code>limit</code> error after that).</dd></div>
+            <div><dt>Limit</dt><dd>Up to 12 buttons per extension (a <code>limit</code> error after that).</dd></div>
           </dl>
         </div>
 
         <div class="api" id="api-button-click">
           <h4 class="api-sig"><code>onClick({ id, by, button })</code></h4>
-          <p>Runs in the plugin, can be <code>async</code>. <code>by</code>: <code>'user'</code> or <code>'mcp'</code>; <code>button</code> is the button itself (<code>button.update(…)</code>).</p>
+          <p>Runs in the extension, can be <code>async</code>. <code>by</code>: <code>'user'</code> or <code>'mcp'</code>; <code>button</code> is the button itself (<code>button.update(…)</code>).</p>
           <dl class="facts">
-            <div><dt>Error</dt><dd>An error appears in the card's errors (phase <code>button('id')</code>) and the plugin keeps running.</dd></div>
+            <div><dt>Error</dt><dd>An error appears in the card's errors (phase <code>button('id')</code>) and the extension keeps running.</dd></div>
           </dl>
         </div>
 
@@ -831,14 +833,14 @@
 
         <div class="api" id="api-buttons">
           <h4 class="api-sig"><code>await lab.buttons.list()</code><code>await lab.buttons.clear()</code></h4>
-          <p>The plugin's buttons; removes all of them.</p>
+          <p>The extension's buttons; removes all of them.</p>
           <dl class="facts">
             <div><dt>Returns</dt><dd><code>list()</code>: <code class="shape">[{ id, label, icon, title, variant, disabled, placement, busy, clicks }]</code></dd></div>
           </dl>
         </div>
 
         <h3 id="h-sobreposicoes">Overlays and device position</h3>
-        <p>A plugin can draw its own HTML beside the device or over it, and know where the device and each component are on the page. The HTML runs in an isolated iframe (like the one in the <a href="#h-aba">side tab</a>) that the lab keeps in place: when the device changes scale, goes full screen or the component scrolls, the overlay goes along, in the same frame. A component drawn by Skia (Compose, a View with a raster) is followed by the bounds of the frame the page drew, with no query to the VM.</p>
+        <p>An extension can draw its own HTML beside the device or over it, and know where the device and each component are on the page. The HTML runs in an isolated iframe (like the one in the <a href="#h-aba">side tab</a>) that the lab keeps in place: when the device changes scale, goes full screen or the component scrolls, the overlay goes along, in the same frame. A component drawn by Skia (Compose, a View with a raster) is followed by the bounds of the frame the page drew, with no query to the VM.</p>
         <p>Without an overlay, a tracker or a <code>'frame'</code> listener, none of this runs. With them, the page reads the device screen's rectangle once per animation frame and only does the rest when it changed or a new frame was drawn.</p>
 
         <div class="api" id="api-frame">
@@ -853,7 +855,7 @@
 
         <div class="api" id="api-overlay-open">
           <h4 class="api-sig"><code>const o = await lab.overlay.open({ html, anchor, placement, align, offset, width, height, maxWidth, interactive, flip, title, id })</code></h4>
-          <p>Opens an overlay with the plugin's HTML.</p>
+          <p>Opens an overlay with the extension's HTML.</p>
           <dl class="facts">
             <div><dt>Options</dt><dd>
               <ul class="params">
@@ -868,18 +870,18 @@
               </ul>
             </dd></div>
             <div><dt>Isolation</dt><dd>The HTML runs in an iframe <code>sandbox="allow-scripts allow-forms"</code>, with an opaque origin and a transparent background.</dd></div>
-            <div><dt>Limit</dt><dd>Up to 8 overlays per plugin and 32 on the page; all close when the plugin stops.</dd></div>
+            <div><dt>Limit</dt><dd>Up to 8 overlays per extension and 32 on the page; all close when the extension stops.</dd></div>
           </dl>
         </div>
 
         <div class="api" id="api-overlay-handle">
           <h4 class="api-sig"><code>o.update({ html, anchor, placement, … })</code><code>o.post(data)</code><code>o.onMessage(fn)</code><code>o.onClose(fn)</code><code>await o.refresh()</code><code>o.close()</code></h4>
-          <p>Changes the anchor, the place, the size or the HTML; sends JSON data to the HTML; receives what the HTML sends with <code>lab.post</code>; tells you when it closes. <code>o.state</code> (and <code>o.refresh()</code>, which reads again) is <code class="shape">{ visible, rect, placement, anchor, element }</code>: where the overlay is, the side used and the anchor, in page px. <code>lab.overlay.list()</code> lists the plugin's overlays.</p>
+          <p>Changes the anchor, the place, the size or the HTML; sends JSON data to the HTML; receives what the HTML sends with <code>lab.post</code>; tells you when it closes. <code>o.state</code> (and <code>o.refresh()</code>, which reads again) is <code class="shape">{ visible, rect, placement, anchor, element }</code>: where the overlay is, the side used and the anchor, in page px. <code>lab.overlay.list()</code> lists the extension's overlays.</p>
         </div>
 
         <div class="api" id="api-overlay-frame">
           <h4 class="api-sig"><code>lab.post(data)</code><code>lab.on(fn)</code><code>lab.onAnchor(fn)</code><code>lab.anchor</code></h4>
-          <p>Inside the overlay's HTML: sends and receives the plugin's messages; <code>onAnchor(fn)</code> receives <code class="shape">{ visible, rect, anchor, placement, element }</code> each time the overlay changes place (for example to flip the arrow of a tooltip when it moves below the component).</p>
+          <p>Inside the overlay's HTML: sends and receives the extension's messages; <code>onAnchor(fn)</code> receives <code class="shape">{ visible, rect, anchor, placement, element }</code> each time the overlay changes place (for example to flip the arrow of a tooltip when it moves below the component).</p>
         </div>
 
         <div class="api" id="api-track">
@@ -887,7 +889,7 @@
           <p>Follows, frame by frame, the components that a <a href="#api-find">target</a> names. <code>fn</code> runs when one moved, changed size, appeared or left the screen, and when the device changed place on the page.</p>
           <dl class="facts">
             <div><dt>Receives</dt><dd><code class="shape">{ id, visible, matches, elements: [{ key, kind, name, testTag, viewId, texts, bounds, rect }] }</code>: <code>bounds</code> in window dp, <code>rect</code> in page px. Only the first match, or all of them with <code>all: true</code>.</dd></div>
-            <div><dt>Returns</dt><dd>The function that stops it (with <code>stop.id</code>). Up to 16 trackers per plugin.</dd></div>
+            <div><dt>Returns</dt><dd>The function that stops it (with <code>stop.id</code>). Up to 16 trackers per extension.</dd></div>
           </dl>
         </div>
 
@@ -916,7 +918,7 @@
         </div>
 
         <h3 id="h-hooks">Changing the app's methods</h3>
-        <p>At your request a plugin may change one of the app's methods, in three levels: a fixed outcome, observed calls, or a body you write in smali. It is never silent: every change shows on the page as <b>App modified</b> (a chip in the device's bar that opens the list: method, kind, live call count, who made it and a <b>Remove</b> button), is recorded in the trace when it is installed and removed, is counted in the diagnostics summary and the report, and appears in MCP <code>lab_status</code>. The page's Controls › Debugging › Method returns rows are the same list. The lab ships no change to any app, and none for an app's protections.</p>
+        <p>At your request an extension may change one of the app's methods, in three levels: a fixed outcome, observed calls, or a body you write in smali. It is never silent: every change shows on the page as <b>App modified</b> (a chip in the device's bar that opens the list: method, kind, live call count, who made it and a <b>Remove</b> button), is recorded in the trace when it is installed and removed, is counted in the diagnostics summary and the report, and appears in MCP <code>lab_status</code>. The page's Controls › Debugging › Method returns rows are the same list. The lab ships no change to any app, and none for an app's protections.</p>
 
         <div class="api" id="api-hook">
           <h4 class="api-sig"><code>await lab.hook(method, { returns | throws, message | observe: true | smali, persist })</code></h4>
@@ -924,8 +926,8 @@
           <dl class="facts">
             <div><dt>Method</dt><dd>Smali form <code>'Lpkg/Class;-&gt;name(Params)Ret'</code>, the Java form of Method returns (<code>'pkg.Class.name(int): boolean'</code>), or <code>{ className, name, signature }</code>, overloads chosen as <a href="#api-invoke"><code>lab.invoke</code></a> chooses them. The change applies to the <b>resolved definition</b>: the class that declares the body, looked up the class chain as a call resolves it, so an override in a subclass is a different method.</dd></div>
             <div><dt>Returns</dt><dd><code class="shape">{ id, method, kind, owner, plugin, hits, detail, framework, persist, declaredIn }</code></dd></div>
-            <div><dt>Lifetime</dt><dd>The plugin's session, in the package that was running: when the plugin stops (Stop, Restart, an edit, off, removed) its changes go. <code>lab.reload</code> keeps the VM and the changes. A new VM (the APK opened again, a restart after a crash) starts without them, unless the change was made with <code>persist: true</code>: the page installs it again, with the same id, before the app's code runs. A second <code>lab.hook</code> of the same method by the same plugin replaces its first.</dd></div>
-            <div><dt>Refused</dt><dd><code>unsupported</code>, naming why: native methods (native code; protected native libraries are never touched), abstract methods, static initializers, framework classes the lab implements in JavaScript (no DEX, such as <code>java.lang.String</code>), and a smali body for a framework method. Framework methods the lab runs from DEX (the AOSP originals) take <code>returns</code>, <code>throws</code> and <code>observe</code>. Other errors: <code>no-class</code>, <code>no-method</code>, <code>ambiguous</code>, <code>conflict</code> (another plugin or a Method returns row changed it), <code>limit</code>, <code>verify</code>.</dd></div>
+            <div><dt>Lifetime</dt><dd>The extension's session, in the package that was running: when the extension stops (Stop, Restart, an edit, off, removed) its changes go. <code>lab.reload</code> keeps the VM and the changes. A new VM (the APK opened again, a restart after a crash) starts without them, unless the change was made with <code>persist: true</code>: the page installs it again, with the same id, before the app's code runs. A second <code>lab.hook</code> of the same method by the same extension replaces its first.</dd></div>
+            <div><dt>Refused</dt><dd><code>unsupported</code>, naming why: native methods (native code; protected native libraries are never touched), abstract methods, static initializers, framework classes the lab implements in JavaScript (no DEX, such as <code>java.lang.String</code>), and a smali body for a framework method. Framework methods the lab runs from DEX (the AOSP originals) take <code>returns</code>, <code>throws</code> and <code>observe</code>. Other errors: <code>no-class</code>, <code>no-method</code>, <code>ambiguous</code>, <code>conflict</code> (another extension or a Method returns row changed it), <code>limit</code>, <code>verify</code>.</dd></div>
           </dl>
         </div>
 
@@ -938,13 +940,13 @@
           <h4 class="api-sig"><code>lab.hook(method, { observe: true, depth = 0, maxString = 200, maxItems = 5 })</code></h4>
           <p>The body runs unchanged and each call is recorded, with its receiver, arguments, value or exception, thread and time, in the format of <a href="#valores">Values</a>. Observing never changes what the app computes.</p>
           <dl class="facts">
-            <div><dt>Cost</dt><dd>Calls are recorded on the VM's thread and reach the page in batches (one message every 250 ms at most, never one per call), within <b>Plugin power</b>'s budget of calls per second for all observed methods together: 200 (Normal), 1 000 (High), 5 000 (Max). The rest are counted as not delivered.</dd></div>
+            <div><dt>Cost</dt><dd>Calls are recorded on the VM's thread and reach the page in batches (one message every 250 ms at most, never one per call), within <b>Extension power</b>'s budget of calls per second for all observed methods together: 200 (Normal), 1 000 (High), 5 000 (Max). The rest are counted as not delivered.</dd></div>
           </dl>
         </div>
 
         <div class="api" id="api-on-call">
           <h4 class="api-sig"><code>lab.on('call', fn)</code></h4>
-          <p>The observed calls of the plugin's own changes, one call per <code>fn</code>, in order.</p>
+          <p>The observed calls of the extension's own changes, one call per <code>fn</code>, in order.</p>
           <dl class="facts">
             <div><dt>Delivers</dt><dd><code class="shape">{ hook, method, receiver, args, returned | thrown, thread, ms, at, seq, dropped }</code>: <code>thrown</code> is <code>{ $type, message, $handle }</code>; <code>dropped</code>, when present, is how many calls of that change were not delivered before this one.</dd></div>
           </dl>
@@ -961,7 +963,7 @@
 
         <div class="api" id="api-hooks">
           <h4 class="api-sig"><code>await lab.hooks({ all })</code></h4>
-          <p>The plugin's changes with their live counts (<code>all: true</code>: every change of the VM, Method returns rows included).</p>
+          <p>The extension's changes with their live counts (<code>all: true</code>: every change of the VM, Method returns rows included).</p>
           <dl class="facts">
             <div><dt>Returns</dt><dd><code class="shape">[{ id, method, kind, hits, delivered, dropped, state, … }]</code>: a <code>persist</code> change that could not be installed again in a new VM has <code>state: 'failed'</code> and <code>error</code>.</dd></div>
           </dl>
@@ -969,18 +971,18 @@
 
         <div class="api" id="api-unhook">
           <h4 class="api-sig"><code>await lab.unhook(id)</code></h4>
-          <p>Removes one of the plugin's changes: the original method runs again from the next call. <code class="shape">{ removed }</code></p>
+          <p>Removes one of the extension's changes: the original method runs again from the next call. <code class="shape">{ removed }</code></p>
         </div>
 
         <h3 id="h-codigo">Code and the debugger</h3>
-        <p>The running APK's code as the <b>Code</b> tool shows it, and the Java debugger of that tool (docs/DEBUGGER.md). Reads change nothing. An edit is a change chosen by you, as with <code>lab.hook</code>: it shows in <b>App modified</b> with the plugin as its owner, is recorded in the trace and goes when the plugin stops. The debugger session is the page's own: the plugin's breakpoints appear in the Code tool's list with its name, and they go when it stops. The app never sees the debugger (<code>Debug.isDebuggerConnected()</code> stays false).</p>
+        <p>The running APK's code as the <b>Code</b> tool shows it, and the Java debugger of that tool (docs/DEBUGGER.md). Reads change nothing. An edit is a change chosen by you, as with <code>lab.hook</code>: it shows in <b>App modified</b> with the extension as its owner, is recorded in the trace and goes when the extension stops. The debugger session is the page's own: the extension's breakpoints appear in the Code tool's list with its name, and they go when it stops. The app never sees the debugger (<code>Debug.isDebuggerConnected()</code> stays false).</p>
 
         <div class="api" id="api-code-read">
           <h4 class="api-sig"><code>await lab.code.search(query, { kinds, limit, framework })</code>, <code>disassemble(descriptor, method?)</code>, <code>decompile(descriptor, method?)</code>, <code>classInfo(descriptor)</code>, <code>readFile(path)</code></h4>
           <p>Search classes, methods, fields, string constants and APK files; a class as exact smali (lines numbered from 1, with each method's <code>pcToLine</code>), or one method's smali; a class as decompiled Java (the Code tool's Java tab; each line that runs code with its method key and dex pcs, so <code>lab.debug.setBreakpoint({ method, pc })</code> stops on that Java line); a class's superclass, interfaces, fields and methods; an APK entry as text (compiled XML decoded).</p>
           <dl class="facts">
             <div><dt>Returns</dt><dd><code class="shape">{ results: [{ kind, descriptor, name, signature, key, value, path }], more, cursor }</code>; <code class="shape">{ descriptor, text, methods: [{ key, startLine, endLine, hasCode, pcToLine }], method?: { key, text } }</code>; <code class="shape">{ descriptor, text, methods: [{ key, startLine, endLine, fallback, reason }], lines: [[line, methodKey, firstPc, ...pcs]] }</code>; <code class="shape">{ path, kind, text, editable, refusal, edited }</code></dd></div>
-            <div><dt>Cost</dt><dd>One call at a time per plugin, the <b>Plugin power</b> pause between two; a search is at most 500 results per call (<code>more</code> and <code>cursor</code> continue).</dd></div>
+            <div><dt>Cost</dt><dd>One call at a time per extension, the <b>Extension power</b> pause between two; a search is at most 500 results per call (<code>more</code> and <code>cursor</code> continue).</dd></div>
           </dl>
         </div>
 
@@ -993,7 +995,7 @@
           <h4 class="api-sig"><code>await lab.debug.setBreakpoint(spec)</code>, <code>removeBreakpoint(id)</code>, <code>enableBreakpoint(id, on)</code>, <code>breakpoints({ all })</code>, <code>attach()</code>, <code>detach()</code></h4>
           <p><code>spec</code>: <code>{ className, line }</code> (a source line), <code>{ type: 'location', method, pc }</code>, <code>{ type: 'entry' | 'exit', method }</code>, <code>{ type: 'exception', exceptionClass, caught, uncaught }</code> or <code>{ type: 'field', className, field, access }</code>; for any of them <code>condition</code>, <code>hitCondition</code> and <code>logMessage</code> (a logpoint: it never stops). The first breakpoint attaches the debugger.</p>
           <dl class="facts">
-            <div><dt>Owner</dt><dd>A plugin removes or changes only its own breakpoints (<code>not-owner</code> otherwise); <code>breakpoints({ all: true })</code> lists everyone's. <code>detach()</code> removes the plugin's breakpoints and detaches only when no one else has one.</dd></div>
+            <div><dt>Owner</dt><dd>An extension removes or changes only its own breakpoints (<code>not-owner</code> otherwise); <code>breakpoints({ all: true })</code> lists everyone's. <code>detach()</code> removes the extension's breakpoints and detaches only when no one else has one.</dd></div>
           </dl>
         </div>
 
@@ -1024,8 +1026,8 @@
             <tr id="api-ui-image"><td><code>lab.ui.image(blob, { id, caption })</code></td><td>An image: an <code>image/*</code> Blob of up to 8 MiB. The result of <code>lab.screenshot</code> works directly.</td></tr>
             <tr id="api-ui-clear"><td><code>lab.ui.clear()</code>, <code>lab.ui.badge(s)</code></td><td>Clears the blocks; puts a short badge on the card.</td></tr>
             <tr id="api-ui-outputs"><td>Output as JSON</td><td>Every block written with an <code>id</code> is also data: <code>{ [id]: value }</code>. A text is the string, <code>kv</code> an object, <code>table</code> one object per row, <code>json</code> the value with its types, and an image is described (caption, type, size). <code>kv</code> and <code>table</code> cells are text, as the panel shows them. Use <code>lab.ui.json</code> to keep numbers and nesting. It comes back from <code>click_plugin_button</code> and <code>plugins</code> (MCP), from <code>window.apkLabPlugins.outputs(id)</code> and <code>clickButton(id, button)</code> on the lab page, and from <code>player.plugins.click(id, button)</code> and <code>player.plugins.output(id)</code> in the player.</td></tr>
-            <tr id="api-sleep"><td><code>lab.sleep(ms)</code>, <code>lab.info</code></td><td>Waits; the plugin's <code>{ id, name, packageName }</code>.</td></tr>
-            <tr id="api-console"><td><code>console.log</code> and the like</td><td>Go to the plugin card's console (limited).</td></tr>
+            <tr id="api-sleep"><td><code>lab.sleep(ms)</code>, <code>lab.info</code></td><td>Waits; the extension's <code>{ id, name, packageName }</code>.</td></tr>
+            <tr id="api-console"><td><code>console.log</code> and the like</td><td>Go to the extension card's console (limited).</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -1046,14 +1048,14 @@
 
       <section id="custos" aria-labelledby="h-custos">
         <h2 id="h-custos">Costs and limits</h2>
-        <p>The limits exist so that a plugin does not slow the app down. Values from <code>src/plugin-host.js</code> and <code>src/apk-worker.js</code>:</p>
+        <p>The limits exist so that an extension does not slow the app down. Values from <code>src/plugin-host.js</code> and <code>src/apk-worker.js</code>:</p>
         <ul>
-          <li><b>Events:</b> <code>screen</code> comes from the frame the page already drew. Logcat and network are the batches the page already receives, delivered at most every 250 ms. The VM only sends Logcat lines while some plugin listens to <code>log</code> or the Logcat panel is open.</li>
-          <li><b>VM queries:</b> one at a time, at most one every 25 ms, answered from a per-frame cache (the same question in the same frame does not go to the VM). Up to 16 pending queries per plugin.</li>
+          <li><b>Events:</b> <code>screen</code> comes from the frame the page already drew. Logcat and network are the batches the page already receives, delivered at most every 250 ms. The VM only sends Logcat lines while some extension listens to <code>log</code> or the Logcat panel is open.</li>
+          <li><b>VM queries:</b> one at a time, at most one every 25 ms, answered from a per-frame cache (the same question in the same frame does not go to the VM). Up to 16 pending queries per extension.</li>
           <li><b>On the VM:</b> queries wait in a queue and run only between app events, never within 120 ms after an input of yours, with at most 40 ms of querying per second.</li>
-          <li><b>More expensive:</b> <code>composeTree</code> and <code>layoutBounds</code> with names, one per second per plugin; <code>screenshot</code>, one every 500 ms (a call before that waits its turn). <code>instances</code> and <code>referrers</code> scan the heap in pages of up to 40 ms (at most 200 ms with <code>budgetMs</code>), each page one query in the queue.</li>
+          <li><b>More expensive:</b> <code>composeTree</code> and <code>layoutBounds</code> with names, one per second per extension; <code>screenshot</code>, one every 500 ms (a call before that waits its turn). <code>instances</code> and <code>referrers</code> scan the heap in pages of up to 40 ms (at most 200 ms with <code>budgetMs</code>), each page one query in the queue.</li>
           <li><b>Output:</b> the panel redraws at most 10 times per second and only when open; console, errors and blocks have limits.</li>
-          <li><b>Changed methods:</b> nothing while no change is active. A changed method's calls go through the VM's dispatch; observed calls are recorded within Plugin power's budget (200, 1 000 or 5 000 per second) and delivered in batches at most every 250 ms.</li>
+          <li><b>Changed methods:</b> nothing while no change is active. A changed method's calls go through the VM's dispatch; observed calls are recorded within Extension power's budget (200, 1 000 or 5 000 per second) and delivered in batches at most every 250 ms.</li>
         </ul>
       </section>
 
@@ -1062,14 +1064,14 @@
         <ul>
           <li><b>Writing to the app from outside.</b> There is no API to change the app's fields, state or files directly. The actions in <a href="#api">Acting on the lab</a> use the lab's controls (reloading the screen, mocks, windows), which you see in Controls. The app's code changes only through <a href="#h-hooks"><code>lab.hook</code></a>, at your request, and always shows as App modified.</li>
           <li><b>Queries that run code.</b> No query runs code from the app or from libraries. Values are read from the fields the objects already have, as in a heap dump: a query does not create state (a getter that would create an object is not called; the field is read). The only way to run app code is to ask explicitly, with <a href="#h-metodos"><code>lab.invoke</code></a>: a lab operation, like a click, that runs the app's own method and appears in the execution log.</li>
-          <li><b>Touching protected natives.</b> Plugins have no access to native code.</li>
+          <li><b>Touching protected natives.</b> Extensions have no access to native code.</li>
         </ul>
-        <p>To change the app's behavior there are dedicated tools, which leave a trace in the Logcat and in the Summary: Method returns and Ignored activities (Controls › Debugging), Redirect hosts and Endpoint mocks (Controls › Network), and <a href="#h-hooks"><code>lab.hook</code></a> for plugins.</p>
+        <p>To change the app's behavior there are dedicated tools, which leave a trace in the Logcat and in the Summary: Method returns and Ignored activities (Controls › Debugging), Redirect hosts and Endpoint mocks (Controls › Network), and <a href="#h-hooks"><code>lab.hook</code></a> for extensions.</p>
       </section>
 
       <section id="seguranca" aria-labelledby="h-seguranca">
         <h2 id="h-seguranca">Security</h2>
-        <p class="note warn">A plugin's code runs with this page's origin, inside a Worker. It can use <code>fetch</code> like any script on the page. The lab adds no network permission, but it does not block what the browser allows either. Use only code of your own or that you have reviewed.</p>
+        <p class="note warn">An extension's code runs with this page's origin, inside a Worker. It can use <code>fetch</code> like any script on the page. The lab adds no network permission, but it does not block what the browser allows either. Use only code of your own or that you have reviewed.</p>
       </section>
 
       <section id="estado-global" aria-labelledby="h-estado">
@@ -1105,12 +1107,12 @@ lab.watch({ static: 'com.example.Session' }, 'current.user', v =&gt; lab.ui.json
         <h3 id="estado-limites">What cannot be done</h3>
         <p>Calling methods, such as <code>scope.get&lt;Type&gt;()</code>. A query reads the fields the object already has; an object the app has not created yet does not exist for the query, and a class the app has not initialized yet shows only the field names. A weak reference (<code>WeakReference</code>) shows the object while it exists: <code>path.get</code> or <code>path.value</code>.</p>
         <h3 id="estado-custo">Cost</h3>
-        <p><code>statics</code>, <code>staticField</code> and <code>classes</code> cost as much as <code>field</code>. <code>instances</code> and <code>referrers</code> scan the heap in pages of at most 40 ms, one per query, and the plugin joins the pages on its own; in a large app the answer can take a few hundred milliseconds without freezing the screen. Use them to discover the path and then swap to <code>staticField</code> or <code>field</code> in the <code>watch</code>.</p>
+        <p><code>statics</code>, <code>staticField</code> and <code>classes</code> cost as much as <code>field</code>. <code>instances</code> and <code>referrers</code> scan the heap in pages of at most 40 ms, one per query, and the extension joins the pages on its own; in a large app the answer can take a few hundred milliseconds without freezing the screen. Use them to discover the path and then swap to <code>staticField</code> or <code>field</code> in the <code>watch</code>.</p>
       </section>
 
       <section id="mcp" aria-labelledby="h-mcp">
         <h2 id="h-mcp">MCP: Claude using this page</h2>
-        <p>An MCP client (Claude Code, Claude Desktop) can use the lab page open in your browser: take a screenshot of the screen or of a component, read the plugins' output, the Compose tree with the CompositionLocals of each composable, ViewModels and static state, the Logcat and the network, and install an APK from your computer, open and close the installed apps. A web page does not accept connections, so a small bridge runs on your computer between the two:</p>
+        <p>An MCP client (Claude Code, Claude Desktop) can use the lab page open in your browser: take a screenshot of the screen or of a component, read the extensions' output, the Compose tree with the CompositionLocals of each composable, ViewModels and static state, the Logcat and the network, and install an APK from your computer, open and close the installed apps. A web page does not accept connections, so a small bridge runs on your computer between the two:</p>
         <div class="code" data-name="connection path"><pre><code>MCP client  --HTTP (address) or stdio-->  lab-mcp.mjs (127.0.0.1:8790)  <--  this page (connects by itself)</code></pre></div>
 
         <h3 id="mcp-endereco">Connect by address (the simple way)</h3>
@@ -1145,11 +1147,11 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 }</code></pre></div>
             With another port, add <code>"--port", "8791"</code> to <code>args</code>; on a copy of the lab at another origin, <code>"--origin", "&lt;its origin&gt;"</code>. An older configuration with <code>APK_WEB_LAB_MCP_TOKEN</code> keeps working: the bridge ignores the token and says so.</li>
           <li><b>Nothing to click:</b> the page connects by itself once the client has started the bridge (the browser may ask once whether the page may reach your computer: allow it).</li>
-          <li><b>Ask Claude:</b> “take a screenshot of the Save button”, “which LocalContentColor does each text on the screen receive?”, “what is plugin X showing?”, “which requests failed?”, “make /v1/profile return a premium user and reload the screen”, “watch the Logcat for errors while I navigate”, “filter by Pendentes, search for Monitor and show me the result”, “install the app-debug.apk I just built, open it and show me the first screen”, “run this test script's adb commands in the lab”.</li>
+          <li><b>Ask Claude:</b> “take a screenshot of the Save button”, “which LocalContentColor does each text on the screen receive?”, “what is extension X showing?”, “which requests failed?”, “make /v1/profile return a premium user and reload the screen”, “watch the Logcat for errors while I navigate”, “filter by Pendentes, search for Monitor and show me the result”, “install the app-debug.apk I just built, open it and show me the first screen”, “run this test script's adb commands in the lab”.</li>
         </ol>
 
         <h3 id="mcp-ferramentas">Tools</h3>
-        <p>What the MCP client sees. The reads are the same as the plugins'; the actions use the lab's controls.</p>
+        <p>What the MCP client sees. The reads are the same as the extensions'; the actions use the lab's controls.</p>
 
         <div class="api" id="mcp-code">
           <h4 class="api-sig names"><code>code_search</code><code>code_disassemble</code><code>code_decompile</code><code>code_class_info</code><code>code_read_file</code><code>code_edit_file</code><code>code_revert_file</code><code>code_edit_method</code></h4>
@@ -1186,7 +1188,7 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 
         <div class="api" id="mcp-leituras">
           <h4 class="api-sig names"><code>view_models</code><code>inspect</code><code>field</code><code>statics</code><code>static_field</code><code>classes</code><code>instances</code><code>referrers</code></h4>
-          <p>The same read-only reads as the plugins'.</p>
+          <p>The same read-only reads as the extensions'.</p>
         </div>
 
         <div class="api" id="mcp-metodos">
@@ -1196,12 +1198,12 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 
         <div class="api" id="mcp-plugins">
           <h4 class="api-sig names"><code>plugins</code></h4>
-          <p>The output of each plugin (text, tables, JSON, images), state, errors and its buttons. <code>outputs</code> has the blocks written with an <code>id</code> as one JSON object.</p>
+          <p>The output of each extension (text, tables, JSON, images), state, errors and its buttons. <code>outputs</code> has the blocks written with an <code>id</code> as one JSON object.</p>
         </div>
 
         <div class="api" id="mcp-click-plugin-button">
           <h4 class="api-sig names"><code>click_plugin_button</code></h4>
-          <p>Clicks a plugin's button (<code>plugin</code>: id or name; <code>button</code>: id or text), as you would click it: the plugin's code runs and the response comes when it finishes, with the time and the new errors. The response also carries the plugin's output as JSON: <code>outputs</code> (every block with an <code>id</code>, as <code>id → value</code>) and <code>written</code> (the ids this click wrote). A button can work as a function that returns JSON:</p>
+          <p>Clicks an extension's button (<code>plugin</code>: id or name; <code>button</code>: id or text), as you would click it: the extension's code runs and the response comes when it finishes, with the time and the new errors. The response also carries the extension's output as JSON: <code>outputs</code> (every block with an <code>id</code>, as <code>id → value</code>) and <code>written</code> (the ids this click wrote). A button can work as a function that returns JSON:</p>
           <div class="code" data-name="Button that returns JSON"><pre><code>lab.button({ id: 'totals', label: 'Totals' }, async () =&gt; {
   const rows = await lab.layoutBounds();
   lab.ui.json({ count: rows.length, names: rows.map(r =&gt; r.name) }, { id: 'totals' });
@@ -1212,12 +1214,12 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 
         <div class="api" id="mcp-save-plugin">
           <h4 class="api-sig names"><code>get_plugin</code><code>save_plugin</code></h4>
-          <p><code>get_plugin</code> returns one plugin with its code (<code>plugin</code>: id or name). <code>save_plugin</code> creates a plugin (pass <code>name</code> and <code>code</code>) or edits one (pass <code>plugin</code>): it is stored in the browser like a plugin written in Controls › Extensions › Plugins, starts at once when it is on, and the response has its status, its errors and its buttons.</p>
+          <p><code>get_plugin</code> returns one extension with its code (<code>plugin</code>: id or name). <code>save_plugin</code> creates an extension (pass <code>name</code> and <code>code</code>) or edits one (pass <code>plugin</code>): it is stored in the browser like an extension written in Controls › Extensions, starts at once when it is on, and the response has its status, its errors and its buttons.</p>
           <dl class="facts">
             <div><dt>Edit</dt><dd><code>code</code> replaces the whole code. <code>edits</code> changes parts of it: a list of <code>{ old_text, new_text }</code>, each <code>old_text</code> found exactly once in the current code, applied in order. If one does not match, nothing changes.</dd></div>
-            <div><dt>Other fields</dt><dd><code>name</code>, <code>enabled</code> (a new plugin starts on), <code>package_filter</code> and <code>wait_ms</code> (how long to wait for the plugin to start, default 2000).</dd></div>
+            <div><dt>Other fields</dt><dd><code>name</code>, <code>enabled</code> (a new extension starts on), <code>package_filter</code> and <code>wait_ms</code> (how long to wait for the extension to start, default 2000).</dd></div>
           </dl>
-          <div class="code" data-name="A plugin written by an agent"><pre><code>// save_plugin { name: 'Screen name', code: "lab.button({ id: 'now', label: 'Now' }, async () =&gt; lab.ui.json(await lab.screen(), { id: 'screen' }));" }
+          <div class="code" data-name="An extension written by an agent"><pre><code>// save_plugin { name: 'Screen name', code: "lab.button({ id: 'now', label: 'Now' }, async () =&gt; lab.ui.json(await lab.screen(), { id: 'screen' }));" }
 // → { id: 'pl-…', created: true, status: 'rodando' (running), errors: [], buttons: ['now'] }
 // click_plugin_button { plugin: 'Screen name', button: 'now' } → { ok: true, outputs: { screen: { activity: '…' } } }
 // save_plugin { plugin: 'Screen name', edits: [{ old_text: "label: 'Now'", new_text: "label: 'Read screen'" }] }</code></pre></div>
@@ -1260,7 +1262,7 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 
         <div class="api" id="mcp-config">
           <h4 class="api-sig names"><code>export_config</code><code>import_config</code></h4>
-          <p>The page's one <b>Export</b> and <b>Import</b> of the Controls: <code>export_config</code> answers a versioned JSON document (<code>parts</code> limits it) with the device settings and, for the open app, mocks, blocked calls, method returns, ignored Activities and permissions; <code>import_config</code> (<code>document</code>) validates it whole and then replaces those parts on the page, as if you had set them by hand. The plugins (their code and settings) are in it; importing them needs the user's confirmation in the page, or <code>allowPlugins: true</code> over MCP. App data, account sessions, cookies, credentials and what plugins stored while running are never in it.</p>
+          <p>The page's one <b>Export</b> and <b>Import</b> of the Controls: <code>export_config</code> answers a versioned JSON document (<code>parts</code> limits it) with the device settings and, for the open app, mocks, blocked calls, method returns, ignored Activities and permissions; <code>import_config</code> (<code>document</code>) validates it whole and then replaces those parts on the page, as if you had set them by hand. The extensions (their code and settings) are in it; importing them needs the user's confirmation in the page, or <code>allowPlugins: true</code> over MCP. App data, account sessions, cookies, credentials and what extensions stored while running are never in it.</p>
         </div>
 
         <div class="api" id="mcp-reload">
@@ -1296,7 +1298,7 @@ url = "http://127.0.0.1:8790/mcp"</code></pre></div>
 
         <div class="api" id="mcp-adb">
           <h4 class="api-sig names"><code>adb</code></h4>
-          <p>Runs an <code>adb</code> command line against the lab's device, to reuse the commands you use on an emulator. The same commands can be typed on the page, in the <b>Terminal</b> in the toolbar (next to Network), and called from a plugin with <a href="#api-adb"><code>lab.adb</code></a>. It is not adb: it is an interpreter that does, through the page's own paths, what each command does on a device. Pass <code>command</code> (the line, as in a terminal; the leading <code>adb</code> is optional) or <code>args</code> (the words of a command). <code>adb help</code> lists what there is.</p>
+          <p>Runs an <code>adb</code> command line against the lab's device, to reuse the commands you use on an emulator. The same commands can be typed on the page, in the <b>Terminal</b> in the toolbar (next to Network), and called from an extension with <a href="#api-adb"><code>lab.adb</code></a>. It is not adb: it is an interpreter that does, through the page's own paths, what each command does on a device. Pass <code>command</code> (the line, as in a terminal; the leading <code>adb</code> is optional) or <code>args</code> (the words of a command). <code>adb help</code> lists what there is.</p>
           <div class="code" data-name="examples"><pre><code>adb install -r -g app-debug.apk
 adb shell am start -W -n com.example.app/.MainActivity
 adb shell am start -a android.intent.action.VIEW -d "myapp://item/42"
@@ -1335,7 +1337,7 @@ adb push contract.pdf /sdcard/Download/ &amp;&amp; adb pull /sdcard/Download/con
 
       <section id="exemplos" aria-labelledby="h-exemplos">
         <h2 id="h-exemplos">Examples</h2>
-        <p>Copy an example, click <b>+ Add</b> in Controls › Extensions › Plugins (the editor opens blank) and paste it into the Code field.</p>
+        <p>Each example is also in the <a href="#loja">extension store</a> (<b>Extensions</b> at the top of the lab page), where one click adds it. To start from one by hand, copy it, click <b>+ Add</b> in Controls › Extensions (the editor opens blank) and paste it into the Code field.</p>
         <ul class="ex-index">
           <li><a href="#ex-tela-atual">Current screen</a></li>
           <li><a href="#ex-print">Screenshot when the screen is ready</a></li>
@@ -1343,15 +1345,18 @@ adb push contract.pdf /sdcard/Download/ &amp;&amp; adb pull /sdcard/Download/con
           <li><a href="#ex-viewmodel">Observe a ViewModel field</a></li>
           <li><a href="#ex-arvore-compose">Compose tree summary</a></li>
           <li><a href="#ex-recortes">Component crops</a></li>
+          <li><a href="#ex-inspecionar">Inspect on hover</a></li>
+          <li><a href="#ex-achar">Ways to find a component</a></li>
+          <li><a href="#ex-arvore-indice">Walk the Compose tree by index</a></li>
           <li><a href="#ex-componentes">Screen components</a></li>
           <li><a href="#ex-por-id">Highlight and capture by id</a></li>
           <li><a href="#ex-janela">Panel in a window</a></li>
-          <li><a href="#ex-mock">Mock from the plugin</a></li>
+          <li><a href="#ex-mock">Mock from the extension</a></li>
           <li><a href="#ex-hook">Watch and change a method</a></li>
           <li><a href="#ex-debug">Breakpoint with a report</a></li>
           <li><a href="#ex-rolar">Scroll to the middle or to a position</a></li>
           <li><a href="#ex-aba">Side tab</a></li>
-          <li><a href="#ex-botoes">Plugin buttons</a></li>
+          <li><a href="#ex-botoes">Extension buttons</a></li>
           <li><a href="#ex-arrastar">Drag palette</a></li>
           <li><a href="#ex-paleta">Screen components palette</a></li>
           <li><a href="#ex-moldura">Device frame</a></li>
@@ -1362,7 +1367,7 @@ adb push contract.pdf /sdcard/Download/ &amp;&amp; adb pull /sdcard/Download/con
           <li><a href="#ex-proxy">API proxy</a></li>
         </ul>
 
-        <h3 id="ex-tela-atual">Current screen</h3>
+        <h3 id="ex-tela-atual" data-store-category="screen">Current screen</h3>
         <p>Shows the Activity, the stack and the windows on every screen change. It costs nothing on the VM.</p>
         <div class="code" data-name="Current screen"><pre><code>async function show(screen) {
   lab.ui.badge(screen.activity ? screen.activity.split('.').pop() : '—');
@@ -1375,9 +1380,9 @@ adb push contract.pdf /sdcard/Download/ &amp;&amp; adb pull /sdcard/Download/con
 }
 lab.on('screen', show);
 show(await lab.screen());</code></pre></div>
-        <figure class="ex-shot"><img src="./plugin-examples/ex-tela-atual.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Current screen example running in the lab, in the approvals example app"><figcaption>The current screen's Activity, stack and windows on the plugin's card.</figcaption></figure>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-tela-atual.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Current screen example running in the lab, in the approvals example app"><figcaption>The current screen's Activity, stack and windows on the extension's card.</figcaption></figure>
 
-        <h3 id="ex-print">Screenshot when the screen is ready</h3>
+        <h3 id="ex-print" data-store-category="screen">Screenshot when the screen is ready</h3>
         <p>Waits for the Activity and the fragments to finish loading and takes a screenshot of the whole screen on every new screen.</p>
         <div class="code" data-name="Screenshot on screen ready"><pre><code>lab.on('ready', async screen =&gt; {
   const image = await lab.screenshot({ maxWidth: 360 });
@@ -1388,7 +1393,7 @@ const screen = await lab.waitReady({ timeoutMs: 20000 }).catch(error =&gt; { lab
 if (screen) lab.ui.image(await lab.screenshot({ maxWidth: 360 }), { id: 'screen', caption: screen.activity + ' · ready' });</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-print.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Screenshot when the screen is ready example running in the lab, in the approvals example app"><figcaption>The screenshot taken when the screen became ready.</figcaption></figure>
 
-        <h3 id="ex-logs">Filtered logs</h3>
+        <h3 id="ex-logs" data-store-category="data">Filtered logs</h3>
         <p>Keeps the last 100 Logcat lines whose tag or message matches a regular expression.</p>
         <div class="code" data-name="Filtered logs"><pre><code>const FILTER = /error|exception|warn/i;   // edit the expression
 const MAX = 100;
@@ -1407,7 +1412,7 @@ lab.on('log', batch => {
 lab.ui.text('Waiting for lines that match ' + FILTER + '…', { id: 'lines' });</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-logs.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Filtered logs example running in the lab, in the approvals example app"><figcaption>The Logcat lines that match the filter.</figcaption></figure>
 
-        <h3 id="ex-viewmodel">Observe a ViewModel field</h3>
+        <h3 id="ex-viewmodel" data-store-category="state">Observe a ViewModel field</h3>
         <p>Takes the app's first ViewModel on the screen and shows a field live. When the object is collected or the screen changes, it looks again.</p>
         <div class="code" data-name="Observe ViewModel"><pre><code>const FIELD = 'state.value';   // a path: 'counter', 'items.size', 'state.value'
 let stop = null, current = null;
@@ -1427,7 +1432,7 @@ lab.on('screen', () => connect().catch(error => lab.ui.text(error.message, { id:
 await connect();</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-viewmodel.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Observe a ViewModel field example running in the lab, in the approvals example app"><figcaption>The first order in the example app's ViewModel, live (here <code>FIELD = 'orders.0'</code>).</figcaption></figure>
 
-        <h3 id="ex-arvore-compose">Compose tree summary</h3>
+        <h3 id="ex-arvore-compose" data-store-category="screen">Compose tree summary</h3>
         <p>Lists only the Compose nodes with text, a role or a testTag. The tree costs tens of milliseconds on the VM, so it is read on every screen change and at most every 2 s.</p>
         <div class="code" data-name="Compose tree summary"><pre><code>async function show() {
   const tree = await lab.composeTree();
@@ -1446,7 +1451,7 @@ setInterval(() => show().catch(() => {}), 2000);
 await show();</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-arvore-compose.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Compose tree summary example running in the lab, in the approvals example app"><figcaption>The Compose nodes with text, a role or a testTag.</figcaption></figure>
 
-        <h3 id="ex-recortes">Component crops</h3>
+        <h3 id="ex-recortes" data-store-category="screen">Component crops</h3>
         <p>Lists the Compose boxes with name and position and shows the crop of the first ones. Since each crop waits 500 ms for its turn, only the first ones get an image.</p>
         <div class="code" data-name="Component crops"><pre><code>const LIMIT = 6;
 let round = 0;
@@ -1467,7 +1472,7 @@ lab.on('screen', () => show().catch(error => lab.ui.text(error.message, { id: 'e
 await show();</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-recortes.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Component crops example running in the lab, in the approvals example app"><figcaption>The Compose boxes with position and the crops of the first ones.</figcaption></figure>
 
-        <h3 id="ex-por-id">Highlight and capture by id</h3>
+        <h3 id="ex-por-id" data-store-category="find" data-store-setup>Highlight and capture by id</h3>
         <p>Replace the ids with your app's: a Compose <code>testTag</code> or a View's <code>android:id</code>. The bounds stay drawn on the device and follow the component; the screenshot appears on the card.</p>
         <div class="code" data-name="Highlight and capture by id"><pre><code>const IDS = ['save', 'title'];   // testTag (Compose) or android:id (View)
 const COLORS = ['#ff3d7f', '#00c853', '#2979ff', '#ff9100'];
@@ -1488,7 +1493,201 @@ lab.on('ready', () => show().catch(error => lab.ui.text(error.message, { id: 'er
 await lab.button({ label: 'Clear highlights', icon: '✕' }, () => lab.highlights.clear());</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-por-id.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Highlight and capture by id example running in the lab, in the approvals example app"><figcaption>Two components highlighted on the device and captured (here <code>IDS = ['search', 'tab-orders']</code>).</figcaption></figure>
 
-        <h3 id="ex-componentes">Screen components</h3>
+        <h3 id="ex-inspecionar" data-store-category="find">Inspect on hover</h3>
+        <p>Click <b>Inspect</b> and move the pointer over the app: the component under it is outlined with its name and size, and the card shows what it is (kind, testTag, android:id, text, description, role, actions, modifiers, position, size, the components it sits in) and a target that finds it. A click pins it: it stays highlighted and its picture is captured. While inspecting, a clear layer over the app takes the pointer, so the app gets no taps; <b>Stop inspecting</b> gives it back. Works on Compose and View screens.</p>
+        <div class="code" data-name="Inspect on hover"><pre><code>// Inspect on hover: turn on Inspect, move the pointer over the app and the component under it is outlined, with its details on the card.
+// Click pins it: it stays highlighted and its picture is captured. While Inspect is on, a clear layer over the app takes the pointer
+// (as a layout inspector does), so the app gets no taps: turn it off to use the app again.
+const COLOR = '#ff3d7f';
+let layer = null, named = new Map(), namedAt = 0, boxes = [], boxesAt = 0, win = null, lastKey = null;
+const list = value =&gt; (Array.isArray(value) ? value : value ? [value] : []).map(item =&gt; typeof item === 'string' ? item : item?.name ?? JSON.stringify(item)).join(', ');
+const area = box =&gt; box.size.width * box.size.height;
+async function freshBoxes() {   // the geometry comes from the frame the page drew (no VM query); the names at most once a second
+  if (Date.now() - boxesAt &gt; 80) { boxes = await lab.layoutBounds({ names: false }); boxesAt = Date.now(); }
+  if (Date.now() - namedAt &gt; 1000) { namedAt = Date.now(); lab.layoutBounds().then(all =&gt; { named = new Map(all.map(box =&gt; [box.key, box])); }, () =&gt; {}); }
+  return boxes;
+}
+/** Every box under the point (window dp), smallest first: the component under the pointer, then the ones that contain it. */
+const under = (x, y) =&gt; boxes.filter(({ bounds: b }) =&gt; x &gt;= b.left &amp;&amp; x &lt; b.right &amp;&amp; y &gt;= b.top &amp;&amp; y &lt; b.bottom).sort((a, b) =&gt; area(a) - area(b));
+const nameOf = box =&gt; named.get(box.key)?.name ?? box.name ?? box.type ?? box.kind;
+function details(box, stack) {
+  const full = { ...box, ...named.get(box.key) };
+  return {
+    Component: nameOf(box), Kind: full.kind, testTag: full.testTag || '—', 'android:id': full.viewIdName || '—',
+    Text: list(full.texts) || full.editableText || '—', Description: list(full.contentDescriptions) || '—', Role: full.role || '—',
+    Actions: list(full.actions) || '—', Modifiers: list(full.modifiers) || '—',
+    Position: `${Math.round(full.bounds.left)}, ${Math.round(full.bounds.top)} dp`, Size: `${Math.round(full.size.width)} × ${Math.round(full.size.height)} dp`,
+    'Inside of': stack.slice(1, 6).map(item =&gt; nameOf(item).split(' · ')[0].slice(0, 40)).join(' › ') || '—', 'Find it with': JSON.stringify(full.testTag ? full.testTag : full.viewIdName ? { viewId: full.viewIdName } : list(full.texts) ? { text: full.texts[0] } : { key: full.key }),
+  };
+}
+async function at(fx, fy) {   // fx, fy: the pointer as a fraction of the app's window
+  await freshBoxes();
+  const x = fx * (win.windowDp.right - win.windowDp.left), y = fy * (win.windowDp.bottom - win.windowDp.top), stack = under(x, y);
+  return { box: stack[0] ?? null, stack, width: win.windowDp.right - win.windowDp.left, height: win.windowDp.bottom - win.windowDp.top };
+}
+const html = `&lt;style&gt;html,body{margin:0;height:100%;overflow:hidden;cursor:crosshair}
+  #box{position:absolute;border:2px solid ${COLOR};background:${COLOR}22;pointer-events:none;display:none;box-sizing:border-box}
+  #tag{position:absolute;padding:2px 6px;font:600 11px system-ui;background:${COLOR};color:#fff;border-radius:4px;white-space:nowrap;pointer-events:none;display:none}&lt;/style&gt;
+&lt;div id="box"&gt;&lt;/div&gt;&lt;div id="tag"&gt;&lt;/div&gt;
+&lt;script&gt;
+  const box = document.getElementById('box'), tag = document.getElementById('tag'); let waiting = false, next = null;
+  const send = message =&gt; { if (waiting) { next = message; return; } waiting = true; lab.post(message); };   // one move in flight at a time
+  addEventListener('mousemove', e =&gt; send({ type: 'move', x: e.clientX / innerWidth, y: e.clientY / innerHeight }));
+  addEventListener('mouseleave', () =&gt; { next = null; lab.post({ type: 'leave' }); });
+  addEventListener('click', e =&gt; lab.post({ type: 'pick', x: e.clientX / innerWidth, y: e.clientY / innerHeight }));
+  lab.on(m =&gt; {
+    waiting = false; if (next) { const n = next; next = null; send(n); }
+    if (!m.rect) { box.style.display = tag.style.display = 'none'; return; }
+    const r = m.rect, W = innerWidth, H = innerHeight;
+    Object.assign(box.style, { display: 'block', left: r.x * W + 'px', top: r.y * H + 'px', width: r.w * W + 'px', height: r.h * H + 'px' });
+    tag.textContent = m.label; tag.style.display = 'block';
+    tag.style.left = Math.min(r.x * W, W - tag.offsetWidth) + 'px'; tag.style.top = (r.y * H &gt; 20 ? r.y * H - 20 : (r.y + r.h) * H + 2) + 'px';
+  });
+&lt;\/script&gt;`;
+async function start() {
+  win = await lab.frame(); await freshBoxes();
+  layer = await lab.overlay.open({ id: 'inspect', anchor: 'window', placement: 'over', width: 'anchor', height: 'anchor', interactive: true, html });
+  layer.onMessage(async message =&gt; {
+    if (message.type === 'leave') return layer.post({ rect: null });
+    const { box, stack, width, height } = await at(message.x, message.y);
+    if (!box) { lastKey = null; return layer.post({ rect: null }); }
+    const b = box.bounds; layer.post({ rect: { x: b.left / width, y: b.top / height, w: (b.right - b.left) / width, h: (b.bottom - b.top) / height }, label: `${nameOf(box)} · ${Math.round(box.size.width)}×${Math.round(box.size.height)}` });
+    if (message.type === 'move' &amp;&amp; box.key === lastKey) return;
+    lastKey = box.key; lab.ui.badge(nameOf(box)); lab.ui.kv(details(box, stack), { id: 'hover' });
+    if (message.type === 'pick') {
+      await lab.highlight({ key: box.key }, { id: 'pinned', color: COLOR, label: nameOf(box), required: false });
+      lab.ui.kv(details(box, stack), { id: 'pinned' });
+      try { lab.ui.image(await lab.capture({ key: box.key }, { padding: 4, maxWidth: 360 }), { id: 'shot', caption: `pinned: ${nameOf(box)}` }); }
+      catch (error) { lab.ui.text(`pinned: ${nameOf(box)} (${error.message})`, { id: 'shot' }); }
+    }
+  });
+}
+lab.on('frame', frame =&gt; { win = frame; });
+const toggle = await lab.button({ id: 'inspect', label: 'Inspect', icon: '⌖', variant: 'primary', title: 'Outline the component under the pointer' }, async () =&gt; {
+  if (layer) { layer.close(); layer = null; toggle.update({ label: 'Inspect', variant: 'primary' }); lab.ui.text('Inspect is off: the app gets the pointer again.', { id: 'hover' }); return; }
+  await start(); toggle.update({ label: 'Stop inspecting', variant: 'danger' });
+  lab.ui.text('Move the pointer over the app; click a component to pin it.', { id: 'hover' });
+});
+await lab.button({ id: 'unpin', label: 'Unpin', icon: '✕' }, () =&gt; lab.highlights.clear());
+lab.ui.text('Click Inspect, then move the pointer over the app.', { id: 'hover' });</code></pre></div>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-inspecionar.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Inspect on hover example running in the lab, in the approvals example app"><figcaption>The pointer over a filter chip: its outline on the device and its details on the card.</figcaption></figure>
+
+        <h3 id="ex-achar" data-store-category="find">Ways to find a component</h3>
+        <p>One row per kind of <a href="#api-find">target</a>: testTag, android:id, exact text, part of a text, content description, composable name, role (all, or the n-th with <code>index</code>), two fields together, <code>kind</code> to narrow, the semantics node number and the <code>key</code> of <code>lab.layoutBounds</code>. Each row shows how many components match and the first one, numbered on the device. The values are read from the current screen, so it runs on any app; the same targets work in <code>lab.highlight</code>, <code>lab.capture</code>, <code>lab.track</code> and <code>lab.overlay</code>.</p>
+        <div class="code" data-name="Ways to find a component"><pre><code>// Ways to find a component: each row is a target for lab.find, and the same target works in lab.highlight, lab.capture, lab.track and
+// lab.overlay. The values are taken from the current screen, so it runs on any app: replace them with your own (a testTag, an id, a text…).
+const COLORS = ['#ff3d7f', '#00c853', '#2979ff', '#ff9100', '#aa00ff', '#00b8d4', '#c51162', '#64dd17', '#6200ea', '#ffab00', '#d50000'];
+const short = value =&gt; JSON.stringify(value).slice(0, 70);
+async function show() {
+  const boxes = await lab.layoutBounds(), first = test =&gt; boxes.find(test);
+  const tagged = first(box =&gt; box.testTag), view = first(box =&gt; box.kind === 'view' &amp;&amp; box.viewIdName), texted = first(box =&gt; box.texts?.length);
+  const described = first(box =&gt; box.contentDescriptions?.length), roled = boxes.filter(box =&gt; box.role), compose = boxes.filter(box =&gt; box.kind === 'compose');
+  const text = texted?.texts[0], both = first(box =&gt; box.texts?.length &amp;&amp; box.role), named = compose.find(box =&gt; box.name &amp;&amp; !/^(Layout|Semantic node)\b/.test(box.name));
+  const some = compose[Math.min(3, compose.length - 1)];
+  const ways = [
+    ['testTag (Compose Modifier.testTag)', tagged?.testTag],
+    ['android:id of a View', view &amp;&amp; view.viewIdName.replace(/^.*:id\//, '')],
+    ['exact text', text &amp;&amp; { text }],
+    ['part of a text (when none is exact)', text &amp;&amp; text.length &gt; 3 &amp;&amp; { text: text.slice(0, Math.ceil(text.length / 2)) }],
+    ['content description', described &amp;&amp; { contentDescription: described.contentDescriptions[0] }],
+    ['composable name (reads the Compose tree)', named?.name &amp;&amp; { name: named.name }],
+    ['role, all of them', roled[0] &amp;&amp; { role: roled[0].role }],
+    ['role, the 2nd one (index counts from 0)', roled.filter(box =&gt; box.role === roled[0]?.role).length &gt; 1 &amp;&amp; { role: roled[0].role, index: 1 }],
+    ['two fields together (both must match)', both &amp;&amp; { text: both.texts[0], role: both.role }],
+    ['kind narrows any other field', text &amp;&amp; { kind: 'compose', text }],
+    ['Compose semantics node number', some &amp;&amp; { nodeId: some.id }],
+    ['key from lab.layoutBounds', some &amp;&amp; { key: some.key }],
+  ].filter(([, target]) =&gt; target);
+  await lab.highlights.clear();
+  const rows = [];
+  for (const [i, [way, target]] of ways.entries()) {
+    const found = await lab.find(target).catch(error =&gt; ({ error }));
+    const hit = Array.isArray(found) ? found[0] : null;
+    rows.push({ '#': i + 1, way, target: short(target), matches: Array.isArray(found) ? found.length : found.error.message, first: hit ? hit.name ?? hit.kind : '—', at: hit ? `${Math.round(hit.bounds.left)}, ${Math.round(hit.bounds.top)}` : '—' });
+    if (hit) await lab.highlight(target, { id: `way-${i}`, color: COLORS[i % COLORS.length], label: `${i + 1}`, required: false });
+  }
+  lab.ui.badge(`${ways.length} ways`);
+  lab.ui.table(rows, ['#', 'way', 'target', 'matches', 'first', 'at'], { id: 'ways' });
+  lab.ui.text('Each number on the device is the first match of that row. In code: await lab.find(target), lab.highlight(target), lab.capture(target).', { id: 'help' });
+}
+lab.on('ready', () =&gt; show().catch(error =&gt; lab.ui.text(error.message, { id: 'error' })));
+await lab.button({ id: 'again', label: 'Find again', icon: '⟳' }, () =&gt; show());
+await lab.button({ id: 'clear', label: 'Clear highlights', icon: '✕' }, () =&gt; lab.highlights.clear());
+await show().catch(error =&gt; lab.ui.text(error.message, { id: 'error' }));</code></pre></div>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-achar.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Ways to find a component example running in the lab, in the approvals example app"><figcaption>Each way of finding, its target, how many match and the first one numbered on the device.</figcaption></figure>
+
+        <h3 id="ex-arvore-indice" data-store-category="find">Walk the Compose tree by index</h3>
+        <p>Every node of <code>lab.composeTree</code> gets a path of child indexes from its root (<code>'0.2.1'</code>: root 0, its third child, that one's second child). <b>Parent</b>, <b>Previous</b>, <b>Next</b> and <b>First child</b> move through the tree; the card shows the node, the line from the root, its children with their paths and the node's picture, and the node is outlined on the device. In code, <code>byPath('0.2.1')</code> reaches a node by its place and <code>nth('Text', 2)</code> as the third node whose name contains a text. Layout nodes without semantics are reached too, which <code>lab.find</code> does not do.</p>
+        <div class="code" data-name="Walk the Compose tree by index"><pre><code>// Walk the Compose tree by index: every layout node has a path of child indexes from its root ('0.2.1' = root 0, its 3rd child, that
+// one's 2nd child). The buttons move to the parent, the siblings and the first child; the selected node is outlined on the device and
+// its picture is on the card. byPath() and nth() are two ways to reach a node in code: by its place in the tree, or as the n-th node
+// whose name contains a text.
+const START = '0';   // the path selected when nothing else is
+let tree = null, path = START, win = null, outline = null;
+async function load() {
+  const { owners } = await lab.composeTree({ maxNodes: 4000 });
+  const nodes = owners.flatMap(owner =&gt; owner.nodes), byId = new Map(nodes.map(node =&gt; [node.id, node])), children = new Map([['root', []]]);
+  for (const node of nodes) { const key = byId.has(node.parentId) ? node.parentId : 'root'; if (!children.has(key)) children.set(key, []); children.get(key).push(node); }
+  const paths = new Map(), walk = (node, at) =&gt; { paths.set(node.id, at); (children.get(node.id) ?? []).forEach((child, i) =&gt; walk(child, `${at}.${i}`)); };
+  children.get('root').forEach((root, i) =&gt; walk(root, String(i)));
+  tree = { nodes, children, paths };
+}
+/** The node at a path of child indexes ('0.2.1'), or null. */
+function byPath(at) {
+  let list = tree.children.get('root'), node = null;
+  for (const index of String(at).split('.').map(Number)) { node = list[index]; if (!node) return null; list = tree.children.get(node.id) ?? []; }
+  return node;
+}
+/** The n-th node (from 0, in tree order) whose name contains `text`. */
+const nth = (text, n = 0) =&gt; tree.nodes.filter(node =&gt; node.name.includes(text))[n] ?? null;
+const parentPath = at =&gt; at.includes('.') ? at.slice(0, at.lastIndexOf('.')) : at;
+const siblingPath = (at, by) =&gt; { const parts = at.split('.'); parts[parts.length - 1] = String(Math.max(0, Number(parts.at(-1)) + by)); return parts.join('.'); };
+const short = node =&gt; node.name.length &gt; 60 ? node.name.slice(0, 57) + '…' : node.name;
+// The outline: an overlay over the app's window that does not take the pointer, with the node's rectangle in it
+const html = `&lt;style&gt;html,body{margin:0;height:100%;overflow:hidden}#r{position:absolute;border:2px solid #2979ff;background:#2979ff26;box-sizing:border-box;display:none}
+  #t{position:absolute;padding:1px 6px;font:600 11px system-ui;background:#2979ff;color:#fff;border-radius:4px;white-space:nowrap;display:none}&lt;/style&gt;&lt;div id="r"&gt;&lt;/div&gt;&lt;div id="t"&gt;&lt;/div&gt;
+&lt;script&gt;lab.on(m =&gt; { const r = document.getElementById('r'), t = document.getElementById('t'); if (!m) { r.style.display = t.style.display = 'none'; return; }
+  const W = innerWidth, H = innerHeight; Object.assign(r.style, { display: 'block', left: m.x * W + 'px', top: m.y * H + 'px', width: Math.max(2, m.w * W) + 'px', height: Math.max(2, m.h * H) + 'px' });
+  t.textContent = m.label; t.style.display = 'block'; t.style.left = Math.min(m.x * W, W - t.offsetWidth) + 'px'; t.style.top = (m.y * H &gt; 18 ? m.y * H - 18 : (m.y + m.h) * H + 2) + 'px'; });&lt;\/script&gt;`;
+async function draw(node) {
+  win ??= await lab.frame();
+  outline ??= await lab.overlay.open({ id: 'tree-node', anchor: 'window', placement: 'over', width: 'anchor', height: 'anchor', interactive: false, html });
+  const W = win.windowDp.right - win.windowDp.left, H = win.windowDp.bottom - win.windowDp.top, b = node.bounds;
+  outline.post(b &amp;&amp; b.right &gt; b.left ? { x: b.left / W, y: b.top / H, w: (b.right - b.left) / W, h: (b.bottom - b.top) / H, label: path } : null);
+}
+async function show() {
+  if (!tree.nodes.length) return lab.ui.text('No Compose tree on this screen.', { id: 'node' });
+  let node = byPath(path); if (!node) { path = START; node = byPath(path); }
+  const kids = tree.children.get(node.id) ?? [], line = [];
+  for (let at = path; ; at = parentPath(at)) { line.unshift(`${at}: ${short(byPath(at))}`); if (!at.includes('.')) break; }
+  const b = node.bounds;
+  lab.ui.badge(path);
+  lab.ui.kv({ Path: path, Node: node.name, Depth: node.depth, Children: kids.length, Text: node.texts?.join(' · ') || '—', testTag: node.testTag ?? '—', Role: node.role ?? '—',
+    Bounds: b ? `${b.left}, ${b.top} → ${b.right}, ${b.bottom} dp` : '—', 'In code': `byPath('${path}')` }, { id: 'node' });
+  lab.ui.text(line.join('\n'), { id: 'ancestors' });
+  lab.ui.table(kids.map((child, i) =&gt; ({ path: `${path}.${i}`, name: short(child), text: child.texts?.join(' · ') ?? '', testTag: child.testTag ?? '', children: (tree.children.get(child.id) ?? []).length })),
+    ['path', 'name', 'text', 'testTag', 'children'], { id: 'children' });
+  await draw(node);
+  if (b &amp;&amp; b.right &gt; b.left &amp;&amp; b.bottom &gt; b.top) lab.screenshot({ node, maxWidth: 320 }).then(shot =&gt; lab.ui.image(shot, { id: 'shot', caption: `${path} · ${short(node)}` }), error =&gt; lab.ui.text(error.message, { id: 'shot' }));
+  else lab.ui.text('This node has no size on screen.', { id: 'shot' });
+}
+const go = to =&gt; () =&gt; { if (byPath(to)) path = to; return show(); };
+await lab.button({ id: 'parent', label: 'Parent', icon: '↑' }, () =&gt; go(parentPath(path))());
+await lab.button({ id: 'prev', label: 'Previous', icon: '←' }, () =&gt; go(siblingPath(path, -1))());
+await lab.button({ id: 'next', label: 'Next', icon: '→' }, () =&gt; go(siblingPath(path, 1))());
+await lab.button({ id: 'child', label: 'First child', icon: '↓' }, () =&gt; go(`${path}.0`)());
+await lab.button({ id: 'reload', label: 'Read the tree again', icon: '⟳' }, async () =&gt; { await load(); await show(); });
+lab.on('frame', frame =&gt; { win = frame; });
+function startAtFirstText() {   // nth: the first node whose name contains 'Text' (a Text composable) is the starting point
+  const first = nth('Text', 0); path = first ? tree.paths.get(first.id) : START;
+}
+lab.on('ready', async () =&gt; { const fresh = !tree?.nodes.length; await load(); if (fresh || !byPath(path)) startAtFirstText(); await show(); });
+await load();
+startAtFirstText();
+await show();</code></pre></div>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-arvore-indice.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Walk the Compose tree by index example running in the lab, in the approvals example app"><figcaption>A node chosen by its path, outlined on the device, with its line from the root and its children.</figcaption></figure>
+
+        <h3 id="ex-componentes" data-store-category="screen">Screen components</h3>
         <p>The boxes of &quot;Show layout bounds&quot; with name, position and the crop of each one.</p>
         <div class="code" data-name="Screen components"><pre><code>// Screen components: the boxes of "Show layout bounds", with the crop of each one
 // (lab.screenshot crops from the frame the page shows; at most one crop every 500 ms, so only the first LIMIT get an image).
@@ -1510,8 +1709,8 @@ await show();
 </code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-componentes.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Screen components example running in the lab, in the approvals example app"><figcaption>The “Show layout bounds” boxes with the crop of each one.</figcaption></figure>
 
-        <h3 id="ex-janela">Panel in a window</h3>
-        <p>Opens a small window with a layout of its own: the screen's screenshot, the ViewModels and a button that reloads the screen. The HTML talks to the plugin through messages.</p>
+        <h3 id="ex-janela" data-store-category="tools">Panel in a window</h3>
+        <p>Opens a small window with a layout of its own: the screen's screenshot, the ViewModels and a button that reloads the screen. The HTML talks to the extension through messages.</p>
         <div class="code" data-name="Panel in a window"><pre><code>const win = await lab.modal.open({ title: 'Panel', size: 'medium', html: '&lt;p&gt;Loading…&lt;/p&gt;' });
 async function draw() {
   const screen = await lab.waitReady({ timeoutMs: 20000 }).catch(() =&gt; null);
@@ -1525,18 +1724,18 @@ async function draw() {
 }
 win.onMessage(async request =&gt; { if (request === 'reload') { await lab.reload('recreate'); await draw(); } });
 await draw();</code></pre></div>
-        <figure class="ex-shot"><img src="./plugin-examples/ex-janela.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Panel in a window example running in the lab, in the approvals example app"><figcaption>The plugin's window with the screen's screenshot, the ViewModels and the reload button.</figcaption></figure>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-janela.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Panel in a window example running in the lab, in the approvals example app"><figcaption>The extension's window with the screen's screenshot, the ViewModels and the reload button.</figcaption></figure>
 
-        <h3 id="ex-mock">Mock from the plugin</h3>
+        <h3 id="ex-mock" data-store-category="data" data-store-setup>Mock from the extension</h3>
         <p>Answers an endpoint without going to the network and reloads the screen so the app fetches again.</p>
-        <div class="code" data-name="Mock from the plugin"><pre><code>const { id } = await lab.mock({ id: 'profile', method: 'GET', url: 'https://api.example.com/v1/profile', status: 200,
+        <div class="code" data-name="Mock from the extension"><pre><code>const { id } = await lab.mock({ id: 'profile', method: 'GET', url: 'https://api.example.com/v1/profile', status: 200,
   headers: { 'Content-Type': 'application/json' }, body: { name: 'Ana', plan: 'premium' } });
 await lab.reload('reopen');
 lab.ui.kv({ mock: id, active: (await lab.mocks()).length });</code></pre></div>
-        <figure class="ex-shot"><img src="./plugin-examples/ex-mock.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Mock from the plugin example running in the lab, in the approvals example app"><figcaption>The mock created and the screen reopened.</figcaption></figure>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-mock.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Mock from the extension example running in the lab, in the approvals example app"><figcaption>The mock created and the screen reopened.</figcaption></figure>
 
-        <h3 id="ex-hook">Watch and change a method</h3>
-        <p>Observes a static method's calls in a table, then, with buttons, fixes what it returns or replaces its body with smali. Each change shows on the page as App modified and goes when the plugin stops. Name a method of your app instead of the example one.</p>
+        <h3 id="ex-hook" data-store-category="change" data-store-setup>Watch and change a method</h3>
+        <p>Observes a static method's calls in a table, then, with buttons, fixes what it returns or replaces its body with smali. Each change shows on the page as App modified and goes when the extension stops. Name a method of your app instead of the example one.</p>
         <div class="code" data-name="Watch and change a method"><pre><code>const method = 'Lcom/example/app/Rules;-&gt;isEnabled(Ljava/lang/String;)Z';   // static boolean isEnabled(String)
 const rows = [];
 lab.on('call', call =&gt; {
@@ -1565,8 +1764,8 @@ await lab.button({ label: 'Original' }, async () =&gt; {
   lab.ui.text('Original method', { id: 'state' });
 });</code></pre></div>
 
-        <h3 id="ex-debug">Breakpoint with a report</h3>
-        <p>Stops at a source line of the app's code, writes the stopped method, the stack and the locals on the card, then lets the app go on. Change <code>CLASS</code> and <code>LINE</code> (the <code>.line</code> numbers in the Code tool's smali). The breakpoint shows in the Code tool's list with the plugin's name and goes when the plugin stops.</p>
+        <h3 id="ex-debug" data-store-category="change" data-store-setup>Breakpoint with a report</h3>
+        <p>Stops at a source line of the app's code, writes the stopped method, the stack and the locals on the card, then lets the app go on. Change <code>CLASS</code> and <code>LINE</code> (the <code>.line</code> numbers in the Code tool's smali). The breakpoint shows in the Code tool's list with the extension's name and goes when the extension stops.</p>
         <div class="code" data-name="Breakpoint with a report"><pre><code>const CLASS = 'com.example.app.MainActivity', LINE = 42;
 const bp = await lab.debug.setBreakpoint({ className: CLASS, line: LINE });
 lab.ui.text(`Waiting at ${bp.where}${bp.resolved ? '' : ' (pending until the class runs)'}`, { id: 'state' });
@@ -1580,7 +1779,7 @@ lab.on('debug', async event =&gt; {
   if (event.held) await lab.debug.resume();
 });</code></pre></div>
 
-        <h3 id="ex-rolar">Scroll to the middle or to a position</h3>
+        <h3 id="ex-rolar" data-store-category="screen">Scroll to the middle or to a position</h3>
         <p>Scrolls the main list to 50 % and then to 300 px from the start, through the app's own scrolling, and shows where it stopped. In the lab, 1 px = 1 dp.</p>
         <div class="code" data-name="Scroll to the middle or to a position"><pre><code>await lab.waitReady({ timeoutMs: 20000 });
 const middle = await lab.scrollToPercent(50);
@@ -1592,8 +1791,8 @@ lab.ui.kv({ position: `${point.y} px`, reached: point.reached, via: point.via },
 lab.on('refresh', async () =&gt; lab.ui.json(await lab.scrollInfo(), { id: 'now' }));</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-rolar.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Scroll to the middle or to a position example running in the lab, in the approvals example app"><figcaption>The list scrolled to the middle and then to 300 px.</figcaption></figure>
 
-        <h3 id="ex-aba">Side tab</h3>
-        <p>A handle on the right with buttons that scroll the app. The panel is your own HTML and talks to the plugin through messages; the tab remembers whether it was left open.</p>
+        <h3 id="ex-aba" data-store-category="tools">Side tab</h3>
+        <p>A handle on the right with buttons that scroll the app. The panel is your own HTML and talks to the extension through messages; the tab remembers whether it was left open.</p>
         <div class="code" data-name="Side tab"><pre><code>const tab = await lab.tab.open({ title: 'Scroll', icon: '↕', side: 'right', width: 260, height: '40%', mode: 'overlay', trigger: 'click', open: true, remember: true, html: `
   &lt;style&gt;body{font:13px system-ui;margin:12px} button{margin:0 6px 6px 0;padding:6px 10px} p{color:#555}&lt;/style&gt;
   &lt;button onclick="lab.post(0)"&gt;Top&lt;/button&gt;&lt;button onclick="lab.post(50)"&gt;Middle&lt;/button&gt;&lt;button onclick="lab.post(100)"&gt;End&lt;/button&gt;
@@ -1607,9 +1806,9 @@ tab.onMessage(async percent =&gt; {
 tab.onToggle((isOpen, by) =&gt; lab.ui.text(`tab ${isOpen ? 'open' : 'collapsed'} (${by})`, { id: 'tab' }));</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-aba.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Side tab example running in the lab, in the approvals example app"><figcaption>The side tab open on the right, with the scroll buttons.</figcaption></figure>
 
-        <h3 id="ex-botoes">Plugin buttons</h3>
-        <p>Three buttons with no HTML at all: two on the plugin's card (and on its row in Controls › Extensions › Plugins), one that scrolls the list to the end and another that takes a screenshot and reports its size, and one in the device bar that changes its own text on every click.</p>
-        <div class="code" data-name="Plugin buttons"><pre><code>await lab.button({ id: 'end', label: 'Go to the end', icon: '⤓', title: 'Scrolls the largest list on the screen to the end' }, async () =&gt; {
+        <h3 id="ex-botoes" data-store-category="tools">Extension buttons</h3>
+        <p>Three buttons with no HTML at all: two on the extension's card (and on its row in Controls › Extensions), one that scrolls the list to the end and another that takes a screenshot and reports its size, and one in the device bar that changes its own text on every click.</p>
+        <div class="code" data-name="Extension buttons"><pre><code>await lab.button({ id: 'end', label: 'Go to the end', icon: '⤓', title: 'Scrolls the largest list on the screen to the end' }, async () =&gt; {
   const where = await lab.scrollToPercent(100);
   lab.ui.kv({ list: where.element, percent: `${where.percentY} %`, reached: where.reached }, { id: 'scroll' });
 });
@@ -1623,10 +1822,10 @@ await lab.button({ id: 'toggle', label: 'Mode: off', icon: '○', placement: 'to
   on = !on;
   await button.update({ label: `Mode: ${on ? 'on' : 'off'}`, icon: on ? '●' : '○' });
 });</code></pre></div>
-        <figure class="ex-shot"><img src="./plugin-examples/ex-botoes.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Plugin buttons example running in the lab, in the approvals example app"><figcaption>The plugin's buttons on the card and in the device bar, after a click on Screenshot.</figcaption></figure>
+        <figure class="ex-shot"><img src="./plugin-examples/ex-botoes.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Extension buttons example running in the lab, in the approvals example app"><figcaption>The extension's buttons on the card and in the device bar, after a click on Screenshot.</figcaption></figure>
 
-        <h3 id="ex-arrastar">Drag palette</h3>
-        <p>A tab with items that you drag onto the device; the plugin receives where each one landed, in px, dp and percentage of the screen, and the component that was underneath. Each item has a <code>thumb</code> field for a thumbnail (a <code>data:</code> URL): here the first item's comes from a crop of the screen, and any other image of the component goes in the same field.</p>
+        <h3 id="ex-arrastar" data-store-category="tools">Drag palette</h3>
+        <p>A tab with items that you drag onto the device; the extension receives where each one landed, in px, dp and percentage of the screen, and the component that was underneath. Each item has a <code>thumb</code> field for a thumbnail (a <code>data:</code> URL): here the first item's comes from a crop of the screen, and any other image of the component goes in the same field.</p>
         <div class="code" data-name="Drag palette"><pre><code>const items = [{ id: 'tap', name: 'Tap', thumb: null }, { id: 'note', name: 'Note', thumb: null }];
 const tab = await lab.tab.open({ title: 'Palette', icon: '🧩', side: 'left', width: 220, height: 380, open: true, html: `
   &lt;style&gt;body{font:13px system-ui;margin:10px} .item{display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:8px;border:1px solid #ccd;border-radius:8px;background:#f6f6fb}
@@ -1654,7 +1853,7 @@ const clickable = (await lab.layoutBounds({ names: false })).find(e =&gt; e.acti
 if (clickable) { items[0].thumb = await lab.dataUrl(await lab.screenshot({ key: clickable.key, maxWidth: 64 })); await tab.post(items); }</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-arrastar.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Drag palette example running in the lab, in the approvals example app"><figcaption>The palette open on the left, with the thumbnail cropped from the screen.</figcaption></figure>
 
-        <h3 id="ex-paleta">Screen components palette</h3>
+        <h3 id="ex-paleta" data-store-category="tools">Screen components palette</h3>
         <p>A tab whose items are real components of the screen: <code>lab.renderVariant</code> renders the current screen in a second instance in the background (with other endpoint mocks, if you want another state) and returns one crop per component. Each crop becomes an item that you drag onto the device, with its own image following the pointer; the tab shows where it landed. A crop with no image appears with the reason.</p>
         <div class="code" data-name="Screen components palette"><pre><code>const ROLES = ['Switch', 'Checkbox', 'Button'];   // what to crop; a selector also accepts name, testTag, text, contentDescription, viewId
 const LIMIT = 8;
@@ -1693,7 +1892,7 @@ await tab.post(items);
 lab.ui.kv({ crops: variant.images.length, 'screen settled': variant.settled, 'time (ms)': variant.ms.total }, { id: 'palette' });</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-paleta.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Screen components palette example running in the lab, in the approvals example app"><figcaption>The components cropped from a second render of the screen, ready to drag.</figcaption></figure>
 
-        <h3 id="ex-moldura">Device frame</h3>
+        <h3 id="ex-moldura" data-store-category="tools">Device frame</h3>
         <p>A label under the device with its size and scale, placed on the page by the lab. It follows the device when it changes scale or goes full screen; the card shows where the screen is on the page, on every change (<code>lab.on('frame')</code>).</p>
         <div class="code" data-name="Device frame"><pre><code>// A label under the device with its size and scale; it follows the device, and the card shows the position on the page
 const label = await lab.overlay.open({ id: 'frame', anchor: 'screen', placement: 'bottom', align: 'center', offset: 10, interactive: false, html: `
@@ -1710,7 +1909,7 @@ lab.on('frame', show);   // the device changed place or size (zoom, full screen,
 show(await lab.frame());</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-moldura.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Device frame example running in the lab, in the approvals example app"><figcaption>The label under the device and, on the card, where the screen is on the page.</figcaption></figure>
 
-        <h3 id="ex-recarregar">Reload button next to the device</h3>
+        <h3 id="ex-recarregar" data-store-category="tools" data-store-setup>Reload button next to the device</h3>
         <p>A button of your own HTML, next to the device, that calls a method of the screen's ViewModel through the app's own code (<code>lab.invoke</code>). Replace <code>METHOD</code> and <code>ARGS</code> with your app's; if the method does not exist, the panel lists the ones that can be called.</p>
         <div class="code" data-name="Reload button next to the device"><pre><code>// The screen's ViewModel method that reloads the data in your app, and its arguments
 const METHOD = 'reload', ARGS = [];
@@ -1740,7 +1939,7 @@ panel.onMessage(async () =&gt; {
 });</code></pre></div>
         <figure class="ex-shot"><img src="./plugin-examples/ex-recarregar.webp" width="1440" height="1200" loading="lazy" decoding="async" alt="The Reload button next to the device example running in the lab, in the approvals example app"><figcaption>The button next to the device after a click: in the example app, <code>METHOD = 'approve'</code> and <code>ARGS = [1, 'Aprovado pelo plugin']</code>, and the first order changed to Aprovado (Approved).</figcaption></figure>
 
-        <h3 id="ex-dica">Tip on a component</h3>
+        <h3 id="ex-dica" data-store-category="tools" data-store-setup>Tip on a component</h3>
         <p>A tip above a component drawn by Skia (Compose), which follows it when the list scrolls and disappears when it leaves the screen. The tip's text comes from <code>lab.track</code>: the component's size and position on every frame. With <code>interactive: false</code> the touch passes through the tip and reaches the app.</p>
         <div class="code" data-name="Tip on a component"><pre><code>const TARGET = 'search';   // the component: a testTag, an android:id, { text: '…' }, { role: 'Button' }…
 const tip = await lab.overlay.open({ id: 'tip', anchor: TARGET, placement: 'top', interactive: false, html: `
@@ -1756,8 +1955,8 @@ await lab.track(TARGET, ({ visible, elements: [e] }) =&gt; {
 });</code></pre></div>
         <figure class="ex-shot anim"><img src="./plugin-examples/ex-dica.gif" width="320" height="672" loading="lazy" decoding="async" alt="The Tip on a component example running in the lab, in the approvals example app"><figcaption>The tip on the search field, with its size and position, after scrolling the list.</figcaption></figure>
 
-        <h3 id="ex-nota">Note that scrolls with an item</h3>
-        <p>A note of your own HTML pinned to an item in the app's list, in the margin beside it. It scrolls with the item, in the same frame, disappears when the item leaves the screen and comes back with it; what you type in the note reaches the plugin. The item is any <a href="#api-find">target</a>: its text, a <code>testTag</code>, an <code>android:id</code>.</p>
+        <h3 id="ex-nota" data-store-category="tools" data-store-setup>Note that scrolls with an item</h3>
+        <p>A note of your own HTML pinned to an item in the app's list, in the margin beside it. It scrolls with the item, in the same frame, disappears when the item leaves the screen and comes back with it; what you type in the note reaches the extension. The item is any <a href="#api-find">target</a>: its text, a <code>testTag</code>, an <code>android:id</code>.</p>
         <div class="code" data-name="Note that scrolls with an item"><pre><code>// A note pinned to a list item: it scrolls with the item, disappears when it leaves the screen and comes back with it
 const ITEM = { text: 'Pedido 42' };   // the item: its text, a testTag, { viewId: '…' }, { role: 'Button', index: 2 }
 const note = await lab.overlay.open({ id: 'note', anchor: ITEM, placement: 'right', align: 'center', offset: 20, html: `
@@ -1777,9 +1976,9 @@ await lab.track(ITEM, ({ visible, elements: [e] }) =&gt; lab.ui.kv({
 }, { id: 'where' }));</code></pre></div>
         <figure class="ex-shot anim"><img src="./plugin-examples/ex-nota.gif" width="520" height="672" loading="lazy" decoding="async" alt="The Note that scrolls with an item example running in the lab, in the approvals example app"><figcaption>The note pinned to the order “Monitor para QA” after scrolling the list (here <code>ITEM = { text: 'Monitor para QA' }</code>): the list scrolls down and back, and the note follows the item.</figcaption></figure>
       
-        <h3 id="ex-proxy">API proxy</h3>
-        <p>Every request of the app goes through the plugin: the card lists them with their status and time, and the rules at the top change the ones they name: a field of the real JSON response, an answer of your own, an extra header, or a blocked call. Uncomment a rule and save to try it.</p>
-        <div class="code" data-name="API proxy"><pre><code>// API proxy (a plugin for Controls › Extensions › Plugins: paste this file as the plugin's code).
+        <h3 id="ex-proxy" data-store-category="data">API proxy</h3>
+        <p>Every request of the app goes through the extension: the card lists them with their status and time, and the rules at the top change the ones they name: a field of the real JSON response, an answer of your own, an extra header, or a blocked call. Uncomment a rule and save to try it.</p>
+        <div class="code" data-name="API proxy"><pre><code>// API proxy (an extension for Controls › Extensions: add it from the Extension store, or paste this file as the extension's code).
 // Every request of the app goes through this plugin (lab.route): it lists them with their status and time, and the RULES below change the ones they name:
 //   { url, method, set: { 'a.b': value } }   fetch the real response and change fields of its JSON
 //   { url, method, json: {...} | body, status } answer with this response (the request never goes to the network)
@@ -1837,9 +2036,9 @@ lab.ui.text(`${rules.length} rule(s) active; every other request goes on unchang
 show();
 </code></pre></div>
 
-        <h3 id="ex-di">Dependency injection inspector</h3>
+        <h3 id="ex-di" data-store-category="state">Dependency injection inspector</h3>
         <p>Finds which dependency injection libraries the app ships (Koin, Dagger / Hilt, Kodein, Toothpick, kotlin-inject, Metro, Guice) and lists what their containers hold right now: each binding, its kind (single, factory, scoped), whether the instance was already created, and its class and handle. <b>DI window</b> opens the full table in a window with a filter and an "only created" switch; <b>Rescan DI</b> reads again. Read-only: it never calls a container, so nothing is created by looking. Also in the repository as <code>docs/plugins/di-inspector.js</code>.</p>
-        <div class="code" data-name="Dependency injection inspector"><pre><code>// Dependency injection inspector (a plugin for Controls › Extensions › Plugins: paste this file as the plugin's code).
+        <div class="code" data-name="Dependency injection inspector"><pre><code>// Dependency injection inspector (an extension for Controls › Extensions: add it from the Extension store, or paste this file as the extension's code).
 // Finds which DI libraries the open app ships and lists what their containers hold right now: Koin (definitions, singletons created, scoped values), Dagger / Hilt
 // (DoubleCheck and SingleCheck providers, created or not, and the generated components), Kodein (singletons and multitons), Toothpick (scopes and bindings) and
 // kotlin-inject / Metro / Guice (components found). Read-only: it reads the fields the objects already have (lab.instances, lab.inspect, lab.field); it never calls
@@ -2013,11 +2212,11 @@ await scan();</code></pre></div>
 
       <nav class="see-also" aria-label="Keep reading">
         <a href="./arquitetura.html"><b>VM architecture</b><span>How an APK runs inside the browser, step by step.</span></a>
-        <a href="./player/example.html"><b>APK Player</b><span>The device embedded in another page, with plugins.</span></a>
-        <a href="./"><b>Lab</b><span>Open an APK and turn on your first plugin.</span></a>
+        <a href="./player/example.html"><b>APK Player</b><span>The device embedded in another page, with extensions.</span></a>
+        <a href="./"><b>Lab</b><span>Open an APK and turn on your first extension.</span></a>
       </nav>
     </article>
   </div>
-  <script type="module" src="./site-pages.js?v=e44fdce1c71a"></script>
+  <script type="module" src="./site-pages.js?v=6b7e15684c01"></script>
 </body>
 </html>

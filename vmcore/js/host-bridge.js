@@ -64,26 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=e44fdce1c71a';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=e44fdce1c71a';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=e44fdce1c71a';
-import { HandleTable } from './handles.js?v=e44fdce1c71a';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=e44fdce1c71a';
-import { coreImports } from './boundary-imports.js?v=e44fdce1c71a';
-import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=e44fdce1c71a';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=e44fdce1c71a';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=e44fdce1c71a';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=e44fdce1c71a';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=e44fdce1c71a';
-import { timedExports, timedBridge } from './core-timing.js?v=e44fdce1c71a';
-import { HostFreeStretches } from './host-free-stretches.js?v=e44fdce1c71a';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e44fdce1c71a';
-import { Blocked } from '../../runtime/scheduler.js?v=e44fdce1c71a';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=e44fdce1c71a';
-import { RealThreadPool } from './real-threads.js?v=e44fdce1c71a';
-import { CoreDebugAdapter } from './core-debug.js?v=e44fdce1c71a';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=e44fdce1c71a';
-import { PaintRecords } from './paint-record.js?v=e44fdce1c71a';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=6b7e15684c01';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=6b7e15684c01';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=6b7e15684c01';
+import { HandleTable } from './handles.js?v=6b7e15684c01';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=6b7e15684c01';
+import { coreImports } from './boundary-imports.js?v=6b7e15684c01';
+import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=6b7e15684c01';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=6b7e15684c01';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=6b7e15684c01';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=6b7e15684c01';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=6b7e15684c01';
+import { timedExports, timedBridge } from './core-timing.js?v=6b7e15684c01';
+import { HostFreeStretches } from './host-free-stretches.js?v=6b7e15684c01';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=6b7e15684c01';
+import { Blocked } from '../../runtime/scheduler.js?v=6b7e15684c01';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=6b7e15684c01';
+import { RealThreadPool } from './real-threads.js?v=6b7e15684c01';
+import { CoreDebugAdapter } from './core-debug.js?v=6b7e15684c01';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=6b7e15684c01';
+import { PaintRecords } from './paint-record.js?v=6b7e15684c01';
+import { CanvasRecords } from './canvas-record.js?v=6b7e15684c01';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -211,7 +212,9 @@ export class WasmEngine {
     if (hookBody !== undefined) return this.hookBodyInfo(method, hookBody);
     const mi = this.methodInfo(method);
     if (mi === null || mi.routed !== true) return mi;
-    return mi.routedBody ??= this.linker.newMethod(mi.owner, mi.name, mi.nameSig.slice(mi.name.length), { def: mi.def, accessFlags: mi.accessFlags, kind: METHOD_KIND_UNLINKED, flags: mi.flags, registers: mi.registers, ins: mi.ins, vtableIndex: this.r32(mi.address + METHOD.vtableIndex) });
+    if (mi.routedBody !== undefined) return mi.routedBody;
+    this.bodyRecords = (this.bodyRecords ?? 0) + 1;   // a record no class table names (vmcore/js/linker-index.js refuses to index the tables while one exists)
+    return mi.routedBody = this.linker.newMethod(mi.owner, mi.name, mi.nameSig.slice(mi.name.length), { def: mi.def, accessFlags: mi.accessFlags, kind: METHOD_KIND_UNLINKED, flags: mi.flags, registers: mi.registers, ins: mi.ins, vtableIndex: this.r32(mi.address + METHOD.vtableIndex) });
   }
   /**
    * The record of a smali body (lab.hook { smali }): a twin of the hooked method's record whose definition is the hook's (`body.def`: the hook DEX's method id and code item), linked
@@ -224,7 +227,7 @@ export class WasmEngine {
     const code = body.def.code;
     const mi = this.linker.newMethod(original.owner, original.name, original.nameSig.slice(original.name.length), { def: body.def, accessFlags: original.accessFlags, kind: METHOD_KIND_UNLINKED, flags: original.flags,
       registers: code.registers, ins: code.incoming, vtableIndex: this.r32(original.address + METHOD.vtableIndex) });
-    this.hookBodies.set(body, mi); return mi;
+    this.hookBodies.set(body, mi); this.bodyRecords = (this.bodyRecords ?? 0) + 1; return mi;
   }
 
   async instantiate(module) {
@@ -270,6 +273,7 @@ export class WasmEngine {
     space.strings.bind({ classAddress: () => linker.stringClassAddress, allocate: length => this.allocString(length), exportRecord: address => exports.gc_export(h, address) });
     exceptions.decodeString = address => address === 0 ? null : space.strings.get(address);
     this.paints = new PaintRecords(this);   // android.graphics.Paint's native fields (vmcore/paint.h) for src/paint-host.js
+    this.canvases = new CanvasRecords(this);   // android.graphics.Canvas's matrix and save stack (vmcore/canvas.h) for the canvas hosts (src/vector-native.js)
     this.redirect();
     Object.defineProperty(this.runtime, 'wasm', { value: this, enumerable: false, configurable: true });
     if (this.realThreadsRequested) {
@@ -1206,6 +1210,8 @@ export class WasmEngine {
     release(); x.gc_freed_clear(h);
     this.stats.freedObjects += this.r32(h + GC.freedObjects); this.stats.freedBytes += this.r32(h + GC.freedBytes);   // the sweep's results (gc.c sweep), for VMDebug's runtime stats (src/vm-debug-host.js)
     for (const map of ephemeronMaps) for (const key of [...map.keys()]) if (typeof key === 'number' && !handles.addressById.has(key)) map.delete(key);   // the key died: so does the entry
+    const rt = this.runtime;   // an array's native address is valid only while the array is alive (as src/heap-gc.js pruneAfterMark does on the JavaScript VM)
+    if (rt.nativeArrays?.size) { for (const [address, value] of [...rt.nativeArrays]) if (!value || !handles.addressById.has(value.ref)) rt.nativeArrays.delete(address); rt.nativeRanges = rt.nativeRanges.filter(range => range.value && handles.addressById.has(range.value.ref)); }
     if (this.fixedTrigger !== undefined) this.w32(h + GC.trigger, this.fixedTrigger);
     this.paceArena();
     const t2 = performance.now();

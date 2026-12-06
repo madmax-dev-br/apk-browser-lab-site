@@ -1,5 +1,6 @@
-import {APKError} from './apk-error.js?v=e44fdce1c71a';
-import {getPaintStateByHandle} from './paint-host.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import {APKError} from './apk-error.js?v=6b7e15684c01';
+import {getPaintStateByHandle} from './paint-host.js?v=6b7e15684c01';
 
 // The natives of android.graphics.text.MeasuredText, MeasuredText.Builder and LineBreaker (frameworks/base libs/hwui/jni/text/MeasuredText.cpp and LineBreaker.cpp,
 // android-13.0.0_r1) over AOSP Minikin itself, compiled to wasm32 with HarfBuzz and ICU (src/minikin-provider.js, src/minikin-text.js): MeasuredTextBuilder, StyleRun /
@@ -12,7 +13,7 @@ const MT='Landroid/graphics/text/MeasuredText;',BUILDER=MT.slice(0,-1)+'$Builder
 const REG='Llibcore/util/NativeAllocationRegistry;';
 export const TEXT_LAYOUT_CLEANER='Lapkweb/bridge/TextLayoutCleaner;';
 const FINALIZERS=new Map([[0x5445585401n,'measured'],[0x5445585402n,'breaker'],[0x5445585403n,'result']]);
-const state=new WeakMap(),bits=new DataView(new ArrayBuffer(4));
+const state=runtimeStateMap('src/text-layout-native.js measured text'),bits=new DataView(new ArrayBuffer(4));
 const encode=n=>{bits.setFloat32(0,n,true);return bits.getInt32(0,true);};
 const decode=n=>{bits.setInt32(0,n,true);return bits.getFloat32(0,true);};
 const fail=message=>{throw new APKError(message,{kind:'text-layout-backend-unsupported',backend:'AOSP-Minikin-android-13.0.0_r1/Wasm'});};

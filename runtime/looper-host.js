@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=e44fdce1c71a';
-import { GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
-import { LooperYield } from './message-queue-native.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { createHostRegistry } from './host-contract.js?v=6b7e15684c01';
+import { GC_ROOTS } from './heap-gc.js?v=6b7e15684c01';
+import { LooperYield } from './message-queue-native.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 
 // The main thread's Looper, MessageQueue, Handler and Message are the original android-13.0.0_r1 classes in framework.dex. This file is what surrounds them on the host side.
 //
@@ -44,7 +44,8 @@ export function createLooperHost(platform) {
   def(HOST_TASK, 'run', '()V', (r, _m, [self]) => { const event = r.object(self).event; pending.delete(event); return event.platformTask(); });
 
   const pollers = new Map();
-  let nextPointer = 1n, main = null, starting = false, deferred = [];
+  // The host's state is one object (host.state), so that a snapshot sees it (docs/SNAPSHOT-RESTORE.md stage 4): a closure's own variables are invisible to any walk.
+  const S = { nextPointer: 1n, main: null, starting: false, deferred: [], dispatching: null, suspendedOwner: null, pending, pollers };
   const get = (runtime, ref, fieldKey) => runtime.object(ref).fields.get(fieldKey);
   const call = (runtime, owner, name, parameters, result, args, receiver) => runtime.dispatch({ owner, name, parameters, result, signature: `(${parameters.join('')})${result}` },
     runtime.argumentWords(parameters, args, receiver === undefined ? {} : { receiver }), receiver === undefined ? 'static' : 'virtual');
@@ -61,11 +62,11 @@ export function createLooperHost(platform) {
     const callback = host.callbackOf(runtime, message), receiver = callback !== null ? callback : get(runtime, message, K.target);
     return isNull(receiver) ? null : registry.entryOfClass(runtime, runtime.typeOf(receiver));
   };
-  let dispatching = null;   // the package that owns the message the main thread is dispatching now (null: the app's or the platform's own)
-  let suspendedOwner = null;   // the same, for a message whose run is suspended (loopOnce): main is still dispatching it
+  // S.dispatching: the package that owns the message the main thread is dispatching now (null: the app's or the platform's own)
+  // S.suspendedOwner: the same, for a message whose run is suspended (loopOnce): main is still dispatching it
   const otherProcess = runtime => {
     if (!platform.packages?.multi) return () => false;
-    const current = dispatching ?? suspendedOwner;
+    const current = S.dispatching ?? S.suspendedOwner;
     return candidate => {
       if (candidate.platformTask || candidate.message === undefined || isNull(candidate.message)) return false;
       const owner = messageOwner(runtime, candidate.message);
@@ -77,7 +78,7 @@ export function createLooperHost(platform) {
   const transient = (runtime, query) => { const pins = runtime?.wasm?.pins, mark = pins?.length; try { return query(); } finally { if (pins && pins.length > mark) pins.length = mark; } };
   /** Takes `message` out of the main queue's list (mMessages / Message.next), as MessageQueue.next() does with the message it returns; false when it is not queued. */
   const unlink = (runtime, message) => {
-    const queue = runtime.object(main.queue).fields, head = queue.get(K.messages);
+    const queue = runtime.object(S.main.queue).fields, head = queue.get(K.messages);
     if (head === message) { runtime.storeField(queue, K.messages, get(runtime, message, K.next) ?? null); runtime.storeField(runtime.object(message).fields, K.next, null); return true; }
     for (let previous = head, guard = 0; !isNull(previous) && guard < 200000; guard++) {
       const next = get(runtime, previous, K.next);
@@ -87,10 +88,11 @@ export function createLooperHost(platform) {
     return false;
   };
   const host = {
+    state: S,
     ...registry, interfaces: registry.interfacesOf,
     armed: true,
     // ---- the native half of MessageQueue (message-queue-native.js) ----
-    createPoller(thread) { const pointer = nextPointer++; pollers.set(pointer, { awoken: false, polling: false, thread, deadline: Infinity }); return pointer; },
+    createPoller(thread) { const pointer = S.nextPointer++; pollers.set(pointer, { awoken: false, polling: false, thread, deadline: Infinity }); return pointer; },
     destroyPoller(pointer) { pollers.delete(pointer); },
     poller(runtime, pointer) {
       const poller = pollers.get(pointer);
@@ -100,27 +102,27 @@ export function createLooperHost(platform) {
     // ---- the main Looper ----
     /** Process start (ActivityThread.main): Looper.prepareMainLooper() on the main thread, plus the Handler the host posts its events with. Idempotent. */
     /** Called before the first Java call of a process: ActivityThread.main() has prepared the main Looper before any component runs (a runtime without the framework DEX has no Looper to prepare). */
-    autoStart(runtime) { if (main === null && !starting && runtime.classes.has(LOOPER)) host.ensureMain(runtime); },
+    autoStart(runtime) { if (S.main === null && !S.starting && runtime.classes.has(LOOPER)) host.ensureMain(runtime); },
     ensureMain(runtime) {
-      if (main !== null) return main;
-      if (starting) throw new APKError('The main Looper is being prepared: Java code that needs it cannot run yet', { kind: 'looper-starting' });
-      starting = true; platform.vmRuntime ??= runtime;
+      if (S.main !== null) return S.main;
+      if (S.starting) throw new APKError('The main Looper is being prepared: Java code that needs it cannot run yet', { kind: 'looper-starting' });
+      S.starting = true; platform.vmRuntime ??= runtime;
       const scheduler = runtime.scheduler, previous = runtime.thread, muted = runtime.traceMuted;
       runtime.thread = scheduler.mainThread(); runtime.traceMuted = true;   // process-start plumbing must not evict the APK-visible head of the trace
       try {
         call(runtime, LOOPER, 'prepareMainLooper', [], 'V', []);
         const looper = call(runtime, LOOPER, 'getMainLooper', [], LOOPER, []), handler = runtime.allocate(HANDLER);
         runtime.dispatch({ owner: HANDLER, name: '<init>', parameters: [LOOPER], result: 'V', signature: `(${LOOPER})V` }, [handler, looper], 'direct');
-        main = { looper, queue: get(runtime, looper, K.queue), handler, ident: call(runtime, 'Landroid/os/Binder;', 'clearCallingIdentity', [], 'J', []) };
+        S.main = { looper, queue: get(runtime, looper, K.queue), handler, ident: call(runtime, 'Landroid/os/Binder;', 'clearCallingIdentity', [], 'J', []) };
         host.flushDeferred(runtime);
-      } finally { starting = false; runtime.thread = previous; runtime.traceMuted = muted; }
-      return main;
+      } finally { S.starting = false; runtime.thread = previous; runtime.traceMuted = muted; }
+      return S.main;
     },
-    started: () => main !== null,
+    started: () => S.main !== null,
     mainLooper(runtime) { return host.ensureMain(runtime).looper; },
     mainHandler(runtime) { return host.ensureMain(runtime).handler; },
     /** A host event ran Java code on the main thread outside the queue (a lifecycle callback): the Looper thread would be back in MessageQueue.next() afterwards, which runs the IdleHandlers once. */
-    hostEventRan(runtime) { if (main !== null && !runtime.diagnosticDepth) host.armed = true; },
+    hostEventRan(runtime) { if (S.main !== null && !runtime.diagnosticDepth) host.armed = true; },
 
     // ---- host events as messages ----
     /** Sends `event` ({platformTask, roots?, ui?, windowFrameTime?, ...}) to the main queue at uptime `when` (ms, absolute). Asynchronous messages (UI and frame work) pass sync barriers. */
@@ -135,24 +137,24 @@ export function createLooperHost(platform) {
       catch (error) { pending.delete(event); throw error; }
     },
     /** Same, for a host event that must not touch Java now (a collection is running, or no runtime exists yet): it is sent at the next pump. */
-    defer(event, delay) { deferred.push({ event, delay, since: platform.clock.now() }); },
+    defer(event, delay) { S.deferred.push({ event, delay, since: platform.clock.now() }); },
     flushDeferred(runtime) {
-      if (main === null || deferred.length === 0) return;
-      const list = deferred; deferred = [];
+      if (S.main === null || S.deferred.length === 0) return;
+      const list = S.deferred; S.deferred = [];
       for (const { event, delay, since } of list) host.postAt(runtime, event, delay > 0 ? Math.ceil(since + delay) : uptime(since), { asynchronous: !!(event.ui || event.windowFrameTime !== undefined) });
     },
     /** Removes the pending host events `matches(event)` accepts (Handler.removeCallbacks of their Runnable). */
     cancel(runtime, matches) {
-      for (const event of [...pending]) if (matches(event)) { pending.delete(event); call(runtime, HANDLER, 'removeCallbacks', [RUNNABLE], 'V', [event.task], main.handler); }
-      deferred = deferred.filter(entry => !matches(entry.event));
+      for (const event of [...pending]) if (matches(event)) { pending.delete(event); call(runtime, HANDLER, 'removeCallbacks', [RUNNABLE], 'V', [event.task], S.main.handler); }
+      S.deferred = S.deferred.filter(entry => !matches(entry.event));
     },
     pendingEvents: () => pending,
 
     // ---- reading the queue (the selection MessageQueue.next() makes, without taking anything) ----
     /** The message next() would hand out first: the head, or with a sync barrier at the head the first asynchronous message behind it. null when there is none. */
     peek(runtime) {
-      if (main === null) return null;
-      let message = get(runtime, main.queue, K.messages);
+      if (S.main === null) return null;
+      let message = get(runtime, S.main.queue, K.messages);
       if (isNull(message)) return null;
       if (isNull(get(runtime, message, K.target))) {
         do { message = get(runtime, message, K.next); } while (!isNull(message) && !((get(runtime, message, K.flags) ?? 0) & FLAG_ASYNCHRONOUS));
@@ -172,7 +174,7 @@ export function createLooperHost(platform) {
      * monitor (it is inside enqueueMessage or removeMessages: the list is not to be touched now) or the message is no longer queued.
      */
     takeMessage(runtime, message) {
-      const queue = main?.queue; if (!queue || !runtime.monitorTryEnter(queue)) return false;
+      const queue = S.main?.queue; if (!queue || !runtime.monitorTryEnter(queue)) return false;
       try {
         const id = ref => runtime.object(ref).id, wanted = id(message);
         let previous = null;
@@ -190,13 +192,13 @@ export function createLooperHost(platform) {
     callbackOf(runtime, message) { const callback = get(runtime, message, K.callback); return isNull(callback) ? null : callback; },
     /** Takes `message` out of the main queue's list (what MessageQueue.next() does with the message it hands out); false when it is no longer queued. */
     unlink(runtime, message) {
-      if (main === null) return false;
+      if (S.main === null) return false;
       const same = (a, b) => a === b || (!isNull(a) && !isNull(b) && typeof a === 'object' && typeof b === 'object' && a.ref === b.ref);
-      let previous = null, current = get(runtime, main.queue, K.messages);
+      let previous = null, current = get(runtime, S.main.queue, K.messages);
       while (!isNull(current) && !same(current, message)) { previous = current; current = get(runtime, current, K.next); }
       if (isNull(current)) return false;
       const next = get(runtime, current, K.next), rest = isNull(next) ? null : next;
-      runtime.storeField(runtime.object(previous === null ? main.queue : previous).fields, previous === null ? K.messages : K.next, rest);
+      runtime.storeField(runtime.object(previous === null ? S.main.queue : previous).fields, previous === null ? K.messages : K.next, rest);
       runtime.storeField(runtime.object(current).fields, K.next, null);
       return true;
     },
@@ -204,14 +206,14 @@ export function createLooperHost(platform) {
     /** Every queued message, in queue order. */
     snapshot(runtime) {
       const out = [];
-      if (main === null || !runtime) return out;
-      for (let message = get(runtime, main.queue, K.messages), guard = 0; !isNull(message) && guard < 200000; message = get(runtime, message, K.next), guard++) out.push(host.view(runtime, message));
+      if (S.main === null || !runtime) return out;
+      for (let message = get(runtime, S.main.queue, K.messages), guard = 0; !isNull(message) && guard < 200000; message = get(runtime, message, K.next), guard++) out.push(host.view(runtime, message));
       return out;
     },
-    count(runtime) { return transient(runtime, () => host.snapshot(runtime).length + deferred.length); },
+    count(runtime) { return transient(runtime, () => host.snapshot(runtime).length + S.deferred.length); },
     /** Milliseconds until the queue has something to deliver: 0 if due now, null if it is empty (or only held back by a sync barrier). */
     nextDelay(now) {
-      if (deferred.length) return 0;
+      if (S.deferred.length) return 0;
       const runtime = platform.vmRuntime;
       return transient(runtime, () => {
         const message = runtime ? host.peek(runtime) : null;
@@ -244,7 +246,7 @@ export function createLooperHost(platform) {
       // found with the pins of the walk dropped (see transient), then the one message it returns read again, so only what the caller keeps stays pinned
       const index = transient(runtime, () => { let i = 0; for (const candidate of host.snapshot(runtime)) { const when = candidate.messageWhen ?? candidate.when; if (when > limit) return -1; if (hostOnly(candidate) || other(candidate)) return i; i++; } return -1; });
       if (index < 0) return null;
-      let message = get(runtime, main.queue, K.messages); for (let i = 0; i < index && !isNull(message); i++) message = get(runtime, message, K.next);
+      let message = get(runtime, S.main.queue, K.messages); for (let i = 0; i < index && !isNull(message); i++) message = get(runtime, message, K.next);
       return isNull(message) ? null : { event: host.view(runtime, message), direct: true };
     },
     /** Milliseconds until the first host task that may run while main is parked (see nextDueWhileParked): 0 when one is due, null when none is queued. */
@@ -259,8 +261,8 @@ export function createLooperHost(platform) {
     // ---- running ----
     /** One iteration of Looper.loop(): MessageQueue.next() (which runs the IdleHandlers and, with nothing due, ends the call with a LooperYield), dispatchMessage, recycleUnchecked. */
     loopOnce(runtime) {
-      const { looper, ident } = main, outer = dispatching, owner = platform.packages?.multi ? messageOwner(runtime, host.peek(runtime)) : null;
-      dispatching = owner;
+      const { looper, ident } = S.main, outer = S.dispatching, owner = platform.packages?.multi ? messageOwner(runtime, host.peek(runtime)) : null;
+      S.dispatching = owner;
       const settle = outcome => {
         if (!('error' in outcome)) { host.armed = true; return outcome.value; }
         if (outcome.error?.looperYield !== true) throw outcome.error;
@@ -273,20 +275,20 @@ export function createLooperHost(platform) {
         // keeps its frames parked while the pump returns to the browser's event loop; `settle` then runs when the pump resumes it and it ends (with `owner` dispatching again).
         const engine = runtime.nestedRuns === 0 && !runtime.diagnosticDepth ? runtime.wasm : null;
         if (engine?.suspendable) {
-          const ran = engine.suspendable(LOOP_ONCE, once, outcome => { const previous = dispatching; dispatching = owner; suspendedOwner = null; try { return settle(outcome); } finally { dispatching = previous; } });
-          if (ran.suspended) { suspendedOwner = owner; return false; }
+          const ran = engine.suspendable(LOOP_ONCE, once, outcome => { const previous = S.dispatching; S.dispatching = owner; S.suspendedOwner = null; try { return settle(outcome); } finally { S.dispatching = previous; } });
+          if (ran.suspended) { S.suspendedOwner = owner; return false; }
           return settle({ value: ran.value });
         }
         return settle({ value: once() });
       } catch (error) { return settle({ error }); }
-      finally { dispatching = outer; }
+      finally { S.dispatching = outer; }
     },
     /** Runs a queued host event ahead of the queue order (see nextDue): it is taken out of the queue and its Runnable called, as dispatchMessage would. */
     runDirect(runtime, event) {
       if (event.task === undefined && event.message !== undefined) {   // an ordinary Handler message of another process's main thread (otherProcess): its Runnable runs, as dispatchMessage would
-        const callback = host.callbackOf(runtime, event.message), outer = dispatching;
+        const callback = host.callbackOf(runtime, event.message), outer = S.dispatching;
         if (callback === null && !host.takeMessage(runtime, event.message)) return;   // a message without a Runnable: taken out of the queue as next() takes it (not now if another thread is inside the queue)
-        dispatching = messageOwner(runtime, event.message);
+        S.dispatching = messageOwner(runtime, event.message);
         try {
           if (callback === null) {   // Looper.loopOnce: target.dispatchMessage(msg) (handleMessage, or the Handler's Callback), then recycleUnchecked
             call(runtime, HANDLER, 'dispatchMessage', [MESSAGE], 'V', [event.message], event.handler);
@@ -295,13 +297,13 @@ export function createLooperHost(platform) {
           }
           call(runtime, HANDLER, 'removeCallbacks', [RUNNABLE], 'V', [callback], event.handler);
           call(runtime, RUNNABLE, 'run', [], 'V', [], callback);
-        } finally { dispatching = outer; }
+        } finally { S.dispatching = outer; }
         return;
       }
-      call(runtime, HANDLER, 'removeCallbacks', [RUNNABLE], 'V', [event.task], main.handler);
+      call(runtime, HANDLER, 'removeCallbacks', [RUNNABLE], 'V', [event.task], S.main.handler);
       call(runtime, RUNNABLE, 'run', [], 'V', [], event.task);
     },
-    [GC_ROOTS](visit) { if (main !== null) { visit(main.looper); visit(main.queue); visit(main.handler); } for (const event of pending) visit(event); for (const entry of deferred) visit(entry.event); },
+    [GC_ROOTS](visit) { if (S.main !== null) { visit(S.main.looper); visit(S.main.queue); visit(S.main.handler); } for (const event of pending) visit(event); for (const entry of S.deferred) visit(entry.event); },
   };
   return host;
 }

@@ -31,9 +31,9 @@
 // Threads (vmcore/threads.h, vmcore/js/threads.js): the linker lives in one thread, its owner; Workers send their env.resolve requests to it through a slot in ThreadsState.
 // Whatever a reader tests to see a record as published (a constant's `a`, Method.kind, the class and string counts) is written last, with Atomics.store.
 
-import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=e44fdce1c71a';
-import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=e44fdce1c71a';
-import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=e44fdce1c71a';
+import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=6b7e15684c01';
+import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=6b7e15684c01';
+import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=6b7e15684c01';
 
 export const CLASS = { super: 0, instanceSize: 4, refMap: 8, flags: 12, depth: 16, display: 20, vtable: 24, vtableLength: 28, itable: 32, itableLength: 36, statics: 40, staticRefMap: 44,
   initState: 48, initThread: 52, initList: 56, clinit: 60, component: 64, accessFlags: 68, id: 72, SIZE: 76 };
@@ -287,24 +287,12 @@ export class Linker {
   dexClass(type, cls) {
     const superInfo = cls.superclass ? this.classOf(cls.superclass) : null, interfaces = this.interfaceInfos(cls.interfaces), isInterface = (cls.flags & ACC_INTERFACE) !== 0;
     const info = this.newClass(type, { cls, dex: cls.dex, superInfo, interfaces, isInterface });
-    // instance fields: the superclass's layout, then this class's fields by decreasing width, each aligned to its width
-    let size = superInfo && !isInterface ? superInfo.instanceSize : OBJECT_HEADER; const refs = [...(superInfo && !isInterface ? superInfo.refs : [])];
-    const own = cls.fields.map((entry, order) => ({ field: cls.dex.field(entry.index), order })).sort((x, y) => width(y.field.type) - width(x.field.type) || x.order - y.order);
-    for (const { field } of own) {
-      const w = width(field.type); size = align(size, w);
-      info.fields.set(field.name + ':' + field.type, { owner: info, static: false, offset: size, type: field.type, key: field.key });
-      if (isReference(field.type)) refs.push(size);
-      size += w;
-    }
-    info.instanceSize = size; info.refs = refs;
+    this.layInstanceFields(info, cls);
     // statics, with the DEX initial values
-    let staticBytes = 0; const staticFields = cls.staticFields.map(entry => cls.dex.field(entry.index)), offsets = [];
-    for (const field of staticFields) { const w = width(field.type) === 8 ? 8 : 4; staticBytes = align(staticBytes, w); offsets.push(staticBytes); staticBytes += w; }
+    const { staticFields, offsets, staticBytes } = this.staticLayout(cls);
     const statics = staticBytes ? this.alloc(staticBytes) : 0, staticRefs = [];
-    staticFields.forEach((field, i) => {
-      info.statics.set(field.name + ':' + field.type, { owner: info, static: true, address: statics + offsets[i], type: field.type, key: field.key });
-      if (isReference(field.type)) { staticRefs.push(offsets[i]); this.staticRoots.push(statics + offsets[i]); }
-    });
+    this.layStatics(info, staticFields, offsets, statics);
+    staticFields.forEach((field, i) => { if (isReference(field.type)) { staticRefs.push(offsets[i]); this.staticRoots.push(statics + offsets[i]); } });
     if (cls.staticValuesOffset) {
       const cursor = { p: cls.staticValuesOffset }, count = cls.dex.reader.uleb(cursor);
       if (count > staticFields.length) throw new Error(`invalid encoded static values in ${type}`);
@@ -323,6 +311,37 @@ export class Linker {
     this.writeClass(info, { flags: isInterface ? CLASS_INTERFACE : 0, initState: 0, accessFlags: cls.flags, statics, staticRefMap: staticRefs, initList: order.map(c => c.address),
       clinit: clinit?.address ?? 0, itable: isInterface ? info.allInterfaces.map(it => [it, 0]) : info.allInterfaces.map(it => [it, this.words(it.interfaceMethods.map(im => info.vtable[info.vmap.get(im.nameSig)].address))]) });
     return info;
+  }
+  /**
+   * The instance fields of DEX class `info` (its superInfo and isInterface set): the superclass's layout, then this class's fields by decreasing width, each aligned to its width.
+   * Sets info.fields, info.instanceSize and info.refs; reads the DEX model and the superclass, writes nothing in memory (the rebuild of vmcore/js/linker-index.js uses it too).
+   */
+  layInstanceFields(info, cls) {
+    const superInfo = info.superInfo, isInterface = info.isInterface;
+    let size = superInfo && !isInterface ? superInfo.instanceSize : OBJECT_HEADER; const refs = [...(superInfo && !isInterface ? superInfo.refs : [])];
+    const own = cls.fields.map((entry, order) => ({ field: cls.dex.field(entry.index), order })).sort((x, y) => width(y.field.type) - width(x.field.type) || x.order - y.order);
+    for (const { field } of own) {
+      const w = width(field.type); size = align(size, w);
+      info.fields.set(field.name + ':' + field.type, { owner: info, static: false, offset: size, type: field.type, key: field.key });
+      if (isReference(field.type)) refs.push(size);
+      size += w;
+    }
+    info.instanceSize = size; info.refs = refs;
+  }
+  /** The static fields of DEX class `cls` with their offsets in its static storage (4 bytes, 8 for long/double, 8-aligned) and the storage's size. Pure. */
+  staticLayout(cls) {
+    let staticBytes = 0; const staticFields = cls.staticFields.map(entry => cls.dex.field(entry.index)), offsets = [];
+    for (const field of staticFields) { const w = width(field.type) === 8 ? 8 : 4; staticBytes = align(staticBytes, w); offsets.push(staticBytes); staticBytes += w; }
+    return { staticFields, offsets, staticBytes };
+  }
+  /** info.statics of the static fields at `statics` (their storage's address). Writes nothing in memory. */
+  layStatics(info, staticFields, offsets, statics) {
+    staticFields.forEach((field, i) => info.statics.set(field.name + ':' + field.type, { owner: info, static: true, address: statics + offsets[i], type: field.type, key: field.key }));
+  }
+  /** The kind a DEX method's record starts with: METHOD_UNLINKED with code, else a native id by key, METHOD_ABSTRACT or METHOD_UNBOUND. */
+  dexMethodKind(def) {
+    const flags = def.flags;
+    return def.code ? METHOD_UNLINKED : flags & ACC_NATIVE ? (this.natives.get(def.method.key) ?? METHOD_UNBOUND) : flags & ACC_ABSTRACT ? METHOD_ABSTRACT : METHOD_UNBOUND;
   }
   /**
    * vtable of a class: its superclass's, overridden or extended by its own virtual methods (by name and signature, as the JavaScript VM resolves virtual calls), then a slot for
@@ -415,7 +434,7 @@ export class Linker {
   }
   dexMethod(owner, nameSig, def) {
     const method = def.method, flags = def.flags, isStatic = (flags & ACC_STATIC) !== 0, code = def.code;
-    const kind = code ? METHOD_UNLINKED : flags & ACC_NATIVE ? (this.natives.get(method.key) ?? METHOD_UNBOUND) : flags & ACC_ABSTRACT ? METHOD_ABSTRACT : METHOD_UNBOUND;
+    const kind = this.dexMethodKind(def);
     const mflags = (isStatic ? M_STATIC : 0) | (method.name === '<init>' ? M_CONSTRUCTOR : 0) | (method.name === '<clinit>' ? M_CLINIT : 0) | (flags & ACC_NATIVE ? M_NATIVE : 0)
       | (flags & ACC_ABSTRACT ? M_ABSTRACT : 0) | (owner.isInterface ? M_INTERFACE : 0);
     return this.newMethod(owner, method.name, method.signature, { def, accessFlags: flags, kind, flags: mflags, registers: code?.registers ?? 0, ins: code?.incoming ?? wordCount(method.parameters) + (isStatic ? 0 : 1) });
@@ -451,12 +470,27 @@ export class Linker {
   /** Copies the method's code units into metaspace and rewrites every pool operand to an index in its resolved-constant table (`mi.original` keeps the DEX units). */
   linkCode(mi) {
     if (this.r32(mi.address + METHOD.kind) !== METHOD_UNLINKED) return;
+    const { units, original, pool, constant } = this.rewriteCode(mi), n = units.length;
+    mi.original = original;
+    const tries = this.linkTries(mi, constant);
+    const codeAt = this.alloc(2 * n), poolAt = this.alloc(16 * Math.max(1, pool.length));
+    new Uint16Array(this.memory.buffer, codeAt, n).set(units);
+    mi.pool = pool; mi.poolAddress = poolAt;
+    this.w32(mi.address + METHOD.code, codeAt); this.w32(mi.address + METHOD.pool, poolAt); this.w32(mi.address + METHOD.tries, tries);
+    Atomics.store(this.u32, (mi.address + METHOD.kind) >>> 2, 0);
+    if (this.onLinked !== null) this.onLinked(mi);   // the debugger arms its pending breakpoints in the new code (vmcore/js/core-debug.js)
+  }
+  /**
+   * What linkCode makes of a DEX method's code, without writing anything: the rewritten units, the DEX units (`original`), the resolved-constant table's entries (`pool`) and
+   * the function that adds one. The constants of the try/catch table follow (linkTries). The rebuild of vmcore/js/linker-index.js computes a linked method's pool with it.
+   */
+  rewriteCode(mi) {
     const code = mi.def.code, dex = mi.def.method.dex, bytes = dex.reader.bytes, n = code.units;
     // the code units are little-endian in the file: on a little-endian host an aligned range is copied as it is
     let units; const at = bytes.byteOffset + code.offset;
     if (LITTLE_ENDIAN && (at & 1) === 0) units = new Uint16Array(bytes.buffer, at, n).slice();
     else { units = new Uint16Array(n); for (let i = 0; i < n; i++) units[i] = bytes[code.offset + 2 * i] | (bytes[code.offset + 2 * i + 1] << 8); }
-    mi.original = units.slice(); const pool = [], entries = new Map();
+    const original = units.slice(), pool = [], entries = new Map();
     const constant = (kind, index, proto = -1) => {
       const key = (proto + 1) * 0x100000 + index * 16 + kind; let at = entries.get(key);   // kind < 16: one key per (kind, index[, proto]), an integer for every 16-bit index
       if (at === undefined) { at = pool.length; if (at > 0xffff) throw new Error(`${mi.key}: more than 65536 constants`); pool.push(proto < 0 ? { kind, index } : { kind, index, proto }); entries.set(key, at); }
@@ -477,13 +511,13 @@ export class Linker {
       }
       pc += UNITS[op];
     }
-    const tries = this.linkTries(mi, constant);
-    const codeAt = this.alloc(2 * n), poolAt = this.alloc(16 * Math.max(1, pool.length));
-    new Uint16Array(this.memory.buffer, codeAt, n).set(units);
-    mi.pool = pool; mi.poolAddress = poolAt;
-    this.w32(mi.address + METHOD.code, codeAt); this.w32(mi.address + METHOD.pool, poolAt); this.w32(mi.address + METHOD.tries, tries);
-    Atomics.store(this.u32, (mi.address + METHOD.kind) >>> 2, 0);
-    if (this.onLinked !== null) this.onLinked(mi);   // the debugger arms its pending breakpoints in the new code (vmcore/js/core-debug.js)
+    return { units, original, pool, constant };
+  }
+  /** The pool and the DEX units of linked method `mi`, computed again from its DEX code as linkCode made them (the constants of its code, then of its catch types). Writes nothing. */
+  codeConstants(mi) {
+    const { original, pool, constant } = this.rewriteCode(mi);
+    this.linkTries(mi, constant, false);
+    return { original, pool };
   }
 
   /**
@@ -497,7 +531,7 @@ export class Linker {
    * The method's try/catch table in metaspace (exceptions.h layout), from the DEX code item's tries and encoded catch handlers (the JavaScript VM's decodeTries); every catch type
    * becomes a type constant of the method (`constant`, linkCode's). Handler lists shared by several ranges are written once. 0 when the method has no try.
    */
-  linkTries(mi, constant) {
+  linkTries(mi, constant, write = true) {
     const code = mi.def.code; if (!code.tries) return 0;
     const dex = mi.def.method.dex, b = dex.reader, start = code.offset + code.units * 2 + (code.units & 1 ? 2 : 0), handlersAt = start + code.tries * 8;
     b.check(start, code.tries * 8);
@@ -514,11 +548,11 @@ export class Linker {
           words.push(constant(K_TYPE, type), address);
         }
         if (size <= 0) { const address = b.uleb(cursor); if (address >= code.units) throw new Error(`${mi.key}: invalid catch-all address`); words.push(address); }
-        list = this.words(words); lists.set(offset, list);
+        list = write ? this.words(words) : 0; lists.set(offset, list);
       }
       ranges.push(from, from + count, list);
     }
-    return this.words([code.tries, ...ranges]);
+    return write ? this.words([code.tries, ...ranges]) : 0;
   }
   /** Whether class `info` (a laid-out class) is java.lang.Throwable or a subclass. */
   isThrowable(info) { for (let c = info; c; c = c.superInfo) if (c.type === 'Ljava/lang/Throwable;') return true; return false; }

@@ -7,12 +7,13 @@
 // The page sends such a View the user's pointer as real MotionEvents (a drag: ACTION_DOWN / MOVE / UP through the window, src/pointer-input-host.js) and the wheel as
 // ACTION_SCROLL generic motion events, and shows its children moved by its scroll position (mScrollX / mScrollY). A Compose owner has its own input path and is not one.
 // DOM-free, no process.*.
-import { isComposeOwner } from './compose-owner.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { isComposeOwner } from './compose-owner.js?v=6b7e15684c01';
 
 const VIEW = 'Landroid/view/View;', MOTION = 'Landroid/view/MotionEvent;';
 const TOUCH = [`onTouchEvent(${MOTION})Z`, `onInterceptTouchEvent(${MOTION})Z`];
 const RANGE = ['computeVerticalScrollRange()I', 'computeHorizontalScrollRange()I', 'canScrollVertically(I)Z', 'canScrollHorizontally(I)Z'];
-const verdicts = new WeakMap();
+const verdicts = runtimeStateMap('src/scrolling-view.js verdicts');
 
 /** Whether instances of `type` scroll themselves (see above). Memoized per runtime and class. */
 export function scrollsItself(runtime, type) {

@@ -1,6 +1,8 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { snapshotPaintColorFilter } from './color-filter-native.js?v=e44fdce1c71a';
-import { colorLongToArgb } from './color-long.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { addCleaner, defineCleanerKind } from './snapshot-kinds.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { snapshotPaintColorFilter } from './color-filter-native.js?v=6b7e15684c01';
+import { colorLongToArgb } from './color-long.js?v=6b7e15684c01';
 
 const PAINT = 'Landroid/graphics/Paint;';
 const METRICS = 'Landroid/graphics/Paint$FontMetrics;', METRICS_INT = 'Landroid/graphics/Paint$FontMetricsInt;';
@@ -12,7 +14,8 @@ const fail = message => { throw new APKError(message, { kind: 'paint-backend-uns
 const bits = new DataView(new ArrayBuffer(4));
 const float = raw => { bits.setInt32(0, raw, true); return bits.getFloat32(0, true); };
 const rawFloat = value => { bits.setFloat32(0, value, true); return bits.getInt32(0, true); };
-const paintHandles = new WeakMap();
+const paintHandles = runtimeStateMap('src/paint-host.js paint tokens');
+defineCleanerKind('paint token', (runtime, { handle }) => { const registry = handleRegistry(runtime); return () => { registry.values.delete(handle); }; }, (runtime, { handle }) => handleRegistry(runtime).values.has(handle));   // the Paint's token dies with it
 function handleRegistry(runtime) { let state=paintHandles.get(runtime);if(!state){state={next:0x500000000n,values:new Map()};paintHandles.set(runtime,state);}return state; }
 /** How many Paint.getNativeInstance() tokens are live (tests). */
 export const paintTokenCount=runtime=>handleRegistry(runtime).values.size;
@@ -188,7 +191,7 @@ export function createPaintHost() {
       if(name==='getNativeInstance'){
         // The token goes with its Java owner, as Paint's NativeAllocationRegistry frees the native Paint: a screen that makes Paints on every frame (text measured and drawn anew) must
         // not use the table up. A full table collects first, so the cleaners of unreachable Paints release theirs.
-        const registry=handleRegistry(runtime);if(!object.paintHandle){if(registry.values.size>=65536)runtime.collectForNativeHandles?.('android.graphics.Paint');if(registry.values.size>=65536)fail('VM Paint token limit exceeded');const handle=object.paintHandle=registry.next++,previous=object.onFree;registry.values.set(handle,args[0]);object.onFree=()=>{if(typeof previous==='function')previous();registry.values.delete(handle);};runtime.wasm?.paints?.setToken(args[0],handle);}
+        const registry=handleRegistry(runtime);if(!object.paintHandle){if(registry.values.size>=65536)runtime.collectForNativeHandles?.('android.graphics.Paint');if(registry.values.size>=65536)fail('VM Paint token limit exceeded');const handle=object.paintHandle=registry.next++;registry.values.set(handle,args[0]);addCleaner(runtime,object,'paint token',{handle});runtime.wasm?.paints?.setToken(args[0],handle);}
         runtime.record('HOST Paint.getNativeInstance [opaque VM Paint token; not native memory]');return object.paintHandle;
       }
       if(name==='getStartHyphenEdit')return paint.hyphenEdit>>>3;
@@ -497,6 +500,19 @@ export function createPaintHost() {
     }
   };
   return paintHost;
+}
+
+/**
+ * A paint description as a recording keeps it (a canvas's recorded draws, a RenderNode's display list): data only. The Java objects a paint names (its color filter, its
+ * xfermode, its typeface, its text locales; a shader, path effect or mask filter is already a description in getSolidPaint) were read into data when the draw was recorded
+ * (colorFilterSnapshot, blendMode, the resolved face, textLocaleTag), and every reader of a recorded paint uses that data. A recording keeps no reference to them: the collector
+ * does not trace a recording, so a reference kept there would outlive its object (docs/SNAPSHOT-RESTORE.md 5.4).
+ */
+export function recordedPaint(paint) {
+  if (!paint) return paint;
+  const out = {};
+  for (const key of Object.keys(paint)) { const value = paint[key]; if (value !== null && typeof value === 'object' && typeof value.ref === 'number') continue; out[key] = value; }
+  return out;
 }
 
 /** A native Canvas may draw this state only when it can preserve the paint's meaning. */

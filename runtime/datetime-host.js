@@ -1,10 +1,11 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { createHostRegistry, parseSignature } from './host-contract.js?v=e44fdce1c71a';
-import { JavaException } from './apk-runtime.js?v=e44fdce1c71a';
-import { bestDateTimePattern } from './date-skeleton.js?v=e44fdce1c71a';
-import { Invoke } from './interpreter.js?v=e44fdce1c71a';
-import { Blocked } from './scheduler.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { createHostRegistry, parseSignature } from './host-contract.js?v=6b7e15684c01';
+import { JavaException } from './apk-runtime.js?v=6b7e15684c01';
+import { bestDateTimePattern } from './date-skeleton.js?v=6b7e15684c01';
+import { Invoke } from './interpreter.js?v=6b7e15684c01';
+import { Blocked } from './scheduler.js?v=6b7e15684c01';
 
 // java.util.Date / java.util.TimeZone / java.text.SimpleDateFormat for the browser VM.
 // Contract reimplementation over JavaScript's Intl (IANA tz database, English month/day names unless the Locale names another language).
@@ -82,7 +83,7 @@ export function createDateTimeHost(platform) {
   // The virtual device's time zone setting (Settings > Date & time) wins over the browser's zone; an empty setting follows the browser.
   const defaultId = () => { if (platform.device?.timeZone) return platform.device.timeZone; try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
   let overrideDefault = null; const defaultZone = () => ({ id: overrideDefault ?? defaultId() });
-  const zoneObjects = new WeakMap();
+  const zoneObjects = runtimeStateMap('src/datetime-host.js zone objects');
   const zone = (r, id) => { const m = zoneObjects.get(r) ?? zoneObjects.set(r, gcRoot(new Map())).get(r); if (!m.has(id)) { const ref = r.allocate(ZONE); r.object(ref).tzId = id; m.set(id, ref); } return m.get(id); };
   const zid = (r, ref) => r.object(ref).tzId;
   // ---- deprecated java.util.Date field accessors / constructors (default time zone), as libcore's Date: used by java.util.zip.ZipUtils and old app code

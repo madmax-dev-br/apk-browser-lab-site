@@ -1,6 +1,7 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { JavaException } from './apk-runtime.js?v=e44fdce1c71a';
-import { bitsDouble, doubleBits } from './host-contract.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { JavaException } from './apk-runtime.js?v=6b7e15684c01';
+import { bitsDouble, doubleBits } from './host-contract.js?v=6b7e15684c01';
 
 // Host bindings for the framework's SQLite natives.
 //
@@ -303,7 +304,7 @@ class SqliteEngine {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // framework natives
-const states = new WeakMap();
+const states = runtimeStateMap('src/sqlite-native.js databases');
 function stateFor(r) {
   let state = states.get(r); if (state) return state;
   const backend = r.sqliteBackend; if (!backend?.module) fail('SQLite requires the verified Android 13 SQLite Wasm backend (options.sqliteProvider)', 'sqlite-backend-missing');

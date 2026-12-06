@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e44fdce1c71a';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-runtime.js?v=6b7e15684c01';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=6b7e15684c01';
 
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', INSETS = 'Landroid/view/WindowInsets;', RECT = 'Landroid/graphics/Rect;';
 const LISTENER = 'Landroid/view/View$OnApplyWindowInsetsListener;';
@@ -109,7 +109,7 @@ export function createWindowInsetsHost(platform) {
     if (!result) runtime.throwJava('Ljava/lang/NullPointerException;', 'Window-insets callback returned null');
     return result;
   };
-  return {
+  return { roots, scheduled, windows,   // the host's state, on the host object so that a snapshot reaches it
     supports: key => keys.has(key),
     parent: type => [ROOT_IMPL, ATTACH_INFO].includes(type) ? 'Ljava/lang/Object;' : null,
     interfaces: type => type === ROOT_IMPL ? ['Landroid/view/ViewParent;'] : [],

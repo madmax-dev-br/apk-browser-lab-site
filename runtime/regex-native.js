@@ -1,10 +1,11 @@
-import {APKError} from './apk-error.js?v=e44fdce1c71a';
-import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import {APKError} from './apk-error.js?v=6b7e15684c01';
+import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=6b7e15684c01';
 
 const PATTERN='Lcom/android/icu/util/regex/PatternNative;',MATCHER='Lcom/android/icu/util/regex/MatcherNative;',REGISTRY='Llibcore/util/NativeAllocationRegistry;';
 const FINALIZERS=new Map([[0x5245475001n,'pattern'],[0x5245474d01n,'matcher']]);
 export const REGEX_CLEANER='Lapkweb/bridge/RegexCleaner;';
-const states=new WeakMap();
+const states=runtimeStateMap('src/regex-native.js regex sessions');
 const fail=(message,kind='regex-native-boundary')=>{throw new APKError(message,{kind,backend:'original-ICU4C70.1/Wasm'});};
 const stateFor=r=>{
  let state=states.get(r);if(state)return state;

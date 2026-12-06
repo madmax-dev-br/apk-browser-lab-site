@@ -1,14 +1,17 @@
-import {APKError} from './apk-runtime.js?v=e44fdce1c71a';
-import {PathApproxProvider} from './path-approx-provider.js?v=e44fdce1c71a';
-import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=e44fdce1c71a';
-import {createFontFallback} from './font-fallback.js?v=e44fdce1c71a';
-import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=e44fdce1c71a';
-import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=e44fdce1c71a';
-import {FontShelf,digestAhead} from './font-shelf.js?v=e44fdce1c71a';
-import {loadMinikin} from './minikin-provider.js?v=e44fdce1c71a';
-import {createMinikinText} from './minikin-text.js?v=e44fdce1c71a';
-import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=e44fdce1c71a';
-import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=e44fdce1c71a';
+import {APKError} from './apk-runtime.js?v=6b7e15684c01';
+import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=6b7e15684c01';
+import {PathApproxProvider} from './path-approx-provider.js?v=6b7e15684c01';
+import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=6b7e15684c01';
+import {createFontFallback} from './font-fallback.js?v=6b7e15684c01';
+import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=6b7e15684c01';
+import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=6b7e15684c01';
+import {FontShelf,digestAhead} from './font-shelf.js?v=6b7e15684c01';
+import {loadMinikin} from './minikin-provider.js?v=6b7e15684c01';
+import {createMinikinText} from './minikin-text.js?v=6b7e15684c01';
+import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=6b7e15684c01';
+import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=6b7e15684c01';
+// A Roboto face of the backend is named by its weight and slant (snapshot restore asks the backend for the same face again; src/snapshot-kinds.js).
+defineSkiaKind('Roboto face',(runtime,{weight,italic})=>runtime.skia.selectTypeface(weight,italic));
 const MAX_WASM=16*1024*1024,MAX_FONT=4*1024*1024,MAX_MODULE=1024*1024;
 const hash=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
 async function read(fetchImpl,url,limit){
@@ -97,11 +100,11 @@ export class SkiaProvider{
   finally{if(revoke)URL.revokeObjectURL(wasmURL);}
   const typeface=CK.Typeface.MakeFreeTypeFaceFromData(assets['Roboto-Regular.ttf']);if(!typeface)throw new APKError('Original Roboto font could not be decoded by Skia');
   const fontManager=CK.FontMgr.FromData(...fonts.map(f=>assets[f.file]));if(!fontManager)throw new APKError('Skia FontMgr could not parse pinned fonts');
-  const selectedFaces=new Map([['400:false',typeface]]);
+  const selectedFaces=new Map([['400:false',describeSkia(typeface,'Roboto face',{weight:400,italic:false})]]);
   // Requested weights are resolved by the original Skia FontMgr against the
   // installed, verified faces. This preserves native nearest-style matching;
   // it does not invent a new font file or synthesize a 600-weight outline.
-  const selectTypeface=(weight=400,italic=false)=>{if(!Number.isInteger(weight)||weight<0||weight>1000)throw new APKError('Roboto font weight must be0..1000',{kind:'font-unavailable'});const key=weight+':'+italic;if(!selectedFaces.has(key)){const face=fontManager.matchFamilyStyle('Roboto',{weight,width:5,slant:italic?1:0});if(!face)throw new APKError('Skia FontMgr did not find an installed Roboto face');selectedFaces.set(key,face);}return selectedFaces.get(key);};
+  const selectTypeface=(weight=400,italic=false)=>{if(!Number.isInteger(weight)||weight<0||weight>1000)throw new APKError('Roboto font weight must be0..1000',{kind:'font-unavailable'});const key=weight+':'+italic;if(!selectedFaces.has(key)){const face=fontManager.matchFamilyStyle('Roboto',{weight,width:5,slant:italic?1:0});if(!face)throw new APKError('Skia FontMgr did not find an installed Roboto face');selectedFaces.set(key,describeSkia(face,'Roboto face',{weight,italic}));}return selectedFaces.get(key);};
   let readSync=this.fontReader??browserSyncReader;
   if(!this.fontReader&&node){const fs=await import('node:fs'),{fileURLToPath}=await import('node:url');readSync=(url,limit)=>{const bytes=new Uint8Array(fs.readFileSync(fileURLToPath(url)));if(bytes.length>limit)throw new APKError('Skia fallback font exceeds VM limit');return bytes;};}
   if(!this.fontReader&&!node){

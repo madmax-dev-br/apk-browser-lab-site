@@ -63,15 +63,24 @@
 //  - Audit: a minor collection in audit mode is cross-checked against a full conservative mark (anything it reaches must survive); audit and stress collections alternate three minor collections
 //    and a major one. What remains unchecked by construction: host code that keeps the record of an old object without host state in a JavaScript closure (a rooted host structure is traced) and
 //    later writes a young reference into its cells or slots directly, without object(), FieldMap or storeField; the tombstone diagnosis names a minor collection for such a case.
-import { BUCKET } from './time-breakdown.js?v=e44fdce1c71a';
-import { cellBytes } from './java-arrays.js?v=e44fdce1c71a';
-import { storedFieldCount } from './object-shapes.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { BUCKET } from './time-breakdown.js?v=6b7e15684c01';
+import { cellBytes } from './java-arrays.js?v=6b7e15684c01';
+import { storedFieldCount } from './object-shapes.js?v=6b7e15684c01';
 export const GC_ROOTS = Symbol.for('apkweb.gc.roots');
 
 // Containers created inside host factories (closure state the collector cannot reach through object properties) register themselves here.
 const tracked = new Set();
 /** Register a Map/Set/Array that holds Java values (`{ ref }`) in host closure state; returns it unchanged. Weakly held: a container no host references is dropped. */
-export function gcRoot(container) { tracked.add(new WeakRef(container)); return container; }
+export function gcRoot(container) { tracked.add(new WeakRef(container)); rootSequence.set(container, ++rootCount); return container; }
+// The order in which the containers were registered: a snapshot (src/snapshot-host-state.js) asks for the containers registered since a runtime began loading and refuses one
+// that its capture did not reach (closure state of a host factory that no walk of the runtime finds), by what it holds.
+const rootSequence = new WeakMap(); let rootCount = 0;
+export const gcRootMark = () => rootCount;
+/** The live containers registered after `mark` (gcRootMark()), and before `until` when given. */
+export function gcRootsSince(mark, until = Infinity) { const out = []; for (const weak of tracked) { const container = weak.deref(); const at = container === undefined ? 0 : rootSequence.get(container); if (at > mark && at <= until) out.push(container); } return out; }
+/** No longer roots: the containers of a runtime that was dropped (a snapshot restore's first runtime), which a collection of another runtime of the process must not scan. */
+export function gcRootRelease(containers) { const gone = new Set(containers); for (const weak of tracked) { const container = weak.deref(); if (container === undefined || gone.has(container)) tracked.delete(weak); } }
 
 const ID_KEY = /(^id$|Id$|Ids$|^ids$|^ref$|Ref$|Refs$|^view$|View$|^target$|Target$|^receiver$|Receiver$|^owner$|Owner$|^activity$|Activity$|^object$|Object$|^handle$)/;
 const SKIP_PROPS = new Set(['heap', 'dex', 'classes', 'resolvedClasses', 'resolveCache', 'hostMethodRefs', 'subtypeMemo', 'ancestorSets', 'methodEvidence', 'nativeBindings', 'apkEntries', 'traceRing', 'trace', 'scheduler', 'resources', 'gcStats', 'gcSkips', 'gcDeferral', 'gcDeferralStats', 'allocationSamples', 'nativeArrays', 'nativeRanges', 'profile', 'monitor', 'gcPhases', 'hostAllocs', 'allProgs', 'methodOverrides', 'methodOverridesAll', 'methodInterceptors', 'methodHookRegistry', 'methodHookObserver', 'shapeMemo', 'gcRemList', 'gcRemBits', 'gcTouchList', 'gcTouchBits', 'gcHostful', 'gcHostBits', 'gcMinorStats', 'gcMinorPhases']);   // nativeArrays/nativeRanges pin an array's address only while the array lives (pruned after marking)   // gcStats keeps past nextId values: counters that look like object ids and would pin whatever object had that id
@@ -137,7 +146,7 @@ export function ephemeronMap(runtime, map) { (runtime.ephemeronMaps ??= new Set(
 const REFERENT_KEY = 'Ljava/lang/ref/Reference;->referent:Ljava/lang/Object;', QUEUE_KEY = 'Ljava/lang/ref/Reference;->queue:Ljava/lang/ref/ReferenceQueue;';
 const REF_NONE = 0, REF_WEAK = 1, REF_SOFT = 2, REF_PHANTOM = 3;
 const REF_SUPERS = new Map([['Ljava/lang/ref/WeakReference;', REF_WEAK], ['Ljava/lang/ref/SoftReference;', REF_SOFT], ['Ljava/lang/ref/PhantomReference;', REF_PHANTOM]]);
-const weakTypeCaches = new WeakMap();   // per runtime: type -> kind of java.lang.ref.Reference it is (class hierarchies do not change after load)
+const weakTypeCaches = runtimeStateMap('src/heap-gc.js reference kinds');   // per runtime: type -> kind of java.lang.ref.Reference it is (class hierarchies do not change after load)
 const weakTypeCache = runtime => weakTypeCaches.get(runtime) ?? weakTypeCaches.set(runtime, new Map()).get(runtime);
 /**
  * Big host tables of pure data (resource entries, string tables, per-class indexes) are most of the JS nodes of a large app and hold no Java reference. A container of more than

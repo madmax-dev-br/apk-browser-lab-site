@@ -46,11 +46,18 @@ export const NATIVE_KEYS = [
   `${STRING}->equalsIgnoreCase(Ljava/lang/String;)Z`,   // what ASCII decides; the rest deferred to the bridge
   null,   // bound by bridge: Integer.doubleValue() over the box payload
   null,   // bound by bridge: Arrays.copyOf(Object[], int)
+  ...new Array(8).fill(null),   // bound by bridge (BRIDGE_NATIVES): android.graphics.Canvas's matrix and save stack in the record (vmcore/canvas.h, CANVAS_NATIVES below)
 ];
 const BRIDGE_FIRST = NATIVE_KEYS.indexOf(`${STRING}-><init>([CII)V`) + 1;   // natives.h NATIVE_BOX_VALUE_OF_B
 const IDENTITY_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Integer;->hashCode(I)I') + 1;   // natives.h NATIVE_THREAD_CURRENT
 const PAINT_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Double;->compare(DD)I') + 1;   // natives.h NATIVE_PAINT_GET_NATIVE_INSTANCE
 export const PAINT = 'Landroid/graphics/Paint;';
+export const CANVAS = 'Landroid/graphics/Canvas;';
+/**
+ * The canvas natives (vmcore/canvas.h), in natives.h's order: the canvas hosts' methods (name + signature) they answer from the Canvas record. A DEX class below Canvas gets the
+ * record's Class flag only when neither it nor a superclass declares one of these (vmcore/js/host-linking.js), and the natives answer only for receivers with the flag.
+ */
+export const CANVAS_NATIVES = ['translate(FF)V', 'scale(FF)V', 'save()I', 'restore()V', 'restoreToCount(I)V', 'getSaveCount()I', 'isHardwareAccelerated()Z', 'getNativeCanvasWrapper()J'];
 export const ATOMIC_REFERENCE_ARRAY = 'Ljava/util/concurrent/atomic/AtomicReferenceArray;';
 export const ATOMIC_LONG = 'Ljava/util/concurrent/atomic/AtomicLong;', ATOMIC_BOOLEAN = 'Ljava/util/concurrent/atomic/AtomicBoolean;';
 export const ARFU = 'Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;', AIFU = 'Ljava/util/concurrent/atomic/AtomicIntegerFieldUpdater;', ALFU = 'Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;';
@@ -91,6 +98,7 @@ const ATOMIC_OPERATIONS = (() => {
     ...basic(ATOMIC_REFERENCE, 'Ljava/lang/Object;', ['set', 'getAndSet', 'cas'])];
 })();
 const BOOLEAN_VALUE_OF = ATOMICS_FIRST + ATOMIC_OPERATIONS.length;   // natives.h NATIVE_BOOLEAN_VALUE_OF
+const CANVAS_FIRST = NATIVE_KEYS.length - CANVAS_NATIVES.length;   // natives.h NATIVE_CANVAS_TRANSLATE (the last ids)
 const ENUM_ORDINAL = NATIVE_KEYS.indexOf(`${STRING}->indexOf(II)I`) + 1;   // natives.h NATIVE_ENUM_ORDINAL
 export const ENUM = 'Ljava/lang/Enum;', ENUM_ORDINAL_METHOD = 'ordinal()I';
 export const THREAD = 'Ljava/lang/Thread;', CURRENT_THREAD_KEY = `${THREAD}->currentThread()${THREAD}`, THREAD_GET_ID_KEY = `${THREAD}->getId()J`;
@@ -147,6 +155,9 @@ export const BRIDGE_NATIVES = new Map([
   // the paint host's own bridges (src/paint-host.js) over the Paint record's payload; the natives check the receiver's class flag and the payload's state themselves (paint.h)
   // `superCalls`: also a super call's host-method record (TextPaint.set's super.set(Paint)): its target is Paint's own method whatever the receiver (paint.h)
   ...PAINT_NATIVES.map((method, i) => [`${PAINT}->${method}`, { id: PAINT_FIRST + i, anyReceiver: true, superCalls: true }]),
+  // the canvas hosts' own bridges (src/vector-native.js, src/skia-canvas-host.js) over the Canvas record's payload; the natives check the receiver's class flag and the payload's
+  // state themselves (canvas.h)
+  ...CANVAS_NATIVES.map((method, i) => [`${CANVAS}->${method}`, { id: CANVAS_FIRST + i, anyReceiver: true, superCalls: true }]),
 ]);
 /** The String constructors the core serves (the linker rewrites calls of them to INVOKE_STRING_INIT, classes.h). */
 export const STRING_CONSTRUCTORS = new Set(NATIVE_KEYS.filter(key => key?.startsWith(`${STRING}-><init>`)));

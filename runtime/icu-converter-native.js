@@ -1,6 +1,7 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { throwNew } from './java-throw.js?v=e44fdce1c71a';
-import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { throwNew } from './java-throw.js?v=6b7e15684c01';
+import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=6b7e15684c01';
 
 // com.android.icu.charset.NativeConverter converter natives (open/close/decode/encode/reset/callbacks) over the unmodified ICU4C 70.1 ucnv implementation compiled to
 // WebAssembly (vendor/icu/70.1/icu-converter.wasm, scripts/build-icu-converter.sh). The wrapper code follows external/icu android-13.0.0_r1
@@ -46,7 +47,7 @@ class Converters {
   alloc(size) { const pointer = this.x.malloc(Math.max(1, size)); if (!pointer) fail('ICU converter heap exhausted'); return pointer; }
   cstr(pointer) { const bytes = this.bytes(); let end = pointer; while (bytes[end]) end++; return decoder.decode(bytes.subarray(pointer, end)); }
 }
-const instances = new WeakMap();
+const instances = runtimeStateMap('src/icu-converter-native.js converters');
 function converters(runtime) {
   let instance = instances.get(runtime); if (instance) return instance;
   if (!runtime.icuConverterBackend?.module) fail('Charset converters need the verified ICU converter Wasm backend (options.icuConverterProvider)', 'icu-converter-backend-missing');

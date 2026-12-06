@@ -1,15 +1,17 @@
-import {cameraTransform,hasCameraRotation} from './camera-transform.js?v=e44fdce1c71a';
-import {APKError} from './apk-error.js?v=e44fdce1c71a';
-import {getVectorGraphics} from './vector-native.js?v=e44fdce1c71a';
-import {getSolidPaintByHandle} from './paint-host.js?v=e44fdce1c71a';
-import {createMatrixNativeBindings} from './matrix-native.js?v=e44fdce1c71a';
-import {colorLongToArgb} from './color-long.js?v=e44fdce1c71a';
+import { runtimeStateMap, sideTable } from './runtime-state.js?v=6b7e15684c01';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=6b7e15684c01';
+import {cameraTransform,hasCameraRotation} from './camera-transform.js?v=6b7e15684c01';
+import {APKError} from './apk-error.js?v=6b7e15684c01';
+import {getVectorGraphics} from './vector-native.js?v=6b7e15684c01';
+import {getSolidPaintByHandle,recordedPaint} from './paint-host.js?v=6b7e15684c01';
+import {createMatrixNativeBindings} from './matrix-native.js?v=6b7e15684c01';
+import {colorLongToArgb} from './color-long.js?v=6b7e15684c01';
 
 const NODE='Landroid/view/RenderNode;',DISPLAY='Landroid/view/DisplayListCanvas;',RECORD='Landroid/view/RecordingCanvas;';
 const NODE33='Landroid/graphics/RenderNode;',RC33='Landroid/graphics/RecordingCanvas;',BRC='Landroid/graphics/BaseRecordingCanvas;';
 const REG='Llibcore/util/NativeAllocationRegistry;';
 export const RENDER_NODE_CLEANER='Lapkweb/bridge/RenderNodeCleaner;';
-const FINALIZER=0x524e444601n,states=new WeakMap(),bits=new DataView(new ArrayBuffer(4));
+const FINALIZER=0x524e444601n,states=runtimeStateMap('src/rendernode-native.js render nodes'),bits=new DataView(new ArrayBuffer(4));
 const decode=v=>{bits.setInt32(0,v,true);return bits.getFloat32(0,true);};
 const encode=v=>{bits.setFloat32(0,v,true);return bits.getInt32(0,true);};
 // ABI: framework-aosp/legacy-rendernode/jni-contracts.json, Android 9.0.0_r1.
@@ -27,14 +29,14 @@ function newNode(r,name){const s=stateFor(r);if(s.nodes.size>=MAX_NODES)r.collec
 // clip itself: the replay then applies one clip path per clip (src/skia-canvas-host.js clipShape), not one per command.
 const CLIP_COPIES=new WeakMap();
 const copyClip=v=>{let copy=CLIP_COPIES.get(v);if(copy===undefined)CLIP_COPIES.set(v,copy={...v,rect:v.rect?.slice(),matrix:v.matrix?.slice(),commands:v.commands?new Float32Array(v.commands):undefined});return copy;};
-function copyCommand(c){return {...c,args:c.args?.slice(),matrix:c.matrix?.slice(),clips:c.clips?.map(copyClip),commands:c.commands?new Float32Array(c.commands):undefined,paint:c.paint?{...c.paint}:null};}
+function copyCommand(c){return {...c,args:c.args?.slice(),matrix:c.matrix?.slice(),clips:c.clips?.map(copyClip),commands:c.commands?new Float32Array(c.commands):undefined,paint:c.paint?recordedPaint(c.paint):null};}
 function canvas(r,h){return getVectorGraphics(r).get(h,'canvas');}
 /**
  * A RenderNode lives as hwui's reference counts keep it: while its Java object does, and after that while a display list that draws it does (a list of a live node, a recording not
  * taken yet, a canvas being recorded). Counted per list when it is finished and when it goes; the Java object's end is the collector's (record.onFree, as Paint and Bitmap tokens).
  */
 const MAX_NODES=65536,MAX_LIST_BYTES=256*1024*1024,NODE_PACE=4096;   // a collection is requested once this many more nodes live than after the last one (ART paces malloc-backed native allocations of unknown size by their number)
-const LIST_INFO=new WeakMap();   // display list -> { children: the nodes it draws, bytes }
+const LIST_INFO=sideTable('src/rendernode-native.js display list info');   // display list -> { children: the nodes it draws, bytes }
 const childrenOf=list=>{const out=[];for(const command of list??[])if(command.op==='renderNode'&&command.node!==undefined)out.push(command.node);return out;};
 function retainList(s,list){const info=LIST_INFO.get(list);if(!info)return;s.bytes+=info.bytes;for(const child of info.children)s.refs.set(child,(s.refs.get(child)??0)+1);}
 function releaseList(s,list){const info=list&&LIST_INFO.get(list);if(!info)return;s.bytes-=info.bytes;for(const child of info.children){const left=(s.refs.get(child)??1)-1;if(left>0)s.refs.set(child,left);else{s.refs.delete(child);if(s.nodes.get(child)?.javaReleased)dropNode(s,child);}}}
@@ -42,9 +44,11 @@ function dropNode(s,h){const n=s.nodes.get(h);if(!n)return;s.nodes.delete(h);s.p
 function openCanvasDraws(r,s,h){for(const id of s.canvases){const c=getVectorGraphics(r).handles.get(id);if(c?.draws?.some(v=>v.op==='renderNode'&&v.node===h))return true;}return false;}
 /** The Java object of node `h` is gone: the node goes too, unless a list draws it (then with the last one) or a canvas being recorded does (then looked at again when a recording ends). */
 function javaReleased(r,h){const s=stateFor(r),n=s.nodes.get(h);if(!n||n.javaReleased)return;n.javaReleased=true;if(s.refs.get(h)>0)return;if(openCanvasDraws(r,s,h))s.pending.add(h);else dropNode(s,h);}
+defineClosureKind('render node collection pacing',(r,{state})=>()=>{state.base=state.nodes.size;state.asked=false;});
+defineCleanerKind('render node',(r,{handle})=>()=>{javaReleased(r,handle);},(r,{handle})=>stateFor(r).nodes.has(handle));
 function paceNodes(r){
  const s=stateFor(r);
- if(!s.paced){s.paced=true;s.base=0;(r.nativeCollectionHooks??=new Set()).add(()=>{s.base=s.nodes.size;s.asked=false;});}
+ if(!s.paced){s.paced=true;s.base=0;(r.nativeCollectionHooks??=new Set()).add(closure(r,'render node collection pacing',{state:s}));}
  if(!s.asked&&s.nodes.size-s.base>=NODE_PACE){s.asked=true;r.requestNativeCollection?.('rendernodes');}
 }
 function setList(r,h,list){const s=stateFor(r),n=node(r,h),old=n.displayList;n.displayList=list;if(old!==list)releaseList(s,old);}
@@ -52,7 +56,7 @@ function storageBytes(commands){let bytes=0;for(const c of commands)bytes+=128+(
 // hwui ends a recording with restoreToCount(1) (android-13.0.0_r1 libs/hwui/pipeline/skia/SkiaRecordingCanvas.cpp finishRecording; RecordingCanvas::finishRecording in 9.0.0_r1):
 // saves still open -- a draw that an exception unwound past its restore, with RenderNode.endRecording in the caller's finally -- are closed (an open layer ends), never an error.
 function restoreToBase(r,h,c){while(c.stack.length){const previous=c.stack.pop();if(previous.layer)r.skiaHost.recordNative(h,{op:'layerEnd'});if(previous.saveMatrix!==false)c.matrix=previous.matrix??previous;if(previous.saveClips!==false)c.clips=previous.clips??[];}}
-function finish(r,h){const c=canvas(r,h);restoreToBase(r,h,c);const s=stateFor(r);if(s.recordings.size>=8192)fail('RenderNode display-list limit exceeded');const list=c.draws.map(copyCommand),info={children:childrenOf(list),bytes:storageBytes(list)};if(s.bytes+info.bytes>MAX_LIST_BYTES)fail('RenderNode aggregate display-list storage limit 256MiB exceeded');LIST_INFO.set(list,info);retainList(s,list);const id=s.next++;s.recordings.set(id,list);if(s.pending.size)for(const h of [...s.pending]){if(s.refs.get(h)>0)s.pending.delete(h);else if(!openCanvasDraws(r,s,h))dropNode(s,h);}return id;}
+function finish(r,h){const c=getVectorGraphics(r).pullCanvasStack(canvas(r,h));restoreToBase(r,h,c);getVectorGraphics(r).syncCanvas(c);const s=stateFor(r);if(s.recordings.size>=8192)fail('RenderNode display-list limit exceeded');const list=c.draws.map(copyCommand),info={children:childrenOf(list),bytes:storageBytes(list)};if(s.bytes+info.bytes>MAX_LIST_BYTES)fail('RenderNode aggregate display-list storage limit 256MiB exceeded');LIST_INFO.set(list,info);retainList(s,list);const id=s.next++;s.recordings.set(id,list);if(s.pending.size)for(const h of [...s.pending]){if(s.refs.get(h)>0)s.pending.delete(h);else if(!openCanvasDraws(r,s,h))dropNode(s,h);}return id;}
 function set(r,h,key,value){const n=node(r,h),old=n[key];n[key]=value;return old!==value?1:0;}
 function matrixFromHandle(r,h){if(!h)return null;const arr=r.newArray('[F',9);createMatrixNativeBindings().get('Landroid/graphics/Matrix;->nGetValues(J[F)V')(r,[h,arr]);return r.array(arr).elements.map(decode);}
 export function renderNodeTransform(r,n){const CK=r.skia?.CanvasKit;if(!CK)fail('RenderNode requires verified Skia');const surface=CK.MakeSurface(1,1);if(!surface)fail('RenderNode matrix scratch allocation failed');try{const c=surface.getCanvas(),px=n.pivotExplicit?n.pivotX:(n.right-n.left)/2,py=n.pivotExplicit?n.pivotY:(n.bottom-n.top)/2;if(hasCameraRotation(n.rotationX,n.rotationY))return cameraTransform({...n,pivotX:px,pivotY:py});c.translate(n.translationX,n.translationY);c.rotate(n.rotation,px,py);c.translate(px,py);c.scale(n.scaleX,n.scaleY);c.translate(-px,-py);return Array.from(c.getTotalMatrix());}finally{surface.dispose();}}
@@ -79,14 +83,15 @@ export function themeLighting(r,context=r.activity){
  const names=['lightY','lightZ','lightRadius','ambientShadowAlpha','spotShadowAlpha'],ids=names.map(name=>table.findId('attr/'+name)||table.findId('^attr-private/'+name));
  if(ids.some(id=>!id))fail('Framework resources lack the Lighting attributes');
  let theme;if(context&&!(context.ref===undefined))theme=backend.theme(r,context);else if(r.bareLightingTheme)theme=r.bareLightingTheme;else{theme=backend.createTheme(r);backend.applyStyle(r,theme,table.findId('style/Theme'),true);r.bareLightingTheme=theme;}
- const cache=r.themeLightingCache??=new WeakMap(),object=r.object(theme);const key=backend.themeKey?backend.themeKey(r,theme):null;
- const hit=cache.get(object);if(hit&&hit.key===key)return hit.value;
+ // the result is kept on the theme's companion (host state hung on the record goes with it: the collector, a snapshot), valid while the theme's key is the same
+ const object=r.object(theme);const key=backend.themeKey?backend.themeKey(r,theme):null;
+ const hit=object.lighting;if(hit&&hit.key===key)return hit.value;
  const TA='Landroid/content/res/TypedArray;',array=r.newArray('[I',ids.length);r.array(array).elements=ids;
  const typed=backend.obtain(r,theme,null,array,0,0),call=(name,p,result,values)=>r.dispatch({owner:TA,name,parameters:p,result,signature:`(${p.join('')})${result}`},r.argumentWords(p,values,{receiver:typed}),'virtual');
  try{
   const dimension=i=>decode(call('getDimension',['I','F'],'F',[i,encode(0)])),number=i=>decode(call('getFloat',['I','F'],'F',[i,encode(0)]));
   const value={y:dimension(0),z:dimension(1),radius:dimension(2),ambientShadowAlpha:number(3),spotShadowAlpha:number(4),source:'window theme android:attr/Lighting via original TypedArray',present:ids.map((_,i)=>!!call('hasValue',['I'],'Z',[i]))};
-  cache.set(object,{key,value});return value;
+  object.lighting={key,value};return value;
  }finally{call('recycle',[],'V',[]);}
 }
 /** Light geometry for SkShadowUtils in device pixels: x = surface width/2 (display centre), y/z/radius/alphas from the window theme;
@@ -102,7 +107,7 @@ export function disposeRenderNodes(r){const s=stateFor(r),g=getVectorGraphics(r)
 export function renderNodeRegistryBridge(r,m,a){
  if(m.owner===REG&&m.name==='<init>'&&m.signature==='(Ljava/lang/ClassLoader;JJ)V'&&a[2]===FINALIZER){r.object(a[0]).renderNodeRegistry=true;return{value:undefined};}
  if(m.owner===REG&&m.name==='createMalloced'&&m.signature==='(Ljava/lang/ClassLoader;J)'+REG&&a[1]===FINALIZER){const value=r.makeObject(REG);r.object(value).renderNodeRegistry=true;return{value};}   // API 29+ RenderNode: NativeAllocationRegistry.createMalloced(loader, nGetNativeFinalizer())
- if(m.owner===REG&&m.name==='registerNativeAllocation'&&m.signature==='(Ljava/lang/Object;J)Ljava/lang/Runnable;'&&r.object(a[0]).renderNodeRegistry){const owner=r.object(a[1]),h=a[2],previous=owner.onFree;node(r,h);owner.onFree=()=>{if(typeof previous==='function')previous();javaReleased(r,h);};paceNodes(r);const value=r.makeObject(RENDER_NODE_CLEANER);r.object(value).renderNodeCleanup=a[2];return{value};}
+ if(m.owner===REG&&m.name==='registerNativeAllocation'&&m.signature==='(Ljava/lang/Object;J)Ljava/lang/Runnable;'&&r.object(a[0]).renderNodeRegistry){const owner=r.object(a[1]),h=a[2];node(r,h);addCleaner(r,owner,'render node',{handle:h});paceNodes(r);const value=r.makeObject(RENDER_NODE_CLEANER);r.object(value).renderNodeCleanup=a[2];return{value};}
  if(m.owner===RENDER_NODE_CLEANER&&m.name==='run'&&m.signature==='()V'){const c=r.object(a[0]);if(c.renderNodeCleanup){javaReleased(r,c.renderNodeCleanup);c.renderNodeCleanup=0n;}return{value:undefined};}return null;
 }
 /** Only these exact original Java native declarations have a CPU web boundary.
@@ -146,7 +151,7 @@ export function createRenderNodeNativeBindings(){const map=new Map();
  n('nHasIdentityMatrix',['J'],'Z',(r,[h])=>renderNodeTransform(r,node(r,h)).every((v,i)=>v===identity()[i])?1:0);
  for(const name of ['nGetTransformMatrix','nGetInverseTransformMatrix'])n(name,['J','J'],'V',(r,[h,m])=>{let v=renderNodeTransform(r,node(r,h));if(name.includes('Inverse'))v=r.skia.CanvasKit.Matrix.invert(v)??identity();const arr=r.newArray('[F',9);r.array(arr).elements=v.map(encode);createMatrixNativeBindings().get('Landroid/graphics/Matrix;->nSetValues(J[F)V')(r,[m,arr]);});
  d('nCreateDisplayListCanvas',['J','I','I'],'J',(r,[h,w,height])=>{node(r,h);if(w<0||height<0)fail('DisplayListCanvas extent is negative');const id=getVectorGraphics(r).createCanvas(),c=canvas(r,id);Object.assign(c,{width:w,height,renderNode:h});stateFor(r).canvases.add(id);return id;});
- d('nResetDisplayListCanvas',['J','J','I','I'],'V',(r,[c,h,w,height])=>{node(r,h);if(w<0||height<0)fail('DisplayListCanvas extent is negative');Object.assign(canvas(r,c),{draws:[],matrix:[1,0,0,1,0,0],clips:[],stack:[],width:w,height,renderNode:h});});
+ d('nResetDisplayListCanvas',['J','J','I','I'],'V',(r,[c,h,w,height])=>{node(r,h);if(w<0||height<0)fail('DisplayListCanvas extent is negative');getVectorGraphics(r).syncCanvas(Object.assign(canvas(r,c),{draws:[],matrix:[1,0,0,1,0,0],clips:[],stack:[],width:w,height,renderNode:h}));});
  for(const name of ['nGetMaximumTextureWidth','nGetMaximumTextureHeight'])d(name,[],'I',()=>4096);
  d('nFinishRecording',['J'],'J',(r,[c])=>finish(r,c));
  // hwui reorder barrier: RenderNode children recorded inside a region are
@@ -215,7 +220,7 @@ export function createRenderNodeNativeBindings(){const map=new Map();
  // RecordingCanvas. Its width and height are the RenderNode's size and allocate nothing (hwui's SkiaRecordingCanvas records commands, it has no extent limit): a View
  // taller than the screen (the content of a ScrollView, a long list) records as on a device; only what is drawn onto the screen or a bitmap is rasterized.
  r3('nCreateDisplayListCanvas',['J','I','I'],'J',(r,[h,w,height])=>{node(r,h);if(w<0||height<0)fail('RecordingCanvas extent is negative');const id=getVectorGraphics(r).createCanvas(),c=canvas(r,id);Object.assign(c,{width:w,height,renderNode:h});stateFor(r).canvases.add(id);return id;});
- r3('nResetDisplayListCanvas',['J','J','I','I'],'V',(r,[c,h,w,height])=>{node(r,h);if(w<0||height<0)fail('RecordingCanvas extent is negative');Object.assign(canvas(r,c),{draws:[],matrix:[1,0,0,1,0,0],clips:[],stack:[],width:w,height,renderNode:h});});
+ r3('nResetDisplayListCanvas',['J','J','I','I'],'V',(r,[c,h,w,height])=>{node(r,h);if(w<0||height<0)fail('RecordingCanvas extent is negative');getVectorGraphics(r).syncCanvas(Object.assign(canvas(r,c),{draws:[],matrix:[1,0,0,1,0,0],clips:[],stack:[],width:w,height,renderNode:h}));});
  for(const name of ['nGetMaximumTextureWidth','nGetMaximumTextureHeight'])r3(name,[],'I',()=>4096);
  r3('nEnableZ',['J','Z'],'V',(r,[c,enabled])=>{const x=canvas(r,c),active=!!x.reorderBarrier;if(active)r.skiaHost.recordNative(c,{op:'reorderEnd'});if(enabled)r.skiaHost.recordNative(c,{op:'reorderBegin'});x.reorderBarrier=!!enabled;});
  r3('nFinishRecording',['J','J'],'V',(r,[c,h])=>{const id=finish(r,c),s=stateFor(r),list=s.recordings.get(id);setList(r,h,list);s.recordings.delete(id);});

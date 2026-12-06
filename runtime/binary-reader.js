@@ -1,6 +1,6 @@
 // Bounded little-endian reader over the bytes of a DEX file or a ZIP archive. It imports nothing but APKError, so the page can read an archive (src/apk-archive.js)
 // without loading the VM.
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 
 const fail = message => { throw new APKError(message); };
 

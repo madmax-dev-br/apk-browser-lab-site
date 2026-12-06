@@ -1,11 +1,11 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { networkOf } from './network-native.js?v=e44fdce1c71a';
-import { WEBVIEW_ERRORS, ERROR_PAGE_TITLE } from './webview-host.js?v=e44fdce1c71a';
-import { buildCsp, bridgeMarkup, asciiMarkup, relayCsp } from './webview-bridge.js?v=e44fdce1c71a';
-import { assetEntry, mimeForPath, toBase64, ASSET_PREFIX } from './webview-resources.js?v=e44fdce1c71a';
-import { WebViewRelayChannel, webviewRelayEndpoint } from './webview-relay.js?v=e44fdce1c71a';
-import { endpointHost } from './relay-mux.js?v=e44fdce1c71a';
-import { siteOf } from './cookie-host.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { networkOf } from './network-native.js?v=6b7e15684c01';
+import { WEBVIEW_ERRORS, ERROR_PAGE_TITLE } from './webview-host.js?v=6b7e15684c01';
+import { buildCsp, bridgeMarkup, asciiMarkup, relayCsp } from './webview-bridge.js?v=6b7e15684c01';
+import { assetEntry, mimeForPath, toBase64, ASSET_PREFIX } from './webview-resources.js?v=6b7e15684c01';
+import { WebViewRelayChannel, webviewRelayEndpoint } from './webview-relay.js?v=6b7e15684c01';
+import { endpointHost } from './relay-mux.js?v=6b7e15684c01';
+import { siteOf } from './cookie-host.js?v=6b7e15684c01';
 
 // The Worker's side of the WebView backend (design: docs/APK-REAL-TASKS.md, task 33). A "page" owns the documents: the lab page with one sandboxed iframe per WebView (src/webview-frame.js),
 // or the document engine without a browser (src/webview-headless.js, used by the Node flows). This module decides what may be loaded, tells the page what to show (`post`), and

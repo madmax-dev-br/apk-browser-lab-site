@@ -1,7 +1,7 @@
-import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { Blocked } from './scheduler.js?v=e44fdce1c71a';
+import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { Blocked } from './scheduler.js?v=6b7e15684c01';
 
 /**
  * Thrown by a host method that needs another package's process while that process starts on the main thread (ensureProcess off the main thread): the Java call site that
@@ -10,9 +10,9 @@ import { Blocked } from './scheduler.js?v=e44fdce1c71a';
 export class ProcessStartPending extends Error {
   constructor(blocked) { super(blocked.reason); this.name = 'ProcessStartPending'; this.blocked = blocked; }
 }
-import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=e44fdce1c71a';
-import { AndroidResources } from './android-resources.js?v=e44fdce1c71a';
-import { isSystemActivityCode } from './system-activities.js?v=e44fdce1c71a';
+import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=6b7e15684c01';
+import { AndroidResources } from './android-resources.js?v=6b7e15684c01';
+import { isSystemActivityCode } from './system-activities.js?v=6b7e15684c01';
 
 // The installed packages of the virtual device beyond the app being run (docs/MULTI-PACKAGE.md). Without a companion this registry is inert: `multi` is false and every
 // caller keeps its single-package path, so a device with one package behaves exactly as before.
@@ -298,7 +298,6 @@ export function createPackageRegistry(platform) {
   };
   const providerInstance = (runtime, entry, detail) => entry.main ? platform.appServices.providerByAuthority(String(detail.authorities).split(';')[0])
     : entry.providers.get(detail.name) ?? (entry.state === 'starting' ? platform.appServices.installPackageProvider(runtime, entry, detail) : null);   // a sibling reached during its own process start
-  const providerOwners = new WeakMap();
   const providerOwner = (runtime, provider) => { const o = provider && typeof provider === 'object' ? runtime.object(provider) : null; return o?.providerPackage ?? null; };
 
   // ---- permissions ----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -398,7 +397,7 @@ export function createPackageRegistry(platform) {
     system, callerByName, inTransaction, codeEntry, serviceCaller, systemUiCode,
     callerEntry, contextEntry, entryOfClass, withCaller, enterCaller, leaveCaller, bindThreadCaller, callingIdentity, callingPackage, clearCallingIdentity, restoreCallingIdentity,
     loaderOf, readingLoader, typeIn, newContext, resourceValue, resourcesEnvironment, packageResources, hasResources, baseContext, application, ensureProcess, applicationInfoFor, processOf, metaData,
-    detailsOf, exported, providerFor, providerInstance, providerOwner, providerOwners,
+    detailsOf, exported, providerFor, providerInstance, providerOwner,
     holds, levelFor, declaredPermission, sameSigners, securityException, visible, grant, targetSdk,
     contextInvoke,
   };

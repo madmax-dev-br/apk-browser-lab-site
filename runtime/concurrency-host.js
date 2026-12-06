@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { createHostRegistry } from './host-contract.js?v=e44fdce1c71a';
-import { Blocked, VMThread } from './scheduler.js?v=e44fdce1c71a';
-import { Invoke } from './interpreter.js?v=e44fdce1c71a';
-import { GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { createHostRegistry } from './host-contract.js?v=6b7e15684c01';
+import { Blocked, VMThread, defineWaitKind, waitFromData, deadlineData, javaId, javaRef } from './scheduler.js?v=6b7e15684c01';
+import { Invoke } from './interpreter.js?v=6b7e15684c01';
+import { GC_ROOTS } from './heap-gc.js?v=6b7e15684c01';
 
 // Cooperative threads for the single-threaded VM.
 //
@@ -19,6 +19,24 @@ const TPE = 'Ljava/util/concurrent/ThreadPoolExecutor;', AES = 'Ljava/util/concu
 const FACTORY = 'Ljava/util/concurrent/ThreadFactory;', UNIT = 'Ljava/util/concurrent/TimeUnit;', QUEUE = 'Ljava/util/concurrent/BlockingQueue;', HANDLER = 'Ljava/util/concurrent/RejectedExecutionHandler;';
 const UEH = 'Ljava/lang/Thread$UncaughtExceptionHandler;', EXECUTORS = 'Ljava/util/concurrent/Executors;', DEFAULT_FACTORY = 'Ljava/util/concurrent/Executors$DefaultThreadFactory;', WORKER = 'Ljava/util/concurrent/ThreadPoolExecutor$Worker;';
 const COLLECTION = 'Ljava/util/Collection;', LIST = 'Ljava/util/List;';
+
+// The waits of this host as data (src/scheduler.js defineWaitKind; docs/SNAPSHOT-RESTORE.md stage 3): each park below builds its Blocked from a descriptor through
+// waitFromData, and the same descriptor makes the same closures again. Threads and the pool are named by their Java objects' ids, deadlines are values of the VM clock.
+const threadOf = (r, id) => r.object(javaRef(r, id)).thread;
+const interruptedWait = (r, st) => () => { if (st.interrupted) { st.interrupted = false; r.throwJava('Ljava/lang/InterruptedException;', null); } };
+// LockSupport.park/parkNanos/parkUntil: until the thread's permit (unpark), an interrupt or the deadline; the permit is consumed on return
+defineWaitKind('LockSupport.park', (r, _thread, data) => { const st = threadOf(r, data.thread); return { ready: () => st.permit, interruptible: true, finish: () => { st.permit = false; } }; });
+// Thread.sleep: only the deadline or an interrupt ends it; an interrupt throws InterruptedException and clears the flag
+defineWaitKind('Thread.sleep', (r, _thread, data) => { const st = threadOf(r, data.thread); return { ready: () => false, interruptible: true, finish: interruptedWait(r, st) }; });
+// Thread.join: until the target thread ends (or the deadline); an interrupt of the waiter throws InterruptedException
+defineWaitKind('Thread.join', (r, _thread, data) => { const target = threadOf(r, data.target), me = threadOf(r, data.thread); return { ready: () => target.finished, interruptible: true, finish: interruptedWait(r, me) }; });
+// A ThreadPoolExecutor's idle worker: until a task is queued or handed to it, or the pool shuts down; a surplus worker whose keep-alive (`keep`, ms; null: none) elapsed retires
+defineWaitKind('ThreadPoolExecutor idle worker', (r, _thread, data) => {
+  const p = r.object(javaRef(r, data.pool)).pool, worker = p?.workers.find(w => w.thread?.ref === data.worker);
+  if (worker === undefined) throw new APKError(`A ThreadPoolExecutor idle worker's wait names worker thread ${data.worker}, which pool ${data.pool} does not have`, { kind: 'wait-kind' });
+  return { ready: () => p.queue.length > 0 || p.shutdown || worker.first !== null, interruptible: false,
+    finish: () => { if (worker.first === null && !p.queue.length && !p.shutdown && data.keep !== null) worker.expired = true; } };   // keep-alive elapsed: a surplus worker retires; a hand-off (execute) wakes it with its task
+});
 
 export function createConcurrencyHost(platform) {
   const registry = createHostRegistry(), { def, type } = registry;
@@ -206,9 +224,9 @@ export function createConcurrencyHost(platform) {
   const PARK_GRID_MS = 2;
   const parkUntil = (r, ms) => {
     if (ms < (r.stormMitigation ? 5 : 1)) ms = r.stormMitigation ? 5 : 1;   // a park shorter than a millisecond of virtual time would wake every thread of a pool in lockstep, once per host microsecond
-    const st = state(r, currentThread(r));     if (st.permit || st.interrupted) { st.permit = false; return undefined; }
+    const self = currentThread(r), st = state(r, self);     if (st.permit || st.interrupted) { st.permit = false; return undefined; }
     if (ms < 50) { const now = platform.clock.now(); ms = Math.ceil((now + ms) / PARK_GRID_MS) * PARK_GRID_MS - now; }   // short parks end on a shared grid: a pool of idle workers wakes in one scheduler round instead of one round each
-    return block(r, { reason: 'LockSupport.park', ready: () => st.permit, timeoutMs: ms, finish: () => { st.permit = false; } });
+    return waitFromData(r, r.thread, { kind: 'LockSupport.park', reason: 'LockSupport.park', thread: javaId(self), deadline: ms === Infinity ? null : platform.clock.now() + ms });
   };
   def(LOCK_SUPPORT, 'park', '()V', r => parkUntil(r, Infinity), { static: true });
   def(LOCK_SUPPORT, 'park', `(${OBJECT})V`, r => parkUntil(r, Infinity), { static: true });
@@ -289,8 +307,8 @@ export function createConcurrencyHost(platform) {
   const checkInterrupt = r => { const st = state(r, currentThread(r)); if (st.interrupted) { st.interrupted = false; throwNew(r, 'Ljava/lang/InterruptedException;'); } };
   const sleep = (r, ms) => {
     checkInterrupt(r);
-    const st = state(r, currentThread(r));
-    return block(r, { reason: 'Thread.sleep', ready: () => false, timeoutMs: Math.max(0, ms), finish: () => { if (st.interrupted) { st.interrupted = false; throwNew(r, 'Ljava/lang/InterruptedException;'); } } });
+    const self = currentThread(r); state(r, self);
+    return waitFromData(r, r.thread, { kind: 'Thread.sleep', reason: 'Thread.sleep', thread: javaId(self), deadline: platform.clock.now() + Math.max(0, ms) });
   };
   def(THREAD, 'sleep', '(J)V', (r, _m, [ms]) => { if (ms < 0n) throwNew(r, 'Ljava/lang/IllegalArgumentException;', 'millis < 0: ' + ms); return sleep(r, Number(ms)); }, { static: true });
   def(THREAD, 'sleep', '(JI)V', (r, _m, [ms]) => sleep(r, Number(ms)), { static: true });
@@ -298,8 +316,8 @@ export function createConcurrencyHost(platform) {
     const st = state(r, self); if (!st.started || st.finished) return;
     if (self.ref === currentThread(r).ref) throw new APKError('Thread.join() on the running thread can never complete', { kind: 'cooperative-deadlock' });
     checkInterrupt(r);
-    const me = state(r, currentThread(r));
-    return block(r, { reason: `Thread.join(${st.name})`, ready: () => st.finished, timeoutMs: ms === 0 ? Infinity : ms, finish: () => { if (me.interrupted) { me.interrupted = false; throwNew(r, 'Ljava/lang/InterruptedException;'); } } });
+    const me = currentThread(r); state(r, me);
+    return waitFromData(r, r.thread, { kind: 'Thread.join', reason: `Thread.join(${st.name})`, target: javaId(self), thread: javaId(me), deadline: ms === 0 ? null : platform.clock.now() + ms });
   };
   def(THREAD, 'join', '()V', (r, _m, [self]) => join(r, self, 0)); def(THREAD, 'join', '(J)V', (r, _m, [self, ms]) => join(r, self, Number(ms)));
   // Thread.dumpStack(): new Exception("Stack trace").printStackTrace()
@@ -571,8 +589,7 @@ export function createConcurrencyHost(platform) {
         if (p.shutdown) { retire(r, self, worker); return undefined; }
         worker.idle = true;
         const nonCore = live(p) > p.core || p.allowCoreTimeout, keep = nonCore && p.keepAliveMs > 0 ? p.keepAliveMs : Infinity;
-        return block(r, { reason: 'ThreadPoolExecutor idle worker', ready: () => p.queue.length > 0 || p.shutdown || worker.first !== null, timeoutMs: keep, interruptible: false,
-          finish: () => { if (worker.first === null && !p.queue.length && !p.shutdown && keep !== Infinity) worker.expired = true; } });   // keep-alive elapsed: a surplus worker retires; a hand-off (execute) wakes it with its task
+        return waitFromData(r, thread, { kind: 'ThreadPoolExecutor idle worker', reason: 'ThreadPoolExecutor idle worker', pool: javaId(self), worker: javaId(worker.thread), keep: deadlineData(keep), deadline: keep === Infinity ? null : platform.clock.now() + keep });
       }
       worker.idle = false;
       // ThreadPoolExecutor.runWorker: unless the pool is stopping (shutdownNow), the worker's interrupt status is cleared before each task, so an interrupt aimed at an earlier task

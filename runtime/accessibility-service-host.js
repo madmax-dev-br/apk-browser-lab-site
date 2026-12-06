@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e44fdce1c71a';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-runtime.js?v=6b7e15684c01';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=6b7e15684c01';
 const MANAGER = 'Landroid/view/accessibility/AccessibilityManager;';
 const VIEW = 'Landroid/view/View;', DELEGATE = 'Landroid/view/View$AccessibilityDelegate;', PROVIDER = 'Landroid/view/accessibility/AccessibilityNodeProvider;';
 const DELEGATE_FIELD = `${VIEW}->mAccessibilityDelegate:${DELEGATE}`;
@@ -21,12 +21,12 @@ const call = (runtime, receiver, owner, name, parameters, result, values = []) =
  * these flags do not inspect or infer whether the user's OS has a screen reader.
  */
 export function createAccessibilityServiceHost(platform) {
-  let manager = null;
-  const state = { enabled: false, touchExploration: false, highTextContrast: false, interactiveTimeout: 0, nonInteractiveTimeout: 0 };
-  const listeners = gcRoot(new Map(kinds.map(([name]) => [name, new Map()])));
-  const service = runtime => manager ??= runtime.makeObject(MANAGER);
+  // the host's state, on the host object (`hostState`) so that a snapshot reaches it: the manager, the flags, the listeners
+  const S = { manager: null, state: { enabled: false, touchExploration: false, highTextContrast: false, interactiveTimeout: 0, nonInteractiveTimeout: 0 }, listeners: gcRoot(new Map(kinds.map(([name]) => [name, new Map()]))) };
+  const { state, listeners } = S;
+  const service = runtime => S.manager ??= runtime.makeObject(MANAGER);
   const list = runtime => { const value = runtime.allocate('Ljava/util/ArrayList;'); runtime.dispatch({ owner: 'Ljava/util/ArrayList;', name: '<init>', parameters: [], result: 'V', signature: '()V' }, [value], 'direct'); return value; };
-  return { [GC_ROOTS](visit) { visit(manager); },
+  return { [GC_ROOTS](visit) { visit(S.manager); }, hostState: S,
     supports: key => keys.has(key), parent: type => type === MANAGER ? 'Ljava/lang/Object;' : null,
     reflectionDefinition(owner, kind, name, parameters, publicOnly) {
       if (owner === VIEW && kind === 'field' && name === 'mAccessibilityDelegate' && !publicOnly) return { field: { owner, name, type: DELEGATE, key: DELEGATE_FIELD }, flags: 0 };
@@ -58,7 +58,7 @@ export function createAccessibilityServiceHost(platform) {
         throw new APKError('Unsupported View accessibility method ' + name);
       }
       if (name === 'getInstance') return service(runtime);
-      if (args[0]?.ref !== manager?.ref) throw new APKError('Unknown web accessibility service instance');
+      if (args[0]?.ref !== S.manager?.ref) throw new APKError('Unknown web accessibility service instance');
       if (name === 'isEnabled') return state.enabled ? 1 : 0;
       if (name === 'isTouchExplorationEnabled') return state.touchExploration ? 1 : 0;
       if (name === 'isHighTextContrastEnabled') return state.highTextContrast ? 1 : 0;

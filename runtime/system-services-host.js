@@ -1,9 +1,10 @@
-import { procFdFile } from './libcore-io-native.js?v=e44fdce1c71a';
-import { processCpuMs } from './process-memory.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { Invoke } from './interpreter.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { createHostRegistry, doubleBits, floatBits, bitsFloat, bitsDouble as bitsDoubleLocal } from './host-contract.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { procFdFile } from './libcore-io-native.js?v=6b7e15684c01';
+import { processCpuMs } from './process-memory.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { Invoke } from './interpreter.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { createHostRegistry, doubleBits, floatBits, bitsFloat, bitsDouble as bitsDoubleLocal } from './host-contract.js?v=6b7e15684c01';
 
 // Process-level Android services needed by production apps' startup paths (StrictMode, telephony math, ...).
 // Each entry is a contract reimplementation of the named AOSP method (android-13.0.0_r1 sources noted inline) over
@@ -339,7 +340,7 @@ export function createSystemServicesHost(platform) {
 
   // ---- java.lang.Package (Android: derived from the class name, no manifest attributes) ---------------------------------------------------------------
   const PACKAGE = 'Ljava/lang/Package;'; registry.type(PACKAGE, 'Ljava/lang/Object;', [], { allocatable: true });
-  const packages = new WeakMap();
+  const packages = runtimeStateMap('src/system-services-host.js packages');
   def('Ljava/lang/Class;', 'getPackage', `()${PACKAGE}`, (r, _m, [self]) => {
     const t = r.object(self).classType.replace(/\$\$ldr\d+;$/, ';'); if (t.length === 1 || t.startsWith('[')) return null;
     const name = t.slice(1, -1).replaceAll('/', '.'), dot = name.lastIndexOf('.'), pkgName = dot < 0 ? '' : name.slice(0, dot), table = packages.get(r) ?? packages.set(r, gcRoot(new Map())).get(r);
@@ -391,7 +392,7 @@ export function createSystemServicesHost(platform) {
   // ---- java.util.logging (libcore: the root logger's AndroidHandler forwards to android.util.Log; default level INFO) ----------------------------------
   const LOGGER = 'Ljava/util/logging/Logger;', LEVEL = 'Ljava/util/logging/Level;', levels = { OFF: 2147483647, SEVERE: 1000, WARNING: 900, INFO: 800, CONFIG: 700, FINE: 500, FINER: 400, FINEST: 300, ALL: -2147483648 };
   registry.type(LEVEL, 'Ljava/lang/Object;', [], { allocatable: true }); registry.type(LOGGER, 'Ljava/lang/Object;', [], { allocatable: true });
-  const levelObjects = new WeakMap(), loggers = new WeakMap();
+  const levelObjects = runtimeStateMap('src/system-services-host.js log levels'), loggers = runtimeStateMap('src/system-services-host.js loggers');
   const levelOf = (r, name) => { const m = levelObjects.get(r) ?? levelObjects.set(r, gcRoot(new Map())).get(r); if (!m.has(name)) { const ref = r.allocate(LEVEL); r.object(ref).level = { name, value: levels[name] }; m.set(name, ref); } return m.get(name); };
   for (const name of Object.keys(levels)) registry.staticField(LEVEL, name, LEVEL, r => levelOf(r, name));
   def(LEVEL, 'intValue', '()I', (r, _m, [self]) => r.object(self).level.value); def(LEVEL, 'getName', '()Ljava/lang/String;', (r, _m, [self]) => r.object(self).level.name); def(LEVEL, 'toString', '()Ljava/lang/String;', (r, _m, [self]) => r.object(self).level.name);

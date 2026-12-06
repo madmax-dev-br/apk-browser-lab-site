@@ -1,7 +1,7 @@
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { createHostRegistry, floatBits } from './host-contract.js?v=e44fdce1c71a';
-import { DIGESTS } from './crypto-host.js?v=e44fdce1c71a';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { createHostRegistry, floatBits } from './host-contract.js?v=6b7e15684c01';
+import { DIGESTS } from './crypto-host.js?v=6b7e15684c01';
 
 // java.io.ObjectOutputStream / ObjectInputStream: the Java Object Serialization Stream Protocol (JDK 8 ObjectStreamConstants, protocol version 5) for the types a VM app
 // serializes through Parcel.writeSerializable, Bundle/Intent extras, WorkManager's Data, caches and Externalizable models: String, boxed primitives, primitive and reference

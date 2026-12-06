@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-runtime.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
 
 const OBSERVER = 'Landroid/view/ViewTreeObserver;';
 const GET_OBSERVER = 'Landroid/view/View;->getViewTreeObserver()Landroid/view/ViewTreeObserver;';
@@ -37,7 +37,8 @@ export function createViewTreeHost(platform) {
     if (view.attached) return windowFor(runtime, view);
     return view.floatingTreeObserver ??= newObserver(runtime, contextFor(runtime, view));
   };
-  return {
+  return { windows,   // the window observers, on the host object so that a snapshot reaches them
+
     supports: key => key === GET_OBSERVER,
     invoke(runtime, method, args) {
       if (`${method.owner}->${method.name}${method.signature}` !== GET_OBSERVER) throw new APKError('Unsupported view-tree host method');

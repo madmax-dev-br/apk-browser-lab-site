@@ -8,6 +8,7 @@
 // Time waiting for GC (art.gc.total-time-waiting-for-gc, nanoseconds): the time threads spent waiting for a collection that another thread was running; with no concurrent
 // collector no thread ever waits for one, so it stays 0.
 
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
 /** VMDebug.runtimeStatsMap (libcore android-13.0.0_r1): the stat names, by VMDebugRuntimeStatId. */
 export const RUNTIME_STAT_NAMES = Object.freeze(['art.gc.gc-count', 'art.gc.gc-time', 'art.gc.bytes-allocated', 'art.gc.bytes-freed', 'art.gc.blocking-gc-count', 'art.gc.blocking-gc-time',
   'art.gc.gc-count-rate-histogram', 'art.gc.blocking-gc-count-rate-histogram', 'art.gc.objects-allocated', 'art.gc.total-time-waiting-for-gc', 'art.gc.pre-oome-gc-count']);
@@ -38,7 +39,7 @@ class RateHistogram {
   dump() { return this.samples === 0 ? '' : this.frequency.flatMap((n, i) => n ? [`${i * this.width}:${n}`] : []).join(','); }
 }
 
-const states = new WeakMap();
+const states = runtimeStateMap('src/runtime-stats.js stats');
 const clockOf = runtime => runtime.clock ?? runtime.platform?.clock ?? null;
 const nowMs = runtime => { const clock = clockOf(runtime); return clock ? (clock.peek ?? clock.now).call(clock) : performance.now(); };
 function state(runtime) {

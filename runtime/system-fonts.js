@@ -1,6 +1,7 @@
-import { SYSTEM_FONT_FAMILIES, SYSTEM_FONT_ALIASES, SYSTEM_FONT_FILES, SYSTEM_FALLBACK_AXES } from './system-font-families.js?v=e44fdce1c71a';
-import { sfntAxes, sfntBounds } from './sfnt.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { SYSTEM_FONT_FAMILIES, SYSTEM_FONT_ALIASES, SYSTEM_FONT_FILES, SYSTEM_FALLBACK_AXES } from './system-font-families.js?v=6b7e15684c01';
+import { sfntAxes, sfntBounds } from './sfnt.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=6b7e15684c01';
 
 // The system font map of android-13.0.0_r1 (frameworks/base data/fonts/fonts.xml, read by SystemFonts.buildSystemFallback / Typeface.setSystemFontMap): the named families and
 // their aliases, from the generated table src/system-font-families.js. Typeface.create(String, int) looks the name up in that map exactly as written; a name that is not there
@@ -27,6 +28,9 @@ export function closestSystemFont(fonts, weight, italic) {
 }
 
 
+// A system font file's face is named by its file (snapshot restore loads the file again through the backend's store; src/snapshot-kinds.js).
+defineSkiaKind('system font file', (runtime, { file }) => runtime.skia.systemFonts.fileFace(file));
+
 /** The Roboto faces the Skia backend ships (vendor/canvaskit): what `sans-serif` is drawn with at these weights and slants when no variation is set. */
 const BACKEND_ROBOTO = new Set(['400:false', '500:false', '700:false', '400:true', '700:true']);
 const ROBOTO = 'Roboto-Regular.ttf';   // the variable Roboto of fonts.xml (wght, wdth, ital)
@@ -42,6 +46,7 @@ export function createSystemFontStore({ CK, fallback, fontBoxes = null }) {
       const bytes = fallback.readSystemFont(file, SYSTEM_FONT_FILES[file]);
       const ck = CK.Typeface.MakeFreeTypeFaceFromData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
       if (!ck) throw new APKError('System font ' + file + ' could not be decoded by Skia', { kind: 'font-unavailable' });
+      describeSkia(ck, 'system font file', { file });
       const name = 'android-system-' + file.replace(/\.(ttf|otf)$/, '');
       fallback.registerCustom(name, bytes); fontBoxes?.set(ck, sfntBounds(bytes, 0));
       loaded.set(file, entry = { ck, name, axes: sfntAxes(bytes, 0), size: bytes.length });
@@ -69,5 +74,7 @@ export function createSystemFontStore({ CK, fallback, fontBoxes = null }) {
       return { name: file.name, fontVariations: axes.map(axis => ({ axis: axis.tag, value: axis.value })) };
     },
     loadedFiles: () => [...loaded.keys()],
+    /** The face of a system font file (read and registered the first time). */
+    fileFace: file => load(file).ck,
   };
 }

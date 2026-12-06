@@ -50,7 +50,7 @@ export function sectionSummaries($) {
   const returns = count(text('ov-summary')), ignored = count(text('ia-summary'));
   const debug = [returns ? plural(returns, 'return') : '', ignored ? `${ignored} ignored` : '', on('dev-layout-bounds') ? 'bounds' : '', on('dev-frame-graph') ? 'FPS' : ''].filter(Boolean);
   const plugins = count(text('pl-summary')), running = Number(/(\d+) running/.exec(text('pl-summary') ?? '')?.[1] ?? 0), mcp = text('mcp-summary');
-  const ext = [plugins ? `${plugins} plugin${plugins === 1 ? '' : 's'}${running ? ` (${running} running)` : ''}` : 'no plugins', `MCP ${mcp || 'off'}`];
+  const ext = [plugins ? `${plugins} extension${plugins === 1 ? '' : 's'}${running ? ` (${running} running)` : ''}` : 'no extensions', `MCP ${mcp || 'off'}`];
   const proxyNote = $('dev-proxy-note');
   return {
     'cp-sum-device': { text: device.filter(Boolean).join(' · '), state: '' },

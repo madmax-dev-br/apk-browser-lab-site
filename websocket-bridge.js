@@ -8,7 +8,7 @@
 // subprotocols (a browser WebSocket sends its own), extensions (permessage-deflate is negotiated by the browser with the server, never seen by the app).
 // VM-free and DOM-free; no process.*.
 
-import { unsharedBytes } from './java-arrays.js?v=e44fdce1c71a';
+import { unsharedBytes } from './java-arrays.js?v=6b7e15684c01';
 export const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 export const OPCODE = { CONTINUATION: 0x0, TEXT: 0x1, BINARY: 0x2, CLOSE: 0x8, PING: 0x9, PONG: 0xA };
 export const MAX_MESSAGE = 64 * 1024 * 1024;

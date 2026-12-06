@@ -6,7 +6,7 @@ let counter = 0;
 export const newPluginId = () => `pl-${Date.now().toString(36)}-${(++counter).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 export function normalizePlugin(raw = {}) {
   const item = raw && typeof raw === 'object' ? raw : {};
-  return { id: typeof item.id === 'string' && /^[\w-]{1,64}$/.test(item.id) ? item.id : newPluginId(), name: String(item.name ?? '').trim().slice(0, MAX_NAME_CHARS) || 'Untitled plugin',
+  return { id: typeof item.id === 'string' && /^[\w-]{1,64}$/.test(item.id) ? item.id : newPluginId(), name: String(item.name ?? '').trim().slice(0, MAX_NAME_CHARS) || 'Untitled extension',
     code: String(item.code ?? '').slice(0, MAX_CODE_CHARS), enabled: item.enabled === true, packageFilter: String(item.packageFilter ?? '').trim().slice(0, 400),
     updates: item.updates === 'manual' ? 'manual' : 'auto', height: blockHeight(item.height) };
 }
@@ -17,9 +17,9 @@ export function blockHeight(value) {
 }
 export function validatePlugin(plugin) {
   const errors = [];
-  if (!String(plugin.name ?? '').trim()) errors.push({ field: 'name', message: 'Give the plugin a name.' });
+  if (!String(plugin.name ?? '').trim()) errors.push({ field: 'name', message: 'Give the extension a name.' });
   if (String(plugin.code ?? '').length > MAX_CODE_CHARS) errors.push({ field: 'code', message: `The code exceeds ${MAX_CODE_CHARS} characters.` });
-  if (!String(plugin.code ?? '').trim()) errors.push({ field: 'code', message: 'Write the plugin code (or choose a template).' });
+  if (!String(plugin.code ?? '').trim()) errors.push({ field: 'code', message: 'Write the extension code (or add one from the store).' });
   return { errors };
 }
 export function loadPlugins(storage = undefined) {
@@ -28,6 +28,6 @@ export function loadPlugins(storage = undefined) {
 export function savePlugins(list, storage = undefined) {
   try { const store = storage === undefined ? globalThis.localStorage : storage; if (!store) return false; store.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_PLUGINS).map(normalizePlugin))); return true; } catch { return false; }
 }
-export const BLANK_TEMPLATE = { id: 'blank', name: 'Blank', description: 'An empty plugin.', code: "// Write here. Ready-made examples: plugins.html#exemplos\nlab.on('screen', screen => lab.ui.text(screen.activity ?? '—', { id: 'screen' }));\n" };
+export const BLANK_TEMPLATE = { id: 'blank', name: 'Blank', description: 'An empty extension.', code: "// Write here. Ready-made ones: the Extensions store (top of the page) or plugins.html#exemplos\nlab.on('screen', screen => lab.ui.text(screen.activity ?? '—', { id: 'screen' }));\n" };
 /** "+ Adicionar" always opens a blank plugin; the examples live in the documentation (plugins.html#exemplos). */
-export function blankPlugin() { return normalizePlugin({ name: 'New plugin', code: BLANK_TEMPLATE.code, enabled: true }); }
+export function blankPlugin() { return normalizePlugin({ name: 'New extension', code: BLANK_TEMPLATE.code, enabled: true }); }

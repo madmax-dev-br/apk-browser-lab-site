@@ -1,8 +1,8 @@
-import {APKError} from './apk-error.js?v=e44fdce1c71a';
-import {getVectorGraphics} from './vector-native.js?v=e44fdce1c71a';
-import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { requireBitmapExtent } from './bitmap-extent.js?v=e44fdce1c71a';
+import {APKError} from './apk-error.js?v=6b7e15684c01';
+import {getVectorGraphics} from './vector-native.js?v=6b7e15684c01';
+import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { requireBitmapExtent } from './bitmap-extent.js?v=6b7e15684c01';
 const BITMAP='Landroid/graphics/Bitmap;',CONFIG='Landroid/graphics/Bitmap$Config;',SPACE='Landroid/graphics/ColorSpace;',NAMED='Landroid/graphics/ColorSpace$Named;',CANVAS='Landroid/graphics/Canvas;';
 // android.graphics.Bitmap.Config declaration order (android-13.0.0_r1: RGBA_1010102 is API 33 and last) / ColorSpace.Named order (API 34 HLG/PQ appended).
 const CONFIGS=['ALPHA_8','RGB_565','ARGB_4444','ARGB_8888','RGBA_F16','HARDWARE','RGBA_1010102'];
@@ -167,6 +167,8 @@ export function createBitmapHost(runtime,{recordNative,rectF,matrixValues}){
   },
   drawInto,create,live,state,enumValue,CONFIGS,CONFIG_INFO,SPACES,NAMES,matrixValues,rectF,recordNative,colorSpace,configName,storage,bytesPerPixel,canvasOf,render,read,reset,writeRect,flatten,flattenFullCanvas,generation,makeHardware,colorTypeName,base64,
   /** Bitmap for a Bitmap.getNativeInstance() token (the API 33 RecordingCanvas natives take the bitmap handle, not the object). */
+  /** Whether canvas `handle` is a bitmap's own canvas (shared by every Canvas(Bitmap) of it: never bound to one Canvas record on the core, src/vector-native.js bindCanvas). */
+  isBitmapCanvas(handle){return typeof handle==='bigint'&&byHandle.has(handle);},
   byNativeInstance(handle){const ref=byHandle.get(BigInt(handle));if(!ref)fail('Invalid Bitmap native instance token');live(ref);return ref;},
   /** Pixels of a Bitmap for BitmapShader sampling: a snapshot raster plus whether the bitmap is coverage-only (ALPHA_8). */
   shaderSource(bitmapRef){
@@ -198,10 +200,10 @@ export function createBitmapHost(runtime,{recordNative,rectF,matrixValues}){
     if(name==='checkRange'){const[length,offset,count]=args;if((offset|count)<0||offset+count>length)vm.throwJava('Ljava/lang/ArrayIndexOutOfBoundsException;',null);return;}   // BaseCanvas.checkRange (static)
     if(name==='throwIfCannotDraw'){if(state(args[1]).recycled)vm.throwJava('Ljava/lang/RuntimeException;','Canvas: trying to use a recycled bitmap');return;}
     if(name==='setBitmap'){   // Canvas.setBitmap: later draws go to the bitmap (null detaches the canvas: draws land on a scratch device); the bitmap's recorded command list is shared with every Canvas bound to it
-     const object=vm.object(args[0]);let handle;
+     const object=vm.object(args[0]);let handle;getVectorGraphics(vm).unbindCanvas(args[0],object.nativeCanvasHandle);   // the record leaves its old canvas (on the core: takes back what its natives wrote)
      if(args[1]===null||args[1]===0){handle=getVectorGraphics(vm).createCanvas();getVectorGraphics(vm).releaseWithOwner(args[0],handle);object.canvasBitmap=null;}
      else{const b=state(args[1]);if(b.mutable===false)vm.throwJava('Ljava/lang/IllegalStateException;',null);if(b.recycled)vm.throwJava('Ljava/lang/RuntimeException;','Canvas: trying to use a recycled bitmap');handle=b.handle;object.canvasBitmap=args[1];}
-     object.nativeCanvasHandle=handle;vm.storeField(object.fields,`${CANVAS}->mNativeCanvasWrapper:J`,handle);return;
+     object.nativeCanvasHandle=handle;vm.storeField(object.fields,`${CANVAS}->mNativeCanvasWrapper:J`,handle);if(args[1]===null||args[1]===0)getVectorGraphics(vm).bindCanvas(args[0],handle);return;
     }
     if(name==='<init>'){
      const b=state(args[1]);if(b.mutable===false)vm.throwJava('Ljava/lang/IllegalStateException;','Immutable bitmap passed to Canvas constructor');if(b.recycled)vm.throwJava('Ljava/lang/RuntimeException;','Canvas: trying to use a recycled bitmap');

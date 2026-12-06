@@ -22,8 +22,8 @@ export function sanitizeTabSize(value, fallback = DEFAULT_WIDTH) {
   return unit === '%' ? { value: Math.max(TAB_LIMITS.minPercent, Math.min(TAB_LIMITS.maxPercent, Math.round(number * 10) / 10)), unit } : { value: Math.max(TAB_LIMITS.minPx, Math.min(TAB_LIMITS.maxPx, Math.round(number))), unit };
 }
 /** What a plugin passed to lab.tab.open -> the configuration the page uses. Unknown values fall back to the defaults; nothing here is HTML. */
-export function sanitizeTabConfig(raw = {}, { name = 'Plugin' } = {}) {
-  const item = raw && typeof raw === 'object' ? raw : {}, title = clip(item.title ?? name, 60) || 'Plugin';
+export function sanitizeTabConfig(raw = {}, { name = 'Extension' } = {}) {
+  const item = raw && typeof raw === 'object' ? raw : {}, title = clip(item.title ?? name, 60) || 'Extension';
   const icon = [...clip(item.icon ?? '', 16)].slice(0, 2).join('') || [...title][0].toUpperCase();
   return { key: String(item.id ?? 'tab').replace(/[^\w-]+/g, '-').slice(0, 40) || 'tab', title, icon,
     side: TAB_SIDES.includes(item.side) ? item.side : 'right', width: sanitizeTabSize(item.width, DEFAULT_WIDTH), height: sanitizeTabSize(item.height, DEFAULT_HEIGHT),
@@ -127,7 +127,7 @@ export function createSideTabHost({ doc = globalThis.document, win = globalThis.
   function sideOf(name) {
     let side = sides.get(name); if (side) return side;
     const root = el('div', 'lab-tabs'), rail = el('div', 'lab-tabs-rail'), panels = el('div', 'lab-tabs-panels');
-    root.dataset.side = name; rail.setAttribute('role', 'group'); rail.setAttribute('aria-label', name === 'left' ? 'Plugin tabs on the left' : 'Plugin tabs on the right');
+    root.dataset.side = name; rail.setAttribute('role', 'group'); rail.setAttribute('aria-label', name === 'left' ? 'Extension tabs on the left' : 'Extension tabs on the right');
     root.append(rail, panels); doc.body.append(root);
     side = { name, root, rail, panels, hoverTimer: null };
     root.addEventListener('keydown', event => { if (event.key !== 'Escape') return; const tab = openOn(name); if (!tab) return; event.preventDefault(); event.stopPropagation(); setOpen(tab, false, 'user'); tab.button.focus?.(); });
@@ -181,7 +181,7 @@ export function createSideTabHost({ doc = globalThis.document, win = globalThis.
     const side = sideOf(config.side);
     if (!previous || previous.side !== config.side) { side.rail.append(tab.button); side.panels.append(tab.panel); }
     tab.icon.textContent = config.icon; tab.name.textContent = config.title; tab.heading.textContent = config.title;
-    tab.button.title = config.title; tab.button.dataset.trigger = config.trigger; tab.panel.dataset.mode = config.mode; tab.panel.setAttribute('aria-label', `Plugin tab: ${config.title}`);
+    tab.button.title = config.title; tab.button.dataset.trigger = config.trigger; tab.panel.dataset.mode = config.mode; tab.panel.setAttribute('aria-label', `Extension tab: ${config.title}`);
     tab.closeButton.setAttribute('aria-label', `Collapse the tab ${config.title}`); if (tab.frame) tab.frame.title = config.title;
     if (previous && previous.side !== config.side) layout(previous.side);
     layout(config.side);
@@ -254,11 +254,11 @@ export function createSideTabHost({ doc = globalThis.document, win = globalThis.
    * options: { owner, ownerName, config (what the plugin passed: sanitized here), html, onMessage(tab, data), onToggle(tab, open, by), onClose(tab, reason), onDrag(tab, kind, detail) }.
    * A tab of the same owner with the same config.id is replaced in place (same tab id). Returns the tab: { id, owner, config, open, setOpen, update, post, close }.
    */
-  function open({ owner = '', ownerName = 'Plugin', config: rawConfig = {}, html = '', onMessage: receive = null, onToggle = null, onClose = null, onDrag = null } = {}) {
+  function open({ owner = '', ownerName = 'Extension', config: rawConfig = {}, html = '', onMessage: receive = null, onToggle = null, onClose = null, onDrag = null } = {}) {
     const config = sanitizeTabConfig(rawConfig, { name: ownerName }), existing = [...tabs.values()].find(tab => tab.owner === owner && tab.config.key === config.key);
     if (existing) { existing.callbacks = { onMessage: receive, onToggle, onClose, onDrag }; applyConfig(existing, config); setHtml(existing, html); return existing; }
-    if ([...tabs.values()].filter(tab => tab.owner === owner).length >= TAB_LIMITS.perOwner) throw fail('bad-args', `At most ${TAB_LIMITS.perOwner} tabs per plugin.`);
-    if (tabs.size >= TAB_LIMITS.total) throw fail('busy', `At most ${TAB_LIMITS.total} plugin tabs on the page.`);
+    if ([...tabs.values()].filter(tab => tab.owner === owner).length >= TAB_LIMITS.perOwner) throw fail('bad-args', `At most ${TAB_LIMITS.perOwner} tabs per extension.`);
+    if (tabs.size >= TAB_LIMITS.total) throw fail('busy', `At most ${TAB_LIMITS.total} extension tabs on the page.`);
     if (String(html ?? '').length > TAB_LIMITS.html) throw fail('bad-args', `HTML too large (at most ${TAB_LIMITS.html} characters).`);
     const id = `lab-tab-${++counter}`, button = el('button', 'lab-tab'), icon = el('span', 'lab-tab-icon'), name = el('span', 'lab-tab-name');
     const panel = el('section', 'lab-tab-panel'), head = el('div', 'lab-tab-head'), heading = el('h2', 'lab-tab-title'), close = el('button', 'lab-tab-close', '×'), body = el('div', 'lab-tab-body');

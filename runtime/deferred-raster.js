@@ -7,7 +7,9 @@
 // is still). A reduced raster that is read again at full density is replayed again from the same recording (`rasterStats.refined/refinedMs`), so a settled screen
 // ends at full density; a full raster is kept whatever the scale asked later (it is never worse). `r.displayRasterReducedServed` (an array, only while the Worker
 // takes a snapshot) collects the identity of the reduced rasters that went into it (the settle rule compares them between snapshots).
-import { bitmapRasterUsable } from './gpu-raster.js?v=e44fdce1c71a';
+import { bitmapRasterUsable } from './gpu-raster.js?v=6b7e15684c01';
+import { getVectorGraphics } from './vector-native.js?v=6b7e15684c01';
+import { closure, defineClosureKind, defineCompanionPart, SNAPSHOT_KIND } from './snapshot-kinds.js?v=6b7e15684c01';
 const reducedId = value => value.rasterId ?? value.rasterSerial ?? '?';
 // Only when the session ever selected the GPU renderer (r.gpuRaster exists): a content raster made by the other backend, or a GPU raster whose ImageBitmap left the
 // Worker and is no longer held by the page, is replayed again from the same recording. CPU-only sessions never reach this check.
@@ -18,6 +20,34 @@ const staleBackend = (r, value, prop) => (LAYER_PROPS.has(prop) ? value.kind ===
  * the deferred replay. The deferred replay must read only what a record property of the View keeps alive (its own Canvas): no second root is kept here (a duplicate
  * `{ref}` property on the View record broke the page's taps in the browser parity flows, cause not found: keep the record as it was).
  */
+/**
+ * The replay of a View's layer: the View's Canvas `canvas` (a record property of the View keeps it alive) at width x height, with the raster options of its kind ('content':
+ * r.contentRasterOptions; 'layer': r.layerRasterOptions) at the scale asked, under force dark's transform of the View's RenderNode (src/force-dark-host.js) when that host exists.
+ * A closure of a declared kind (src/snapshot-kinds.js): a snapshot names it by these parameters and makes it again.
+ */
+const replayLayer = (r, graphics, { view, canvas, width, height, options }) => scale => {
+  const base = options === 'content' ? r.contentRasterOptions : r.layerRasterOptions, chosen = scale < 1 ? { ...base, scale } : base, forceDark = r.platform?.forceDarkHost;
+  return graphics.snapshotCanvas(canvas, width, height, forceDark ? forceDark.layerOptions(r, view, chosen) : chosen);
+};
+defineClosureKind('view layer replay', (r, data) => replayLayer(r, getVectorGraphics(r), data));
+/** `graphics`: the vector graphics the caller replays with (the runtime's own, getVectorGraphics(r), unless a caller passes another). */
+export const layerReplay = (r, view, canvas, width, height, options, graphics = null) => { const data = { view, canvas, width, height, options }; return closure(r, 'view layer replay', data, graphics ? replayLayer(r, graphics, data) : null); };
+// A snapshot of a View's deferred rasters: the replay by its kind and parameters, whether it is pending, and the raster already made (data: the pixels it showed). A made raster
+// is not made again on restore: making one reads the window theme's lighting through the app's Theme (src/rendernode-native.js themeLighting), which a read at another moment
+// than the uninterrupted run would add to the app's work.
+defineCompanionPart('deferred rasters', {
+  owns: view => Object.hasOwn(view, 'deferredRasters') ? ['deferredRasters', ...Object.keys(view.deferredRasters)] : null,
+  capture: (view, refuse) => Object.entries(view.deferredRasters).map(([prop, slot]) => {
+    if (slot.make && !slot.make[SNAPSHOT_KIND]) return refuse(`the deferred raster ${prop} has a replay of no declared kind`);
+    return { prop, replay: slot.make ? slot.make[SNAPSHOT_KIND] : null, pending: slot.pending, value: slot.pending ? null : slot.value };
+  }),
+  restore: (r, view, list) => {
+    for (const { prop, replay, pending, value } of list) {
+      deferRaster(r, view, prop, replay ? closure(r, replay.kind, replay.data) : () => null);
+      const slot = view.deferredRasters[prop]; if (!replay) slot.make = null; slot.pending = pending; if (!pending) slot.value = value;
+    }
+  },
+});
 export function deferRaster(r, view, prop, make) {
   const stats = r.rasterStats ??= { calls: 0, rasterized: 0, hits: 0, keyMs: 0, replayMs: 0, encodeMs: 0 };
   if (!Object.hasOwn(view, 'deferredRasters')) Object.defineProperty(view, 'deferredRasters', { configurable: true, enumerable: false, value: Object.create(null) });   // not enumerable: a heap walk or a record copy never sees the replays

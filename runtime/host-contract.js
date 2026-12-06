@@ -1,4 +1,5 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 
 // Registry for "contract hosts": JS reimplementations of named platform methods, each registered with its exact JVM
 // signature. The registry answers the runtime's supports()/invoke()/parent()/reflection queries uniformly so that
@@ -47,7 +48,7 @@ export function createHostRegistry() {
     },
     declares: key => abstracts.has(key),
     /** staticField(owner, name, type, (runtime) => value) -- lazily computed, cached per runtime. */
-    staticField(owner, name, type, compute) { fields.set(`${owner}->${name}:${type}`, { compute, cache: new WeakMap() }); if (!parents.has(owner)) { parents.set(owner, 'Ljava/lang/Object;'); defaultedParents.add(owner); } },
+    staticField(owner, name, type, compute) { fields.set(`${owner}->${name}:${type}`, { compute, cache: runtimeStateMap(`src/host-contract.js static ${owner}->${name}`) }); if (!parents.has(owner)) { parents.set(owner, 'Ljava/lang/Object;'); defaultedParents.add(owner); } },
     /** instanceField(owner, name, type): a protected/public instance field of a host class (subclasses in APK code access it through their own class reference). */
     instanceField(owner, name, type, { reflect = false } = {}) { if (reflect) { const byName = reflectedFields.get(owner) ?? reflectedFields.set(owner, new Map()).get(owner); byName.set(name, type); } instanceFields.set(`${name}:${type}`, [...(instanceFields.get(`${name}:${type}`) ?? []), owner]); if (!parents.has(owner)) { parents.set(owner, 'Ljava/lang/Object;'); defaultedParents.add(owner); } },
     resolveExternalField(runtime, field) {

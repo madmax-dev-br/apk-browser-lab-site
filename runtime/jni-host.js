@@ -1,22 +1,22 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=e44fdce1c71a';
-import { constantField, nonConstantField } from './framework-constants.js?v=e44fdce1c71a';
-import { JavaException } from './apk-runtime.js?v=e44fdce1c71a';
-import { JNI_FUNCTIONS } from './jni-function-table.js?v=e44fdce1c71a';
-import { buildElfDescriptor } from './native-descriptor.js?v=e44fdce1c71a';
-import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=e44fdce1c71a';
-import { NativeLinker, LinkError } from './native-linker.js?v=e44fdce1c71a';
-import { hostFunction } from './wasm-host-function.js?v=e44fdce1c71a';
-import { parseWasm } from './wasm-dylink.js?v=e44fdce1c71a';
-import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=e44fdce1c71a';
-import { BUCKET, inBucket } from './time-breakdown.js?v=e44fdce1c71a';
-import { Blocked } from './scheduler.js?v=e44fdce1c71a';
-import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=e44fdce1c71a';
-import { installDirectBuffers } from './direct-buffers.js?v=e44fdce1c71a';
-import { writeSkPath } from './skia-path-layout.js?v=e44fdce1c71a';
-import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=e44fdce1c71a';
-import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=e44fdce1c71a';
-import { withVariants } from './native-provider-variants.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=6b7e15684c01';
+import { constantField, nonConstantField } from './framework-constants.js?v=6b7e15684c01';
+import { JavaException } from './apk-runtime.js?v=6b7e15684c01';
+import { JNI_FUNCTIONS } from './jni-function-table.js?v=6b7e15684c01';
+import { buildElfDescriptor } from './native-descriptor.js?v=6b7e15684c01';
+import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=6b7e15684c01';
+import { NativeLinker, LinkError } from './native-linker.js?v=6b7e15684c01';
+import { hostFunction } from './wasm-host-function.js?v=6b7e15684c01';
+import { parseWasm } from './wasm-dylink.js?v=6b7e15684c01';
+import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=6b7e15684c01';
+import { BUCKET, inBucket } from './time-breakdown.js?v=6b7e15684c01';
+import { Blocked } from './scheduler.js?v=6b7e15684c01';
+import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=6b7e15684c01';
+import { installDirectBuffers } from './direct-buffers.js?v=6b7e15684c01';
+import { writeSkPath } from './skia-path-layout.js?v=6b7e15684c01';
+import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=6b7e15684c01';
+import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=6b7e15684c01';
+import { withVariants } from './native-provider-variants.js?v=6b7e15684c01';
 
 // JNI -> WebAssembly bridge.
 //
@@ -292,12 +292,12 @@ export class JniBridge {
     lib.table.grow(slots);
     const tablePtr = lib.malloc(slots * 4), envPtr = lib.malloc(4), invokePtr = lib.malloc(9 * 4), vmPtr = lib.malloc(4);
     const view = () => new DataView(lib.memory.buffer);
-    const handlers = this.#handlers(lib);
+    const handlers = lib.jniHandlers = this.#handlers(lib);   // read at each call: rebind() gives the library the handlers of another runtime (a snapshot restore)
     JNI_FUNCTIONS.forEach(([name, params, result], slot) => {
       let fn;
       if (name === 'reserved') { view().setUint32(tablePtr + slot * 4, 0, true); return; }
       const handler = handlers[name];
-      fn = handler ? (...args) => this.#guard(name, () => handler(...args)) : () => { throw new APKError(`JNI function ${name} is not implemented by this bridge`, { kind: 'jni-unimplemented', function: name }); };
+      fn = handler ? (...args) => this.#guard(name, () => lib.jniHandlers[name](...args)) : () => { throw new APKError(`JNI function ${name} is not implemented by this bridge`, { kind: 'jni-unimplemented', function: name }); };
       lib.table.set(base + slot, hostFunction(params, result, fn));
       view().setUint32(tablePtr + slot * 4, base + slot, true);
     });
@@ -512,6 +512,16 @@ export class JniBridge {
   // ---- the JNI function table -------------------------------------------------------------------------------------------------------------
   /** The JNI function bodies over another native process's memory (src/arm64/jni.js): `lib` gives memory, malloc/free and, for 64-bit code, pointerSize 8 with its own argument decoding. */
   handlersFor(lib) { return this.#handlers(lib); }
+  /**
+   * The native process given to another runtime of the same app (docs/SNAPSHOT-RESTORE.md stage 4, in one process: the libraries' memory and instances are kept): the
+   * runtime and platform the JNI functions act on, and the process JNIEnv's handlers (shared by the WebAssembly libraries) made again over them. The ARM64 process
+   * (src/arm64/jni.js keeps its own handlers) is refused by name.
+   */
+  rebind(runtime, platform) {
+    if (this.libraries.has('<arm64-v8a>')) throw new APKError('The native process cannot be given to another runtime: the ARM64 process keeps JNI handlers of the first runtime (src/arm64/jni.js)', { kind: 'native-process-refused' });
+    this.runtime = runtime; this.platform = platform;
+    if (this.proc?.jniHandlers !== undefined) this.proc.jniHandlers = this.#handlers(this.proc);
+  }
   /** A JNI function body with JNI's exception rule (a Java exception from a callback becomes the pending exception and the function returns 0): for bridges outside this file (src/arm64/jni.js). */
   guardJni(name, body, lib = null) { const previous = this.currentLib; this.currentLib = lib; try { return this.#guard(name, body); } finally { this.currentLib = previous; } }
   #handlers(lib) {

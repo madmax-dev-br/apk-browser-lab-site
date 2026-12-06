@@ -10,9 +10,10 @@
 // release; how it listens to its ViewTreeObserver is not (older releases implement the listener interfaces, newer ones register lambdas). A ViewGroup that only overrides
 // dispatchDraw (ConstraintLayout and other layout libraries do) is not one: its children stay separate Views on the page. A structural match is recorded once per class.
 
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
 const OWNER = 'Landroidx/compose/ui/platform/AndroidComposeView;', GROUP = 'Landroid/view/ViewGroup;', CANVAS = '(Landroid/graphics/Canvas;)V';
 const OVERRIDES = [`onDraw${CANVAS}`, `dispatchDraw${CANVAS}`, 'onCreateInputConnection(Landroid/view/inputmethod/EditorInfo;)Landroid/view/inputmethod/InputConnection;', 'onProvideAutofillVirtualStructure(Landroid/view/ViewStructure;I)V'];
-const verdicts = new WeakMap();
+const verdicts = runtimeStateMap('src/compose-owner.js verdicts');
 
 export const COMPOSE_OWNER_NAME = OWNER;
 

@@ -1,4 +1,4 @@
-import { Blocked } from './scheduler.js?v=e44fdce1c71a';
+import { defineWaitKind, waitFromData, deadlineData } from './scheduler.js?v=6b7e15684c01';
 
 // Native methods of the original android.os.MessageQueue (frameworks/base/core/jni/android_os_MessageQueue.cpp, android-13.0.0_r1), bound to the VM scheduler.
 //
@@ -20,6 +20,13 @@ const QUEUE = 'Landroid/os/MessageQueue;';
 export class LooperYield {
   constructor(state) { this.looperYield = true; this.vmFatal = false; this.queue = state; }
 }
+
+// A background thread inside epoll_wait, as data (src/scheduler.js defineWaitKind; docs/SNAPSHOT-RESTORE.md stage 3): the poller by its native pointer (a long: `<digits>n`), the
+// deadline on the VM clock. Ready when the wake eventfd is readable; the poll then drains it and is no longer polling.
+defineWaitKind('MessageQueue.next (nativePollOnce)', (runtime, _thread, data) => {
+  const pointer = typeof data.pointer === 'string' ? BigInt(data.pointer.slice(0, -1)) : data.pointer, poller = runtime.platform.looperHost.poller(runtime, pointer);
+  return { ready: () => poller.awoken, finish: () => { poller.polling = false; poller.awoken = false; return undefined; } };
+});
 
 export function createMessageQueueNativeBindings() {
   const bindings = new Map();
@@ -43,10 +50,7 @@ export function createMessageQueueNativeBindings() {
     const thread = runtime.thread ?? scheduler.mainThread(), deadline = timeoutMillis < 0 ? Infinity : runtime.platform.clock.now() + timeoutMillis;
     poller.polling = true; poller.deadline = deadline;
     if (thread === scheduler.main) throw new LooperYield(poller);
-    return new Blocked({
-      ready: () => poller.awoken, deadline, reason: 'MessageQueue.next (nativePollOnce)',
-      finish: () => { poller.polling = false; poller.awoken = false; return undefined; },
-    });
+    return waitFromData(runtime, thread, { kind: 'MessageQueue.next (nativePollOnce)', reason: 'MessageQueue.next (nativePollOnce)', pointer: typeof ptr === 'bigint' ? `${ptr}n` : ptr, deadline: deadlineData(deadline) });
   });
   bind('nativeSetFileDescriptorEvents', '(JII)V', runtime => {
     runtime.throwJava('Ljava/lang/UnsupportedOperationException;', 'MessageQueue.nativeSetFileDescriptorEvents: file descriptor event listeners need a pollable descriptor table, which the VM does not have');

@@ -1,16 +1,22 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { bitsFloat } from './host-contract.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { bitsFloat } from './host-contract.js?v=6b7e15684c01';
 
 const FILTER='Landroid/graphics/ColorFilter;',REGISTRY='Llibcore/util/NativeAllocationRegistry;',FINALIZER=0x43464c5401n;
 export const COLOR_FILTER_CLEANER='Lapkweb/bridge/ColorFilterCleaner;';
-const states=new WeakMap();
+const states=runtimeStateMap('src/color-filter-native.js color filters');
 const stateFor=runtime=>{if(!states.has(runtime))states.set(runtime,{next:0x4346000000n,handles:new Map()});return states.get(runtime);};
 const fail=message=>{throw new APKError(message,{kind:'color-filter-backend',backend:'original-Skia-ColorFilter/Wasm'});};
 const get=(runtime,handle)=>{const value=stateFor(runtime).handles.get(handle);if(!value)fail('Invalid or released Skia color-filter token');return value;};
 const release=(runtime,handle)=>{const state=stateFor(runtime),value=get(runtime,handle);value.native.delete();state.handles.delete(handle);};
 
+defineSkiaKind('ColorFilter',(runtime,descriptor)=>makeSkiaColorFilter(runtime.skia.CanvasKit,descriptor));
 export function makeSkiaColorFilter(CK,descriptor){
  if(!descriptor)return null;
+ return describeSkia(makeSkiaColorFilterOf(CK,descriptor),'ColorFilter',descriptor);
+}
+function makeSkiaColorFilterOf(CK,descriptor){
  if(descriptor.kind==='matrix'){   // Android's 4x5 matrix keeps its translation column in 0..255 units; Skia's takes 0..1
   if(!Array.isArray(descriptor.values)||descriptor.values.length!==20||descriptor.values.some(v=>!Number.isFinite(v)))fail('Unsupported Skia color-filter descriptor');
   const m=Float32Array.from(descriptor.values);for(const i of [4,9,14,19])m[i]/=255;return CK.ColorFilter.MakeMatrix(m);

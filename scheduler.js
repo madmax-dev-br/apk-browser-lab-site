@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 
 // Green-thread scheduler for the VM.
 //
@@ -14,7 +14,37 @@ import { APKError } from './apk-error.js?v=e44fdce1c71a';
  *  `io`: the wait is for the network (a socket read, an HTTP exchange's head or body), whose wake-up may give the thread an I/O boost (Scheduler.ioBoostMs); a function gives
  *  the size in bytes of the answer the thread wakes up to (the boost serves the smallest first). */
 export class Blocked {
-  constructor({ ready, deadline = Infinity, finish = () => undefined, reason = 'blocked', retry = false, interruptible = false, roots = [], blocker = null, io = false }) { this.roots = roots; this.blocker = blocker; this.ready = ready; this.deadline = deadline; this.finish = finish; this.reason = reason; this.retry = retry; this.interruptible = interruptible; this.io = io; }
+  constructor({ ready, deadline = Infinity, finish = () => undefined, reason = 'blocked', retry = false, interruptible = false, roots = [], blocker = null, io = false, wait = null }) { this.roots = roots; this.blocker = blocker; this.ready = ready; this.deadline = deadline; this.finish = finish; this.reason = reason; this.retry = retry; this.interruptible = interruptible; this.io = io; this.wait = wait; }
+}
+
+// Waits as data (docs/SNAPSHOT-RESTORE.md, stage 3). A wait of a declared kind is made from a descriptor of plain data -- its kind, its reason, the Java objects it watches by
+// id, the object or word it watches by address in the core's memory, its deadline as a value of the VM clock (null: none) -- by that kind's maker, which gives the Blocked's
+// ready and finish closures. The host that parks a thread builds its Blocked through waitFromData too, so a wait made at park time and one re-made later from the same
+// descriptor are made by one code path. The descriptor stays on the Blocked (`wait`): describeWait reads it, a Blocked without one is a wait of no declared kind.
+const WAIT_KINDS = new Map();
+/** Declares wait kind `kind`: `make(runtime, thread, data)` returns the Blocked's options (ready, finish, interruptible, roots, blocker...) from descriptor `data`, reading no clock. */
+export function defineWaitKind(kind, make) { WAIT_KINDS.set(kind, make); }
+export const waitKindDefined = kind => WAIT_KINDS.has(kind);
+/** The Blocked of wait descriptor `data`, parking `thread` (the descriptor is kept on it). Throws, by name, for a kind no host declared. */
+export function waitFromData(runtime, thread, data) {
+  const make = WAIT_KINDS.get(data?.kind);
+  if (make === undefined) throw new APKError(`A wait of kind ${data?.kind ?? '(none)'} cannot be made from data: no host declared that kind`, { kind: 'wait-kind' });
+  const options = make(runtime, thread, data), blocked = new Blocked({ ...options, deadline: data.deadline === null || data.deadline === undefined ? Infinity : data.deadline, reason: data.reason, wait: data });
+  if (options.holder) blocked.holder = options.holder;   // the thread that can end the wait, and what it waits for (Scheduler.checkNestedDeadlock)
+  if (options.what) blocked.what = options.what;
+  return blocked;
+}
+/** The descriptor of `blocked` (plain data), or null when its wait is of no declared kind. */
+export const describeWait = blocked => (blocked?.wait && WAIT_KINDS.has(blocked.wait.kind) ? blocked.wait : null);
+/** A deadline of the VM clock as descriptor data (Infinity, no deadline, is null: a descriptor is JSON). */
+export const deadlineData = deadline => (deadline === Infinity ? null : deadline);
+/** A Java object of a descriptor: the id it names (null stays null), and back to the runtime's reference (the core's handle for that id, the same object every time). */
+export const javaId = ref => (ref === null || ref === undefined ? null : ref.ref);
+export function javaRef(runtime, id) {
+  if (id === null || id === undefined) return null;
+  const handles = runtime.wasm?.handles;
+  if (handles) { const address = handles.addressOf(id); if (!address) throw new APKError(`A wait names Java object ${id}, which is no longer alive`, { kind: 'wait-kind' }); return handles.handleOf(address); }
+  return { ref: id };
 }
 
 let nextThreadId = 2;
@@ -78,6 +108,7 @@ export class Scheduler {
     thread.state = 'terminated'; thread.finished = true; thread.blocked = null;
     thread.interrupted = false;   // ART keeps the flag in the native Thread, which exits with it: Thread.isInterrupted of a dead thread is false and Thread.interrupt of one does nothing
     this.threads = this.threads.filter(candidate => candidate !== thread);
+    if (this.lastPicked === thread) this.lastPicked = null;   // a dead thread's record is no root: its Java objects are collected (lastPickedName keeps the name for the slice log)
     if (this.cursor >= this.threads.length) this.cursor = 0;
     if (this.rt.monitors) for (const [id, monitor] of this.rt.monitors) if (monitor.owner === thread) this.rt.monitors.delete(id);
     // ART's Thread exit does notifyAll() on the Thread object: whoever waits on it (HandlerThread.getLooper's `while (isAlive() && mLooper == null) wait()`, an Object.wait-based join) re-checks isAlive().
@@ -158,7 +189,7 @@ export class Scheduler {
     const from = current !== null && current !== undefined ? this.threads.indexOf(current) : this.cursor;
     if (this.boosted.length && this.pumpSlice(owner)) {   // a thread that just got its network answer goes first (ioBoostMs), but for one slice in IO_BOOST_SHARE
       const boosted = this.boostHead(owner);
-      if (boosted !== null && (this.held === null || !this.held.has(boosted)) && ++this.boostTurn % IO_BOOST_SHARE !== 0) { this.lastPicked = boosted; return { thread: boosted, earliest }; }
+      if (boosted !== null && (this.held === null || !this.held.has(boosted)) && ++this.boostTurn % IO_BOOST_SHARE !== 0) { this.lastPicked = boosted; this.lastPickedName = boosted.name; return { thread: boosted, earliest }; }
     }
     for (let i = 1; i <= n; i++) {
       const at = (from + i + n) % n, thread = this.threads[at];
@@ -167,7 +198,7 @@ export class Scheduler {
       if (thread !== owner && thread.nestedDepth > 0) continue;   // suspended under the JavaScript stack of an outer run: only that run can resume it
       if (thread !== owner && this.waitingNested.has(thread)) continue;   // parked in a nested host wait (resolveNested) on the JavaScript stack: its own wait loop resumes it when wake() made it runnable, never a slice as a guest (that ran its frames twice and ended in a false deadlock)
       if (thread === this.main && thread !== owner && thread.frames.length === 0) continue;   // the main thread between events has no frames and no driver: it is the host event loop, not a guest to resume (running it ends it)
-      this.cursor = at; this.lastPicked = thread;   // the thread a slice ran last (measurement: the Worker's task log names it)
+      this.cursor = at; this.lastPicked = thread; this.lastPickedName = thread.name;   // the thread a slice ran last (measurement: the Worker's task log names it; the name outlives the thread)
       return { thread, earliest };
     }
     return { thread: null, earliest };

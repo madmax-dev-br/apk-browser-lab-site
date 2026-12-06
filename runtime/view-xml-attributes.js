@@ -1,5 +1,6 @@
-import { parseSignature, floatBits } from './host-contract.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { parseSignature, floatBits } from './host-contract.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
 
 // The attribute pass of the android.view.View and android.view.ViewGroup constructors and of ViewGroup.LayoutParams / MarginLayoutParams, as android-13.0.0_r1 runs it:
 // one TypedArray over the class's styleable (the tag's attributes, its style="", the default style and the theme, in Android's precedence: AndroidStyleBackend.obtain), read in
@@ -60,7 +61,7 @@ const READ_WITH_ANOTHER = new Set(['fadeScrollbars', 'scrollbarFadeDuration', 's
 
 /** Adds the constructor attribute passes to the platform (platform.viewXmlAttributes) and the framework members they need to an existing contract-host registry. */
 export function installViewXmlAttributes(platform, registry) {
-  const { def } = registry, lists = new WeakMap(), subclassPasses = [];
+  const { def } = registry, lists = runtimeStateMap('src/view-xml-attributes.js attribute lists'), subclassPasses = [];
   const nullish = value => value === null || value === undefined || value === 0;
   const method = (owner, name, signature) => ({ owner, name, signature, ...parseSignature(signature) });
   const call = (r, kind, owner, name, signature, args) => r.dispatch(method(owner, name, signature), args, kind);
@@ -623,7 +624,7 @@ export function installViewXmlAttributes(platform, registry) {
   // android.view.PointerIcon: the system icons by type (PointerIcon.getSystemIcon keeps one instance per type). The icon is state of the View (View.getPointerIcon,
   // onResolvePointerIcon); the page does not change the mouse cursor. Icons loaded from a resource or made from a Bitmap are not available (PointerIcon.load / create fail by name).
   registry.type(POINTER_ICON, 'Ljava/lang/Object;', ['Landroid/os/Parcelable;'], { allocatable: true });
-  const systemIcons = new WeakMap();
+  const systemIcons = runtimeStateMap('src/view-xml-attributes.js system icons');
   def(POINTER_ICON, 'getSystemIcon', `(${CONTEXT}I)${POINTER_ICON}`, (r, _m, [context, type]) => {
     if (nullish(context)) r.throwJava('Ljava/lang/IllegalArgumentException;', 'context must not be null');
     let icons = systemIcons.get(r); if (!icons) systemIcons.set(r, icons = new Map());

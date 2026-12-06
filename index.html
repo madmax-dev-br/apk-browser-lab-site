@@ -8,15 +8,15 @@
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=e44fdce1c71a") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=e44fdce1c71a">
-  <link rel="stylesheet" href="./lab-theme.css?v=e44fdce1c71a">
-  <meta name="apk-browser-build" content="e44fdce1c71a">
+  <style>@import url("./styles.css?v=6b7e15684c01") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=6b7e15684c01">
+  <link rel="stylesheet" href="./lab-theme.css?v=6b7e15684c01">
+  <meta name="apk-browser-build" content="6b7e15684c01">
 </head>
 <body>
   <header class="topbar">
     <a href="./" class="brand" aria-label="APK Browser Lab"><svg class="brand-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 001 18h22a10.78 10.78 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg><span>APK <b>Browser Lab</b></span></a><span class="beta">Experimental</span>
-    <nav class="topnav" aria-label="Site pages"><a class="site-link" href="./arquitetura.html">Architecture</a><a class="site-link" href="./plugins.html">Plugins</a><a class="site-link integration-link" href="./player/example.html">Integration</a></nav><a class="repo-link" href="https://github.com/madmax-dev-br/apk-browser-lab-site" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle light/dark theme"><span aria-hidden="true">◐</span></button>
+    <nav class="topnav" aria-label="Site pages"><a class="site-link" href="./arquitetura.html">Architecture</a><a class="site-link" href="./plugins.html">Extension API</a><a class="site-link integration-link" href="./player/example.html">Integration</a></nav><button type="button" id="ext-store-open" class="ext-store-open" aria-haspopup="dialog" title="Extension store: ready-made extensions, added in one click"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M10.5 3a2.5 2.5 0 0 1 2.45 2H16a1 1 0 0 1 1 1v3.05a2.5 2.5 0 1 1 0 4.9V17a1 1 0 0 1-1 1h-3.05a2.5 2.5 0 1 1-4.9 0H5a1 1 0 0 1-1-1v-3.05a2.5 2.5 0 0 0 0-4.9V6a1 1 0 0 1 1-1h3.05A2.5 2.5 0 0 1 10.5 3z"/></svg><span>Extensions</span></button><a class="repo-link" href="https://github.com/madmax-dev-br/apk-browser-lab-site" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle light/dark theme"><span aria-hidden="true">◐</span></button>
   </header>
   <main>
     <div class="workspace">
@@ -300,21 +300,21 @@
               </section>
             </div></details>
             <details class="cp-group" id="cp-sec-ext" data-section="ext">
-              <summary><h3 id="cp-ext-title">Extensions</h3><span id="cp-sum-ext" class="cp-badge cp-sum" title="Plugins running and the agent bridge (MCP)"></span><span class="trace-chevron" aria-hidden="true">⌄</span></summary><div class="cp-body">
-              <section class="cp-sub" id="cp-sub-plugins" aria-labelledby="cp-plugins-title" data-keywords="plugins scripts javascript"><h4 class="cp-subtitle" id="cp-plugins-title">Plugins<span id="pl-summary" class="cp-badge">0 running</span></h4>
-                <p class="cp-note">Your own JavaScript snippets that observe the current screen, the Compose tree, the ViewModels, Logcat and the network, and show the result in the <b>Plugins</b> panel below the device. Each enabled plugin runs in its own Web Worker and only reads: nothing writes to the app or calls its code. With no plugin enabled, nothing runs. API in docs/PLUGINS.md.</p>
-                <p class="cp-note ov-warning">A plugin's code runs with this page's origin (it can use fetch like any script of the page). Use only code you wrote or reviewed.</p>
-                <ul id="pl-list" class="lr-list pl-list" aria-label="Plugins, in panel order"></ul>
-                <p id="pl-status" class="cp-note lr-status" role="status" aria-live="polite">No plugins.</p>
-                <div class="lr-foot"><button id="pl-add" class="cp-button lr-add" type="button">Add plugin</button></div>
+              <summary><h3 id="cp-ext-title">Extensions</h3><span id="cp-sum-ext" class="cp-badge cp-sum" title="Extensions running and the agent bridge (MCP)"></span><span class="trace-chevron" aria-hidden="true">⌄</span></summary><div class="cp-body">
+              <section class="cp-sub" id="cp-sub-plugins" aria-labelledby="cp-plugins-title" data-keywords="plugins extensions store scripts javascript"><h4 class="cp-subtitle" id="cp-plugins-title">Your extensions<span id="pl-summary" class="cp-badge">0 running</span></h4>
+                <p class="cp-note">Your own JavaScript snippets that observe the current screen, the Compose tree, the ViewModels, Logcat and the network, and show the result in the <b>Extensions</b> panel below the device. Each enabled extension runs in its own Web Worker and only reads: nothing writes to the app or calls its code. With no extension enabled, nothing runs. API in docs/PLUGINS.md.</p>
+                <p class="cp-note ov-warning">An extension's code runs with this page's origin (it can use fetch like any script of the page). Use only code you wrote or reviewed.</p>
+                <ul id="pl-list" class="lr-list pl-list" aria-label="Extensions, in panel order"></ul>
+                <p id="pl-status" class="cp-note lr-status" role="status" aria-live="polite">No extensions.</p>
+                <div class="lr-foot"><button id="pl-store" class="cp-button primary" type="button" aria-haspopup="dialog">Browse store</button><button id="pl-add" class="cp-button lr-add" type="button">Add extension</button></div>
                 <details class="cp-advanced"><summary>Advanced</summary>
-                  <div class="pl-power"><label for="pl-power">Plugin power</label><select id="pl-power" aria-describedby="pl-power-note"><option value="normal">Normal</option><option value="high">High</option><option value="max">Max</option></select></div>
-                  <p id="pl-power-note" class="cp-note">Normal: about 4 % of the VM thread for plugin reads, one query at a time. Raise it for plugins that scan the heap, read many objects or watch a lot: reads get more time and shorter pauses; a tap still waits for at most one query.</p>
+                  <div class="pl-power"><label for="pl-power">Extension power</label><select id="pl-power" aria-describedby="pl-power-note"><option value="normal">Normal</option><option value="high">High</option><option value="max">Max</option></select></div>
+                  <p id="pl-power-note" class="cp-note">Normal: about 4 % of the VM thread for extension reads, one query at a time. Raise it for extensions that scan the heap, read many objects or watch a lot: reads get more time and shorter pauses; a tap still waits for at most one query.</p>
                   <p id="pl-power-stats" class="cp-note" aria-live="off"></p>
                 </details>
               </section>
               <section class="cp-sub" id="cp-sub-mcp" aria-labelledby="cp-mcp-title" data-keywords="mcp agent claude codex cursor bridge automation adb"><h4 class="cp-subtitle" id="cp-mcp-title">MCP<span id="mcp-summary" class="cp-badge">off</span></h4>
-                <p class="cp-note">Connects this page to an agent (Claude Code, Claude Desktop or another MCP client): it can take a screenshot of the screen or of a component, tap, type and read the output of the plugins, the Compose tree, the ViewModels, Logcat and the network of the app open here, install an APK from your computer, open and close the apps on the home screen, and run here the <code>adb</code> commands you use on an emulator. A small bridge (<a href="tools/lab-mcp.mjs" download>lab-mcp.mjs</a>, Node.js) keeps running on your computer and the agent connects to it through an address; this page finds the bridge and connects by itself, with no token (see <a href="plugins.html#mcp">how it works</a>).</p>
+                <p class="cp-note">Connects this page to an agent (Claude Code, Claude Desktop or another MCP client): it can take a screenshot of the screen or of a component, tap, type and read the output of the extensions, the Compose tree, the ViewModels, Logcat and the network of the app open here, install an APK from your computer, open and close the apps on the home screen, and run here the <code>adb</code> commands you use on an emulator. A small bridge (<a href="tools/lab-mcp.mjs" download>lab-mcp.mjs</a>, Node.js) keeps running on your computer and the agent connects to it through an address; this page finds the bridge and connects by itself, with no token (see <a href="plugins.html#mcp">how it works</a>).</p>
                 <p id="mcp-status" class="cp-note" role="status" aria-live="polite">Looking for the bridge…</p>
                 <details class="cp-advanced cp-mcp-setup" id="cp-mcp-setup"><summary>Connect an agent</summary>
                   <div class="mcp-config"><div class="mcp-config-head"><span id="mcp-config-title">1. Run in a terminal and leave it open</span><button id="mcp-copy" type="button" class="cp-button">Copy</button></div><pre class="mcp-config-json" aria-labelledby="mcp-config-title"><code id="mcp-config-json"></code></pre></div>
@@ -330,8 +330,8 @@
         </section>
       </aside>
       <section class="preview" aria-label="Running app">
-        <div class="preview-bar"><div class="preview-title"><span id="preview-name">App preview</span></div><button id="device-photo" class="back-button dm-button" type="button" title="Take a photo of the screen (saved as a PNG)"><span class="dm-glyph" aria-hidden="true">◉</span><span class="dm-label">Photo</span></button><button id="device-record" class="back-button dm-button dm-record" type="button" aria-pressed="false"><span class="dm-dot" aria-hidden="true"></span><span class="dm-label">Record</span></button><button id="fullscreen-button" class="back-button fullscreen-button" type="button" title="Full screen: shows the enlarged device over the page (Esc closes). The VM resolution does not change" aria-pressed="false">Full screen</button><span id="plugin-toolbar" class="pb-toolbar" role="group" aria-label="Plugin buttons" hidden></span><button id="debug-paused" class="ready-chip debug-paused-chip" type="button" hidden title="Paused in the debugger: open the Code tool">Paused in the debugger</button><button id="app-modified" class="ready-chip app-modified-chip" type="button" hidden aria-expanded="false" aria-controls="app-modified-panel">App modified · 0</button><span id="vm-warmup" class="ready-chip warm-chip" role="status" hidden></span><span id="screen-ready" class="ready-chip" role="status" hidden></span><span class="runtime-badge" id="runtime-badge"><span></span> Inactive</span></div>
-        <div id="app-modified-panel" class="app-modified-panel" role="region" aria-label="App modified: method changes in effect" hidden><p class="am-note">Changes chosen by the user are in effect: the app runs with them until they are removed (plugins' <code>lab.hook</code>, Controls › Debugging › Method returns, and the methods and APK files edited in the Code tool). Each one is counted, recorded in the trace and listed in the report.</p><ul id="app-modified-list" class="am-list"></ul></div>
+        <div class="preview-bar"><div class="preview-title"><span id="preview-name">App preview</span></div><button id="device-photo" class="back-button dm-button" type="button" title="Take a photo of the screen (saved as a PNG)"><span class="dm-glyph" aria-hidden="true">◉</span><span class="dm-label">Photo</span></button><button id="device-record" class="back-button dm-button dm-record" type="button" aria-pressed="false"><span class="dm-dot" aria-hidden="true"></span><span class="dm-label">Record</span></button><button id="fullscreen-button" class="back-button fullscreen-button" type="button" title="Full screen: shows the enlarged device over the page (Esc closes). The VM resolution does not change" aria-pressed="false">Full screen</button><span id="plugin-toolbar" class="pb-toolbar" role="group" aria-label="Extension buttons" hidden></span><button id="debug-paused" class="ready-chip debug-paused-chip" type="button" hidden title="Paused in the debugger: open the Code tool">Paused in the debugger</button><button id="app-modified" class="ready-chip app-modified-chip" type="button" hidden aria-expanded="false" aria-controls="app-modified-panel">App modified · 0</button><span id="vm-warmup" class="ready-chip warm-chip" role="status" hidden></span><span id="screen-ready" class="ready-chip" role="status" hidden></span><span class="runtime-badge" id="runtime-badge"><span></span> Inactive</span></div>
+        <div id="app-modified-panel" class="app-modified-panel" role="region" aria-label="App modified: method changes in effect" hidden><p class="am-note">Changes chosen by the user are in effect: the app runs with them until they are removed (extensions' <code>lab.hook</code>, Controls › Debugging › Method returns, and the methods and APK files edited in the Code tool). Each one is counted, recorded in the trace and listed in the report.</p><ul id="app-modified-list" class="am-list"></ul></div>
         <div class="preview-stage" id="preview-stage">
           <button id="fullscreen-close" class="fullscreen-close" type="button" hidden title="Exit full screen (Esc)" aria-label="Exit full screen">✕</button>
           <div id="lab-overlay-layer" class="lab-overlay-layer"></div>
@@ -383,7 +383,7 @@
           <div class="ci-body" aria-live="polite"></div></details>
         <details id="code-browser" class="trace logcat code-browser"><summary><span>Code</span><span class="cb-count">no app</span><span class="trace-chevron">⌄</span></summary>
           <div class="cb-body"></div></details>
-        <details id="plugins-output" class="trace logcat plugins-output" hidden><summary><span>Plugins</span><span class="po-count">0 running</span><span class="trace-chevron">⌄</span></summary>
+        <details id="plugins-output" class="trace logcat plugins-output" hidden><summary><span>Extensions</span><span class="po-count">0 running</span><span class="trace-chevron">⌄</span></summary>
           <div class="po-cards" aria-live="off"></div></details>
     <details id="scenario-catalog" class="scenario-catalog" hidden>
       <summary><h2>Examples</h2><span id="catalog-count" class="catalog-count"></span><span class="catalog-toggle trace-chevron" aria-hidden="true">⌄</span></summary>
@@ -397,7 +397,7 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"></div>
   </div>
-  <script type="module" src="./app.js?v=e44fdce1c71a"></script>
+  <script type="module" src="./app.js?v=6b7e15684c01"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>
@@ -441,14 +441,14 @@
 </div>
 <div id="pl-dialog" class="em-scrim" hidden>
   <div class="em-card pl-card" role="dialog" aria-modal="true" aria-labelledby="pl-dialog-title" aria-describedby="pl-dialog-help">
-    <div class="em-card-head"><h2 id="pl-dialog-title">Add plugin</h2><button id="pl-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>
+    <div class="em-card-head"><h2 id="pl-dialog-title">Add extension</h2><button id="pl-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>
     <p id="pl-dialog-help" class="em-help">Your own JavaScript that uses the <code>lab</code> object to observe and control the open app. <a href="plugins.html#exemplos" target="_blank" rel="noopener">See ready-made examples</a></p>
     <form id="pl-form" novalidate>
       <div class="pl-top">
         <label class="em-field" for="pl-name"><span>Name</span><input id="pl-name" type="text" autocomplete="off" spellcheck="false" maxlength="120" required aria-describedby="pl-err-name"></label>
         <details class="em-more pl-display"><summary>Output display</summary>
           <div class="pl-fields">
-            <label class="em-field" for="pl-updates"><span>Updates <small>automatic: the blocks follow the plugin; manual: they stay still until Refresh on the card</small></span><select id="pl-updates"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+            <label class="em-field" for="pl-updates"><span>Updates <small>automatic: the blocks follow the extension; manual: they stay still until Refresh on the card</small></span><select id="pl-updates"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
             <label class="em-field" for="pl-height"><span>Block height <small>limited scrolls above 320 px; fixed uses the height in px</small></span><span class="pl-height-row"><select id="pl-height"><option value="wrap">Limited (320 px)</option><option value="auto">Full content</option><option value="fixed">Fixed</option></select><input id="pl-height-px" type="number" min="80" max="2000" step="20" value="240" aria-label="Fixed block height in px" hidden></span></label>
           </div>
         </details>

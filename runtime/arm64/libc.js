@@ -3,17 +3,17 @@
 // Files go through the VM's file system (the same one Java's FileInputStream uses), logs to the VM log as android.util.Log does, properties to the device's
 // SystemProperties. A function this table does not have is bound to an entry that fails naming it when called (process.missingSymbol); pthread_create fails the
 // same way, because the lab runs no native threads.
-import { parseCFloat, roundBinary, bitsToNumber, BINARY32, BINARY64, BINARY128 } from './strtod.js?v=e44fdce1c71a';
-import { addProcesses } from './processes.js?v=e44fdce1c71a';
-import { APKError } from '../apk-error.js?v=e44fdce1c71a';
-import { ARM64_HWCAP, DEVICE_CPU_COUNT } from '../device-identity.js?v=e44fdce1c71a';
-import { BLOCKED } from './cpu.js?v=e44fdce1c71a';
-import { extendLibc } from './libc-extra.js?v=e44fdce1c71a';
-import { addGles } from './gles.js?v=e44fdce1c71a';
-import { utf8 } from './text.js?v=e44fdce1c71a';
-import { createProcfs } from './procfs.js?v=e44fdce1c71a';
-import { APP_PID, ZYGOTE_PID } from '../virtual-pids.js?v=e44fdce1c71a';
-import { release } from '../libcore-io-native.js?v=e44fdce1c71a';
+import { parseCFloat, roundBinary, bitsToNumber, BINARY32, BINARY64, BINARY128 } from './strtod.js?v=6b7e15684c01';
+import { addProcesses } from './processes.js?v=6b7e15684c01';
+import { APKError } from '../apk-error.js?v=6b7e15684c01';
+import { ARM64_HWCAP, DEVICE_CPU_COUNT } from '../device-identity.js?v=6b7e15684c01';
+import { BLOCKED } from './cpu.js?v=6b7e15684c01';
+import { extendLibc } from './libc-extra.js?v=6b7e15684c01';
+import { addGles } from './gles.js?v=6b7e15684c01';
+import { utf8 } from './text.js?v=6b7e15684c01';
+import { createProcfs } from './procfs.js?v=6b7e15684c01';
+import { APP_PID, ZYGOTE_PID } from '../virtual-pids.js?v=6b7e15684c01';
+import { release } from '../libcore-io-native.js?v=6b7e15684c01';
 
 const EISDIR = 21, ENOTDIR = 20, EACCES = 13, EINVAL = 22, ENOENT = 2, EBADF = 9, ENOMEM = 12, EAGAIN = 11, ENOSYS = 38, ERANGE = 34;
 const text = bytes => utf8.decode(bytes);   // memory views: src/arm64/text.js

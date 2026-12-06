@@ -1,12 +1,13 @@
-import { resolveIntentFields } from './intent-resolver.js?v=e44fdce1c71a';
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { registerPackageValueFields } from './package-value-fields.js?v=e44fdce1c71a';
-import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=e44fdce1c71a';
-import { nativeHeap } from './vm-debug-host.js?v=e44fdce1c71a';
-import { debugHeapStats, processMappings, deviceMemory, MEMORY_INFO_FIELDS, NUM_CORE_HEAP, NUM_HEAP, HEAP } from './process-memory.js?v=e44fdce1c71a';
-import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=e44fdce1c71a';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
-import { PLATFORM_CERTIFICATE_BASE64 } from './platform-certificate-data.js?v=e44fdce1c71a';
+import { runtimeStateMap } from './runtime-state.js?v=6b7e15684c01';
+import { resolveIntentFields } from './intent-resolver.js?v=6b7e15684c01';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { registerPackageValueFields } from './package-value-fields.js?v=6b7e15684c01';
+import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=6b7e15684c01';
+import { nativeHeap } from './vm-debug-host.js?v=6b7e15684c01';
+import { debugHeapStats, processMappings, deviceMemory, MEMORY_INFO_FIELDS, NUM_CORE_HEAP, NUM_HEAP, HEAP } from './process-memory.js?v=6b7e15684c01';
+import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=6b7e15684c01';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=6b7e15684c01';
+import { PLATFORM_CERTIFICATE_BASE64 } from './platform-certificate-data.js?v=6b7e15684c01';
 
 // Application-process services between ActivityThread and the app: Context file/preference APIs, SharedPreferences (SharedPreferencesImpl
 // semantics, XML files on the virtual filesystem), ContentProvider base class + ProviderInfo + installContentProviders, and the PackageManager
@@ -632,7 +633,7 @@ export function createAppServicesHost(platform) {
 
   // ---- system services (Context.getSystemService) ------------------------------------------------------------------------------------------------
   // A service exists only when a contract below implements it; unknown names stay the explicit "not installed in the virtual device" error.
-  const services = new Map(), serviceByClass = new Map(), serviceObjects = new WeakMap();
+  const services = new Map(), serviceByClass = new Map(), serviceObjects = runtimeStateMap('src/app-services-host.js service objects');
   const service = (name, classType, hostType = classType.replace(/;$/, '') + 'Impl;') => { services.set(name, hostType); serviceByClass.set(classType, name); type(classType, OBJECT, [], { allocatable: false }); type(hostType, classType, [], { allocatable: true }); return hostType; };
   const getService = (r, name) => {
     const hostType = services.get(name); if (!hostType) return null;
@@ -1294,7 +1295,7 @@ export function createAppServicesHost(platform) {
   ];
   let platformDer = null;
   const platformCertificate = () => platformDer ??= Uint8Array.from(atob(PLATFORM_CERTIFICATE_BASE64), c => c.charCodeAt(0));
-  const systemInfos = new WeakMap();
+  const systemInfos = runtimeStateMap('src/app-services-host.js system application infos');
   const systemApplicationInfo = (r, entry) => {
     const cache = systemInfos.get(r) ?? systemInfos.set(r, gcRoot(new Map())).get(r);   // a collector root: the cached ApplicationInfo objects are handed out again (a WeakMap's values are invisible to the collector)
     if (cache.has(entry.name)) return cache.get(entry.name);
@@ -1525,5 +1526,5 @@ export function createAppServicesHost(platform) {
     runtime.dispatch({ owner: CP, name: 'attachInfo', parameters: [CONTEXT, PROVIDER_INFO], result: 'V', signature: `(${CONTEXT}${PROVIDER_INFO})V` }, [instance, pkgs().application(entry), makeProviderInfo(runtime, detail, true, entry)], 'virtual');
     return instance;
   }
-  return { ...registry, [GC_ROOTS](visit) { visit(currentContext); }, interfaces: registry.interfacesOf, getService, metaDataBundle, installPackageProviders, installPackageProvider, holdsFor, serviceNameForClass: classType => serviceByClass.get(classType) ?? null, installContentProviders, providerByAuthority: authority => { const detail = (platform.manifest?.providerDetails ?? []).find(p => !isFalse(p.enabled) && String(p.authorities ?? '').split(';').includes(authority)); if (detail) return installedProviders.get(detail.name) ?? null; const added = installedByAuthority.get(authority); return added ? installedProviders.get(added) ?? null : null; }, preferenceInstances: instances, findPackage, packageAssets, packageNames: r => packages(r).map(entry => entry.name) };
+  return { ...registry, installedProviders, [GC_ROOTS](visit) { visit(currentContext); }, interfaces: registry.interfacesOf, getService, metaDataBundle, installPackageProviders, installPackageProvider, holdsFor, serviceNameForClass: classType => serviceByClass.get(classType) ?? null, installContentProviders, providerByAuthority: authority => { const detail = (platform.manifest?.providerDetails ?? []).find(p => !isFalse(p.enabled) && String(p.authorities ?? '').split(';').includes(authority)); if (detail) return installedProviders.get(detail.name) ?? null; const added = installedByAuthority.get(authority); return added ? installedProviders.get(added) ?? null : null; }, preferenceInstances: instances, findPackage, packageAssets, packageNames: r => packages(r).map(entry => entry.name) };
 }

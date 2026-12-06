@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=e44fdce1c71a';
-import { gcRoot } from './heap-gc.js?v=e44fdce1c71a';
-import { installAudioManager, installRingtoneManager } from './audio-manager-host.js?v=e44fdce1c71a';
-import { createHostRegistry, doubleBits, floatBits } from './host-contract.js?v=e44fdce1c71a';
-import { GC_ROOTS } from './heap-gc.js?v=e44fdce1c71a';
+import { APKError } from './apk-error.js?v=6b7e15684c01';
+import { gcRoot } from './heap-gc.js?v=6b7e15684c01';
+import { installAudioManager, installRingtoneManager } from './audio-manager-host.js?v=6b7e15684c01';
+import { createHostRegistry, doubleBits, floatBits } from './host-contract.js?v=6b7e15684c01';
+import { GC_ROOTS } from './heap-gc.js?v=6b7e15684c01';
 
 // System services for the hardware and device state a browser tab does not have, answered the way a real device with that hardware absent answers (android-13.0.0_r1 service
 // contracts): no screen lock (KeyguardManager), no vibrator motor, no sensors, no GPS, no fingerprint/biometric hardware, an audio mixer with default volumes
