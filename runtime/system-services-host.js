@@ -1,10 +1,10 @@
-import { runtimeStateMap } from './runtime-state.js?v=3195863bf4c0';
-import { procFdFile } from './libcore-io-native.js?v=3195863bf4c0';
-import { processCpuMs } from './process-memory.js?v=3195863bf4c0';
-import { gcRoot } from './heap-gc.js?v=3195863bf4c0';
-import { Invoke } from './interpreter.js?v=3195863bf4c0';
-import { APKError } from './apk-error.js?v=3195863bf4c0';
-import { createHostRegistry, doubleBits, floatBits, bitsFloat, bitsDouble as bitsDoubleLocal } from './host-contract.js?v=3195863bf4c0';
+import { runtimeStateMap } from './runtime-state.js?v=e88d0513dafb';
+import { procFdFile } from './libcore-io-native.js?v=e88d0513dafb';
+import { processCpuMs } from './process-memory.js?v=e88d0513dafb';
+import { gcRoot } from './heap-gc.js?v=e88d0513dafb';
+import { Invoke } from './interpreter.js?v=e88d0513dafb';
+import { APKError } from './apk-error.js?v=e88d0513dafb';
+import { createHostRegistry, doubleBits, floatBits, bitsFloat, bitsDouble as bitsDoubleLocal } from './host-contract.js?v=e88d0513dafb';
 
 // Process-level Android services needed by production apps' startup paths (StrictMode, telephony math, ...).
 // Each entry is a contract reimplementation of the named AOSP method (android-13.0.0_r1 sources noted inline) over

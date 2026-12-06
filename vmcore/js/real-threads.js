@@ -75,7 +75,7 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=3195863bf4c0', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=e88d0513dafb', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
 
@@ -178,12 +178,16 @@ export class RealThreadPool {
     const prevThread = rt.thread, prevSteps = rt.steps, prevLastHost = rt.lastHostCall, prevHostCall = rt.hostCall;
     const prevLastBridge = rt.lastBridge, prevLastNative = rt.lastNative, prevLastBridgeDepth = rt.lastBridgeDepth, prevLastNativeDepth = rt.lastNativeDepth;
     const prevParked = engine.parked, prevLastError = engine.lastError, prevUsedBridge = engine.usedBridge, prevCoreCut = rt.coreCut, prevContext = engine.contextThread;
+    // The thread runs on its Core Worker while the Owner serves its call: it stays 'remote' whatever the host code does to its state meanwhile. A host call that waits nested
+    // (Scheduler.resolveNested) marks the thread 'blocked' and, when the wait is over, 'runnable': left so, the scheduler took the thread for a free one and drove it again on the
+    // Owner while its run went on on the Core Worker (the harvest then found the run's outcome with a second driver step on top of it).
+    const prevState = vmThread?.state;
     if (vmThread !== null) { rt.thread = vmThread; rt.steps = vmThread.budget ?? 0; }
     engine.contextThread = vmThread;   // a nested run of this host call is this thread's, also when no other run is on the stack (WasmEngine.runNested)
     rt.coreCut = false; engine.parked = null; engine.lastError = null; engine.usedBridge = null;
     try { return fn(); }
     finally {
-      if (vmThread !== null) vmThread.budget = rt.steps;
+      if (vmThread !== null) { vmThread.budget = rt.steps; if (prevState === 'remote' && vmThread.state !== 'terminated') vmThread.state = 'remote'; }
       rt.thread = prevThread; rt.steps = prevSteps; rt.lastHostCall = prevLastHost; rt.hostCall = prevHostCall;
       rt.lastBridge = prevLastBridge; rt.lastNative = prevLastNative; rt.lastBridgeDepth = prevLastBridgeDepth; rt.lastNativeDepth = prevLastNativeDepth;
       engine.parked = prevParked; engine.lastError = prevLastError; engine.usedBridge = prevUsedBridge; rt.coreCut = prevCoreCut; engine.contextThread = prevContext;

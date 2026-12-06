@@ -18,11 +18,11 @@
 //     a cached string) keeps what was read before; the page re-applies the edits when the APK is opened again (Reopen), before the app's code runs. Every edit is listed on
 //     the page as "App modified", recorded in the trace (EDIT FILE / UNEDIT FILE) and in the diagnostics summary (src/report-summary.js entryEditLines), and removable.
 // Runs in the Worker and in Node tests: no DOM, no process.*.
-import { APKError } from './apk-error.js?v=3195863bf4c0';
-import { DexFile } from './apk-runtime.js?v=3195863bf4c0';
-import { readClassModel, disassembleClass, accessFlagsText, valueText, decodeInstruction, instructionUnits, smaliOfMethod } from './smali-disassembler.js?v=3195863bf4c0';
-import { javaOutline } from './java-outline.js?v=3195863bf4c0';
-import { checkSmaliBody, listMethodHooks } from './method-hooks.js?v=3195863bf4c0';
+import { APKError } from './apk-error.js?v=e88d0513dafb';
+import { DexFile } from './apk-runtime.js?v=e88d0513dafb';
+import { readClassModel, disassembleClass, accessFlagsText, valueText, decodeInstruction, instructionUnits, smaliOfMethod } from './smali-disassembler.js?v=e88d0513dafb';
+import { javaOutline } from './java-outline.js?v=e88d0513dafb';
+import { checkSmaliBody, listMethodHooks } from './method-hooks.js?v=e88d0513dafb';
 
 export const CODE_LIMITS = Object.freeze({ decompileCache: 4, decompileLines: 400000, sliceMs: 30, results: 200, textBytes: 4 * 1024 * 1024, hexBytes: 64 * 1024, editBytes: 8 * 1024 * 1024, edits: 200, queryChars: 200, dexListClasses: 200000 });
 const KINDS = ['class', 'method', 'field', 'string', 'file'];
@@ -33,11 +33,11 @@ const fail = (code, message) => Object.assign(new APKError(message), { code });
 // ---- the decompiler: imported on its first use only ------------------------------------------------------------------------------------------------------------------
 let decompilerModule = null, decompilerLoading = null;
 /** Imports src/java-decompiler.js (once). */
-export function loadDecompiler() { if (decompilerModule) return Promise.resolve(decompilerModule); decompilerLoading ??= import('./java-decompiler.js?v=3195863bf4c0').then(m => (decompilerModule = m)); return decompilerLoading; }
+export function loadDecompiler() { if (decompilerModule) return Promise.resolve(decompilerModule); decompilerLoading ??= import('./java-decompiler.js?v=e88d0513dafb').then(m => (decompilerModule = m)); return decompilerLoading; }
 // ---- usage and size (src/apk-usage.js): imported on the first 'usage-*' operation only; the Worker hands over the APK's archive (setCodeArchive) -----------------
 let usageModule = null, usageLoading = null;
 const archives = new WeakMap();
-const loadUsage = () => { if (usageModule) return Promise.resolve(usageModule); usageLoading ??= import('./apk-usage.js?v=3195863bf4c0').then(m => (usageModule = m)); return usageLoading; };
+const loadUsage = () => { if (usageModule) return Promise.resolve(usageModule); usageLoading ??= import('./apk-usage.js?v=e88d0513dafb').then(m => (usageModule = m)); return usageLoading; };
 /** The archive (src/apk-archive.js APKArchive) the VM `rt` was loaded from: what the usage report sizes and the trimmed copy is rebuilt from. */
 export function setCodeArchive(rt, archive) { if (rt && archive) archives.set(rt, archive); }
 async function usage(rt, op, a) {

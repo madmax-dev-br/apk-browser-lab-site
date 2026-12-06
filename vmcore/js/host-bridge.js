@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=3195863bf4c0';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=3195863bf4c0';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=3195863bf4c0';
-import { HandleTable } from './handles.js?v=3195863bf4c0';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=3195863bf4c0';
-import { coreImports } from './boundary-imports.js?v=3195863bf4c0';
-import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=3195863bf4c0';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=3195863bf4c0';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=3195863bf4c0';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=3195863bf4c0';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=3195863bf4c0';
-import { timedExports, timedBridge } from './core-timing.js?v=3195863bf4c0';
-import { HostFreeStretches } from './host-free-stretches.js?v=3195863bf4c0';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=3195863bf4c0';
-import { Blocked } from '../../runtime/scheduler.js?v=3195863bf4c0';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=3195863bf4c0';
-import { RealThreadPool } from './real-threads.js?v=3195863bf4c0';
-import { CoreDebugAdapter } from './core-debug.js?v=3195863bf4c0';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=3195863bf4c0';
-import { PaintRecords } from './paint-record.js?v=3195863bf4c0';
-import { CanvasRecords } from './canvas-record.js?v=3195863bf4c0';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=e88d0513dafb';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=e88d0513dafb';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=e88d0513dafb';
+import { HandleTable } from './handles.js?v=e88d0513dafb';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=e88d0513dafb';
+import { coreImports } from './boundary-imports.js?v=e88d0513dafb';
+import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=e88d0513dafb';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=e88d0513dafb';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=e88d0513dafb';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=e88d0513dafb';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=e88d0513dafb';
+import { timedExports, timedBridge } from './core-timing.js?v=e88d0513dafb';
+import { HostFreeStretches } from './host-free-stretches.js?v=e88d0513dafb';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e88d0513dafb';
+import { Blocked } from '../../runtime/scheduler.js?v=e88d0513dafb';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=e88d0513dafb';
+import { RealThreadPool } from './real-threads.js?v=e88d0513dafb';
+import { CoreDebugAdapter } from './core-debug.js?v=e88d0513dafb';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=e88d0513dafb';
+import { PaintRecords } from './paint-record.js?v=e88d0513dafb';
+import { CanvasRecords } from './canvas-record.js?v=e88d0513dafb';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */

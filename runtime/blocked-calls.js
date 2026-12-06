@@ -9,7 +9,7 @@
 //   { id, enabled, scope: 'endpoint' | 'host', name, method, url, query, host }
 //   scope 'endpoint': method ('ANY' | GET | POST ...) + url, the same pattern as an endpoint mock ("https://api.example.test/v1/*" or "/v1/*", * and ** segments) and query ('ignore' | 'exact').
 //   scope 'host': host as "api.example.test", "*.example.test" (one label) or "api.example.test:8443"; every method, scheme, path and query. Without a port, any port.
-import { parsePattern, mockMatches, MOCK_METHODS, HOST_PATTERN, IPV6 } from './endpoint-mocks.js?v=3195863bf4c0';
+import { parsePattern, mockMatches, MOCK_METHODS, HOST_PATTERN, IPV6 } from './endpoint-mocks.js?v=e88d0513dafb';
 
 export const BLOCK_SCOPES = ['endpoint', 'host'];
 export const MAX_BLOCKS = 50;

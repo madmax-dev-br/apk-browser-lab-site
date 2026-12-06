@@ -1,101 +1,101 @@
-import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=3195863bf4c0';
-import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=3195863bf4c0';
-import { launcherInfo } from './launcher-info.js?v=3195863bf4c0';
-import { buildScreenState } from './screen-state.js?v=3195863bf4c0';
-import { createLogcat } from './logcat.js?v=3195863bf4c0';
-import { createNetlog } from './netlog.js?v=3195863bf4c0';
-import { reportSummary } from './report-summary.js?v=3195863bf4c0';
-import { nameSilentError } from './error-naming.js?v=3195863bf4c0';
-import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=3195863bf4c0';
-import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=3195863bf4c0';
-import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=3195863bf4c0';
-import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=3195863bf4c0';
-import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=3195863bf4c0';
-import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=3195863bf4c0';
-import { noteConfigImport } from './config-import-note.js?v=3195863bf4c0';
-import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=3195863bf4c0';
-import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=3195863bf4c0';
-import { describeRedirects } from './host-map.js?v=3195863bf4c0';
-import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=3195863bf4c0';
-import { InflatePool } from './zip-inflate-pool.js?v=3195863bf4c0';
-import { warmCrc32 } from './zip-entry.js?v=3195863bf4c0';
-import { createAppStorage } from './app-storage.js?v=3195863bf4c0';
-import { listMethods, invokeAppMethod } from './app-invoke.js?v=3195863bf4c0';
-import { createMessageSink } from './audio-native.js?v=3195863bf4c0';
-import { loadAPK } from './apk-loader.js?v=3195863bf4c0';
-import { AndroidPlatform } from './android-platform.js?v=3195863bf4c0';
-import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=3195863bf4c0';
-import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=3195863bf4c0';
-import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=3195863bf4c0';
-import { createWebViewBackend } from './webview-backend.js?v=3195863bf4c0';
-import { FrameworkProvider } from './framework-provider.js?v=3195863bf4c0';
-import { createRasterSender } from './raster-cache.js?v=3195863bf4c0';
-import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=3195863bf4c0';
-import { dispatchPointer, pressView } from './pointer-input-host.js?v=3195863bf4c0';
-import { resolveDevice } from './device-profile.js?v=3195863bf4c0';
-import { FrameworkResourceProvider } from './framework-resource-provider.js?v=3195863bf4c0';
-import { ResourceConfigProvider } from './resource-config-provider.js?v=3195863bf4c0';
-import { SkiaProvider } from './skia-provider.js?v=3195863bf4c0';
-import { inspectCompose } from './compose-inspector.js?v=3195863bf4c0';
-import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=3195863bf4c0';
-import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=3195863bf4c0';
-import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=3195863bf4c0';
-import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=3195863bf4c0';
-import { readScrollInfo } from './scroll-info.js?v=3195863bf4c0';
-import { SemanticsPacer } from './semantics-pacing.js?v=3195863bf4c0';
-import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=3195863bf4c0';
-import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=3195863bf4c0';
-import { disposeGles } from './gles-native.js?v=3195863bf4c0';
-import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=3195863bf4c0';
-import { WarmupTracker, firstTimeWork } from './warmup.js?v=3195863bf4c0';
-import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=3195863bf4c0';
-import { holdDelay } from './frame-flow.js?v=3195863bf4c0';
-import { disposeTextLayout } from './text-layout-native.js?v=3195863bf4c0';
-import { IcuBreakProvider } from './icu-break-provider.js?v=3195863bf4c0';
-import { SqliteProvider } from './sqlite-native.js?v=3195863bf4c0';
-import { SqlcipherProvider } from './sqlcipher-native.js?v=3195863bf4c0';
-import { TzdataProvider } from './java-time-native.js?v=3195863bf4c0';
-import { ZlibProvider } from './zip-native.js?v=3195863bf4c0';
-import { SystemProgramsProvider } from './system-programs.js?v=3195863bf4c0';
-import { IcuConverterProvider } from './icu-converter-native.js?v=3195863bf4c0';
-import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=3195863bf4c0';
-import { JavacryptoProvider } from './javacrypto-native.js?v=3195863bf4c0';
-import { disposeColorFilters } from './color-filter-native.js?v=3195863bf4c0';
-import { disposeRegex } from './regex-native.js?v=3195863bf4c0';
-import { disposeRenderNodes } from './rendernode-native.js?v=3195863bf4c0';
-import { startDeepLink } from './deep-link-host.js?v=3195863bf4c0';
-import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=3195863bf4c0';
-import { renderVariant, RenderVariantError } from './render-variant.js?v=3195863bf4c0';
-import { probeWebCodecs } from './media-codec-backend.js?v=3195863bf4c0';
-import { APKError } from './apk-error.js?v=3195863bf4c0';
-import { MICROG_VERSION, microgFiles } from './microg-device.js?v=3195863bf4c0';
-import { FrameProbe } from './frame-meter.js?v=3195863bf4c0';
-import { encodeAddress } from './telephony-sms.js?v=3195863bf4c0';
-import { composeLayoutBounds } from './compose-layout-bounds.js?v=3195863bf4c0';
-import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=3195863bf4c0';
-import { opfsImageBackend, apkFingerprint } from './load-image.js?v=3195863bf4c0';
-import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=3195863bf4c0';
+import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=e88d0513dafb';
+import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=e88d0513dafb';
+import { launcherInfo } from './launcher-info.js?v=e88d0513dafb';
+import { buildScreenState } from './screen-state.js?v=e88d0513dafb';
+import { createLogcat } from './logcat.js?v=e88d0513dafb';
+import { createNetlog } from './netlog.js?v=e88d0513dafb';
+import { reportSummary } from './report-summary.js?v=e88d0513dafb';
+import { nameSilentError } from './error-naming.js?v=e88d0513dafb';
+import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=e88d0513dafb';
+import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=e88d0513dafb';
+import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=e88d0513dafb';
+import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=e88d0513dafb';
+import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=e88d0513dafb';
+import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=e88d0513dafb';
+import { noteConfigImport } from './config-import-note.js?v=e88d0513dafb';
+import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=e88d0513dafb';
+import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=e88d0513dafb';
+import { describeRedirects } from './host-map.js?v=e88d0513dafb';
+import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=e88d0513dafb';
+import { InflatePool } from './zip-inflate-pool.js?v=e88d0513dafb';
+import { warmCrc32 } from './zip-entry.js?v=e88d0513dafb';
+import { createAppStorage } from './app-storage.js?v=e88d0513dafb';
+import { listMethods, invokeAppMethod } from './app-invoke.js?v=e88d0513dafb';
+import { createMessageSink } from './audio-native.js?v=e88d0513dafb';
+import { loadAPK } from './apk-loader.js?v=e88d0513dafb';
+import { AndroidPlatform } from './android-platform.js?v=e88d0513dafb';
+import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=e88d0513dafb';
+import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=e88d0513dafb';
+import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=e88d0513dafb';
+import { createWebViewBackend } from './webview-backend.js?v=e88d0513dafb';
+import { FrameworkProvider } from './framework-provider.js?v=e88d0513dafb';
+import { createRasterSender } from './raster-cache.js?v=e88d0513dafb';
+import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=e88d0513dafb';
+import { dispatchPointer, pressView } from './pointer-input-host.js?v=e88d0513dafb';
+import { resolveDevice } from './device-profile.js?v=e88d0513dafb';
+import { FrameworkResourceProvider } from './framework-resource-provider.js?v=e88d0513dafb';
+import { ResourceConfigProvider } from './resource-config-provider.js?v=e88d0513dafb';
+import { SkiaProvider } from './skia-provider.js?v=e88d0513dafb';
+import { inspectCompose } from './compose-inspector.js?v=e88d0513dafb';
+import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=e88d0513dafb';
+import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=e88d0513dafb';
+import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=e88d0513dafb';
+import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=e88d0513dafb';
+import { readScrollInfo } from './scroll-info.js?v=e88d0513dafb';
+import { SemanticsPacer } from './semantics-pacing.js?v=e88d0513dafb';
+import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=e88d0513dafb';
+import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=e88d0513dafb';
+import { disposeGles } from './gles-native.js?v=e88d0513dafb';
+import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=e88d0513dafb';
+import { WarmupTracker, firstTimeWork } from './warmup.js?v=e88d0513dafb';
+import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=e88d0513dafb';
+import { holdDelay } from './frame-flow.js?v=e88d0513dafb';
+import { disposeTextLayout } from './text-layout-native.js?v=e88d0513dafb';
+import { IcuBreakProvider } from './icu-break-provider.js?v=e88d0513dafb';
+import { SqliteProvider } from './sqlite-native.js?v=e88d0513dafb';
+import { SqlcipherProvider } from './sqlcipher-native.js?v=e88d0513dafb';
+import { TzdataProvider } from './java-time-native.js?v=e88d0513dafb';
+import { ZlibProvider } from './zip-native.js?v=e88d0513dafb';
+import { SystemProgramsProvider } from './system-programs.js?v=e88d0513dafb';
+import { IcuConverterProvider } from './icu-converter-native.js?v=e88d0513dafb';
+import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=e88d0513dafb';
+import { JavacryptoProvider } from './javacrypto-native.js?v=e88d0513dafb';
+import { disposeColorFilters } from './color-filter-native.js?v=e88d0513dafb';
+import { disposeRegex } from './regex-native.js?v=e88d0513dafb';
+import { disposeRenderNodes } from './rendernode-native.js?v=e88d0513dafb';
+import { startDeepLink } from './deep-link-host.js?v=e88d0513dafb';
+import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=e88d0513dafb';
+import { renderVariant, RenderVariantError } from './render-variant.js?v=e88d0513dafb';
+import { probeWebCodecs } from './media-codec-backend.js?v=e88d0513dafb';
+import { APKError } from './apk-error.js?v=e88d0513dafb';
+import { MICROG_VERSION, microgFiles } from './microg-device.js?v=e88d0513dafb';
+import { FrameProbe } from './frame-meter.js?v=e88d0513dafb';
+import { encodeAddress } from './telephony-sms.js?v=e88d0513dafb';
+import { composeLayoutBounds } from './compose-layout-bounds.js?v=e88d0513dafb';
+import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=e88d0513dafb';
+import { opfsImageBackend, apkFingerprint } from './load-image.js?v=e88d0513dafb';
+import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=e88d0513dafb';
 installWasmMemoryMeter();   // before anything is instantiated: every WebAssembly memory of this Worker is counted for the page's memory line (src/wasm-memory-meter.js)
 const hostCodecs = probeWebCodecs(self).catch(() => null);   // the device's video codecs are this Worker's WebCodecs (null: none); asked once, when the Worker starts
-const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=3195863bf4c0';
-const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=3195863bf4c0';
-const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=3195863bf4c0';
-const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=3195863bf4c0';
-const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=3195863bf4c0';
-const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=3195863bf4c0';
-const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=3195863bf4c0';
-const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=3195863bf4c0';
-const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=3195863bf4c0';
-const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=3195863bf4c0';
-const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=3195863bf4c0';
-const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=3195863bf4c0';
-const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=3195863bf4c0';
+const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=e88d0513dafb';
+const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=e88d0513dafb';
+const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=e88d0513dafb';
+const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=e88d0513dafb';
+const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=e88d0513dafb';
+const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=e88d0513dafb';
+const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=e88d0513dafb';
+const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=e88d0513dafb';
+const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=e88d0513dafb';
+const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=e88d0513dafb';
+const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=e88d0513dafb';
+const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=e88d0513dafb';
+const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=e88d0513dafb';
 const SKIA_ASSET_URL = '../vendor/canvaskit/0.42.0/';
-const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=3195863bf4c0';
-const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=3195863bf4c0';
-const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=3195863bf4c0';
-const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '3195863bf4c0';
-const LAB_REVISION = '3195863bf4c0'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
+const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=e88d0513dafb';
+const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=e88d0513dafb';
+const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=e88d0513dafb';
+const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = 'e88d0513dafb';
+const LAB_REVISION = 'e88d0513dafb'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
 
 let sharedSkiaProvider = null;
 let sharedSqlcipherProvider = null, sharedICUBreakProvider = null, sharedSqliteProvider = null, sharedTzdataProvider = null, sharedZlibProvider = null, sharedSystemProgramsProvider = null, sharedIcuConverterProvider = null;
@@ -459,10 +459,10 @@ let debugSession = null;
 // The Code browser's service (src/code-service.js) and the debugger (src/debugger.js, src/debug-channel.js) are imported on their first message: a page that never opens the
 // Code tab nor attaches a debugger never loads them, and nothing of them runs per event, per load or per frame (the VM's own hooks test rt.debugger === null).
 let codeServiceModule = null, debuggerModules = null;
-const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=3195863bf4c0');
+const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=e88d0513dafb');
 async function loadDebugger() {   // with the code service: a stop held in place blocks this Worker's messages, so the Code browser's reads must be servable from the debugger's channel
   if (debuggerModules) return debuggerModules;
-  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=3195863bf4c0'), import('./debug-channel.js?v=3195863bf4c0'), loadCodeService()]);
+  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=e88d0513dafb'), import('./debug-channel.js?v=e88d0513dafb'), loadCodeService()]);
   return (debuggerModules ??= { JavaDebugger: debuggerModule.JavaDebugger, SharedDebugChannel: channelModule.SharedDebugChannel });
 }
 const DEBUG_REQUESTS = new Set(['debug-attach', 'debug-detach', 'debug-state', 'debug-set-breakpoint', 'debug-remove-breakpoint', 'debug-enable-breakpoint', 'debug-breakpoints', 'debug-pause', 'debug-resume',
@@ -769,7 +769,7 @@ async function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } 
   const providers = await urlAssetProviders();
   for (const name of ['framework', 'layouts', 'configuration', 'skia', 'frameworkResources', 'resourceConfig', 'icuBreak', 'sqlite', 'tzdata', 'zlib', 'icuConverter']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
   providers.javacrypto?.prefetch(providers.nativeLibraries).catch(() => {});   // every launch links javacrypto (src/javacrypto-native.js prefetch): fetched, verified and compiled ahead, not inside the interpreter
-  import('../vmcore/js/attach.js?v=3195863bf4c0').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
+  import('../vmcore/js/attach.js?v=e88d0513dafb').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
   try { providers.skia?.prefetch?.(); } catch { /* the load reads them itself */ }   // image codec modules and the font fallback manifest: bytes only, checked where they are used
   sharedAppDataBackend()?.warm?.();   // the app-data database opened (attachAppData reads it before the launch)
   warmLoadCode();
@@ -1117,7 +1117,7 @@ async function handleMessage({ data }) {
       runtime.platform.glPresent = frame => self.postMessage({ type: 'gl-frame', frame }, frame.bitmap ? [frame.bitmap] : []);   // eglSwapBuffers of a window surface (src/gles-native.js): the picture goes to the page as it is, transferred
       loadTiming.mark('core'); runtime.platform.camera?.attachCodecs(await hostCodecs);
       if (runtime.engine === 'wasm') {   // the WebAssembly core (docs/WASM-CORE-PLANO.md), before anything runs. A core that cannot start fails the load naming the other engine; the JavaScript VM is never substituted silently
-        try { await (await import('../vmcore/js/attach.js?v=3195863bf4c0')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
+        try { await (await import('../vmcore/js/attach.js?v=e88d0513dafb')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
         catch (error) { error.message = `${coreStartMessage(error)}`; throw error; }
       } else if (data.realThreads === true) {
         runtime.realThreadsStatus = { requested: true, active: false, reason: 'real multithreading requires the WebAssembly core engine (not the JavaScript VM)', workers: 0, cpuCount: 1 };

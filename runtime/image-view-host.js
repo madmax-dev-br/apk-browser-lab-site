@@ -1,5 +1,5 @@
-import { gcRoot } from './heap-gc.js?v=3195863bf4c0';
-import { createHostRegistry } from './host-contract.js?v=3195863bf4c0';
+import { gcRoot } from './heap-gc.js?v=e88d0513dafb';
+import { createHostRegistry } from './host-contract.js?v=e88d0513dafb';
 
 // android.widget.ImageView members that the drawable-view-host does not cover: the ScaleType enum (getScaleType / setScaleType, ordinal = the XML android:scaleType value that
 // drawable-view-host already honours when drawing) and setImageBitmap (ImageView wraps the Bitmap in a BitmapDrawable, android-13.0.0_r1 ImageView.setImageBitmap).

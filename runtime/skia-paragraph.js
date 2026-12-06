@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=3195863bf4c0';
-import { APKError } from './apk-runtime.js?v=3195863bf4c0';
+import { runtimeStateMap } from './runtime-state.js?v=e88d0513dafb';
+import { APKError } from './apk-runtime.js?v=e88d0513dafb';
 
 const fail = message => { throw new APKError(message, { kind: 'skia-paragraph-unsupported' }); };
 const fontWeightOf = (CK, weight) => { if(!Number.isInteger(weight)||weight<0||weight>1000)fail('Font weight must be in [0,1000]'); return Object.values(CK.FontWeight).find(value=>value?.value===weight)??{value:weight}; };
