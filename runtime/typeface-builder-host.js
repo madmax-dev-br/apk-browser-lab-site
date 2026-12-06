@@ -1,7 +1,7 @@
-import { createHostRegistry, floatBits, bitsFloat } from './host-contract.js?v=526c1ce06263';
-import { gcRoot } from './heap-gc.js?v=526c1ce06263';
-import { sfntStyle, tagToInt } from './sfnt.js?v=526c1ce06263';
-import { hasSystemFamily } from './system-fonts.js?v=526c1ce06263';
+import { createHostRegistry, floatBits, bitsFloat } from './host-contract.js?v=4ecaa7216cb7';
+import { gcRoot } from './heap-gc.js?v=4ecaa7216cb7';
+import { sfntStyle, tagToInt } from './sfnt.js?v=4ecaa7216cb7';
+import { hasSystemFamily } from './system-fonts.js?v=4ecaa7216cb7';
 
 export { sfntStyle };
 

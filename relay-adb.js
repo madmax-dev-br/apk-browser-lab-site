@@ -11,8 +11,8 @@
 // Every command runs in the page's own adb interpreter (src/adb-commands.js runShell: the device shell line as adbd receives it, never split again into adb words), and every file
 // operation in its file view (adb push / pull / install). What the lab does not have fails by name (exit status 127, "not implemented in APK Web Lab: …"), never as something else.
 // Nothing here talks to anything but the relay on this computer. DOM-free and VM-free, no process.*: testable in Node.
-import { MCP_RETRY_STEPS } from './mcp-link.js?v=526c1ce06263';
-import { probeRelay, RELAY_AUTO_BASE } from './relay-detect.js?v=526c1ce06263';
+import { MCP_RETRY_STEPS } from './mcp-link.js?v=4ecaa7216cb7';
+import { probeRelay, RELAY_AUTO_BASE } from './relay-detect.js?v=4ecaa7216cb7';
 
 export const ADB_CHANNEL_VERSION = 1;
 export const KIND_IN = 1, KIND_OUT = 2, KIND_ERR = 3;

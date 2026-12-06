@@ -5,20 +5,20 @@
 // device settings -> setDevice, "Tempo máximo por evento" -> setTimeLimits, "Retornos de métodos" -> setMethodOverrides, "Activities ignoradas" -> setIgnoredActivities,
 // "Mock de endpoints" -> setEndpointMocks, "Permissões" / location / dialog -> setPermissions + permissionResponse, "Abrir" -> startIntent, Logcat -> setLogcatStreaming,
 // Compose -> inspectCompose, plugins -> src/plugin-host.js. The host page is another origin: everything it sends is validated here before it reaches the VM.
-import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=526c1ce06263';
-import { buildDiagnosticReport } from '../diagnostic-report.js?v=526c1ce06263';
-import { formatApiGapReport } from '../api-gap-scan.js?v=526c1ce06263';
-import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=526c1ce06263';
-import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=526c1ce06263';
-import { parseMethodSpec } from '../method-overrides.js?v=526c1ce06263';
-import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=526c1ce06263';
-import { normalizeIntentRequest } from '../intent-resolver.js?v=526c1ce06263';
-import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=526c1ce06263';
-import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=526c1ce06263';
-import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=526c1ce06263';
-import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=526c1ce06263';
-import { rowToEntry } from '../logcat.js?v=526c1ce06263';
-import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=526c1ce06263';
+import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=4ecaa7216cb7';
+import { buildDiagnosticReport } from '../diagnostic-report.js?v=4ecaa7216cb7';
+import { formatApiGapReport } from '../api-gap-scan.js?v=4ecaa7216cb7';
+import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=4ecaa7216cb7';
+import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=4ecaa7216cb7';
+import { parseMethodSpec } from '../method-overrides.js?v=4ecaa7216cb7';
+import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=4ecaa7216cb7';
+import { normalizeIntentRequest } from '../intent-resolver.js?v=4ecaa7216cb7';
+import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=4ecaa7216cb7';
+import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=4ecaa7216cb7';
+import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=4ecaa7216cb7';
+import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=4ecaa7216cb7';
+import { rowToEntry } from '../logcat.js?v=4ecaa7216cb7';
+import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=4ecaa7216cb7';
 
 export const SCREENSHOT_GAP_MS = 250, PLUGIN_OUTPUT_MS = 100, MAX_STREAM_BATCH = MAX_LOG_BATCH;
 const LAB_LIVE = ['methodOverrides', 'ignoredActivities', 'endpointMocks', 'permissions', 'location', 'permissionDialog'];

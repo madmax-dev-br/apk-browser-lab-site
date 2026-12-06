@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=526c1ce06263';
-import { GC_ROOTS } from './heap-gc.js?v=526c1ce06263';
-import { LooperYield } from './message-queue-native.js?v=526c1ce06263';
-import { APKError } from './apk-error.js?v=526c1ce06263';
+import { createHostRegistry } from './host-contract.js?v=4ecaa7216cb7';
+import { GC_ROOTS } from './heap-gc.js?v=4ecaa7216cb7';
+import { LooperYield } from './message-queue-native.js?v=4ecaa7216cb7';
+import { APKError } from './apk-error.js?v=4ecaa7216cb7';
 
 // The main thread's Looper, MessageQueue, Handler and Message are the original android-13.0.0_r1 classes in framework.dex. This file is what surrounds them on the host side.
 //
