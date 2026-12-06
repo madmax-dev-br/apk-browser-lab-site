@@ -1,6 +1,6 @@
-import { runtimeStateMap } from './runtime-state.js?v=4ecaa7216cb7';
-import {APKError} from './apk-error.js?v=4ecaa7216cb7';
-import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=4ecaa7216cb7';
+import { runtimeStateMap } from './runtime-state.js?v=3195863bf4c0';
+import {APKError} from './apk-error.js?v=3195863bf4c0';
+import {MAX_REGEX_HANDLES} from './icu-break-provider.js?v=3195863bf4c0';
 
 const PATTERN='Lcom/android/icu/util/regex/PatternNative;',MATCHER='Lcom/android/icu/util/regex/MatcherNative;',REGISTRY='Llibcore/util/NativeAllocationRegistry;';
 const FINALIZERS=new Map([[0x5245475001n,'pattern'],[0x5245474d01n,'matcher']]);

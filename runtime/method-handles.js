@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=4ecaa7216cb7';
-import { Invoke } from './interpreter.js?v=4ecaa7216cb7';
-import { createHostRegistry } from './host-contract.js?v=4ecaa7216cb7';
+import { APKError } from './apk-error.js?v=3195863bf4c0';
+import { Invoke } from './interpreter.js?v=3195863bf4c0';
+import { createHostRegistry } from './host-contract.js?v=3195863bf4c0';
 
 // java.lang.invoke on the lab VM: what ART's runtime does for the android-13.0.0_r1 libcore originals of framework-aosp/profiles/invoke (art/runtime/method_handles.cc,
 // interpreter invoke-polymorphic, java_lang_invoke_MethodHandleImpl.cc). The classes themselves -- MethodHandles.Lookup, MethodHandle, MethodHandleImpl, MethodType, Transformers

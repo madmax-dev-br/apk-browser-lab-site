@@ -8,7 +8,7 @@
 // Time waiting for GC (art.gc.total-time-waiting-for-gc, nanoseconds): the time threads spent waiting for a collection that another thread was running; with no concurrent
 // collector no thread ever waits for one, so it stays 0.
 
-import { runtimeStateMap } from './runtime-state.js?v=4ecaa7216cb7';
+import { runtimeStateMap } from './runtime-state.js?v=3195863bf4c0';
 /** VMDebug.runtimeStatsMap (libcore android-13.0.0_r1): the stat names, by VMDebugRuntimeStatId. */
 export const RUNTIME_STAT_NAMES = Object.freeze(['art.gc.gc-count', 'art.gc.gc-time', 'art.gc.bytes-allocated', 'art.gc.bytes-freed', 'art.gc.blocking-gc-count', 'art.gc.blocking-gc-time',
   'art.gc.gc-count-rate-histogram', 'art.gc.blocking-gc-count-rate-histogram', 'art.gc.objects-allocated', 'art.gc.total-time-waiting-for-gc', 'art.gc.pre-oome-gc-count']);

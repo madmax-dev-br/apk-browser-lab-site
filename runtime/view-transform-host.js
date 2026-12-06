@@ -1,7 +1,7 @@
-import { APKError } from './apk-runtime.js?v=4ecaa7216cb7';
-import { getMatrixValues } from './matrix-native.js?v=4ecaa7216cb7';
-import { renderLightInfo, renderNodeProperties } from './rendernode-native.js?v=4ecaa7216cb7';
-import { cameraTransform, hasCameraRotation } from './camera-transform.js?v=4ecaa7216cb7';
+import { APKError } from './apk-runtime.js?v=3195863bf4c0';
+import { getMatrixValues } from './matrix-native.js?v=3195863bf4c0';
+import { renderLightInfo, renderNodeProperties } from './rendernode-native.js?v=3195863bf4c0';
+import { cameraTransform, hasCameraRotation } from './camera-transform.js?v=3195863bf4c0';
 
 const VIEW = 'Landroid/view/View;', MATRIX = 'Landroid/graphics/Matrix;';
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
