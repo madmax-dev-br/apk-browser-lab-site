@@ -1,5 +1,5 @@
-import { APKError } from './apk-error.js?v=dfa69583113a';
-import { createHostRegistry } from './host-contract.js?v=dfa69583113a';
+import { APKError } from './apk-error.js?v=526c1ce06263';
+import { createHostRegistry } from './host-contract.js?v=526c1ce06263';
 
 // Natives behind the ORIGINAL android.view.MotionEvent, KeyEvent, KeyCharacterMap and VelocityTracker (android-13.0.0_r1 Java in framework.dex):
 //   * MotionEvent  -- android_view_MotionEvent.cpp over libinput's MotionEvent: samples (current + history) of pointer coordinates per axis, pointer properties, an affine

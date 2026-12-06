@@ -7,10 +7,10 @@
 // createAdb(device).run({ command | args }, io) -> { stdout, stderr, code, images: [{ blob, type }], notes: [] }
 //   io.localFile(path) -> File of the machine that runs the bridge (adb install / push); io.writeLocal(path, blob, { append }) writes one there (adb pull, `> file`).
 // The command-line syntax (quotes, | grep, &&, >) is src/adb-shell.js. No process.*.
-import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=dfa69583113a';
-import { formatThreadtime } from './logcat.js?v=dfa69583113a';
-import { kindOf, directoryOf } from './shared-storage.js?v=dfa69583113a';
-import { storedZip } from './zip-store.js?v=dfa69583113a';
+import { AdbError, unsupported, usage, parseLine, runList, FILTERS } from './adb-shell.js?v=526c1ce06263';
+import { formatThreadtime } from './logcat.js?v=526c1ce06263';
+import { kindOf, directoryOf } from './shared-storage.js?v=526c1ce06263';
+import { storedZip } from './zip-store.js?v=526c1ce06263';
 
 export const SERIAL = 'apkweb-lab';
 const SHARED_ROOT = '/storage/emulated/0', SHARED_ALIASES = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];

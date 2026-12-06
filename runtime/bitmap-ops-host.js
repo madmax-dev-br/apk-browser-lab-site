@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=dfa69583113a';
-import { floatBits } from './host-contract.js?v=dfa69583113a';
-import { getSolidPaint } from './paint-host.js?v=dfa69583113a';
-import { premultiply, unpremultiply } from './image-codecs.js?v=dfa69583113a';
+import { APKError } from './apk-error.js?v=526c1ce06263';
+import { floatBits } from './host-contract.js?v=526c1ce06263';
+import { getSolidPaint } from './paint-host.js?v=526c1ce06263';
+import { premultiply, unpremultiply } from './image-codecs.js?v=526c1ce06263';
 
 // The public android.graphics.Bitmap API (API 33) over the Skia-backed bitmap model of bitmap-host.js: construction (createBitmap overloads, createScaledBitmap, copy, extractAlpha), pixel access
 // (getPixel(s)/setPixel(s)/getColor/copyPixelsTo|FromBuffer/eraseColor), reconfiguration, density, color space and compress(). Validation, messages and exceptions follow Bitmap.java / Bitmap.cpp of

@@ -1,23 +1,23 @@
-import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=dfa69583113a';
-import { runtimeStateMap } from './runtime-state.js?v=dfa69583113a';
-import {APKError} from './apk-runtime.js?v=dfa69583113a';
-import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=dfa69583113a';
-import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=dfa69583113a';
-import {createMatrixAllocationHost,getMatrixValues} from './matrix-native.js?v=dfa69583113a';
-import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=dfa69583113a';
-import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=dfa69583113a';
-import {getRenderNodeSnapshot,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix} from './rendernode-native.js?v=dfa69583113a';
-import {makeSkiaColorFilter} from './color-filter-native.js?v=dfa69583113a';
-import {createBitmapHost} from './bitmap-host.js?v=dfa69583113a';
-import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=dfa69583113a';
-import {sha256Hex} from './sha256-sync.js?v=dfa69583113a';
-import {colorLongToArgb} from './color-long.js?v=dfa69583113a';
-import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=dfa69583113a';
-import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=dfa69583113a';
-import {renderNodeByHandle} from './rendernode-native.js?v=dfa69583113a';
-import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=dfa69583113a';
-import {BUCKET} from './time-breakdown.js?v=dfa69583113a';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=dfa69583113a';
+import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=526c1ce06263';
+import { runtimeStateMap } from './runtime-state.js?v=526c1ce06263';
+import {APKError} from './apk-runtime.js?v=526c1ce06263';
+import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=526c1ce06263';
+import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=526c1ce06263';
+import {createMatrixAllocationHost,getMatrixValues} from './matrix-native.js?v=526c1ce06263';
+import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=526c1ce06263';
+import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=526c1ce06263';
+import {getRenderNodeSnapshot,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix} from './rendernode-native.js?v=526c1ce06263';
+import {makeSkiaColorFilter} from './color-filter-native.js?v=526c1ce06263';
+import {createBitmapHost} from './bitmap-host.js?v=526c1ce06263';
+import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=526c1ce06263';
+import {sha256Hex} from './sha256-sync.js?v=526c1ce06263';
+import {colorLongToArgb} from './color-long.js?v=526c1ce06263';
+import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=526c1ce06263';
+import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=526c1ce06263';
+import {renderNodeByHandle} from './rendernode-native.js?v=526c1ce06263';
+import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=526c1ce06263';
+import {BUCKET} from './time-breakdown.js?v=526c1ce06263';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=526c1ce06263';
 const PATH='Landroid/graphics/Path;',CANVAS='Landroid/graphics/Canvas;';
 const bits=new DataView(new ArrayBuffer(4));const number=n=>{bits.setInt32(0,n,true);return bits.getFloat32(0,true);};
 const fail=message=>{throw new APKError(message,{kind:'skia-backend-unsupported'});};
@@ -658,13 +658,13 @@ export function createSkiaCanvasHost(runtime,backend){
  const CK=backend.CanvasKit,paths=new Map(),pathHandles=new Map(),keys=new Set();
  // The host's state is one object (host.state), so that a snapshot sees it (docs/SNAPSHOT-RESTORE.md stage 4): a closure's own variables are invisible to any walk.
  const S={nextPathHandle:0x620000000n,pathCells:0,clipCells:0,customCount:0,specSeq:0,paths,pathHandles,typefaces:gcRoot(new Map()),faceCache:gcRoot(new Map()),fontFiles:markNoJavaRefs(new Map())};
- // on the host object the runtime's tables reach, so the collector's host walk would see these: they keep no Java object alive (a Path's SkPath dies with the Path, by its cleaner), as when they were closure variables
+ // on the host object the runtime's tables reach, so the collector's host walk would see these: they keep no Java object alive (a Path's SkPath dies with the Path, by its cleaner), as when they were closure variables; pathHandles maps a native handle to the Path's reference number, not to the Path, so that no walk finds a Java object in it
  markNoJavaRefs(paths);markNoJavaRefs(pathHandles);
  // pathCells only grows between recounts (a reset or a released Path does not subtract): past the limit it is recounted over the live paths, so the guard bounds
  // the geometry held now, not every point an app has ever built.
  const overPathLimit=(extra=0)=>{if(S.pathCells+extra<=1000000)return false;S.pathCells=0;for(const p of paths.values())S.pathCells+=p.builder.countPoints();return S.pathCells+extra>1000000;};
  // The SkPath of an android.graphics.Path goes with its Java owner (Path registers it with NativeAllocationRegistry): the cleaner on the owner's record frees it when the collector frees the Path.
- const releasePath=ref=>{const state=paths.get(ref);if(!state)return;paths.delete(ref);if(pathHandles.get(state.handle)?.ref===ref)pathHandles.delete(state.handle);S.pathCells=Math.max(0,S.pathCells-state.builder.countPoints());state.builder.delete();};const releasePathWithOwner=receiver=>addCleaner(runtime,runtime.object(receiver),'skia path',{ref:receiver.ref});const add=(owner,signatures)=>signatures.forEach(s=>keys.add(owner+'->'+s));
+ const releasePath=ref=>{const state=paths.get(ref);if(!state)return;paths.delete(ref);if(pathHandles.get(state.handle)===ref)pathHandles.delete(state.handle);S.pathCells=Math.max(0,S.pathCells-state.builder.countPoints());state.builder.delete();};const releasePathWithOwner=receiver=>addCleaner(runtime,runtime.object(receiver),'skia path',{ref:receiver.ref});const add=(owner,signatures)=>signatures.forEach(s=>keys.add(owner+'->'+s));
  const TYPEFACE='Landroid/graphics/Typeface;',PAINT='Landroid/graphics/Paint;',{typefaces,faceCache,fontFiles}=S;
  add(TYPEFACE,[`create(Ljava/lang/String;I)${TYPEFACE}`,`create(${TYPEFACE}I)${TYPEFACE}`,`create(${TYPEFACE}IZ)${TYPEFACE}`,`defaultFromStyle(I)${TYPEFACE}`,'getStyle()I','getWeight()I','isBold()Z','isItalic()Z']);
  add(PAINT,[`setTypeface(${TYPEFACE})${TYPEFACE}`,`getTypeface()${TYPEFACE}`,'getFillPath(Landroid/graphics/Path;Landroid/graphics/Path;)Z']);
@@ -788,10 +788,10 @@ export function createSkiaCanvasHost(runtime,backend){
    const apply=font=>font.file.axes.length?{...font,axes:[...(font.axes??[]).filter(x=>!supported.some(a=>a.tag===x.tag)),...supported.filter(a=>font.file.axes.some(x=>x.tag===a.tag)).map(a=>({tag:a.tag,value:a.value}))]}:font;
    return makeCustom({id:S.specSeq++,families:info.spec.families.map(fonts=>fonts.map(apply)),cache:new Map()},info.weight,info.italic,info.baseWeight,info.style);
   },
-  parsePath(handle,text){const ref=pathHandles.get(handle);if(!ref)fail('Invalid or released VM SkPath token');const state=path(ref),shape=CK.Path.MakeFromSVGString(text);if(!shape)runtime.throwJava('Ljava/lang/IllegalArgumentException;','Invalid SVG pathData');try{const count=shape.countPoints(),old=state.builder.countPoints();if(count>100000||overPathLimit(count-old))fail('Parsed SkPath exceeds bounded geometry storage');const replacement=new CK.PathBuilder(shape);state.builder.delete();state.builder=replacement;S.pathCells=S.pathCells-old+count;}finally{shape.delete();}},
+  parsePath(handle,text){const ref=pathHandles.get(handle);if(ref===undefined)fail('Invalid or released VM SkPath token');const state=path({ref}),shape=CK.Path.MakeFromSVGString(text);if(!shape)runtime.throwJava('Ljava/lang/IllegalArgumentException;','Invalid SVG pathData');try{const count=shape.countPoints(),old=state.builder.countPoints();if(count>100000||overPathLimit(count-old))fail('Parsed SkPath exceeds bounded geometry storage');const replacement=new CK.PathBuilder(shape);state.builder.delete();state.builder=replacement;S.pathCells=S.pathCells-old+count;}finally{shape.delete();}},
   /** The commands and fill type of the Path object `ref` (what JNI code sees through Path.mNativePath: src/skia-path-layout.js). */
   pathSnapshot(ref){return snapshot(ref);},
-  pathByHandle(handle){const ref=pathHandles.get(handle);if(!ref)fail('Invalid or released VM SkPath token');return snapshot(ref);},
+  pathByHandle(handle){const ref=pathHandles.get(handle);if(ref===undefined)fail('Invalid or released VM SkPath token');return snapshot({ref});},
   recordNative(handle,command){const graphics=getVectorGraphics(runtime),state=graphics.get(handle,'canvas');bitmaps.flattenFullCanvas(handle);let rasterBytes=(command.raster?.dataURL?.length??0)+(command.pixelData?.base64?.length??0);if(rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES){runtime.collectForNativeHandles?.('recorded Canvas rasters');if(rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES)fail(`Recorded Canvas rasters of the live canvases exceed ${RECORDED_RASTER_BYTES/1048576} MiB`);}/* a collection first: canvases the app dropped release theirs (vector-native releaseWithOwner) */getVectorGraphics(runtime).reserveDrawStorage((command.commands?.length??0)*4+(command.text?.length??0));if(state.draws.length>=1024)fail('Skia command limit exceeded');state.draws.push({kind:'skia',...command,...(command.paint?{paint:recordedPaint(command.paint)}:{}),matrix:state.matrix.slice(),clips:(state.clips??[]).slice()});},
   textBounds(text,state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaTextBounds(backend,text,{...state,...faceState(face)});},
   measureRun(text,options={},state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaRun(backend,text,{...state,...options,...faceState(face)});},
@@ -922,7 +922,7 @@ export function createSkiaCanvasHost(runtime,backend){
    }
    if(method.owner===OP){const array=vm.newArray('['+OP,OPS.length);vm.object(array).elements=OPS.map(item=>bitmaps.enumValue(OP,OPS,item));return array;}
    if(method.owner===PATH){
-    if(name==='<init>'){if(paths.size>=4096)runtime.collectForNativeHandles?.('android.graphics.Path');if(paths.size>=4096)fail('Skia Path limit exceeded');let builder;if(args[1]){const source=path(args[1]).builder.snapshot();builder=new CK.PathBuilder(source);source.delete();}else builder=new CK.PathBuilder();if(overPathLimit(builder.countPoints())){builder.delete();fail('Aggregate Skia Path point limit exceeded');}S.pathCells+=builder.countPoints();const pathHandle=S.nextPathHandle++;paths.set(receiver.ref,{builder,handle:pathHandle});pathHandles.set(pathHandle,receiver);releasePathWithOwner(receiver);vm.storeField(vm.object(receiver).fields,`${PATH}->mNativePath:J`,pathHandle);vm.storeField(vm.object(receiver).fields,`${PATH}->isSimplePath:Z`,0);return;}
+    if(name==='<init>'){if(paths.size>=4096)runtime.collectForNativeHandles?.('android.graphics.Path');if(paths.size>=4096)fail('Skia Path limit exceeded');let builder;if(args[1]){const source=path(args[1]).builder.snapshot();builder=new CK.PathBuilder(source);source.delete();}else builder=new CK.PathBuilder();if(overPathLimit(builder.countPoints())){builder.delete();fail('Aggregate Skia Path point limit exceeded');}S.pathCells+=builder.countPoints();const pathHandle=S.nextPathHandle++;paths.set(receiver.ref,{builder,handle:pathHandle});pathHandles.set(pathHandle,receiver.ref);releasePathWithOwner(receiver);vm.storeField(vm.object(receiver).fields,`${PATH}->mNativePath:J`,pathHandle);vm.storeField(vm.object(receiver).fields,`${PATH}->isSimplePath:Z`,0);return;}
     const state=path(receiver),builder=state.builder;
     // SkPath takes non-finite coordinates without complaint and becomes a non-finite path, which SkCanvas then refuses to draw (onDrawPath: !path.isFinite() -> nothing):
     // a shape computed from a zero-sized box (a corner shadow of an empty arc, a ratio of a 0 width) draws nothing on Android and nothing here. reset / rewind make it finite again.
@@ -942,7 +942,7 @@ export function createSkiaCanvasHost(runtime,backend){
       const count=result.countPoints();if(count>100000||overPathLimit(count)){result.delete();fail('Aggregate Skia Path point limit exceeded');}
       const replacement=new CK.PathBuilder(result);result.delete();state.builder.delete();state.builder=replacement;S.pathCells+=count;return 1;
     }
-    if(name==='readOnlyNI'||name==='getNativeInstance'){if(!state.handle){state.handle=S.nextPathHandle++;pathHandles.set(state.handle,receiver);}return state.handle;}
+    if(name==='readOnlyNI'||name==='getNativeInstance'){if(!state.handle){state.handle=S.nextPathHandle++;pathHandles.set(state.handle,receiver.ref);}return state.handle;}
     if(name==='reset'||name==='rewind'){if(name==='reset'){const shape=builder.snapshot(),fill=shape.getFillType();shape.delete();builder.reset();builder.setFillType(fill);}else builder.reset();return;}
     if(name==='set'){if(receiver.ref===args[1]?.ref)return;const source=path(args[1]).builder.snapshot(),count=source.countPoints();if(count>100000||overPathLimit(count)){source.delete();fail('Aggregate Skia Path point limit exceeded');}const replacement=new CK.PathBuilder(source);source.delete();state.builder.delete();state.builder=replacement;S.pathCells+=count;return;}
     if(name==='approximate'){const error=number(args[1]);if(error<0)vm.throwJava('Ljava/lang/IllegalArgumentException;','acceptableError must be greater than or equal to 0');if(!backend.pathApprox)fail('Original AOSP Path approximation Wasm is unavailable');const shape=builder.snapshot();let result;try{result=backend.pathApprox.approximate(shape.toCmds(),error);}finally{shape.delete();}vm.executionByOrigin.host.calls++;vm.record('HOST Path.approximate [original AOSP C++ Wasm / CanvasKit SkPath geometry]');const value=vm.newArray('[F',result.length);vm.array(value).elements=Array.from(result,x=>{bits.setFloat32(0,x,true);return bits.getInt32(0,true);});return value;}

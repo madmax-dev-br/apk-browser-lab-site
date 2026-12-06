@@ -4,10 +4,13 @@
 // Pure and DOM-free; no direct process.* references (uses globalThis.process?.getBuiltinModule when in Node, as src/network-worker-executor.js does).
 
 // Shared control buffer layout (Int32Array words; matches vmcore/js/real-thread-worker.js)
-const CTRL_WAKE = 0, CTRL_SHUTDOWN = 1, CTRL_RPC_LOCK = 2, CTRL_RPC_STATE = 3, CTRL_RPC_OP = 4, CTRL_RPC_RESULT = 5;
-const CTRL_RPC_A0 = 6, CTRL_DONE_SEQ = 14, CTRL_OWNER_NOTIFY = 15;
-const SLOT_HEADER = 32, SLOT_STRIDE = 8;
+const CTRL_WAKE = 0, CTRL_SHUTDOWN = 1, CTRL_DONE_SEQ = 14, CTRL_OWNER_NOTIFY = 15;
+const SLOT_HEADER = 32, SLOT_STRIDE = 20;
 const SLOT_STATE = 0, SLOT_CMD = 1, SLOT_THREAD = 2, SLOT_METHOD = 3, SLOT_INIT = 4, SLOT_STATUS = 5;
+// Each Worker has its own synchronous request channel in its slot, so the Owner can serve one Worker's
+// request while it is still serving another's (a bridge call that waits on a class another Worker is
+// initializing needs that Worker's own requests served meanwhile).
+const SLOT_RPC_STATE = 6, SLOT_RPC_OP = 7, SLOT_RPC_RESULT = 8, SLOT_RPC_A0 = 9;
 const SLOT_IDLE = 0, SLOT_WORK = 1, SLOT_RUNNING = 2, SLOT_DONE = 3;
 export const REMOTE_CMD = Object.freeze({ RUN_NESTED: 1, RESUME: 2, RESUME_HOST: 3 });
 const OP_RESOLVE = 1, OP_BRIDGE = 2, OP_FIELD = 3, OP_EXCEPTION = 4, OP_COLLECT = 5;
@@ -63,7 +66,6 @@ export class RealThreadPool {
     this.workers = [];
     this.activeCount = 0;
     this.stopDepth = 0;
-    this.servingRpc = false;
     this.harvesting = false;
     this.closed = false;
     this.crashed = null;
@@ -73,7 +75,7 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=dfa69583113a', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=526c1ce06263', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
 
@@ -83,7 +85,7 @@ export class RealThreadPool {
       const base = SLOT_HEADER + i * SLOT_STRIDE;
       const stackBase = engine.linker.alloc(WORKER_STACK_BYTES);
       const stackPointer = (stackBase + WORKER_STACK_BYTES) & ~15;
-      const slot = { workerId, index: i, base, worker: null, busy: false, thread: null };
+      const slot = { workerId, index: i, base, worker: null, busy: false, thread: null, serving: false };
       this.workers.push(slot);
 
       ready.push(new Promise((resolve, reject) => {
@@ -175,77 +177,91 @@ export class RealThreadPool {
     const engine = this.engine, rt = engine.runtime;
     const prevThread = rt.thread, prevSteps = rt.steps, prevLastHost = rt.lastHostCall, prevHostCall = rt.hostCall;
     const prevLastBridge = rt.lastBridge, prevLastNative = rt.lastNative, prevLastBridgeDepth = rt.lastBridgeDepth, prevLastNativeDepth = rt.lastNativeDepth;
-    const prevParked = engine.parked, prevLastError = engine.lastError, prevUsedBridge = engine.usedBridge, prevCoreCut = rt.coreCut;
+    const prevParked = engine.parked, prevLastError = engine.lastError, prevUsedBridge = engine.usedBridge, prevCoreCut = rt.coreCut, prevContext = engine.contextThread;
     if (vmThread !== null) { rt.thread = vmThread; rt.steps = vmThread.budget ?? 0; }
+    engine.contextThread = vmThread;   // a nested run of this host call is this thread's, also when no other run is on the stack (WasmEngine.runNested)
     rt.coreCut = false; engine.parked = null; engine.lastError = null; engine.usedBridge = null;
     try { return fn(); }
     finally {
       if (vmThread !== null) vmThread.budget = rt.steps;
       rt.thread = prevThread; rt.steps = prevSteps; rt.lastHostCall = prevLastHost; rt.hostCall = prevHostCall;
       rt.lastBridge = prevLastBridge; rt.lastNative = prevLastNative; rt.lastBridgeDepth = prevLastBridgeDepth; rt.lastNativeDepth = prevLastNativeDepth;
-      engine.parked = prevParked; engine.lastError = prevLastError; engine.usedBridge = prevUsedBridge; rt.coreCut = prevCoreCut;
+      engine.parked = prevParked; engine.lastError = prevLastError; engine.usedBridge = prevUsedBridge; rt.coreCut = prevCoreCut; engine.contextThread = prevContext;
     }
   }
 
-  /** Serves any pending synchronous RPC from a Core Worker. Returns true if at least one RPC was served. */
-  serviceRpc() {
-    if (this.servingRpc || this.closed) return false;
+  /** True if a Core Worker has a synchronous request waiting that is not already being served. */
+  hasRpc() {
     const ctrl = this.ctrl;
-    if (Atomics.load(ctrl, CTRL_RPC_STATE) !== 1) return false;
-    this.servingRpc = true;
+    for (const slot of this.workers) if (!slot.serving && Atomics.load(ctrl, slot.base + SLOT_RPC_STATE) === 1) return true;
+    return false;
+  }
+
+  /** Serves any pending synchronous RPC from the Core Workers. Re-entrant across Workers: while one Worker's request
+   *  is being served (and waits, for example, on a class another Worker initializes), the others' are still served.
+   *  Returns true if at least one RPC was served. */
+  serviceRpc() {
+    if (this.closed) return false;
+    const ctrl = this.ctrl;
     let served = false;
-    try {
-      while (Atomics.load(ctrl, CTRL_RPC_STATE) === 1 && !this.closed) {
-        served = true;
-        this.stats.rpcs++;
-        const op = ctrl[CTRL_RPC_OP] | 0;
-        const a0 = ctrl[CTRL_RPC_A0] >>> 0, a1 = ctrl[CTRL_RPC_A0 + 1] >>> 0, a2 = ctrl[CTRL_RPC_A0 + 2] >>> 0, a3 = ctrl[CTRL_RPC_A0 + 3] >>> 0;
-        const a4 = ctrl[CTRL_RPC_A0 + 4] >>> 0, a5 = ctrl[CTRL_RPC_A0 + 5] >>> 0, a6 = ctrl[CTRL_RPC_A0 + 6] >>> 0, a7 = ctrl[CTRL_RPC_A0 + 7] >>> 0;
-        let result = 0;
-        try {
-          if (op === OP_RESOLVE) {
-            this.stats.resolves++;
-            result = this.engine.resolveFromWorker(a0, a1, a2) >>> 0;
-          } else if (op === OP_BRIDGE) {
-            this.stats.bridges++;
-            const vmThread = this.threadByRecord(a2);
-            result = this.withThreadContext(vmThread, () => {
-              const status = this.engine.bridge(a0, a1, a2) >>> 0;
-              if (status === STATUS_HOST_BLOCKED && vmThread?.core) vmThread.core.remoteParked = this.engine.takeParked();
-              else if (status === STATUS_HOST_FAILED && vmThread?.core) { vmThread.core.remoteError = this.engine.lastError; this.engine.lastError = null; }
-              return status;
-            });
-          } else if (op === OP_FIELD) {
-            this.stats.fields++;
-            const vmThread = this.threadByRecord(a0);
-            result = this.withThreadContext(vmThread, () => {
-              const status = this.engine.hostField(a0, a1, a2, a3, a4, a5) >>> 0;
-              if (status === STATUS_HOST_FAILED && vmThread?.core) { vmThread.core.remoteError = this.engine.lastError; this.engine.lastError = null; }
-              return status;
-            });
-          } else if (op === OP_EXCEPTION) {
-            this.stats.exceptions++;
-            const vmThread = this.threadByRecord(a0);
-            this.withThreadContext(vmThread, () => { this.engine.exceptionEvent(a0, a1, a2, a3, a4, a5, a6, a7); });
-            result = 0;
-          } else if (op === OP_COLLECT) {
-            this.stats.collects++;
-            if (a1 !== 0) result = this.engine.makeRoomForRun() ? 0 : 1;
-            else { this.engine.collect('run'); result = 0; }
-          }
-        } catch (error) {
-          const vmThread = op === OP_BRIDGE ? this.threadByRecord(a2) : this.threadByRecord(a0);
-          if (vmThread?.core) vmThread.core.remoteError = error;
-          result = op === OP_RESOLVE ? 34 : STATUS_HOST_FAILED;
-        }
-        Atomics.store(ctrl, CTRL_RPC_RESULT, result | 0);
-        Atomics.store(ctrl, CTRL_RPC_STATE, 2);
-        Atomics.notify(ctrl, CTRL_RPC_STATE, 1);
+    for (let again = true; again && !this.closed;) {
+      again = false;
+      for (const slot of this.workers) {
+        if (slot.serving || Atomics.load(ctrl, slot.base + SLOT_RPC_STATE) !== 1) continue;
+        slot.serving = true;
+        try { this.serveSlot(slot); } finally { slot.serving = false; }
+        served = again = true;
       }
-    } finally {
-      this.servingRpc = false;
     }
     return served;
+  }
+
+  serveSlot(slot) {
+    const ctrl = this.ctrl, at = slot.base + SLOT_RPC_A0;
+    this.stats.rpcs++;
+    const op = ctrl[slot.base + SLOT_RPC_OP] | 0;
+    const a0 = ctrl[at] >>> 0, a1 = ctrl[at + 1] >>> 0, a2 = ctrl[at + 2] >>> 0, a3 = ctrl[at + 3] >>> 0;
+    const a4 = ctrl[at + 4] >>> 0, a5 = ctrl[at + 5] >>> 0, a6 = ctrl[at + 6] >>> 0, a7 = ctrl[at + 7] >>> 0;
+    let result = 0;
+    try {
+      if (op === OP_RESOLVE) {
+        this.stats.resolves++;
+        result = this.engine.resolveFromWorker(a0, a1, a2) >>> 0;
+      } else if (op === OP_BRIDGE) {
+        this.stats.bridges++;
+        const vmThread = this.threadByRecord(a2);
+        result = this.withThreadContext(vmThread, () => {
+          const status = this.engine.bridge(a0, a1, a2) >>> 0;
+          if (status === STATUS_HOST_BLOCKED && vmThread?.core) vmThread.core.remoteParked = this.engine.takeParked();
+          else if (status === STATUS_HOST_FAILED && vmThread?.core) { vmThread.core.remoteError = this.engine.lastError; this.engine.lastError = null; }
+          return status;
+        });
+      } else if (op === OP_FIELD) {
+        this.stats.fields++;
+        const vmThread = this.threadByRecord(a0);
+        result = this.withThreadContext(vmThread, () => {
+          const status = this.engine.hostField(a0, a1, a2, a3, a4, a5) >>> 0;
+          if (status === STATUS_HOST_FAILED && vmThread?.core) { vmThread.core.remoteError = this.engine.lastError; this.engine.lastError = null; }
+          return status;
+        });
+      } else if (op === OP_EXCEPTION) {
+        this.stats.exceptions++;
+        const vmThread = this.threadByRecord(a0);
+        this.withThreadContext(vmThread, () => { this.engine.exceptionEvent(a0, a1, a2, a3, a4, a5, a6, a7); });
+        result = 0;
+      } else if (op === OP_COLLECT) {
+        this.stats.collects++;
+        if (a1 !== 0) result = this.engine.makeRoomForRun() ? 0 : 1;
+        else { this.engine.collect('run'); result = 0; }
+      }
+    } catch (error) {
+      const vmThread = op === OP_BRIDGE ? this.threadByRecord(a2) : this.threadByRecord(a0);
+      if (vmThread?.core) vmThread.core.remoteError = error;
+      result = op === OP_RESOLVE ? 34 : STATUS_HOST_FAILED;
+    }
+    Atomics.store(ctrl, slot.base + SLOT_RPC_RESULT, result | 0);
+    Atomics.store(ctrl, slot.base + SLOT_RPC_STATE, 2);
+    Atomics.notify(ctrl, slot.base + SLOT_RPC_STATE, 1);
   }
 
   /** Called when the Owner's own core run hits INTERRUPTED (doorbell): services pending RPCs without harvesting mid-event. */
@@ -344,7 +360,7 @@ export class RealThreadPool {
         const left = deadline - performance.now();
         if (left <= 0) break;
         const wake = Atomics.load(ctrl, CTRL_WAKE);
-        if (Atomics.load(ctrl, CTRL_RPC_STATE) === 1 || this.hasDone()) continue;
+        if (this.hasRpc() || this.hasDone()) continue;
         safeWait(ctrl, CTRL_WAKE, wake, Math.max(1, Math.min(2, left)));
       }
     } finally {
@@ -380,9 +396,8 @@ export class RealThreadPool {
     for (const slot of this.workers) {
       if (slot.busy && slot.thread?.core?.t) Atomics.store(this.i32, (slot.thread.core.t + T_INTERRUPT) >> 2, 1);
       Atomics.notify(ctrl, slot.base + SLOT_STATE);
+      Atomics.notify(ctrl, slot.base + SLOT_RPC_STATE);
     }
-    Atomics.notify(ctrl, CTRL_RPC_STATE);
-    Atomics.notify(ctrl, CTRL_RPC_LOCK);
     if (this.engine?.threads?.ts) Atomics.notify(this.i32, this.engine.threads.ts >> 2);
     for (const slot of this.workers) {
       try { slot.worker?.terminate?.(); } catch { /* already gone */ }

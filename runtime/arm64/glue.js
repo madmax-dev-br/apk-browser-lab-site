@@ -1,17 +1,17 @@
 // System.loadLibrary / System.load for the app's own arm64-v8a libraries (docs/ARM64-NATIVE.md): when the ARM64 interpreter option is on and the APK (with its
 // splits) has lib/arm64-v8a/<name>, the library is loaded into the app's ARM64 native process (src/arm64/process.js), its JNI_OnLoad runs, and its native methods
 // bind through the JNI bridge (src/jni-host.js) like the lab's WebAssembly libraries. A library the APK does not have keeps the genuine UnsatisfiedLinkError.
-import { JniBridge, NativeLibraryProvider } from '../jni-host.js?v=dfa69583113a';
-import { Arm64Process } from './process.js?v=dfa69583113a';
-import { tierSupported } from './translate.js?v=dfa69583113a';
-import { createLibc } from './libc.js?v=dfa69583113a';
-import { attachArm64Jni } from './jni.js?v=dfa69583113a';
-import { ArtView } from './art-runtime.js?v=dfa69583113a';
-import { registerNativeHeap, ARM64_WINDOW, ARM64_WINDOW_LIMIT } from '../unsafe-native.js?v=dfa69583113a';
-import { installDirectBuffers } from '../direct-buffers.js?v=dfa69583113a';
-import { APP_PID } from '../virtual-pids.js?v=dfa69583113a';
-import { deviceProperty, devicePropertyNames } from '../device-identity.js?v=dfa69583113a';
-import { BUCKET, inBucket } from '../time-breakdown.js?v=dfa69583113a';
+import { JniBridge, NativeLibraryProvider } from '../jni-host.js?v=526c1ce06263';
+import { Arm64Process } from './process.js?v=526c1ce06263';
+import { tierSupported } from './translate.js?v=526c1ce06263';
+import { createLibc } from './libc.js?v=526c1ce06263';
+import { attachArm64Jni } from './jni.js?v=526c1ce06263';
+import { ArtView } from './art-runtime.js?v=526c1ce06263';
+import { registerNativeHeap, ARM64_WINDOW, ARM64_WINDOW_LIMIT } from '../unsafe-native.js?v=526c1ce06263';
+import { installDirectBuffers } from '../direct-buffers.js?v=526c1ce06263';
+import { APP_PID } from '../virtual-pids.js?v=526c1ce06263';
+import { deviceProperty, devicePropertyNames } from '../device-identity.js?v=526c1ce06263';
+import { BUCKET, inBucket } from '../time-breakdown.js?v=526c1ce06263';
 
 const VERSIONS = new Set([0x10001, 0x10002, 0x10004, 0x10006, 0x10008]);
 export const ARM64_LIB_DIR = 'lib/arm64-v8a/';

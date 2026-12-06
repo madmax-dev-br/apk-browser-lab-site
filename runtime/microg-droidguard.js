@@ -1,4 +1,4 @@
-import { setMethodInterceptor } from './method-overrides.js?v=dfa69583113a';
+import { setMethodInterceptor } from './method-overrides.js?v=526c1ce06263';
 
 // DroidGuard, SafetyNet and Play Integrity on the "com microG" device (CLAUDE.md, docs/MICROG.md section 6).
 //

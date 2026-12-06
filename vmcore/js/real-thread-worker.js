@@ -1,6 +1,6 @@
 // Parallel worker of the WebAssembly core (vmcore/js/real-threads.js): runs Java background threads on their own OS thread over the shared WebAssembly.Memory (SharedArrayBuffer).
 // Works identically as a browser DedicatedWorker (requires COOP/COEP cross-origin isolation) and as a Node worker_thread. Pure DOM-free, no direct process.* globals.
-import { coreImports } from './boundary-imports.js?v=dfa69583113a';
+import { coreImports } from './boundary-imports.js?v=526c1ce06263';
 
 const nodeThreads = globalThis.process?.versions?.node ? await import('node:worker_threads') : null;
 const channel = nodeThreads?.parentPort
@@ -8,10 +8,12 @@ const channel = nodeThreads?.parentPort
   : { listen: handler => { globalThis.onmessage = event => handler(event.data); }, post: message => globalThis.postMessage(message) };
 
 // Shared control buffer layout (Int32Array words; matches vmcore/js/real-threads.js)
-const CTRL_WAKE = 0, CTRL_SHUTDOWN = 1, CTRL_RPC_LOCK = 2, CTRL_RPC_STATE = 3, CTRL_RPC_OP = 4, CTRL_RPC_RESULT = 5;
-const CTRL_RPC_A0 = 6, CTRL_DONE_SEQ = 14, CTRL_OWNER_NOTIFY = 15;
-const SLOT_HEADER = 32, SLOT_STRIDE = 8;
+const CTRL_WAKE = 0, CTRL_SHUTDOWN = 1, CTRL_DONE_SEQ = 14, CTRL_OWNER_NOTIFY = 15;
+const SLOT_HEADER = 32, SLOT_STRIDE = 20;
 const SLOT_STATE = 0, SLOT_CMD = 1, SLOT_THREAD = 2, SLOT_METHOD = 3, SLOT_INIT = 4, SLOT_STATUS = 5;
+// Each Worker's own request to the Owner (state 0 none, 1 asked, 2 answered; op; result; eight argument words): one per Worker, so that the Owner can serve one Worker's
+// request while it is serving another's (a host call that waits for a class another Worker is initializing, whose <clinit> needs the Owner too).
+const SLOT_RPC_STATE = 6, SLOT_RPC_OP = 7, SLOT_RPC_RESULT = 8, SLOT_RPC_A0 = 9;
 const SLOT_IDLE = 0, SLOT_WORK = 1, SLOT_RUNNING = 2, SLOT_DONE = 3;
 const CMD_RUN_NESTED = 1, CMD_RESUME = 2, CMD_RESUME_HOST = 3;
 const OP_RESOLVE = 1, OP_BRIDGE = 2, OP_FIELD = 3, OP_EXCEPTION = 4, OP_COLLECT = 5;
@@ -46,28 +48,22 @@ channel.listen(async message => {
     const rpc = (op, thread, a0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0) => {
       const leaveHost = op !== OP_COLLECT;
       if (leaveHost) exports.thr_host_enter(thread);
-      for (;;) {
-        if (Atomics.load(ctrl, CTRL_SHUTDOWN) !== 0) {
-          if (leaveHost) while (exports.thr_host_leave(thread) !== 0 && Atomics.load(ctrl, CTRL_SHUTDOWN) === 0) { const s = Atomics.load(i32, stopIdx); if (s) Atomics.wait(i32, stopIdx, s, 20); }
-          return STATUS_INTERRUPTED;
-        }
-        const holder = Atomics.compareExchange(ctrl, CTRL_RPC_LOCK, 0, workerId);
-        if (holder === 0) break;
-        Atomics.wait(ctrl, CTRL_RPC_LOCK, holder, 5);
+      if (Atomics.load(ctrl, CTRL_SHUTDOWN) !== 0) {
+        if (leaveHost) while (exports.thr_host_leave(thread) !== 0 && Atomics.load(ctrl, CTRL_SHUTDOWN) === 0) { const s = Atomics.load(i32, stopIdx); if (s) Atomics.wait(i32, stopIdx, s, 20); }
+        return STATUS_INTERRUPTED;
       }
-      ctrl[CTRL_RPC_OP] = op;
-      ctrl[CTRL_RPC_A0] = a0 | 0; ctrl[CTRL_RPC_A0 + 1] = a1 | 0; ctrl[CTRL_RPC_A0 + 2] = a2 | 0; ctrl[CTRL_RPC_A0 + 3] = a3 | 0;
-      ctrl[CTRL_RPC_A0 + 4] = a4 | 0; ctrl[CTRL_RPC_A0 + 5] = a5 | 0; ctrl[CTRL_RPC_A0 + 6] = a6 | 0; ctrl[CTRL_RPC_A0 + 7] = a7 | 0;
-      Atomics.store(ctrl, CTRL_RPC_STATE, 1);
+      const asked = base + SLOT_RPC_STATE;
+      ctrl[base + SLOT_RPC_OP] = op;
+      ctrl[base + SLOT_RPC_A0] = a0 | 0; ctrl[base + SLOT_RPC_A0 + 1] = a1 | 0; ctrl[base + SLOT_RPC_A0 + 2] = a2 | 0; ctrl[base + SLOT_RPC_A0 + 3] = a3 | 0;
+      ctrl[base + SLOT_RPC_A0 + 4] = a4 | 0; ctrl[base + SLOT_RPC_A0 + 5] = a5 | 0; ctrl[base + SLOT_RPC_A0 + 6] = a6 | 0; ctrl[base + SLOT_RPC_A0 + 7] = a7 | 0;
+      Atomics.store(ctrl, asked, 1);
       wakeOwner(true);
-      while (Atomics.load(ctrl, CTRL_RPC_STATE) === 1) {
+      while (Atomics.load(ctrl, asked) === 1) {
         if (Atomics.load(ctrl, CTRL_SHUTDOWN) !== 0) break;
-        Atomics.wait(ctrl, CTRL_RPC_STATE, 1, 20);
+        Atomics.wait(ctrl, asked, 1, 20);
       }
-      const result = Atomics.load(ctrl, CTRL_RPC_RESULT) >>> 0;
-      Atomics.store(ctrl, CTRL_RPC_STATE, 0);
-      Atomics.store(ctrl, CTRL_RPC_LOCK, 0);
-      Atomics.notify(ctrl, CTRL_RPC_LOCK, 1);
+      const result = Atomics.load(ctrl, base + SLOT_RPC_RESULT) >>> 0;
+      Atomics.store(ctrl, asked, 0);
       if (leaveHost) {
         while (exports.thr_host_leave(thread) !== 0) {
           if (Atomics.load(ctrl, CTRL_SHUTDOWN) !== 0) break;

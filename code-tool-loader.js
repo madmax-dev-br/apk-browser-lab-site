@@ -16,11 +16,11 @@ export const BREAKPOINT_STORE_KEY = 'apkweb.debugger.breakpoints.v1';   // = src
 /** The page modules this loader keeps out of the page's start (tests/code-tool-lazy.test.mjs). */
 export const LAZY_CODE_MODULES = Object.freeze(['code-browser.js', 'code-browser-api.js', 'debugger-ui.js', 'debugger-controller.js', 'debugger-plugin-actions.js', 'smali-tools.js']);
 const DEFAULT_IMPORTS = {
-  browser: () => import('./code-browser.js?v=dfa69583113a'),
-  api: () => import('./code-browser-api.js?v=dfa69583113a'),
-  ui: () => import('./debugger-ui.js?v=dfa69583113a'),
-  controller: () => import('./debugger-controller.js?v=dfa69583113a'),
-  actions: () => import('./debugger-plugin-actions.js?v=dfa69583113a'),
+  browser: () => import('./code-browser.js?v=526c1ce06263'),
+  api: () => import('./code-browser-api.js?v=526c1ce06263'),
+  ui: () => import('./debugger-ui.js?v=526c1ce06263'),
+  controller: () => import('./debugger-controller.js?v=526c1ce06263'),
+  actions: () => import('./debugger-plugin-actions.js?v=526c1ce06263'),
 };
 function defaultStorage() { try { return globalThis.localStorage ?? null; } catch { return null; } }
 

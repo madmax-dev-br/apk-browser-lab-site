@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=dfa69583113a';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=dfa69583113a';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=dfa69583113a';
-import { HandleTable } from './handles.js?v=dfa69583113a';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=dfa69583113a';
-import { coreImports } from './boundary-imports.js?v=dfa69583113a';
-import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=dfa69583113a';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=dfa69583113a';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=dfa69583113a';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=dfa69583113a';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=dfa69583113a';
-import { timedExports, timedBridge } from './core-timing.js?v=dfa69583113a';
-import { HostFreeStretches } from './host-free-stretches.js?v=dfa69583113a';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=dfa69583113a';
-import { Blocked } from '../../runtime/scheduler.js?v=dfa69583113a';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=dfa69583113a';
-import { RealThreadPool } from './real-threads.js?v=dfa69583113a';
-import { CoreDebugAdapter } from './core-debug.js?v=dfa69583113a';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=dfa69583113a';
-import { PaintRecords } from './paint-record.js?v=dfa69583113a';
-import { CanvasRecords } from './canvas-record.js?v=dfa69583113a';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=526c1ce06263';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=526c1ce06263';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=526c1ce06263';
+import { HandleTable } from './handles.js?v=526c1ce06263';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=526c1ce06263';
+import { coreImports } from './boundary-imports.js?v=526c1ce06263';
+import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=526c1ce06263';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=526c1ce06263';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=526c1ce06263';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=526c1ce06263';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=526c1ce06263';
+import { timedExports, timedBridge } from './core-timing.js?v=526c1ce06263';
+import { HostFreeStretches } from './host-free-stretches.js?v=526c1ce06263';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=526c1ce06263';
+import { Blocked } from '../../runtime/scheduler.js?v=526c1ce06263';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=526c1ce06263';
+import { RealThreadPool } from './real-threads.js?v=526c1ce06263';
+import { CoreDebugAdapter } from './core-debug.js?v=526c1ce06263';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=526c1ce06263';
+import { PaintRecords } from './paint-record.js?v=526c1ce06263';
+import { CanvasRecords } from './canvas-record.js?v=526c1ce06263';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -146,7 +146,7 @@ export async function attachWasmEngine(runtime, { module, shared = true, memory 
 export class WasmEngine {
   constructor(runtime, { shared = true, memory = null, pages = null, stress, stressHost, trigger, maxDepth, natives, hostFreeStretches = false, realThreads = false, realThreadWorkers = null, onRealThreadActivity = null }) {
     this.runtime = runtime; this.stressHost = stressHost; this.fixedTrigger = trigger; this.shared = shared === true;
-    this.realThreadsRequested = realThreads === true; this.realThreadWorkers = realThreadWorkers; this.onRealThreadActivity = onRealThreadActivity; this.realThreads = null;
+    this.realThreadsRequested = realThreads === true; this.realThreadWorkers = realThreadWorkers; this.onRealThreadActivity = onRealThreadActivity; this.realThreads = null; this.contextThread = null;
     this.stretches = hostFreeStretches ? new HostFreeStretches(this) : null;   // the host-free stretch measurement (host-free-stretches.js): off unless asked for; instantiate() wraps the imports and the runs only then
     // `pages` given: a memory of exactly that size, laid out in the fixed mode (the default sizes unless `memory` says otherwise). Else the caller's mode, 'dynamic' by default.
     const layout = this.layout = coreLayout(pages != null ? { ...(memory ?? CORE_MEMORY_DEFAULT), mode: 'fixed' } : memory ?? CORE_MEMORY_DEFAULT), LAYOUT = layout; pages ??= layout.pages;
@@ -624,7 +624,8 @@ export class WasmEngine {
     // the JavaScript VM's runNested (interpreter.js): the main thread runs host events; the process's main Looper exists before the first Java code; the running thread's own
     // wait, if it is parked below this run (main-Looper messages served while it waits), is kept aside, and the run gets a record of its own meanwhile (CoreThreads.borrow)
     const rt = this.runtime, sched = rt.scheduler;
-    if (rt.nestedRuns === 0) { rt.thread = sched.mainThread(); rt.platform?.looperHost?.autoStart(rt); }
+    // (a Core Worker's host call served here, RealThreadPool.withThreadContext, runs as that thread: a <clinit> it runs is its own, so its recursive initialization returns at once)
+    if (rt.nestedRuns === 0) { if (this.contextThread === null || rt.thread !== this.contextThread) rt.thread = sched.mainThread(); rt.platform?.looperHost?.autoStart(rt); }
     if (rt.nestedRuns >= rt.maxNestedRuns) rt.throwJava('Ljava/lang/StackOverflowError;', 'native re-entry depth exceeded');
     const owner = rt.thread ?? sched.mainThread();
     const parked = owner.blocked !== null || owner.coreWait ? { blocked: owner.blocked, state: owner.state, timedOut: owner.timedOut, coreWait: owner.coreWait } : null;

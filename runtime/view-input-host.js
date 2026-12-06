@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=dfa69583113a';
-import { gcRoot } from './heap-gc.js?v=dfa69583113a';
+import { APKError } from './apk-runtime.js?v=526c1ce06263';
+import { gcRoot } from './heap-gc.js?v=526c1ce06263';
 
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;';
 const SUPER_ERROR = 'Landroid/util/SuperNotCalledException;';
