@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=e88d0513dafb';
-import { BUILD_FIELD_PROPERTIES, deviceProperty } from './device-identity.js?v=e88d0513dafb';
+import { createHostRegistry } from './host-contract.js?v=a114940ff08e';
+import { BUILD_FIELD_PROPERTIES, deviceProperty } from './device-identity.js?v=a114940ff08e';
 
 // android.os.Build / Build.VERSION, as android-13.0.0_r1 Build.java computes them from system properties. The properties are the device's (src/device-identity.js: the
 // build.prop of the lab's Android 13 user image, released with release keys, plus what a test sets): each identity field reads the property Build.java names for it

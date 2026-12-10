@@ -47,10 +47,35 @@ export const NATIVE_KEYS = [
   null,   // bound by bridge: Integer.doubleValue() over the box payload
   null,   // bound by bridge: Arrays.copyOf(Object[], int)
   ...new Array(8).fill(null),   // bound by bridge (BRIDGE_NATIVES): android.graphics.Canvas's matrix and save stack in the record (vmcore/canvas.h, CANVAS_NATIVES below)
+  // Phase 1B high-volume natives: String, Math, boxed static hashCode, Class.isPrimitive, Enum.compareTo, Arrays.fill, Unsafe reference-array access
+  `${STRING}->toString()Ljava/lang/String;`, `${STRING}->subSequence(II)Ljava/lang/CharSequence;`,
+  'Ljava/lang/Math;->sqrt(D)D', 'Ljava/lang/Math;->ceil(D)D', 'Ljava/lang/Math;->floor(D)D', null,
+  'Ljava/lang/Double;->hashCode(D)I', 'Ljava/lang/Long;->hashCode(J)I', 'Ljava/lang/Float;->hashCode(F)I',
+  null, null,
+  ...new Array(8).fill(null),
+  'Ljdk/internal/misc/Unsafe;->getObject(Ljava/lang/Object;J)Ljava/lang/Object;',
+  'Ljdk/internal/misc/Unsafe;->getObjectVolatile(Ljava/lang/Object;J)Ljava/lang/Object;',
+  'Ljdk/internal/misc/Unsafe;->putObject(Ljava/lang/Object;JLjava/lang/Object;)V',
+  'Ljdk/internal/misc/Unsafe;->putObjectVolatile(Ljava/lang/Object;JLjava/lang/Object;)V',
+  'Ljdk/internal/misc/Unsafe;->compareAndSetObject(Ljava/lang/Object;JLjava/lang/Object;Ljava/lang/Object;)Z',
+  'Ljava/lang/Math;->sin(D)D', 'Ljava/lang/Math;->cos(D)D',
+  null,   // AccessibilityManager.isEnabled()Z
+  null, null,   // AtomicInteger.<init>()V, <init>(I)V
+  ...new Array(15).fill(null),   // StringBuilder
+  // Phase 3C high-volume natives: Double/Float.parse, String.getChars/toUpperCase/toLowerCase/trim
+  'Ljava/lang/Double;->parseDouble(Ljava/lang/String;)D',
+  'Ljava/lang/Float;->parseFloat(Ljava/lang/String;)F',
+  `${STRING}->getChars(II[CI)V`,
+  `${STRING}->toUpperCase(Ljava/util/Locale;)Ljava/lang/String;`,
+  `${STRING}->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;`,
+  null,   // bound by bridge: String.trim()
+  'Ljava/lang/System;->getSecurityManager()Ljava/lang/SecurityManager;',
+  'Ljava/lang/System;->identityHashCode(Ljava/lang/Object;)I',
 ];
 const BRIDGE_FIRST = NATIVE_KEYS.indexOf(`${STRING}-><init>([CII)V`) + 1;   // natives.h NATIVE_BOX_VALUE_OF_B
 const IDENTITY_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Integer;->hashCode(I)I') + 1;   // natives.h NATIVE_THREAD_CURRENT
 const PAINT_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Double;->compare(DD)I') + 1;   // natives.h NATIVE_PAINT_GET_NATIVE_INSTANCE
+export const STRING_BUILDER = 'Ljava/lang/StringBuilder;';
 export const PAINT = 'Landroid/graphics/Paint;';
 export const CANVAS = 'Landroid/graphics/Canvas;';
 /**
@@ -98,8 +123,10 @@ const ATOMIC_OPERATIONS = (() => {
     ...basic(ATOMIC_REFERENCE, 'Ljava/lang/Object;', ['set', 'getAndSet', 'cas'])];
 })();
 const BOOLEAN_VALUE_OF = ATOMICS_FIRST + ATOMIC_OPERATIONS.length;   // natives.h NATIVE_BOOLEAN_VALUE_OF
-const CANVAS_FIRST = NATIVE_KEYS.length - CANVAS_NATIVES.length;   // natives.h NATIVE_CANVAS_TRANSLATE (the last ids)
 const ENUM_ORDINAL = NATIVE_KEYS.indexOf(`${STRING}->indexOf(II)I`) + 1;   // natives.h NATIVE_ENUM_ORDINAL
+const CANVAS_FIRST = ENUM_ORDINAL + 4;   // natives.h NATIVE_CANVAS_TRANSLATE
+const EXTRA_FIRST = CANVAS_FIRST + CANVAS_NATIVES.length;   // natives.h NATIVE_STRING_TO_STRING
+const PHASE2_FIRST = EXTRA_FIRST + 24;   // natives.h NATIVE_MATH_SIN_D
 export const ENUM = 'Ljava/lang/Enum;', ENUM_ORDINAL_METHOD = 'ordinal()I';
 export const THREAD = 'Ljava/lang/Thread;', CURRENT_THREAD_KEY = `${THREAD}->currentThread()${THREAD}`, THREAD_GET_ID_KEY = `${THREAD}->getId()J`;
 /** The java.lang box classes by kind (natives.h BOX_*: Z B S C I J F D). */
@@ -158,6 +185,46 @@ export const BRIDGE_NATIVES = new Map([
   // the canvas hosts' own bridges (src/vector-native.js, src/skia-canvas-host.js) over the Canvas record's payload; the natives check the receiver's class flag and the payload's
   // state themselves (canvas.h)
   ...CANVAS_NATIVES.map((method, i) => [`${CANVAS}->${method}`, { id: CANVAS_FIRST + i, anyReceiver: true, superCalls: true }]),
+  ['Ljava/lang/Math;->floorMod(II)I', { id: EXTRA_FIRST + 5 }],
+  ['Ljava/lang/Class;->isPrimitive()Z', { id: EXTRA_FIRST + 9, anyReceiver: true }],
+  [`${ENUM}->compareTo(Ljava/lang/Enum;)I`, { id: EXTRA_FIRST + 10, anyReceiver: true }],
+  [`${ENUM}->compareTo(Ljava/lang/Object;)I`, { id: EXTRA_FIRST + 10, anyReceiver: true }],
+  ['Ljava/util/Arrays;->fill([Ljava/lang/Object;Ljava/lang/Object;)V', { id: EXTRA_FIRST + 11 }],
+  ['Ljava/util/Arrays;->fill([Ljava/lang/Object;IILjava/lang/Object;)V', { id: EXTRA_FIRST + 12 }],
+  ['Ljava/util/Arrays;->fill([JJ)V', { id: EXTRA_FIRST + 13 }],
+  ['Ljava/util/Arrays;->fill([JIIJ)V', { id: EXTRA_FIRST + 14 }],
+  ['Ljava/util/Arrays;->fill([II)V', { id: EXTRA_FIRST + 15 }],
+  ['Ljava/util/Arrays;->fill([IIII)V', { id: EXTRA_FIRST + 16 }],
+  ['Ljava/util/Arrays;->fill([BB)V', { id: EXTRA_FIRST + 17 }],
+  ['Ljava/util/Arrays;->fill([BIIB)V', { id: EXTRA_FIRST + 18 }],
+  ...['Lsun/misc/Unsafe;', 'Ljdk/internal/misc/Unsafe;'].flatMap(owner => [
+    [`${owner}->getObject(Ljava/lang/Object;J)Ljava/lang/Object;`, { id: EXTRA_FIRST + 19, anyReceiver: true }],
+    [`${owner}->getObjectVolatile(Ljava/lang/Object;J)Ljava/lang/Object;`, { id: EXTRA_FIRST + 20, anyReceiver: true }],
+    [`${owner}->putObject(Ljava/lang/Object;JLjava/lang/Object;)V`, { id: EXTRA_FIRST + 21, anyReceiver: true }],
+    [`${owner}->putObjectVolatile(Ljava/lang/Object;JLjava/lang/Object;)V`, { id: EXTRA_FIRST + 22, anyReceiver: true }],
+    [`${owner}->putOrderedObject(Ljava/lang/Object;JLjava/lang/Object;)V`, { id: EXTRA_FIRST + 22, anyReceiver: true }],
+    [`${owner}->compareAndSetObject(Ljava/lang/Object;JLjava/lang/Object;Ljava/lang/Object;)Z`, { id: EXTRA_FIRST + 23, anyReceiver: true }],
+    [`${owner}->compareAndSwapObject(Ljava/lang/Object;JLjava/lang/Object;Ljava/lang/Object;)Z`, { id: EXTRA_FIRST + 23, anyReceiver: true }],
+  ]),
+  ['Landroid/view/accessibility/AccessibilityManager;->isEnabled()Z', { id: PHASE2_FIRST + 2, anyReceiver: true }],
+  [`${ATOMIC_INTEGER}-><init>()V`, { id: PHASE2_FIRST + 3, anyReceiver: true, directCalls: true }],
+  [`${ATOMIC_INTEGER}-><init>(I)V`, { id: PHASE2_FIRST + 4, anyReceiver: true, directCalls: true }],
+  [`${STRING_BUILDER}-><init>()V`, { id: PHASE2_FIRST + 5, anyReceiver: true, directCalls: true }],
+  [`${STRING_BUILDER}-><init>(I)V`, { id: PHASE2_FIRST + 6, anyReceiver: true, directCalls: true }],
+  [`${STRING_BUILDER}-><init>(Ljava/lang/String;)V`, { id: PHASE2_FIRST + 7, anyReceiver: true, directCalls: true }],
+  [`${STRING_BUILDER}->append(Ljava/lang/String;)${STRING_BUILDER}`, { id: PHASE2_FIRST + 8, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(C)${STRING_BUILDER}`, { id: PHASE2_FIRST + 9, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(I)${STRING_BUILDER}`, { id: PHASE2_FIRST + 10, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(J)${STRING_BUILDER}`, { id: PHASE2_FIRST + 11, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(Z)${STRING_BUILDER}`, { id: PHASE2_FIRST + 12, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(Ljava/lang/Object;)${STRING_BUILDER}`, { id: PHASE2_FIRST + 13, anyReceiver: true }],
+  [`${STRING_BUILDER}->append([C)${STRING_BUILDER}`, { id: PHASE2_FIRST + 14, anyReceiver: true }],
+  [`${STRING_BUILDER}->append([CII)${STRING_BUILDER}`, { id: PHASE2_FIRST + 15, anyReceiver: true }],
+  [`${STRING_BUILDER}->toString()Ljava/lang/String;`, { id: PHASE2_FIRST + 16, anyReceiver: true }],
+  [`${STRING_BUILDER}->length()I`, { id: PHASE2_FIRST + 17, anyReceiver: true }],
+  [`${STRING_BUILDER}->charAt(I)C`, { id: PHASE2_FIRST + 18, anyReceiver: true }],
+  [`${STRING_BUILDER}->setLength(I)V`, { id: PHASE2_FIRST + 19, anyReceiver: true }],
+  [`${STRING}->trim()Ljava/lang/String;`, { id: PHASE2_FIRST + 25, anyReceiver: true, stringReceiver: true }],
 ]);
 /** The String constructors the core serves (the linker rewrites calls of them to INVOKE_STRING_INIT, classes.h). */
 export const STRING_CONSTRUCTORS = new Set(NATIVE_KEYS.filter(key => key?.startsWith(`${STRING}-><init>`)));

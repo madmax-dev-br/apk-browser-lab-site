@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=e88d0513dafb';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=e88d0513dafb';
+import { APKError } from './apk-runtime.js?v=a114940ff08e';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=a114940ff08e';
 const MANAGER = 'Landroid/view/accessibility/AccessibilityManager;';
 const VIEW = 'Landroid/view/View;', DELEGATE = 'Landroid/view/View$AccessibilityDelegate;', PROVIDER = 'Landroid/view/accessibility/AccessibilityNodeProvider;';
 const DELEGATE_FIELD = `${VIEW}->mAccessibilityDelegate:${DELEGATE}`;
@@ -40,6 +40,7 @@ export function createAccessibilityServiceHost(platform) {
       for (const field of ['interactiveTimeout', 'nonInteractiveTimeout']) if (Object.hasOwn(next, field) && (!Number.isInteger(next[field]) || next[field] < 0 || next[field] > 2147483647)) throw new APKError('Invalid accessibility device timeout');
       for (const [suffix, type, callback, field] of kinds) if (field && Object.hasOwn(next, field) && !!next[field] !== state[field]) {
         state[field] = !!next[field]; const value = state[field] ? 1 : 0;
+        if (field === 'enabled') runtime.wasm?.syncAccessibility?.(S.manager, value);
         for (const listener of listeners.get(suffix).values()) platform.queueTask(() => call(runtime, listener, type, callback, ['Z'], 'V', [value]), 0, [listener]);
       }
       if (Object.hasOwn(next, 'highTextContrast')) state.highTextContrast = !!next.highTextContrast;
@@ -59,7 +60,7 @@ export function createAccessibilityServiceHost(platform) {
       }
       if (name === 'getInstance') return service(runtime);
       if (args[0]?.ref !== S.manager?.ref) throw new APKError('Unknown web accessibility service instance');
-      if (name === 'isEnabled') return state.enabled ? 1 : 0;
+      if (name === 'isEnabled') { runtime.wasm?.syncAccessibility?.(S.manager, state.enabled ? 1 : 0); return state.enabled ? 1 : 0; }
       if (name === 'isTouchExplorationEnabled') return state.touchExploration ? 1 : 0;
       if (name === 'isHighTextContrastEnabled') return state.highTextContrast ? 1 : 0;
       if (name === 'isRequestFromAccessibilityTool') return 0; // The caller is this APK VM, not an Android accessibility-tool process.

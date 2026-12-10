@@ -1,14 +1,14 @@
-import { APKError } from './apk-error.js?v=e88d0513dafb';
-import { deviceCpuCount } from './device-identity.js?v=e88d0513dafb';
-import { unsharedBytes } from './java-arrays.js?v=e88d0513dafb';
-import { throwNew } from './java-throw.js?v=e88d0513dafb';
-import { OS_CONSTANTS, STRERROR } from './os-constants-data.js?v=e88d0513dafb';
-import { networkOf, isIpLiteral } from './network-native.js?v=e88d0513dafb';
-import { Blocked } from './scheduler.js?v=e88d0513dafb';
-import { installUdp } from './udp-native.js?v=e88d0513dafb';
-import { createLoopback } from './loopback-socket.js?v=e88d0513dafb';
-import { VirtualHttpSocket, SocketFailure, NotServed } from './virtual-http-socket.js?v=e88d0513dafb';
-import { allocateNativeBlock, freeNativeBlock, readNativeBytes, writeNativeBytes } from './unsafe-native.js?v=e88d0513dafb';
+import { APKError } from './apk-error.js?v=a114940ff08e';
+import { deviceCpuCount } from './device-identity.js?v=a114940ff08e';
+import { unsharedBytes } from './java-arrays.js?v=a114940ff08e';
+import { throwNew } from './java-throw.js?v=a114940ff08e';
+import { OS_CONSTANTS, STRERROR } from './os-constants-data.js?v=a114940ff08e';
+import { networkOf, isIpLiteral } from './network-native.js?v=a114940ff08e';
+import { Blocked } from './scheduler.js?v=a114940ff08e';
+import { installUdp } from './udp-native.js?v=a114940ff08e';
+import { createLoopback } from './loopback-socket.js?v=a114940ff08e';
+import { VirtualHttpSocket, SocketFailure, NotServed } from './virtual-http-socket.js?v=a114940ff08e';
+import { allocateNativeBlock, freeNativeBlock, readNativeBytes, writeNativeBytes } from './unsafe-native.js?v=a114940ff08e';
 
 // Natives of libcore.io.Linux (the real syscall layer under android.system.Os / libcore.io.Libcore.os), android.system.OsConstants, java.io.UnixFileSystem,
 // java.io.FileDescriptor and java.io.FileInputStream behind the original Android 13 libcore classes. libcore_io_Linux.cpp, OsConstants.cpp and the OpenJDK

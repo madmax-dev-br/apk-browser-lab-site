@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=e88d0513dafb';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=e88d0513dafb';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=e88d0513dafb';
-import { HandleTable } from './handles.js?v=e88d0513dafb';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=e88d0513dafb';
-import { coreImports } from './boundary-imports.js?v=e88d0513dafb';
-import { installHostLinking, methodReference, HOST_STATE_THREAD } from './host-linking.js?v=e88d0513dafb';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=e88d0513dafb';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=e88d0513dafb';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=e88d0513dafb';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=e88d0513dafb';
-import { timedExports, timedBridge } from './core-timing.js?v=e88d0513dafb';
-import { HostFreeStretches } from './host-free-stretches.js?v=e88d0513dafb';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e88d0513dafb';
-import { Blocked } from '../../runtime/scheduler.js?v=e88d0513dafb';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=e88d0513dafb';
-import { RealThreadPool } from './real-threads.js?v=e88d0513dafb';
-import { CoreDebugAdapter } from './core-debug.js?v=e88d0513dafb';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=e88d0513dafb';
-import { PaintRecords } from './paint-record.js?v=e88d0513dafb';
-import { CanvasRecords } from './canvas-record.js?v=e88d0513dafb';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=a114940ff08e';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=a114940ff08e';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=a114940ff08e';
+import { HandleTable } from './handles.js?v=a114940ff08e';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=a114940ff08e';
+import { coreImports } from './boundary-imports.js?v=a114940ff08e';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED } from './host-linking.js?v=a114940ff08e';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=a114940ff08e';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=a114940ff08e';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=a114940ff08e';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=a114940ff08e';
+import { timedExports, timedBridge } from './core-timing.js?v=a114940ff08e';
+import { HostFreeStretches } from './host-free-stretches.js?v=a114940ff08e';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=a114940ff08e';
+import { Blocked } from '../../runtime/scheduler.js?v=a114940ff08e';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=a114940ff08e';
+import { RealThreadPool } from './real-threads.js?v=a114940ff08e';
+import { CoreDebugAdapter } from './core-debug.js?v=a114940ff08e';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=a114940ff08e';
+import { PaintRecords } from './paint-record.js?v=a114940ff08e';
+import { CanvasRecords } from './canvas-record.js?v=a114940ff08e';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -445,6 +445,18 @@ export class WasmEngine {
     if (!at) { this.collect('host-allocation'); at = this.x.vm_string_new(this.t, length) >>> 0; }
     if (!at && this.makeRoom(64 + 2 * length)) at = this.x.vm_string_new(this.t, length) >>> 0;
     return at;
+  }
+  allocCharArray(length) {
+    if (this.stressHost) this.collect('host-stress');
+    let at = this.x.vm_char_array(this.t, length) >>> 0;
+    if (!at) { this.collect('host-allocation'); at = this.x.vm_char_array(this.t, length) >>> 0; }
+    if (!at && this.makeRoom(64 + 2 * length)) at = this.x.vm_char_array(this.t, length) >>> 0;
+    return at;
+  }
+  syncAccessibility(manager, enabled) {
+    const base = this.linker?.hostState; if (!base) return;
+    if (manager) { const addr = this.refWord(manager); if (addr) this.w32(base + HOST_STATE_ACCESSIBILITY_MGR, addr); }
+    this.w32(base + HOST_STATE_ACCESSIBILITY_ENABLED, enabled ? 1 : 0);
   }
 
   // ---- the runtime's entry points (see the header)
@@ -995,14 +1007,19 @@ export class WasmEngine {
     const mi = this.linker.methodList[methodId]; if (mi === undefined || mi.kind !== METHOD_KIND_UNBOUND || mi.def) return;
     if (site.isStatic) { if (mi.hostDispatch || !(mi.flags & 1)) return; }
     else {
-      // a super call (entry.superCalls: TextPaint.set's super.set(Paint)) through a host-method record: no dispatch record, no static; its target is that method whatever the
-      // receiver (the routing never selects by the receiver's class for a super call), and only static, direct and super sites reach such a record
+      // a super or direct call (entry.superCalls / entry.directCalls) through a host-method record: no dispatch record, no static; for directCalls (constructors of final classes like
+      // AtomicInteger or StringBuilder), its target is that constructor whatever the receiver
       const superCall = site.mode === 'super' && entry.superCalls === true && !mi.hostDispatch && !(mi.flags & 1);
-      if (!superCall && (site.mode !== 'virtual' || !mi.hostDispatch || mi.flags & 32)) return;   // no interface record: its receivers are of any class
-      const receiver = args[0]; if (receiver === null || typeof receiver !== 'object') return;
-      const address = this.handles.addressById.get(receiver.ref), record = this.space.objectById(receiver.ref);
-      if (address === undefined || record === undefined || record.annotationValues !== undefined || record.proxyHandler !== undefined) return;
-      if (!entry.anyReceiver && !(this.r32(address) === mi.owner.address && mi.owner.boxKind !== undefined)) return;   // a final box class's own record
+      const directCall = site.mode === 'direct' && entry.directCalls === true && !mi.hostDispatch && !(mi.flags & 1);
+      const stringCall = site.mode === 'virtual' && entry.stringReceiver === true && typeof args[0] === 'string' && mi.owner.type === 'Ljava/lang/String;' && !(mi.flags & 1);
+      if (!superCall && !directCall && !stringCall && (site.mode !== 'virtual' || !mi.hostDispatch || mi.flags & 32)) return;   // no interface record: its receivers are of any class
+      const receiver = args[0]; if (receiver === null) return;
+      if (!stringCall) {
+        if (typeof receiver !== 'object') return;
+        const address = this.handles.addressById.get(receiver.ref), record = this.space.objectById(receiver.ref);
+        if (address === undefined || record === undefined || record.annotationValues !== undefined || record.proxyHandler !== undefined) return;
+        if (!entry.anyReceiver && !(this.r32(address) === mi.owner.address && mi.owner.boxKind !== undefined)) return;   // a final box class's own record
+      }
     }
     mi.kind = entry.id; this.w32(mi.address + METHOD.kind, entry.id); this.patched.push(mi);
     this.patchEpoch = this.runtime.dex.dynamicFiles?.length ?? 0;
@@ -1403,6 +1420,51 @@ function updaterFacade(engine) {
   };
 }
 
+function stringBuilderFacade(engine) {
+  return class StringBuilderFacade extends ObjectFacade {
+    #fallback = undefined;
+    #read() {
+      const space = this.space, at = this.address, state = space.fresh().u32[(at + 16) >> 2];
+      if (state === 0) return undefined;
+      if (state === 2) return this.#fallback;
+      const count = space.u32[(at + 12) >> 2];
+      if (count === 0) return '';
+      const buf = space.u32[(at + 8) >> 2], u16 = space.u16, start = (buf + 16) >> 1;
+      let out = '';
+      for (let i = 0; i < count; i += 8192) out += String.fromCharCode.apply(null, u16.subarray(start + i, start + Math.min(count, i + 8192)));
+      return out;
+    }
+    #write(value) {
+      const space = this.space, at = this.address;
+      if (value === undefined) { space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0; space.u32[(at + 16) >> 2] = 0; this.#fallback = undefined; return; }
+      if (typeof value !== 'string' || value.length > 4000000) {
+        space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0; space.u32[(at + 16) >> 2] = 2; this.#fallback = value; return;
+      }
+      const len = value.length;
+      if (len === 0) {
+        if (space.u32[(at + 16) >> 2] !== 1) space.u32[(at + 8) >> 2] = 0;
+        space.u32[(at + 12) >> 2] = 0; space.u32[(at + 16) >> 2] = 1; this.#fallback = undefined; return;
+      }
+      let buf = space.fresh().u32[(at + 16) >> 2] === 1 ? space.u32[(at + 8) >> 2] : 0;
+      const cap = buf ? space.u32[(buf + 8) >> 2] : 0;
+      if (len > cap) {
+        buf = engine.allocCharArray(Math.max(16, len));
+        if (!buf) throw new Error('vmcore StringBuilder boundary: no room on the heap');
+        space.fresh();
+        space.u32[(at + 8) >> 2] = buf;
+        space.markCard?.(at + 8);
+        if (space.onReferenceStore !== null) space.onReferenceStore(at, buf);
+      }
+      const u16 = space.u16, start = (buf + 16) >> 1;
+      for (let i = 0; i < len; i++) u16[start + i] = value.charCodeAt(i);
+      space.u32[(at + 12) >> 2] = len; space.u32[(at + 16) >> 2] = 1; this.#fallback = undefined;
+    }
+    static {
+      Object.defineProperty(this.prototype, 'builder', { get() { return this.#read(); }, set(value) { this.#write(value); }, configurable: true });
+    }
+  };
+}
+
 const VALUE_PAYLOADS = new Set(['atomicValue', 'atomicLong', 'atomicBoolean', 'atomicReference', 'enumOrdinal']);
 
 /** Class layouts for the record facades, made from the linker's records on first use (a Map whose get() lays the layout out). */
@@ -1426,6 +1488,7 @@ export class LazyLayouts extends Map {
     else if (payload === 'enumOrdinal') layout.facadeClass = boxFacade('I', 'enumOrdinal');   // every enum class: the ordinal its constructor bridge (or the host that made the constant) stores is in memory, where the ordinal native reads it
     else if (info.memoryProperty === 'atomicArray') layout.facadeClass = referenceFacade('atomicArray');
     else if (info.memoryProperty === 'updater') layout.facadeClass = updaterFacade(this.engine);
+    else if (info.memoryProperty === 'stringBuilder') layout.facadeClass = stringBuilderFacade(this.engine);
     return layout;
   }
   /** The descriptor of the class whose Class record is at `address`. */

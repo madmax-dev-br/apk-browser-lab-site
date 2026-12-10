@@ -94,25 +94,25 @@ function dynamic(type, data, dynamicRefs) {
   if (packageId === 0) return { type: resolvedType, data: (((dynamicRefs?.assigned ?? 0x7f) << 24) | (data & 0xffffff)) >>> 0 };
   return { type, data, library: dynamicRefs?.libraries?.get(packageId) ?? null };
 }
+const FLOAT_VIEW = new DataView(new ArrayBuffer(4));
 function scalar(type, data, strings, dynamicRefs = null) {
   if (type === 7 || type === 8) {
     const translated = dynamic(type, data, dynamicRefs);
     if (translated.type === type) return { dataType: type, rawData: data, kind: 'unresolved', value: null, reference: data, reason: `${type === 7 ? 'Dynamic reference' : 'Dynamic attribute reference'} 0x${data.toString(16)} names shared-library package 0x${(data >>> 24).toString(16).padStart(2, '0')}${translated.library ? ` (${translated.library})` : ''}: shared-library resource packages are not loaded, so the id has no run-time mapping (DynamicRefTable)` };
     type = translated.type; data = translated.data;
   }
-  const base = { dataType: type, rawData: data };
-  if (type === 0) return { ...base, kind: 'null', value: null, empty: data === 1 };
-  if (type === 1 || type === 2) return { ...base, kind: type === 1 ? 'reference' : 'attribute', value: data, reference: data };
-  if (type === 3) return { ...base, kind: 'string', value: stringAt(strings, data) };
-  if (type === 4) { const bits = new DataView(new ArrayBuffer(4)); bits.setUint32(0, data, true); return { ...base, kind: 'float', value: bits.getFloat32(0, true) }; }
+  if (type === 0) return { dataType: type, rawData: data, kind: 'null', value: null, empty: data === 1 };
+  if (type === 1 || type === 2) return { dataType: type, rawData: data, kind: type === 1 ? 'reference' : 'attribute', value: data, reference: data };
+  if (type === 3) return { dataType: type, rawData: data, kind: 'string', value: stringAt(strings, data) };
+  if (type === 4) { FLOAT_VIEW.setUint32(0, data, true); return { dataType: type, rawData: data, kind: 'float', value: FLOAT_VIEW.getFloat32(0, true) }; }
   if (type === 5 || type === 6) {
     const radix = [1 / 256, 1 / 32768, 1 / 8388608, 1 / 2147483648][(data >> 4) & 3];
-    return { ...base, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? ['px', 'dp', 'sp', 'pt', 'in', 'mm'] : ['%', '%p'])[data & 15] ?? `unknown-${data & 15}` };
+    return { dataType: type, rawData: data, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? ['px', 'dp', 'sp', 'pt', 'in', 'mm'] : ['%', '%p'])[data & 15] ?? `unknown-${data & 15}` };
   }
-  if (type === 0x12) return { ...base, kind: 'boolean', value: data !== 0 };
-  if (type >= 0x1c && type <= 0x1f) return { ...base, kind: 'color', value: `#${data.toString(16).padStart(8, '0')}` };
-  if (type === 0x10 || type === 0x11) return { ...base, kind: 'integer', value: type === 0x10 ? data | 0 : data };
-  return { ...base, kind: 'unresolved', value: null, reason: `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h` };
+  if (type === 0x12) return { dataType: type, rawData: data, kind: 'boolean', value: data !== 0 };
+  if (type >= 0x1c && type <= 0x1f) return { dataType: type, rawData: data, kind: 'color', value: `#${data.toString(16).padStart(8, '0')}` };
+  if (type === 0x10 || type === 0x11) return { dataType: type, rawData: data, kind: 'integer', value: type === 0x10 ? data | 0 : data };
+  return { dataType: type, rawData: data, kind: 'unresolved', value: null, reason: `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h` };
 }
 const bagReason = resourceType => `a ${resourceType} resource is a bag (a map of entries, as a style, an array, plurals and an attr are), not a single value`;
 function readValue(reader, at, end, strings, dynamicRefs = null) {

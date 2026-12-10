@@ -1,17 +1,18 @@
-import { runtimeStateMap, sideTable } from './runtime-state.js?v=e88d0513dafb';
-import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=e88d0513dafb';
-import {cameraTransform,hasCameraRotation} from './camera-transform.js?v=e88d0513dafb';
-import {APKError} from './apk-error.js?v=e88d0513dafb';
-import {getVectorGraphics} from './vector-native.js?v=e88d0513dafb';
-import {getSolidPaintByHandle,recordedPaint} from './paint-host.js?v=e88d0513dafb';
-import {createMatrixNativeBindings} from './matrix-native.js?v=e88d0513dafb';
-import {colorLongToArgb} from './color-long.js?v=e88d0513dafb';
+import { runtimeStateMap, sideTable } from './runtime-state.js?v=a114940ff08e';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=a114940ff08e';
+import {cameraTransform,hasCameraRotation} from './camera-transform.js?v=a114940ff08e';
+import {APKError} from './apk-error.js?v=a114940ff08e';
+import {getVectorGraphics} from './vector-native.js?v=a114940ff08e';
+import {getSolidPaintByHandle,recordedPaint} from './paint-host.js?v=a114940ff08e';
+import {createMatrixNativeBindings} from './matrix-native.js?v=a114940ff08e';
+import {colorLongToArgb} from './color-long.js?v=a114940ff08e';
 
 const NODE='Landroid/view/RenderNode;',DISPLAY='Landroid/view/DisplayListCanvas;',RECORD='Landroid/view/RecordingCanvas;';
 const NODE33='Landroid/graphics/RenderNode;',RC33='Landroid/graphics/RecordingCanvas;',BRC='Landroid/graphics/BaseRecordingCanvas;';
 const REG='Llibcore/util/NativeAllocationRegistry;';
 export const RENDER_NODE_CLEANER='Lapkweb/bridge/RenderNodeCleaner;';
-const FINALIZER=0x524e444601n,states=runtimeStateMap('src/rendernode-native.js render nodes'),bits=new DataView(new ArrayBuffer(4));
+const FINALIZER=0x524e444601n,states=runtimeStateMap('src/rendernode-native.js render nodes'),matrixScratch=runtimeStateMap('src/rendernode-native.js matrix scratch'),bits=new DataView(new ArrayBuffer(4));
+export function disposeRenderNodeScratch(r){const entry=matrixScratch.get(r);if(!entry)return;entry.surface.dispose();matrixScratch.delete(r);}
 const decode=v=>{bits.setInt32(0,v,true);return bits.getFloat32(0,true);};
 const encode=v=>{bits.setFloat32(0,v,true);return bits.getInt32(0,true);};
 // ABI: framework-aosp/legacy-rendernode/jni-contracts.json, Android 9.0.0_r1.
@@ -59,7 +60,18 @@ function restoreToBase(r,h,c){while(c.stack.length){const previous=c.stack.pop()
 function finish(r,h){const c=getVectorGraphics(r).pullCanvasStack(canvas(r,h));restoreToBase(r,h,c);getVectorGraphics(r).syncCanvas(c);const s=stateFor(r);if(s.recordings.size>=8192)fail('RenderNode display-list limit exceeded');const list=c.draws.map(copyCommand),info={children:childrenOf(list),bytes:storageBytes(list)};if(s.bytes+info.bytes>MAX_LIST_BYTES)fail('RenderNode aggregate display-list storage limit 256MiB exceeded');LIST_INFO.set(list,info);retainList(s,list);const id=s.next++;s.recordings.set(id,list);if(s.pending.size)for(const h of [...s.pending]){if(s.refs.get(h)>0)s.pending.delete(h);else if(!openCanvasDraws(r,s,h))dropNode(s,h);}return id;}
 function set(r,h,key,value){const n=node(r,h),old=n[key];n[key]=value;return old!==value?1:0;}
 function matrixFromHandle(r,h){if(!h)return null;const arr=r.newArray('[F',9);createMatrixNativeBindings().get('Landroid/graphics/Matrix;->nGetValues(J[F)V')(r,[h,arr]);return r.array(arr).elements.map(decode);}
-export function renderNodeTransform(r,n){const CK=r.skia?.CanvasKit;if(!CK)fail('RenderNode requires verified Skia');const surface=CK.MakeSurface(1,1);if(!surface)fail('RenderNode matrix scratch allocation failed');try{const c=surface.getCanvas(),px=n.pivotExplicit?n.pivotX:(n.right-n.left)/2,py=n.pivotExplicit?n.pivotY:(n.bottom-n.top)/2;if(hasCameraRotation(n.rotationX,n.rotationY))return cameraTransform({...n,pivotX:px,pivotY:py});c.translate(n.translationX,n.translationY);c.rotate(n.rotation,px,py);c.translate(px,py);c.scale(n.scaleX,n.scaleY);c.translate(-px,-py);return Array.from(c.getTotalMatrix());}finally{surface.dispose();}}
+export function renderNodeTransform(r,n){
+ const CK=r.skia?.CanvasKit;if(!CK)fail('RenderNode requires verified Skia');
+ const px=n.pivotExplicit?n.pivotX:(n.right-n.left)/2,py=n.pivotExplicit?n.pivotY:(n.bottom-n.top)/2;
+ if(hasCameraRotation(n.rotationX,n.rotationY))return cameraTransform({...n,pivotX:px,pivotY:py});
+ if(n.rotation===0&&n.scaleX===1&&n.scaleY===1&&Number.isFinite(n.translationX)&&Number.isFinite(n.translationY)&&Number.isFinite(px)&&Number.isFinite(py)){
+  return n.translationX===0&&n.translationY===0?[1,0,0,0,1,0,0,0,1]:[1,0,Math.fround(n.translationX),0,1,Math.fround(n.translationY),0,0,1];
+ }
+ let entry=matrixScratch.get(r);
+ if(!entry||entry.ck!==CK){entry?.surface.dispose();const surface=CK.MakeSurface(1,1);if(!surface)fail('RenderNode matrix scratch allocation failed');matrixScratch.set(r,entry={ck:CK,surface});}
+ const c=entry.surface.getCanvas(),saved=c.save();
+ try{c.translate(n.translationX,n.translationY);c.rotate(n.rotation,px,py);c.translate(px,py);c.scale(n.scaleX,n.scaleY);c.translate(-px,-py);return Array.from(c.getTotalMatrix());}finally{c.restoreToCount(saved);}
+}
 /** Matrix (in the node's own coordinates, applied to its content inside the bounds clip) for the node's recorded stretch, or null.
  * APPROXIMATION of hwui StretchEffect (effects/StretchEffect.cpp): hwui runs a per-pixel runtime shader that displaces each pixel non-linearly
  * (strongest at the overscrolled edge, easing to none at the opposite edge). Here each axis is a UNIFORM scale anchored at the edge opposite to the

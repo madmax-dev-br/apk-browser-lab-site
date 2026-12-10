@@ -1,44 +1,44 @@
-import { procFdFile } from './libcore-io-native.js?v=e88d0513dafb';
-import { snapshotSymbol } from './snapshot-kinds.js?v=e88d0513dafb';
-import STATIC_SHIMS from './shim-static-methods.js?v=e88d0513dafb';
-import { VMClock } from './vm-clock.js?v=e88d0513dafb';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=e88d0513dafb';
-import { OperationMonitor } from './operation-monitor.js?v=e88d0513dafb';
-import { ExecutionProfile } from './execution-profile.js?v=e88d0513dafb';
-import { SamplingProfiler } from './sampling-profiler.js?v=e88d0513dafb';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=e88d0513dafb';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=e88d0513dafb';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=e88d0513dafb';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=e88d0513dafb';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=e88d0513dafb';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=e88d0513dafb';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=e88d0513dafb';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=e88d0513dafb';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=e88d0513dafb';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=e88d0513dafb';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=e88d0513dafb';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=e88d0513dafb';
-import { APKError } from './apk-error.js?v=e88d0513dafb';
-import { invokePolymorphic } from './method-handles.js?v=e88d0513dafb';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=e88d0513dafb';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=e88d0513dafb';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=e88d0513dafb';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=e88d0513dafb';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=e88d0513dafb';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=e88d0513dafb';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=e88d0513dafb';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=e88d0513dafb';
+import { procFdFile } from './libcore-io-native.js?v=a114940ff08e';
+import { snapshotSymbol } from './snapshot-kinds.js?v=a114940ff08e';
+import STATIC_SHIMS from './shim-static-methods.js?v=a114940ff08e';
+import { VMClock } from './vm-clock.js?v=a114940ff08e';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=a114940ff08e';
+import { OperationMonitor } from './operation-monitor.js?v=a114940ff08e';
+import { ExecutionProfile } from './execution-profile.js?v=a114940ff08e';
+import { SamplingProfiler } from './sampling-profiler.js?v=a114940ff08e';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=a114940ff08e';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=a114940ff08e';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=a114940ff08e';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=a114940ff08e';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=a114940ff08e';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=a114940ff08e';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=a114940ff08e';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=a114940ff08e';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=a114940ff08e';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=a114940ff08e';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=a114940ff08e';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=a114940ff08e';
+import { invokePolymorphic } from './method-handles.js?v=a114940ff08e';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=a114940ff08e';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=a114940ff08e';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=a114940ff08e';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=a114940ff08e';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=a114940ff08e';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=a114940ff08e';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=a114940ff08e';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=a114940ff08e';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=e88d0513dafb';
-import { ProcessStartPending } from './package-registry.js?v=e88d0513dafb';
-import { bootClassLacksMember } from './boot-class-members.js?v=e88d0513dafb';
-export { APKError } from './apk-error.js?v=e88d0513dafb';
-import { BinaryReader } from './binary-reader.js?v=e88d0513dafb';
-import { recordCollection } from './runtime-stats.js?v=e88d0513dafb';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=e88d0513dafb';
-import { scrollsItself } from './scrolling-view.js?v=e88d0513dafb';
-import { drawsItself } from './pointer-input-host.js?v=e88d0513dafb';
-import { deviceCpuCount } from './device-identity.js?v=e88d0513dafb';
+import { Scheduler, Blocked } from './scheduler.js?v=a114940ff08e';
+import { ProcessStartPending } from './package-registry.js?v=a114940ff08e';
+import { bootClassLacksMember } from './boot-class-members.js?v=a114940ff08e';
+export { APKError } from './apk-error.js?v=a114940ff08e';
+import { BinaryReader } from './binary-reader.js?v=a114940ff08e';
+import { recordCollection } from './runtime-stats.js?v=a114940ff08e';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=a114940ff08e';
+import { scrollsItself } from './scrolling-view.js?v=a114940ff08e';
+import { drawsItself } from './pointer-input-host.js?v=a114940ff08e';
+import { deviceCpuCount } from './device-identity.js?v=a114940ff08e';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -77,6 +77,7 @@ const dataProperty = (o, k, v) => { Object.defineProperty(o, k, { value: v, writ
 // are data properties from the start: nearly every decoded one is read (99 % of method signatures, 97 % of field keys), and replacing an accessor with a data property
 // leaves V8 with a slow (dictionary) object, which was ~3 % of a large app's launch.
 const LAZY_METHOD_KEY = { enumerable: true, configurable: true, get() { return dataProperty(this, 'key', this.dex.intern(methodKey(this))); }, set(v) { dataProperty(this, 'key', v); } };
+const EMPTY_PARAMS = Object.freeze([]);
 
 /**
  * Class table of one DEX file: the class_def index by descriptor, with the class record (fields, methods Map, offsets) built on the first lookup of
@@ -182,6 +183,11 @@ export class DexFile {
     for (let i = 0; i < cn; i++) { const name = this.type(b.u32(co + i * 32)); if (names.has(name)) fail(`Duplicate DEX class ${name}`); names.set(name, i); }
     this.classes = new DexClassTable(this, names);
     this.definitions = 0; this.materializedClasses = 0;
+    this.dexDescriptor = { value: this };
+    const dexRef = this;
+    this.protoProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
+    this.fieldProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
+    this.methodProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
   }
   /** One copy of each derived string per program: the same descriptors, signatures and keys repeat in every DEX of an APK. */
   intern(text) { const known = this.internTable.get(text); if (known !== undefined) return known; this.internTable.set(text, text); return text; }
@@ -192,6 +198,18 @@ export class DexFile {
     const c = { p: b.u32(this.stringIdsOffset + i * 4) }, size = b.uleb(c);
     // Each UTF-16 unit takes at least one MUTF-8 byte, so the file itself bounds every string.
     if (size > b.length - c.p) fail('DEX string is longer than its file');
+    const bytes = b.bytes, start = c.p, end = start + size;
+    if (end < b.length && bytes[end] === 0) {
+      let ascii = true;
+      for (let k = start; k < end; k++) { const ch = bytes[k]; if (ch === 0 || ch >= 128) { ascii = false; break; } }
+      if (ascii) {
+        if (size === 0) return this.strings[i] = '';
+        if (size <= 8192) return this.strings[i] = String.fromCharCode.apply(null, bytes.subarray(start, end));
+        let value = '';
+        for (let k = start; k < end; k += 8192) value += String.fromCharCode.apply(null, bytes.subarray(k, Math.min(end, k + 8192)));
+        return this.strings[i] = value;
+      }
+    }
     const units = [];
     while (true) {
       const a = b.u8(c.p++);
@@ -253,25 +271,27 @@ export class DexFile {
   proto(i) { const p = this.protos[i]; return p != null ? p : this.decodeProto(i); }
   decodeProto(i) {
     if (!(i < this.protos.length)) fail(`Invalid DEX proto index ${i}`);
-    const b = this.reader, p = this.protoIdsOffset + i * 12, parameters = this.typeList(b.u32(p + 8)).slice(), result = this.type(b.u32(p + 4));
-    const proto = { parameters, result, signature: this.intern(`(${parameters.join('')})${result}`) };
-    Object.defineProperty(proto, 'dex', { value: this });
+    const b = this.reader, p = this.protoIdsOffset + i * 12, paramOff = b.u32(p + 8), parameters = paramOff ? this.typeList(paramOff).slice() : EMPTY_PARAMS, result = this.type(b.u32(p + 4));
+    const proto = Object.create(this.protoProto);
+    proto.parameters = parameters; proto.result = result; proto.signature = this.intern(`(${parameters.join('')})${result}`);
     return this.protos[i] = proto;
   }
   field(i) { const f = this.fields[i]; return f != null ? f : this.decodeField(i); }
   decodeField(i) {
     if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`);
     const b = this.reader, p = this.fieldIdsOffset + i * 8, owner = this.type(b.u16(p)), type = this.type(b.u16(p + 2)), name = this.string(b.u32(p + 4));
-    const f = { owner, type, name, key: this.intern(`${owner}->${name}:${type}`) };
-    Object.defineProperty(f, 'dex', { value: this }); Object.defineProperty(f, 'index', { value: i });
+    const f = Object.create(this.fieldProto);
+    f.owner = owner; f.type = type; f.name = name; f.key = this.intern(`${owner}->${name}:${type}`);
+    Object.defineProperty(f, 'index', { value: i });
     return this.fields[i] = f;
   }
   method(i) { const m = this.methods[i]; return m != null ? m : this.decodeMethod(i); }
   decodeMethod(i) {
     if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`);
     const b = this.reader, p = this.methodIdsOffset + i * 8, proto = this.proto(b.u16(p + 2));
-    const m = { owner: this.type(b.u16(p)), name: this.string(b.u32(p + 4)), parameters: proto.parameters, result: proto.result, signature: proto.signature };
-    Object.defineProperty(m, 'key', LAZY_METHOD_KEY); Object.defineProperty(m, 'dex', { value: this }); Object.defineProperty(m, 'index', { value: i });
+    const m = Object.create(this.methodProto);
+    m.owner = this.type(b.u16(p)); m.name = this.string(b.u32(p + 4)); m.parameters = proto.parameters; m.result = proto.result; m.signature = proto.signature;
+    Object.defineProperty(m, 'key', LAZY_METHOD_KEY); Object.defineProperty(m, 'index', { value: i });
     return this.methods[i] = m;
   }
   /** Owner descriptor of a method / field id without decoding the id (inventory scans). */
@@ -295,29 +315,34 @@ export class DexFile {
   materializedClassRecords() { return this.classes.materialized(); }
   /** Builds the record of class_def `i`: header, class_data (fields, methods with their code headers) and the offsets of static values and annotations. */
   materializeClass(i) {
-    const b = this.reader, fn = this.fields.length, mn = this.methods.length, p = this.classDefsOffset + i * 32, name = this.type(b.u32(p)), parent = b.u32(p + 8);
-    const cls = { name, superclass: parent === NO_INDEX ? null : this.type(parent), interfaces: this.typeList(b.u32(p + 12)).slice(),
+    const b = this.reader, fn = this.fields.length, mn = this.methods.length, p = this.classDefsOffset + i * 32, name = this.type(b.u32(p)), parent = b.u32(p + 8), ifOff = b.u32(p + 12);
+    const cls = { name, superclass: parent === NO_INDEX ? null : this.type(parent), interfaces: ifOff ? this.typeList(ifOff).slice() : [],
       staticValuesOffset: b.u32(p + 28), annotationsOffset: b.u32(p + 20), staticFields: [], fields: [], methods: new Map(), flags: b.u32(p + 4) };
-    Object.defineProperty(cls, 'dex', { value: this });
+    Object.defineProperty(cls, 'dex', this.dexDescriptor);
     const c = { p: b.u32(p + 24) };
     if (c.p) {
       const ns = b.uleb(c), ni = b.uleb(c), nd = b.uleb(c), nv = b.uleb(c);
       this.definitions += ns + ni + nd + nv;
       // Each field_id and method_id is defined by at most one class, so the id tables bound the total.
       if (ns > fn || ni > fn || nd > mn || nv > mn || this.definitions > fn + mn) fail('Invalid/excessive DEX class data');
-      for (const [count, target] of [[ns, cls.staticFields], [ni, cls.fields]]) {
-        let index = 0;
-        for (let j = 0; j < count; j++) {
-          index += b.uleb(c); const flags = b.uleb(c);
-          if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); target.push({ index, flags });
-        }
+      let index = 0;
+      for (let j = 0; j < ns; j++) {
+        index += b.uleb(c); const flags = b.uleb(c);
+        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); cls.staticFields.push({ index, flags });
       }
-      for (const count of [nd, nv]) {
-        let index = 0;
+      index = 0;
+      for (let j = 0; j < ni; j++) {
+        index += b.uleb(c); const flags = b.uleb(c);
+        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); cls.fields.push({ index, flags });
+      }
+      const methods = cls.methods;
+      for (let pass = 0; pass < 2; pass++) {
+        const count = pass === 0 ? nd : nv;
+        let midx = 0;
         for (let j = 0; j < count; j++) {
-          index += b.uleb(c);
-          if (index >= mn) fail(`Invalid DEX encoded method index ${index}`);
-          const m = this.method(index), flags = b.uleb(c), offset = b.uleb(c);
+          midx += b.uleb(c);
+          if (midx >= mn) fail(`Invalid DEX encoded method index ${midx}`);
+          const m = this.method(midx), flags = b.uleb(c), offset = b.uleb(c);
           let code = null;
           if (offset) {
             const registers = b.u16(offset), incoming = b.u16(offset + 2), tries = b.u16(offset + 6), units = b.u32(offset + 12);
@@ -327,8 +352,8 @@ export class DexFile {
             code = { registers, incoming, tries, units, offset: offset + 16 };
           }
           const key = m.name + m.signature;
-          if (cls.methods.has(key)) fail(`Duplicate DEX method ${m.key}`);
-          cls.methods.set(key, { method: m, flags, code });
+          if (methods.has(key)) fail(`Duplicate DEX method ${m.key}`);
+          methods.set(key, { method: m, flags, code });
         }
       }
     }
@@ -1141,6 +1166,33 @@ const DIRECT_BRIDGES = new Map([
   }],
   [ATOMIC_INTEGER_GET, (rt, w) => bridgeReceiver(rt, w[0], ATOMIC_INTEGER, ATOMIC_INTEGER_GET).atomicValue ?? 0],
   [ATOMIC_INTEGER_CAS, (rt, w) => { const atomic = bridgeReceiver(rt, w[0], ATOMIC_INTEGER, ATOMIC_INTEGER_CAS), same = equal(atomic.atomicValue ?? 0, w[1]); if (same) atomic.atomicValue = w[2]; return same ? 1 : 0; }],
+  ['Landroid/os/SystemClock;->uptimeMillis()J', rt => BigInt(Math.floor(rt.clock.now()))],
+  ['Landroid/os/SystemClock;->elapsedRealtime()J', rt => BigInt(Math.floor(rt.clock.now()))],
+  ['Landroid/os/SystemClock;->uptimeNanos()J', rt => rt.clock.nanos()],
+  ['Landroid/os/SystemClock;->elapsedRealtimeNanos()J', rt => rt.clock.nanos()],
+  ['Ljava/lang/System;->currentTimeMillis()J', rt => BigInt(Math.floor(rt.clock.wall()))],
+  ['Ljava/lang/System;->nanoTime()J', rt => rt.clock.nanos()],
+  ['Ljava/lang/ThreadLocal;->get()Ljava/lang/Object;', (rt, w) => {
+    const obj = rt.object(w[0]);
+    const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
+    const key = thread?.ref ?? thread;
+    const values = obj.threadLocalValues ??= new Map();
+    if (values.has(key)) return values.get(key) ?? null;
+    const initial = { owner: obj.type, name: 'initialValue', signature: '()Ljava/lang/Object;', parameters: [], result: 'Ljava/lang/Object;' };
+    const value = rt.dispatch(initial, [w[0]], 'virtual');
+    values.set(key, value);
+    return value ?? null;
+  }],
+  ['Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V', (rt, w) => {
+    const obj = rt.object(w[0]);
+    const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
+    (obj.threadLocalValues ??= new Map()).set(thread?.ref ?? thread, w[1] === 0 || w[1] == null ? null : w[1]);
+  }],
+  ['Ljava/lang/ThreadLocal;->remove()V', (rt, w) => {
+    const obj = rt.object(w[0]);
+    const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
+    obj.threadLocalValues?.delete(thread?.ref ?? thread);
+  }],
 ]);
 
 /**
@@ -3336,7 +3388,15 @@ export class APKRuntime {
       const isDouble = method.owner === 'Ljava/lang/Double;', prim = isDouble ? 'D' : 'F';
       if (name === 'toString') return this.floatingDecimal('toJavaFormatString', [prim], [args[0]], 'Ljava/lang/String;', true);
       if (isNull(args[0])) this.throwJava('Ljava/lang/NullPointerException;', name === 'valueOf' ? 'null' : 'Null input string');
-      const bits = isDouble ? this.floatingDecimal('parseDouble', ['Ljava/lang/String;'], [args[0]], 'D') : parseJavaFloatBits(this.stringCharacters(args[0]));
+      let bits = null;
+      if (isDouble) {
+        const s = this.stringCharacters(args[0]).replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
+        if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[fFdD]?$/.test(s)) {
+          const last = s.charCodeAt(s.length - 1);
+          const clean = last === 102 || last === 70 || last === 100 || last === 68 ? s.slice(0, -1) : s;
+          bits = doubleBits(Number(clean));
+        } else bits = this.floatingDecimal('parseDouble', ['Ljava/lang/String;'], [args[0]], 'D');
+      } else bits = parseJavaFloatBits(this.stringCharacters(args[0]));
       if (bits === null) this.throwJava('Ljava/lang/NumberFormatException;', `For input string: "${this.stringCharacters(args[0])}"`);
       return name === 'parseDouble' ? bits : this.dispatch({ owner: method.owner, name: 'valueOf', parameters: [prim], result: method.owner, signature: `(${prim})${method.owner}` }, this.argumentWords([prim], [bits]), 'static');
     }

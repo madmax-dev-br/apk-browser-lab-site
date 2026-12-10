@@ -1,9 +1,9 @@
 // The APK's ZIP container (central directory, bounded entry expansion with CRC checks), apart from the loader so the page can open an archive (an App Bundle's
 // base module, src/aab-bundle.js) without loading the VM. src/apk-loader.js re-exports it. Imports only the light ZIP helpers and APKError.
-import { APKError } from './apk-error.js?v=e88d0513dafb';
-import { BinaryReader } from './binary-reader.js?v=e88d0513dafb';
-import { inflateRaw } from './inflate.js?v=e88d0513dafb';
-import { crc32, inflateEntry } from './zip-entry.js?v=e88d0513dafb';
+import { APKError } from './apk-error.js?v=a114940ff08e';
+import { BinaryReader } from './binary-reader.js?v=a114940ff08e';
+import { inflateRaw } from './inflate.js?v=a114940ff08e';
+import { crc32, inflateEntry } from './zip-entry.js?v=a114940ff08e';
 
 const fail = message => { throw new APKError(message); };
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -92,14 +92,30 @@ export class APKArchive {
   /** Starts expanding `names` (deflated entries within `limit`) in the helper Workers of `pool` (src/zip-inflate-pool.js); extract() then takes the result instead of expanding
    *  on this thread. Nothing is checked or reported here: extract() does every check, and an entry whose helper failed is expanded again by extract() itself. */
   prefetch(names, limit, pool) {
-    if (!pool) return;
+    if (!pool && typeof DecompressionStream !== 'function') return;
     this.prefetched ??= new Map();
+    const pending = [];
     for (const name of names) {
       const e = this.entries.get(name);
       if (!e || e.method !== 8 || !Number.isSafeInteger(limit) || e.size > limit || this.prefetched.has(name)) continue;
       let compressed; try { ({ compressed } = this.payload(name)); } catch { continue; }   // a malformed entry fails in extract(), with its own message
-      this.prefetched.set(name, { limit, job: pool.inflate({ compressed, name, size: e.size, limit }).catch(() => null) });
+      pending.push({ name, size: e.size, compressed });
+      this.prefetched.set(name, null);
     }
+    if (!pending.length) return;
+    pending.sort((a, b) => b.size - a.size);   // Longest Processing Time first so big DEX entries overlap from t=0
+    const queue = []; let running = 0;
+    const kick = () => { while (running < 6 && queue.length) { const start = queue.shift(); running++; start().finally(() => { running--; kick(); }); } };
+    for (const { name, size, compressed } of pending) {
+      if (pool) this.prefetched.set(name, { limit, job: pool.inflate({ compressed, name, size, limit }).catch(() => null) });
+      else {
+        const job = new Promise(resolve => {
+          queue.push(() => inflateEntry(compressed, { name, size, limit }).then(bytes => resolve({ bytes, crc: null }), () => resolve(null)));
+        });
+        this.prefetched.set(name, { limit, job });
+      }
+    }
+    if (!pool && queue.length) kick();
   }
   async extract(name, limit) {
     const e = this.entries.get(name);
@@ -112,6 +128,10 @@ export class APKArchive {
       const ahead = this.prefetched?.get(name); if (ahead) this.prefetched.delete(name);
       const done = ahead && ahead.limit === limit ? await ahead.job : null;   // a helper's result, or null: expand here (a helper error is reproduced with this thread's message)
       if (done) { data = done.bytes; crc = done.crc; }
+      else if (e.size <= 32768) {
+        try { data = inflateRaw(compressed, e.size); }
+        catch { data = await inflateEntry(compressed, { name, size: e.size, limit }); }
+      }
       else data = await inflateEntry(compressed, { name, size: e.size, limit });
     }
     if (data.length !== e.size || (crc ?? crc32(data)) !== e.crc) fail(`APK entry size/CRC mismatch: ${name}`);

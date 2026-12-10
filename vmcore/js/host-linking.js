@@ -39,14 +39,15 @@
 //  5. Constructors of Throwable classes without DEX code are host methods like any other (not METHOD_THROWABLE_INIT): the JavaScript VM's constructor bridges keep the message,
 //     cause and captured stack on the record, which here is the companion, where Throwable's host methods read them.
 
-import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD } from './natives.js?v=e88d0513dafb';
-import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=e88d0513dafb';
-import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=e88d0513dafb';
+import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD, STRING_BUILDER } from './natives.js?v=a114940ff08e';
+import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=a114940ff08e';
+import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=a114940ff08e';
 
 const OBJECT = 'Ljava/lang/Object;', STRING = 'Ljava/lang/String;';
 // natives.h HostState: boxClass[8] then boxCache[8], atomicIntegerClass, the thread identity (HOST_STATE_THREAD); the box payload sizes; the kinds with a boxPrimitive cache (B S C I J)
 export const HOST_STATE_THREAD = { valid: 72, object: 76, idValid: 80, id: 88 };
-const VM_HOST_STATE = 44, HOST_STATE_BYTES = 144, HOST_STATE_ENUM = 136, HOST_STATE_BOOLEANS = 128, HOST_STATE_ATOMIC_LONG = 120, HOST_STATE_ATOMIC_BOOLEAN = 124, HOST_STATE_ATOMIC_ARRAY = 116, HOST_STATE_ATOMIC_INTEGER = 64, HOST_STATE_ATOMIC_REFERENCE = 96, HOST_STATE_UPDATERS = 104, UPDATER_BYTES = 16, CLASS_REF_MAP = 8, BOX_CACHE_SLOTS = 256, CACHED_KINDS = [1, 2, 3, 4, 5], CLASS_INSTANCE_SIZE = 4;
+export const HOST_STATE_STRING_BUILDER = 140, HOST_STATE_CHAR_ARRAY = 144, HOST_STATE_ACCESSIBILITY_MGR = 148, HOST_STATE_ACCESSIBILITY_ENABLED = 152;
+const VM_HOST_STATE = 44, HOST_STATE_BYTES = 160, HOST_STATE_ENUM = 136, HOST_STATE_BOOLEANS = 128, HOST_STATE_ATOMIC_LONG = 120, HOST_STATE_ATOMIC_BOOLEAN = 124, HOST_STATE_ATOMIC_ARRAY = 116, HOST_STATE_ATOMIC_INTEGER = 64, HOST_STATE_ATOMIC_REFERENCE = 96, HOST_STATE_UPDATERS = 104, UPDATER_BYTES = 16, CLASS_REF_MAP = 8, BOX_CACHE_SLOTS = 256, CACHED_KINDS = [1, 2, 3, 4, 5], CLASS_INSTANCE_SIZE = 4;
 const CLASS_VTABLE = 24, CLASS_ITABLE = 32, METHOD_KIND = 12, METHOD_FLAGS = 20, METHOD_VTABLE_INDEX = 24;
 const METHOD_UNBOUND = 0x7fff0003, METHOD_THROWABLE_INIT = 0x7fff0004, METHOD_HOST_DISPATCH = 64, M_INTERFACE = 32, M_ABSTRACT = 16, NO_SLOT = 0xffffffff;
 const K_NEW = 3, K_IFIELD = 4, K_SFIELD = 5, K_VIRTUAL = 6, K_SUPER = 7, K_DIRECT = 8, K_STATIC = 9, K_INTERFACE = 10, RESOLVE_CODE = 0xffffffff, RESOLVE_WELL_KNOWN = 0xffffff00, UNRESOLVED = 34;
@@ -79,6 +80,7 @@ export function methodReference(name, signature) {
  */
 const HOST_FIELD = 0x80000000;
 const OBJECT_MONITOR_METHODS = new Set(['notify()V', 'notifyAll()V', 'wait()V', 'wait(J)V', 'wait(JI)V']);
+const CLASS_OBJECT_METHODS = new Set(['getClass()Ljava/lang/Class;', 'hashCode()I', 'equals(Ljava/lang/Object;)Z']);
 
 export function installHostLinking(linker, runtime, { staticValue }) {
   const dispatchRecord = (info, name, signature, { slot = NO_SLOT, isInterface = false } = {}) => {
@@ -127,6 +129,9 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       info.instanceSize = 16; this.w32(info.address + CLASS_INSTANCE_SIZE, 16); if (!this.enumOrdinalDeclared) this.w32(hostState + HOST_STATE_ENUM, info.address); info.memoryProperty = 'enumOrdinal';
     } else if (UPDATER_CLASSES.has(type) && !info.isInterface) {   // (7): the updaters' payload: the field's offset and the owner's Class record (atomics.c), written when newUpdater made the updater
       info.instanceSize = UPDATER_BYTES; this.w32(info.address + CLASS_INSTANCE_SIZE, UPDATER_BYTES); this.w32(hostState + HOST_STATE_UPDATERS + 4 * UPDATER_CLASSES.get(type), info.address); info.memoryProperty = 'updater';
+    } else if (type === STRING_BUILDER && !info.isInterface) {
+      info.instanceSize = 24; info.refs = [8]; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
+      this.w32(hostState + HOST_STATE_STRING_BUILDER, info.address); this.w32(hostState + HOST_STATE_CHAR_ARRAY, this.classOf('[C').address); info.memoryProperty = 'stringBuilder';
     } else if (type === PAINT && !info.isInterface && info.instanceSize === OBJECT_HEADER) {   // (9)
       info.instanceSize = PAINT_RECORD.end; this.w32(info.address + CLASS_INSTANCE_SIZE, info.instanceSize);
       this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_PAINT_RECORD); info.paintRecord = true;
@@ -142,6 +147,7 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     info.vtable = info.vtable.map((mi, slot) => {
       if (mi.owner === info && mi.hostDispatch) return mi;
       if (OBJECT_MONITOR_METHODS.has(mi.nameSig) && mi.owner.type === OBJECT) return mi;   // final in java.lang.Object: no class overrides them; the core's monitors serve every receiver (vmcore/threads.c)
+      if (type === 'Ljava/lang/Class;' && CLASS_OBJECT_METHODS.has(mi.nameSig) && mi.owner.type === OBJECT) return mi;
       changed = true; return dispatchRecord(info, mi.name, mi.nameSig.slice(mi.name.length), { slot });
     });
     if (changed) {
@@ -171,6 +177,7 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     else if (info.type === ATOMIC_REFERENCE_ARRAY && slot(HOST_STATE_ATOMIC_ARRAY)) info.memoryProperty = 'atomicArray';
     else if (info.type === ENUM && linker.r32(info.address + CLASS_INSTANCE_SIZE) === 16) info.memoryProperty = 'enumOrdinal';   // laid out as a class: its payload
     else if (UPDATER_CLASSES.has(info.type) && slot(HOST_STATE_UPDATERS + 4 * UPDATER_CLASSES.get(info.type))) info.memoryProperty = 'updater';
+    else if (info.type === STRING_BUILDER && slot(HOST_STATE_STRING_BUILDER)) info.memoryProperty = 'stringBuilder';
     else if (info.type === PAINT && flags & CLASS_PAINT_RECORD) {
       info.paintRecord = true;
       info.fields.set('mBidiFlags:I', { owner: info, static: false, offset: PAINT_RECORD.bidiFlags, type: 'I', key: `${PAINT}->mBidiFlags:I` });
@@ -214,7 +221,10 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     let host = info.superInfo; while (host && host.cls) host = host.superInfo;
     if (!host || host.type === OBJECT) return;
     info.vtable.forEach((mi, slot) => {
-      if (mi.owner.isInterface && !mi.def?.code && !mi.hostDispatch) info.vtable[slot] = dispatchRecord(host, mi.name, mi.nameSig.slice(mi.name.length));
+      if (mi.owner.isInterface && !mi.def?.code && !mi.hostDispatch) {
+        if (info.superInfo && info.vtable === info.superInfo.vtable) info.vtable = info.vtable.slice();
+        info.vtable[slot] = dispatchRecord(host, mi.name, mi.nameSig.slice(mi.name.length));
+      }
     });
   };
 
@@ -226,7 +236,10 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       vtableOf.call(this, info);
       if (!info.cls || info.isInterface || typeof runtime.helpedDexMethod !== 'function') return;
       info.vtable.forEach((mi, slot) => {
-        if (mi.owner === info && !mi.hostDispatch && runtime.helpedDexMethod(info.type, mi.name, mi.nameSig.slice(mi.name.length))) info.vtable[slot] = dispatchRecord(info, mi.name, mi.nameSig.slice(mi.name.length), { slot });
+        if (mi.owner === info && !mi.hostDispatch && runtime.helpedDexMethod(info.type, mi.name, mi.nameSig.slice(mi.name.length))) {
+          if (info.superInfo && info.vtable === info.superInfo.vtable) info.vtable = info.vtable.slice();
+          info.vtable[slot] = dispatchRecord(info, mi.name, mi.nameSig.slice(mi.name.length), { slot });
+        }
       });
     };
   }

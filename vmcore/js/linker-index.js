@@ -24,9 +24,9 @@
 // instance size, reference map, flags, display, vtable, itable, statics' address, method kinds, flags, slots, registers, code and pool addresses) or computed from the DEX
 // model by the linker's own pure functions (instance fields, statics' offsets, a method's definition and starting kind, a linked method's pool, computed on first read). What
 // the host linking hangs on a record is read back by host-linking.js (materializeHost). A normal run never drops its tables: nothing here runs unless a caller asks.
-import { CLASS, METHOD } from './linker.js?v=e88d0513dafb';
-import { methodReference } from './host-linking.js?v=e88d0513dafb';
-import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=e88d0513dafb';
+import { CLASS, METHOD } from './linker.js?v=a114940ff08e';
+import { methodReference } from './host-linking.js?v=a114940ff08e';
+import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=a114940ff08e';
 
 const CLASS_ARRAY = 1, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_MISSING = 64, M_INTERFACE = 32, ACC_STATIC = 0x8, ACC_PRIVATE = 0x2;
 const TAG_METHODS = 0, TAG_DISPATCH = 1, TAG_CALL = 2, TAG_POLYMORPHIC = 3, TAG_RAW = 4;

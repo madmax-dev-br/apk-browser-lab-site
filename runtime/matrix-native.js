@@ -1,9 +1,15 @@
-import { runtimeStateMap } from './runtime-state.js?v=e88d0513dafb';
-import { APKError } from './apk-error.js?v=e88d0513dafb';
+import { runtimeStateMap } from './runtime-state.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=a114940ff08e';
 const MATRIX = 'Landroid/graphics/Matrix;', RECT = 'Landroid/graphics/RectF;';
 const REGISTRY = 'Llibcore/util/NativeAllocationRegistry;', CLEANER = 'Lapkweb/bridge/MatrixCleaner;';
 const FINALIZER = 0x4d415452n;
-const states = runtimeStateMap('src/matrix-native.js matrices'), float = new DataView(new ArrayBuffer(4));
+const states = runtimeStateMap('src/matrix-native.js matrices'), scratchSurfaces = runtimeStateMap('src/matrix-native.js scratch surface'), float = new DataView(new ArrayBuffer(4));
+export function disposeMatrixScratch(runtime) {
+  const entry = scratchSurfaces.get(runtime);
+  if (!entry) return;
+  entry.surface.dispose();
+  scratchSurfaces.delete(runtime);
+}
 const decode = value => { float.setInt32(0, value, true); return float.getFloat32(0, true); };
 const encode = value => { float.setFloat32(0, value, true); return float.getInt32(0, true); };
 const fail = message => { throw new APKError(message, { kind: 'matrix-backend-unsupported' }); };
@@ -16,12 +22,19 @@ const put = (runtime, handle, values) => {
   stateFor(runtime).handles.set(handle, values.map(Math.fround));
 };
 // Transform composition and rotation run through the actual C++ Skia canvas.
-// A one-pixel scratch surface is disposed after each operation, with no drawing.
+// A cached one-pixel scratch surface per runtime avoids repeated SkSurface allocation with no drawing.
 const compose = (runtime, matrices, transform = null) => {
-  const surface = backend(runtime).MakeSurface(1, 1);
-  if (!surface) fail('Unable to allocate Skia matrix scratch surface');
-  try { const canvas = surface.getCanvas(); for (const matrix of matrices) canvas.concat(matrix); transform?.(canvas); return Array.from(canvas.getTotalMatrix()); }
-  finally { surface.dispose(); }
+  const CK = backend(runtime);
+  let entry = scratchSurfaces.get(runtime);
+  if (!entry || entry.ck !== CK) {
+    entry?.surface.dispose();
+    const surface = CK.MakeSurface(1, 1);
+    if (!surface) fail('Unable to allocate Skia matrix scratch surface');
+    scratchSurfaces.set(runtime, entry = { ck: CK, surface });
+  }
+  const canvas = entry.surface.getCanvas(), saved = canvas.save();
+  try { for (const matrix of matrices) canvas.concat(matrix); transform?.(canvas); return Array.from(canvas.getTotalMatrix()); }
+  finally { canvas.restoreToCount(saved); }
 };
 const affine = matrix => matrix[6] === 0 && matrix[7] === 0 && matrix[8] === 1;
 // Conditions from AOSP SkMatrix::computeTypeMask, including degenerate scales.

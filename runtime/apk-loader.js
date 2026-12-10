@@ -1,24 +1,24 @@
-import { usesProcesses } from './system-programs.js?v=e88d0513dafb';
-import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=e88d0513dafb';
-import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=e88d0513dafb';
-import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=e88d0513dafb';
-import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=e88d0513dafb';
-import { inspectELF } from './native-inspector.js?v=e88d0513dafb';
-import { elfBuildId } from './elf-build-id.js?v=e88d0513dafb';
-import { crc32 } from './zip-entry.js?v=e88d0513dafb';
-import { resolveDevice } from './device-profile.js?v=e88d0513dafb';
-import { resourceProfileFor } from './device-configuration.js?v=e88d0513dafb';
-import { JniBridge } from './jni-host.js?v=e88d0513dafb';
-import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=e88d0513dafb';
-import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=e88d0513dafb';
-import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=e88d0513dafb';
-import { AndroidResources } from './android-resources.js?v=e88d0513dafb';
-import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=e88d0513dafb';
-import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=e88d0513dafb';
-import { FrameworkProvider } from './framework-provider.js?v=e88d0513dafb';
-import { APKArchive } from './apk-archive.js?v=e88d0513dafb';
-import { beginLoadImage, routeImageReads } from './load-image.js?v=e88d0513dafb';
-import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=e88d0513dafb';
+import { usesProcesses } from './system-programs.js?v=a114940ff08e';
+import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=a114940ff08e';
+import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=a114940ff08e';
+import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=a114940ff08e';
+import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=a114940ff08e';
+import { inspectELF } from './native-inspector.js?v=a114940ff08e';
+import { elfBuildId } from './elf-build-id.js?v=a114940ff08e';
+import { crc32 } from './zip-entry.js?v=a114940ff08e';
+import { resolveDevice } from './device-profile.js?v=a114940ff08e';
+import { resourceProfileFor } from './device-configuration.js?v=a114940ff08e';
+import { JniBridge } from './jni-host.js?v=a114940ff08e';
+import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=a114940ff08e';
+import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=a114940ff08e';
+import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=a114940ff08e';
+import { AndroidResources } from './android-resources.js?v=a114940ff08e';
+import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=a114940ff08e';
+import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=a114940ff08e';
+import { FrameworkProvider } from './framework-provider.js?v=a114940ff08e';
+import { APKArchive } from './apk-archive.js?v=a114940ff08e';
+import { beginLoadImage, routeImageReads } from './load-image.js?v=a114940ff08e';
+import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=a114940ff08e';
 export { APKArchive };
 
 const fail = message => { throw new APKError(message); };
@@ -795,12 +795,17 @@ export async function loadAPK(arrayBuffer, options = {}) {
     {name:'color',explicit:options.enableColorProfile,automatic:usesColorMath,reason:(options.companionPackages?.length??0)>0||!!options.microg?'companion-package-installed':'APK-color-state-list-gives-android:lStar'},
     {name:'telephony',explicit:options.enableTelephonyProfile,automatic:usesTelephony,reason:files.some(file=>file.dex.someType(['Landroid/telephony/SmsMessage;','Landroid/provider/Telephony']))?'APK-references-android.telephony.SmsMessage':'companion-package-installed'},
   ];
+  const requestedProfiles = [];
   for(const selection of profiles){
     const requested=selection.explicit===true||(selection.explicit!==false&&selection.automatic);if(!requested)continue;
     const source=options.frameworkProfileProviders?.[selection.name];
     if(!source){if(selection.explicit===true)fail(`Source ${selection.name} profile was explicitly requested but no provider was supplied`);continue;}
     if(!framework)fail('A source framework profile requires a base framework provider');
-    const profile=typeof source==='function'?await source({onProgress:options.onProgress}):await source.load({onProgress:options.onProgress});
+    requestedProfiles.push({selection,loading:typeof source==='function'?source({onProgress:options.onProgress}):source.load({onProgress:options.onProgress})});
+  }
+  await Promise.all(requestedProfiles.map(item=>item.loading.catch(()=>null)));
+  for(const {selection,loading} of requestedProfiles){
+    const profile=await loading;
     if(!profile?.files||!(profile.nativeBindings instanceof Map))fail(`Invalid source ${selection.name} profile provider result`);
     const requiredBaseHash = profile.metadata?.requiresDefaultFrameworkSha256;
     if (requiredBaseHash !== undefined) {
@@ -857,35 +862,48 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // A companion package's code (options.companionPackages, the microG option) is not scanned at load: it may need any of the lazily chosen backends below, so with one installed
   // every one of them is prepared (a device with the app alone decides by the app's types, as before).
   const backendTypes = (options.companionPackages?.length ?? 0) > 0 || options.microg ? { someType: () => true } : program;
-  if(!icuBreakBackend&&options.icuBreakProvider&&backendTypes.someType(ICU_PREFIXES,icuTypes)||!icuBreakBackend&&options.icuBreakProvider&&(usesTextClock||usesLineBreakAttributes)){ // android.database.sqlite's own SQLiteDatabaseConfiguration compiles a java.util.regex.Pattern
-    const provider=options.icuBreakProvider;icuBreakBackend=typeof provider==='function'?await provider():await provider.load();
+  const loadOpt=provider=>typeof provider==='function'?provider():provider.load();
+  const needIcuBreak=!icuBreakBackend&&options.icuBreakProvider&&(backendTypes.someType(ICU_PREFIXES,icuTypes)||usesTextClock||usesLineBreakAttributes);
+  const needSqlite=!options.sqliteBackend&&options.sqliteProvider&&backendTypes.someType(['Landroid/database/']);
+  const needTzdata=!options.tzdata&&options.tzdataProvider&&(usesTextClock||backendTypes.someType(['Ljava/time/','Ljava/util/Date;','Ljava/util/TimeZone;','Ljava/util/GregorianCalendar;']));
+  const needZlib=!options.zlibBackend&&options.zlibProvider&&backendTypes.someType(['Ljava/util/zip/','Ljava/util/jar/']);
+  const needIcuConv=!options.icuConverterBackend&&options.icuConverterProvider&&backendTypes.someType(['Ljava/nio/charset/','Ljava/util/zip/','Ljava/io/'],type=>type.startsWith('Ljava/nio/charset/')||type.startsWith('Ljava/util/zip/')||/^Ljava\/io\/(InputStreamReader|OutputStreamWriter|PrintStream|PrintWriter|FileReader|FileWriter|LineNumberReader|StreamTokenizer);/.test(type));
+  const icuBreakLoading=needIcuBreak?loadOpt(options.icuBreakProvider):null;
+  const sqliteLoading=needSqlite?loadOpt(options.sqliteProvider):null;
+  const sqlcipherLoading=options.sqlcipherProvider?options.sqlcipherProvider.prepare(program,{base:options.nativeLibraryProvider??null}):null;
+  const tzdataLoading=needTzdata?loadOpt(options.tzdataProvider):null;
+  const zlibLoading=needZlib?loadOpt(options.zlibProvider):null;
+  const icuConvLoading=needIcuConv?loadOpt(options.icuConverterProvider):null;
+  for(const p of [icuBreakLoading,sqliteLoading,sqlcipherLoading,tzdataLoading,zlibLoading,icuConvLoading])p?.catch?.(()=>{});
+  if(icuBreakLoading){
+    icuBreakBackend=await icuBreakLoading;
     if(typeof icuBreakBackend?.breaks!=='function')fail('Invalid original ICU break-analysis provider');
   }
   // Android 13 SQLite (Wasm) for the framework's SQLiteConnection/CursorWindow natives; loaded only when the app references android.database.*.
   let sqliteBackend=options.sqliteBackend??null;
-  if(!sqliteBackend&&options.sqliteProvider&&backendTypes.someType(['Landroid/database/'])){
-    const provider=options.sqliteProvider;sqliteBackend=typeof provider==='function'?await provider():await provider.load();
+  if(sqliteLoading){
+    sqliteBackend=await sqliteLoading;
     if(!sqliteBackend?.module)fail('Invalid Android SQLite provider');
   }
   // SQLCipher: System.loadLibrary("sqlcipher") is served by the lab wasm32 module that matches the artifact/version the APK's own DEX ships, or fails with an
   // UnsatisfiedLinkError that names the artifact and version still to be built (src/sqlcipher-native.js). Nothing is ever taken from the APK's native libraries.
   let nativeLibraryProvider=options.nativeLibraryProvider??null;
-  if(options.sqlcipherProvider){
-    const sqlcipher=await options.sqlcipherProvider.prepare(program, { base: nativeLibraryProvider });
+  if(sqlcipherLoading){
+    const sqlcipher=await sqlcipherLoading;
     if(sqlcipher){nativeLibraryProvider=await nativeProviderWithSqlcipher(nativeLibraryProvider,sqlcipher);warnings.push(...sqlcipher.notes);}
   }
   // Conscrypt's native layer (libjavacrypto/libssl/libcrypto, built from AOSP's own sources) belongs to the platform: every app's JNI bridge can link it; the bytes are fetched only when a class loads the library.
   {const javacrypto=options.javacryptoProvider??getDefaultJavacryptoProvider();if(javacrypto)nativeLibraryProvider=javacrypto.compose(nativeLibraryProvider);}
   // IANA tz database (AOSP tzdata2022a compiled to java.time ZoneRules) for the original java.time sources; loaded when the app can reach java.time.
   let tzdata=options.tzdata??null;
-  if(!tzdata&&options.tzdataProvider&&(usesTextClock||backendTypes.someType(['Ljava/time/','Ljava/util/Date;','Ljava/util/TimeZone;','Ljava/util/GregorianCalendar;']))){
-    const provider=options.tzdataProvider;tzdata=typeof provider==='function'?await provider():await provider.load();
+  if(tzdataLoading){
+    tzdata=await tzdataLoading;
     if(!tzdata?.bytes)fail('Invalid tz database provider');
   }
   // zlib + zip_util (Wasm) for the original java.util.zip classes; loaded when the app can reach them.
   let zlibBackend=options.zlibBackend??null;
-  if(!zlibBackend&&options.zlibProvider&&backendTypes.someType(['Ljava/util/zip/','Ljava/util/jar/'])){
-    const provider=options.zlibProvider;zlibBackend=typeof provider==='function'?await provider():await provider.load();
+  if(zlibLoading){
+    zlibBackend=await zlibLoading;
     if(!zlibBackend?.module)fail('Invalid zlib provider');
   }
   // The system programs of /system/bin (toybox, mksh, toolbox: src/system-programs.js), loaded when the app's code can start a process (Runtime.exec / ProcessBuilder); their
@@ -897,8 +915,8 @@ export async function loadAPK(arrayBuffer, options = {}) {
   }
   // ICU4C converters (Wasm) behind the original java.nio.charset coders (CharsetDecoderICU/EncoderICU); needed by anything that encodes/decodes through a Charset object.
   let icuConverterBackend=options.icuConverterBackend??null;
-  if(!icuConverterBackend&&options.icuConverterProvider&&backendTypes.someType(['Ljava/nio/charset/','Ljava/util/zip/','Ljava/io/'],type=>type.startsWith('Ljava/nio/charset/')||type.startsWith('Ljava/util/zip/')||/^Ljava\/io\/(InputStreamReader|OutputStreamWriter|PrintStream|PrintWriter|FileReader|FileWriter|LineNumberReader|StreamTokenizer);/.test(type))){
-    const provider=options.icuConverterProvider;icuConverterBackend=typeof provider==='function'?await provider():await provider.load();
+  if(icuConvLoading){
+    icuConverterBackend=await icuConvLoading;
     if(!icuConverterBackend?.module)fail('Invalid ICU converter provider');
   }
   // Companion packages (options.companionPackages: APK bytes): parsed now, so a broken or duplicate one fails the load before anything runs; installed once the platform exists.
