@@ -1,9 +1,9 @@
-import { APKError } from './apk-error.js?v=a114940ff08e';
-import { Blocked } from './scheduler.js?v=a114940ff08e';
-import { JavaException } from './apk-runtime.js?v=a114940ff08e';
-import { networkOf } from './network-native.js?v=a114940ff08e';
-import { httpSocketOf } from './libcore-io-native.js?v=a114940ff08e';
-import { clientCertHostMatches, destination, parseLabKeystore } from './client-identity.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=79929fc23eae';
+import { Blocked } from './scheduler.js?v=79929fc23eae';
+import { JavaException } from './apk-runtime.js?v=79929fc23eae';
+import { networkOf } from './network-native.js?v=79929fc23eae';
+import { httpSocketOf } from './libcore-io-native.js?v=79929fc23eae';
+import { clientCertHostMatches, destination, parseLabKeystore } from './client-identity.js?v=79929fc23eae';
 
 // SSLSocket over the virtual HTTP socket (src/virtual-http-socket.js): the TLS surface of a Conscrypt-shaped client socket, WITHOUT any encryption in the VM.
 //

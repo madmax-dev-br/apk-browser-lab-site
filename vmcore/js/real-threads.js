@@ -75,7 +75,7 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=a114940ff08e', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=79929fc23eae', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
 

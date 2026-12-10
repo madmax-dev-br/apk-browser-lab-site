@@ -109,7 +109,7 @@ export function createIndexedDbBackend({ indexedDB = globalThis.indexedDB, name 
 }
 
 /** The best backend this environment has (IndexedDB), or null. OPFS is not used: IndexedDB gives the atomic multi-file commit the manifest relies on. */
-export function defaultBackend() { try { return globalThis.indexedDB ? createIndexedDbBackend() : null; } catch { return null; } }
+export function defaultBackend(name = 'apkweb-app-data') { try { return globalThis.indexedDB ? createIndexedDbBackend({ name }) : null; } catch { return null; } }
 
 // ---------------------------------------------------------------- persistence of one app
 export class AppDataPersistence {

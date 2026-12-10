@@ -1,103 +1,197 @@
-import { APKWorkerClient } from './apk-worker-client.js?v=a114940ff08e';
-import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=a114940ff08e';
-import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=a114940ff08e';
-import { drawFrameGraph } from './frame-graph.js?v=a114940ff08e';
-import { clientIdentityStatus } from './client-identity.js?v=a114940ff08e';
-import { loadDeviceSettings, saveDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=a114940ff08e';
-import { initCollapsibleSections } from './panel-sections.js?v=a114940ff08e';
-import { warmupLabel } from './warmup.js?v=a114940ff08e';
-import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=a114940ff08e';
-import { ISO_COUNTRIES } from './iso-codes-data.js?v=a114940ff08e';
-import { initHelpTips } from './help-tips.js?v=a114940ff08e';
-import { initControlPanelUI } from './control-panel-ui.js?v=a114940ff08e';
-import { createToolDock } from './tool-dock.js?v=a114940ff08e';
-import { createPermissionsPanel } from './permissions-panel.js?v=a114940ff08e';
-import { createSharedFilesPanel } from './shared-files-panel.js?v=a114940ff08e';
-import { createAppDataPanel } from './app-data-panel.js?v=a114940ff08e';
-import { createCameraLab } from './camera-lab.js?v=a114940ff08e';
-import { createOverridesPanel } from './overrides-panel.js?v=a114940ff08e';
-import { createMethodHooksPanel } from './method-hooks-panel.js?v=a114940ff08e';
-import { createCodeTool } from './code-tool-loader.js?v=a114940ff08e';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
-import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=a114940ff08e';
-import { createMicrogServicesPanel } from './microg-services-panel.js?v=a114940ff08e';
-import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=a114940ff08e';
-import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=a114940ff08e';
-import { MICROG_SERVICES } from './microg-services.js?v=a114940ff08e';
-import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=a114940ff08e';
-import { createOrientationLock } from './orientation-lock.js?v=a114940ff08e';
-import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=a114940ff08e';
-import { createHostMapPanel } from './host-map-panel.js?v=a114940ff08e';
-import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=a114940ff08e';
-import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=a114940ff08e';
-import { MAX_PLUGINS } from './plugin-store.js?v=a114940ff08e';
-import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=a114940ff08e';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=a114940ff08e';
-import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=a114940ff08e';
-import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=a114940ff08e';
-import { isCrossOriginIsolated, coopSupport, ensureCoopIsolation, disableCoopIsolation, clearCoopReloadGuard } from './coop-isolation.js?v=a114940ff08e';
-import { createDeviceView, createViewState } from './device-view.js?v=a114940ff08e';
-import { createTaskSwitcher } from './task-switcher.js?v=a114940ff08e';
-import { createDeviceZoom } from './device-zoom.js?v=a114940ff08e';
-import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=a114940ff08e';
-import { formatApiGapReport } from './api-gap-scan.js?v=a114940ff08e';
-import { createLogcatPanel } from './logcat-panel.js?v=a114940ff08e';
-import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=a114940ff08e';
-import { createNetlogPanel, addAllowedHost } from './netlog-panel.js?v=a114940ff08e';
-import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=a114940ff08e';
-import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=a114940ff08e';
-import { createAppPalette } from './app-palette.js?v=a114940ff08e';
-import { createScreenRecorder } from './screen-recorder.js?v=a114940ff08e';
-import { createDeviceMedia } from './device-media.js?v=a114940ff08e';
-import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=a114940ff08e';
-import { createExtensionStore } from './extension-store.js?v=a114940ff08e';
-import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=a114940ff08e';
-import { createAdb } from './adb-commands.js?v=a114940ff08e';
-import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=a114940ff08e';
-import { createCustomIdentityPanel } from './custom-identity-panel.js?v=a114940ff08e';
-import { createAdbTerminal } from './adb-terminal.js?v=a114940ff08e';
-import { memorySummary } from './worker-memory.js?v=a114940ff08e';
-import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=a114940ff08e';
-import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=a114940ff08e';
-import { createRelayAdb, relayAdbBase } from './relay-adb.js?v=a114940ff08e';
-import { createPluginNetRoutes } from './plugin-net-routes.js?v=a114940ff08e';
-import { createModalHost } from './lab-modal.js?v=a114940ff08e';
-import { openPackageModal, defaultActivity } from './package-modal.js?v=a114940ff08e';
-import { createCustomScreenPanel } from './custom-screen-panel.js?v=a114940ff08e';
-import { createDeviceFullscreen } from './device-fullscreen.js?v=a114940ff08e';
-import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=a114940ff08e';
-import { createDragLayer } from './lab-drag.js?v=a114940ff08e';
-import { createLabScroll } from './lab-scroll.js?v=a114940ff08e';
-import { createGlSurfaces } from './gl-surfaces.js?v=a114940ff08e';
-import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=a114940ff08e';
-import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=a114940ff08e';
-import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=a114940ff08e';
-import { resolveIntentFields } from './intent-resolver.js?v=a114940ff08e';
-const apkVM = new APKWorkerClient();
+import { APKWorkerClient } from './apk-worker-client.js?v=79929fc23eae';
+import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=79929fc23eae';
+import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=79929fc23eae';
+import { drawFrameGraph } from './frame-graph.js?v=79929fc23eae';
+import { clientIdentityStatus } from './client-identity.js?v=79929fc23eae';
+import { loadDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=79929fc23eae';
+import { DEFAULT_PROFILE_ID, COMPACT_CORE_MEMORY, createFleetStore, storageDbForInstance, instanceLabel, nextSlotIndex } from './device-fleet.js?v=79929fc23eae';
+import { createFleetUI } from './device-fleet-ui.js?v=79929fc23eae';
+import { initCollapsibleSections } from './panel-sections.js?v=79929fc23eae';
+import { warmupLabel } from './warmup.js?v=79929fc23eae';
+import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=79929fc23eae';
+import { ISO_COUNTRIES } from './iso-codes-data.js?v=79929fc23eae';
+import { initHelpTips } from './help-tips.js?v=79929fc23eae';
+import { initControlPanelUI } from './control-panel-ui.js?v=79929fc23eae';
+import { createToolDock } from './tool-dock.js?v=79929fc23eae';
+import { createPermissionsPanel } from './permissions-panel.js?v=79929fc23eae';
+import { createSharedFilesPanel } from './shared-files-panel.js?v=79929fc23eae';
+import { createAppDataPanel } from './app-data-panel.js?v=79929fc23eae';
+import { createCameraLab } from './camera-lab.js?v=79929fc23eae';
+import { createOverridesPanel } from './overrides-panel.js?v=79929fc23eae';
+import { createMethodHooksPanel } from './method-hooks-panel.js?v=79929fc23eae';
+import { createCodeTool } from './code-tool-loader.js?v=79929fc23eae';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
+import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=79929fc23eae';
+import { createMicrogServicesPanel } from './microg-services-panel.js?v=79929fc23eae';
+import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=79929fc23eae';
+import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=79929fc23eae';
+import { MICROG_SERVICES } from './microg-services.js?v=79929fc23eae';
+import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=79929fc23eae';
+import { createOrientationLock } from './orientation-lock.js?v=79929fc23eae';
+import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=79929fc23eae';
+import { createHostMapPanel } from './host-map-panel.js?v=79929fc23eae';
+import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=79929fc23eae';
+import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=79929fc23eae';
+import { MAX_PLUGINS } from './plugin-store.js?v=79929fc23eae';
+import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=79929fc23eae';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=79929fc23eae';
+import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=79929fc23eae';
+import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=79929fc23eae';
+import { isCrossOriginIsolated, coopSupport, ensureCoopIsolation, disableCoopIsolation, clearCoopReloadGuard } from './coop-isolation.js?v=79929fc23eae';
+import { createDeviceView, createViewState } from './device-view.js?v=79929fc23eae';
+import { createTaskSwitcher } from './task-switcher.js?v=79929fc23eae';
+import { createDeviceZoom } from './device-zoom.js?v=79929fc23eae';
+import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=79929fc23eae';
+import { formatApiGapReport } from './api-gap-scan.js?v=79929fc23eae';
+import { createLogcatPanel, createLogcatStore } from './logcat-panel.js?v=79929fc23eae';
+import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=79929fc23eae';
+import { createNetlogPanel, createNetlogStore, addAllowedHost } from './netlog-panel.js?v=79929fc23eae';
+import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=79929fc23eae';
+import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=79929fc23eae';
+import { createAppPalette } from './app-palette.js?v=79929fc23eae';
+import { createScreenRecorder } from './screen-recorder.js?v=79929fc23eae';
+import { createDeviceMedia } from './device-media.js?v=79929fc23eae';
+import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=79929fc23eae';
+import { createExtensionStore } from './extension-store.js?v=79929fc23eae';
+import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=79929fc23eae';
+import { createAdb } from './adb-commands.js?v=79929fc23eae';
+import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=79929fc23eae';
+import { createCustomIdentityPanel } from './custom-identity-panel.js?v=79929fc23eae';
+import { createAdbTerminal } from './adb-terminal.js?v=79929fc23eae';
+import { memorySummary } from './worker-memory.js?v=79929fc23eae';
+import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=79929fc23eae';
+import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=79929fc23eae';
+import { createRelayAdb, relayAdbBase } from './relay-adb.js?v=79929fc23eae';
+import { createPluginNetRoutes } from './plugin-net-routes.js?v=79929fc23eae';
+import { createModalHost } from './lab-modal.js?v=79929fc23eae';
+import { openPackageModal, defaultActivity } from './package-modal.js?v=79929fc23eae';
+import { createCustomScreenPanel } from './custom-screen-panel.js?v=79929fc23eae';
+import { createDeviceFullscreen } from './device-fullscreen.js?v=79929fc23eae';
+import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=79929fc23eae';
+import { createDragLayer } from './lab-drag.js?v=79929fc23eae';
+import { createLabScroll } from './lab-scroll.js?v=79929fc23eae';
+import { createGlSurfaces } from './gl-surfaces.js?v=79929fc23eae';
+import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=79929fc23eae';
+import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=79929fc23eae';
+import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=79929fc23eae';
+import { resolveIntentFields } from './intent-resolver.js?v=79929fc23eae';
+const $ = (id) => document.getElementById(id);
+const DEVICE_DOM_IDS = new Set([
+  'android-device', 'android-screen', 'android-content', 'android-window-layer', 'android-action-mode-layer',
+  'boot-overlay', 'boot-app-icon', 'boot-caption', 'layout-bounds-canvas', 'frame-graph-canvas',
+  'lab-highlight-layer', 'debug-paused-overlay', 'permission-dialog', 'perm-icon', 'perm-question',
+  'perm-detail', 'perm-allow', 'perm-once', 'perm-deny', 'system-picker',
+  'sysbar-status', 'sysbar-clock', 'sysbar-wifi', 'sysbar-cell', 'sysbar-battery-level', 'sysbar-bolt', 'sysbar-nav',
+]);
+const supportsFleetDom = typeof document?.createElement === 'function' && typeof $('android-device')?.cloneNode === 'function';
+const cleanDeviceTemplate = supportsFleetDom ? $('android-device').cloneNode(true) : null;
+const fleetStore = createFleetStore();
+const sessions = [];
+let activeSession = null;
+let stageMode = 'single';
+let fleetUI = null;
+let deviceSeq = 0;
+
+function createSessionState(initial = {}) {
+  return {
+    mode: 'apk', runtime: null, inventory: null, apkRunning: false, canGoBack: false, busy: false, trace: [],
+    composeStarted: false, composeReady: false, composeTimer: null, catalogLoading: false, currentSource: null,
+    launchAttempted: false, operation: 0, operationTimer: null, abortController: null, lastAPKError: null,
+    logcatStore: createLogcatStore({ maxLines: 3000 }), logcatTotal: 0, logcatStreamingSent: false,
+    netlogStore: createNetlogStore({ maxEntries: 1500 }), lastAppData: null, lastMicrogData: null,
+    microgAccount: { pending: false, outcome: null }, rendererStatus: null, apiGaps: null,
+    lastVmHealth: null, lastSnapshot: null, errorReport: null, runProxy: null, oomSeen: 0,
+    ...createViewState(),
+    ...initial,
+  };
+}
+
+function makeSessionObject(profile, slotIndex) {
+  const vm = new APKWorkerClient();
+  const s = createSessionState();
+  const settings = sanitizeSettings(profile?.settings ?? loadDeviceSettings());
+  return {
+    id: `dev-${++deviceSeq}`,
+    profileId: profile?.id ?? DEFAULT_PROFILE_ID,
+    profileName: profile?.name ?? 'Default',
+    slotIndex,
+    label: instanceLabel(profile?.name ?? 'Default', slotIndex),
+    storageDb: storageDbForInstance(profile?.id ?? DEFAULT_PROFILE_ID, slotIndex),
+    vm,
+    state: s,
+    deviceState: { settings, clockTimer: null, bars: null },
+    glSurfaces: createGlSurfaces(),
+    frameMeter: new FrameMeter(),
+    frameGraphTimer: null,
+    frameGraphDraw: 0,
+    slotEl: null, slotDotEl: null, slotTitleEl: null, slotAppEl: null, slotSoloBtn: null, slotCloseBtn: null,
+    dom: $,
+    deviceView: null,
+    taskSwitcher: null,
+    appPalette: null,
+  };
+}
+
+const initialProfile = fleetStore.get(DEFAULT_PROFILE_ID) ?? fleetStore.list()[0];
+const primarySession = makeSessionObject(initialProfile, 1);
+sessions.push(primarySession);
+activeSession = primarySession;
+let state = primarySession.state;
+let deviceState = primarySession.deviceState;
+let glSurfaces = primarySession.glSurfaces;
+let frameMeter = primarySession.frameMeter;
+let deviceView = null;
+let taskSwitcher = null;
+const activeDom = (id) => activeSession ? activeSession.dom(id) : $(id);
+
+// Proxy forwarding every panel/controller property & RPC to whichever device is currently focused.
+const apkVM = new Proxy({}, {
+  get(_target, prop) {
+    const vm = activeSession?.vm;
+    if (!vm) return undefined;
+    const value = Reflect.get(vm, prop, vm);
+    return typeof value === 'function' ? value.bind(vm) : value;
+  },
+  set(_target, prop, value) {
+    const vm = activeSession?.vm;
+    if (!vm) return true;
+    return Reflect.set(vm, prop, value, vm);
+  },
+  has(_target, prop) { return !!activeSession?.vm && (prop in activeSession.vm); },
+  ownKeys() { return activeSession?.vm ? Reflect.ownKeys(activeSession.vm) : []; },
+  getOwnPropertyDescriptor(_target, prop) { return activeSession?.vm ? Reflect.getOwnPropertyDescriptor(activeSession.vm, prop) : undefined; },
+});
 // The device's home screen keeps every APK opened here (src/apk-shelf.js: this browser's IndexedDB, with the file handle where the browser gives one), one icon beside the other.
 const apkShelf = (() => { try { const backend = indexedDbShelfBackend(); return backend ? createApkShelf(backend) : null; } catch { return null; } })();
 /** Records the launcher label and icon of this run on its home-screen entry. The VM can answer before the APK is saved (a new file has no entry yet): the save calls this again. */
-function describeSavedApp() {
-  const known = state.launcherInfo, info = known?.info;
-  if (!apkShelf || !state.shelfId || !info || known.inventory !== state.inventory || !(info.label || info.icon)) return;
-  apkShelf.describe(state.shelfId, { label: info.label ?? null, icon: info.icon ?? null }).then(refreshShelf).catch(() => {});
+function describeSavedApp(session = activeSession) {
+  const s = session?.state ?? state, known = s.launcherInfo, info = known?.info;
+  if (!apkShelf || !s.shelfId || !info || known.inventory !== s.inventory || !(info.label || info.icon)) return;
+  apkShelf.describe(s.shelfId, { label: info.label ?? null, icon: info.icon ?? null }).then(refreshShelf).catch(() => {});
 }
 /** The Activities of a manifest that answer Intents (those with filters), as the home screen keeps them for each installed app: what a deep link is resolved against while the
  *  app is not the one in the VM. */
 const intentActivities = inventory => (inventory?.activities ?? []).filter(activity => activity.filters?.length).map(activity => ({ name: activity.name, enabled: activity.enabled ?? null, filters: activity.filters }));
-async function refreshShelf() { if (!apkShelf) return; try { taskSwitcher?.setShelf(await apkShelf.list(), state.shelfId ?? null); } catch (error) { appendTrace(`Home screen: ${error?.message ?? error}`); } }
-async function openSavedApp(id) {
-  if (!apkShelf) return;   // another app while one loads or runs: importSource ends the current VM first
-  state.reimportShelfId = null;
+async function refreshShelf() {
+  if (!apkShelf) return;
+  try {
+    const items = await apkShelf.list();
+    for (const s of sessions) s.taskSwitcher?.setShelf(items, s.state.shelfId ?? null);
+  } catch (error) { appendTrace(`Home screen: ${error?.message ?? error}`); }
+}
+async function openSavedAppFor(session, id) {
+  if (!apkShelf || !session) return;   // another app while one loads or runs: importSource ends that session's VM first
+  session.state.reimportShelfId = null;
   try {
     const got = await apkShelf.file(id); if (!got) { await refreshShelf(); return; }
-    appendTrace(got.fromDisk ? `Opening ${got.file.name} from disk (file saved on the home screen)` : `Opening the saved copy of ${got.file.name}${got.note ? ` (${got.note})` : ''}`);
-    await importSource({ file: got.file, name: got.file.name, shelfId: id }, true);   // a tap on a launcher icon starts the app
+    appendTraceFor(session, got.fromDisk ? `Opening ${got.file.name} from disk (file saved on the home screen)` : `Opening the saved copy of ${got.file.name}${got.note ? ` (${got.note})` : ''}`);
+    await importSourceFor(session, { file: got.file, name: got.file.name, shelfId: id }, true);   // a tap on a launcher icon starts the app
   } catch (error) {
     // The stored APK cannot be used (src/apk-shelf.js ShelfFileError): the icon stays, marked, and the error offers to choose the file again, which replaces that copy.
-    if (error?.reimport && error.shelfId) { state.reimportShelfId = error.shelfId; await refreshShelf(); }
-    reportAPKError(error, 'Could not open the saved app', { crash: false });
+    if (error?.reimport && error.shelfId) { session.state.reimportShelfId = error.shelfId; await refreshShelf(); }
+    reportAPKErrorFor(session, error, 'Could not open the saved app', { crash: false });
   }
 }
+function openSavedApp(id) { return openSavedAppFor(activeSession, id); }
 // The browser's file picker with a handle (showOpenFilePicker), for every format the lab opens. Returns { handle } once a file is chosen, 'cancelled' when the user closed
 // it, or null when this browser refused to show it (the caller then opens the plain input, once). After a file is chosen, nothing opens a second picker: a problem reading or
 // opening that file is reported (it used to fall through to the plain input, so the picker came back right after the user chose a file).
@@ -149,11 +243,8 @@ async function removeSavedApp(item) {
   }
   await apkShelf.remove(item.id); if (state.shelfId === item.id) state.shelfId = null; await refreshShelf(); setStatus(`${name} uninstalled`); appendTrace(`${name} uninstalled from the home screen (its stored copy deleted)`);
 }
-// The VM Worker starts with the page and fetches and compiles the lab's assets (framework, Skia, ICU, the core) while the user picks an APK; the first load uses it (src/apk-worker-client.js prewarm).
-setTimeout(() => apkVM.prewarm?.(), 0);
-const $ = (id) => document.getElementById(id);
-const state = { mode: 'apk', runtime: null, inventory: null, apkRunning: false, canGoBack: false, busy: false, trace: [], composeStarted: false, composeReady: false, composeTimer: null, catalogLoading: false, currentSource: null, launchAttempted: false, operation: 0, operationTimer: null, abortController: null, lastAPKError: null, ...createViewState() };
-let taskSwitcher = null;   // SystemUI navigation of the device (src/task-switcher.js), created once the device view exists
+// The default device's VM Worker starts with the page and prewarms assets while the user picks an APK; extra devices start their Worker lazily when an APK opens.
+setTimeout(() => primarySession.vm.prewarm?.(), 0);
 const params = new URLSearchParams(location.search);
 if (params.get('embed') === '1') document.body.classList.add('is-embedded');
 
@@ -180,29 +271,42 @@ function showWarmup(warmup) {
   const label = state.apkRunning ? warmupLabel(warmup) : null; if (!label) { chip.hidden = true; return; }
   chip.hidden = false; chip.dataset.ready = String(!label.warming); chip.textContent = label.text; chip.title = label.title;
 }
-function setBusy(busy) {
-  state.busy = busy;
-  if ($('clear-app-data')) $('clear-app-data').disabled = busy || !state.runtime;
-  if ($('clear-microg-data')) $('clear-microg-data').disabled = !canClearMicrogData({ busy, running: !!state.runtime, loadedMicrog: state.loadedMicrog });
-  showMicrogAccount();
-  document.querySelectorAll('[data-inspect-apk]').forEach((button) => { button.disabled = button.dataset.available === 'false'; });   // another APK can be picked at any time (it replaces the current VM)
+function setBusyFor(session, busy) {
+  if (!session) return;
+  const s = session.state;
+  s.busy = busy;
+  if (session === activeSession) {
+    if ($('clear-app-data')) $('clear-app-data').disabled = busy || !s.runtime;
+    if ($('clear-microg-data')) $('clear-microg-data').disabled = !canClearMicrogData({ busy, running: !!s.runtime, loadedMicrog: s.loadedMicrog });
+    showMicrogAccount(session);
+    document.querySelectorAll('[data-inspect-apk]').forEach((button) => { button.disabled = button.dataset.available === 'false'; });   // another APK can be picked at any time (it replaces the current VM)
+  }
+  fleetUI?.syncSlotBar?.(session);
 }
-function appendTrace(message) {
-  state.trace.push(message);
-  if (state.trace.length > 1000) state.trace = state.trace.slice(-1000);
-  $('trace-output').textContent = state.trace.join('\n');
-  $('trace-count').textContent = `${state.trace.length} events`;
+function setBusy(busy) { return setBusyFor(activeSession, busy); }
+function appendTraceFor(session, message) {
+  if (!session) return;
+  const s = session.state;
+  s.trace.push(message);
+  if (s.trace.length > 1000) s.trace = s.trace.slice(-1000);
+  if (session === activeSession) {
+    $('trace-output').textContent = s.trace.join('\n');
+    $('trace-count').textContent = `${s.trace.length} events`;
+  }
 }
-function updateTrace(snapshot) {
-  if (!Array.isArray(snapshot.trace)) return;
-  state.trace = snapshot.trace.map((item) => typeof item === 'string' ? item : JSON.stringify(item));
-  $('trace-output').textContent = state.trace.join('\n') || 'No events recorded.';
-  $('trace-count').textContent = `${state.trace.length} events`;
+function appendTrace(message) { return appendTraceFor(activeSession, message); }
+function updateTraceFor(session, snapshot) {
+  if (!session || !Array.isArray(snapshot.trace)) return;
+  const s = session.state;
+  s.trace = snapshot.trace.map((item) => typeof item === 'string' ? item : JSON.stringify(item));
+  if (session === activeSession) {
+    $('trace-output').textContent = s.trace.join('\n') || 'No events recorded.';
+    $('trace-count').textContent = `${s.trace.length} events`;
+  }
 }
-function resetWebViews() { try { deviceView.resetWebViews?.(); } catch { /* the device view is not created yet: no WebView exists either */ } }
+function updateTrace(snapshot) { return updateTraceFor(activeSession, snapshot); }
+function resetWebViews(session = activeSession) { try { (session?.deviceView ?? deviceView)?.resetWebViews?.(); } catch { /* the device view is not created yet: no WebView exists either */ } }
 function hideError() { $('error-panel').hidden = true; }
-/** A launch or click that passed the soft wall budget keeps running while it makes progress: say so instead of looking frozen. */
-apkVM.onHeartbeat = beat => { if (beat?.soft && state.mode === 'apk') setStatus(`Still running (${Math.round((beat.wallMs ?? 0) / 1000)} s) · the VM keeps advancing: ${(beat.stack ?? []).slice(0, 1).join('') || 'no Java stack'}`); };
 /** "Screen state" from the live Worker (null when it is gone or has nothing loaded). */
 /** The page-side account of a VM that cannot answer: why (no Worker, an operation still running, a failed request), the last signal it sent, its memory at the last snapshot and the tail of the log. */
 function screenStateUnavailable(reason) {
@@ -248,20 +352,23 @@ document.getElementById('error-copy')?.addEventListener('click', async event => 
   catch { $('error-detail').textContent = report; $('error-detail').hidden = false; $('error-diagnostics').hidden = false; $('error-diagnostics').open = true; getSelection()?.selectAllChildren($('error-detail')); button.textContent = 'Selected: copy with Cmd+C'; }
   setTimeout(() => { button.textContent = 'Copy diagnostics'; }, 2500);
 });
-function showError(error, title = 'Run attempt interrupted') {
-  apkVM.requestApiGaps?.()?.catch?.(() => {});   // the static API estimate is a section of the diagnostics: the Worker scans while the person reads the error
-  const inventory = state.mode === 'apk' ? state.inventory : null;
+function showErrorFor(session, error, title = 'Run attempt interrupted') {
+  const s = session.state, active = session === activeSession;
+  session.vm.requestApiGaps?.()?.catch?.(() => {});   // the static API estimate is a section of the diagnostics: the Worker scans while the person reads the error
+  const inventory = s.mode === 'apk' ? s.inventory : null;
   const raw = error?.message || String(error);
-  $('error-title').textContent = /JNI|native method|native library/i.test(raw) ? 'Native execution limit' : title;
-  if ($('error-reimport')) $('error-reimport').hidden = !state.reimportShelfId;   // an installed app that could not be opened: choose its APK again
   const cause = causeOf(raw);
-  $('error-message').textContent = cause.length > 800 ? '…' + cause.slice(-800) : cause;
   const details = [...(inventory?.unsupportedFeatures || [])];
   if (cause !== raw || cause.length > 800) details.push('Call stack:\n' + raw);
   if (error.details) details.push(typeof error.details === 'string' ? error.details : JSON.stringify(error.details, null, 2));
   if (error.trace?.length) details.push('Last VM instructions:\n' + error.trace.slice(-40).join('\n'));
+  s.errorReport = buildDiagnosticReport({ error, packageName: inventory?.packageName ?? s.fileName ?? 'APK', tolerateMissing: $('tolerate-missing')?.value ?? 'off', methodOverrides: overridesPanel.activeCount(), appModified: methodHooksPanel?.pluginCount() ?? 0, ignoredActivities: ignoredPanel.activeCount(), endpointMocks: mocksPanel.activeCount(), hostRedirects: hostMapPanel.activeLines(), build: document.querySelector?.('script[src*="app.js"]')?.src?.split('v=')[1] ?? '' }).text;
+  appendTraceFor(session, `ERROR: ${raw}`);
+  if (!active) return;
+  $('error-title').textContent = /JNI|native method|native library/i.test(raw) ? 'Native execution limit' : title;
+  if ($('error-reimport')) $('error-reimport').hidden = !s.reimportShelfId;   // an installed app that could not be opened: choose its APK again
+  $('error-message').textContent = cause.length > 800 ? '…' + cause.slice(-800) : cause;
   $('error-detail').textContent = [...new Set(details)].join('\n');
-  state.errorReport = buildDiagnosticReport({ error, packageName: inventory?.packageName ?? state.fileName ?? 'APK', tolerateMissing: $('tolerate-missing')?.value ?? 'off', methodOverrides: overridesPanel.activeCount(), appModified: methodHooksPanel?.pluginCount() ?? 0, ignoredActivities: ignoredPanel.activeCount(), endpointMocks: mocksPanel.activeCount(), hostRedirects: hostMapPanel.activeLines(), build: document.querySelector?.('script[src*="app.js"]')?.src?.split('v=')[1] ?? '' }).text;
   $('error-detail').hidden = !details.length;
   $('error-diagnostics').hidden = !details.length;
   $('error-diagnostics').open = false;
@@ -269,131 +376,155 @@ function showError(error, title = 'Run attempt interrupted') {
   $('runtime-badge').className = 'runtime-badge';
   $('runtime-badge').innerHTML = '<span></span> INTERRUPTED';
   setStatus('Run attempt interrupted · real VM diagnostics', 'error');
-  appendTrace(`ERROR: ${raw}`);
 }
+function showError(error, title = 'Run attempt interrupted') { return showErrorFor(activeSession, error, title); }
 /** A failure shown in the error window. `crash` (default: an app was started in this VM) means the app died: its window closes, the device shows the launcher with the app's
  *  icon, and the VM is detached from the page (no frame or later error of it reaches the screen; it stays alive only for the diagnostics of the error window). A tap on the icon
  *  reopens the APK in a fresh Worker (needsRestart). `crash: false` is a failure that leaves the app as it was (an ELF inspection, a saved app that could not be read). */
-function reportAPKError(error, title, { crash = state.launchAttempted } = {}) {
-  if (error?.code === 'debugger-paused') { setStatus('Paused in the debugger: the app\'s threads are suspended, so it takes no input now · resume (F8) to use the app'); appendTrace(`Refused while paused in the debugger: ${title ?? error.message}`); return; }   // not a failure of the app
-  // System.exit(0) (or Runtime.exit(0)/halt(0), the same host stop): the app ended its own process on purpose. On a device this shows nothing — no crash dialog, the window
-  // and process are just gone — so the lab ends the app the same way it does for a force-stop or a recents swipe, never as an interrupted run needing diagnostics.
-  if (error?.details?.kind === 'process-exit' && error.details.status === 0 && state.mode === 'apk' && state.currentSource) { endAppProcess('The app ended its own process (System.exit(0)); tap its icon on the home screen to open it again in a new VM.'); return; }
-  state.lastAPKError = { error, title }; state.needsRestart = !!state.currentSource;   // after a failure the VM may be stuck or half-dead: the next start reopens the APK in a fresh Worker
-  state.pendingInputs.clear(); state.pendingFocus.length = 0; state.pendingComposeActions.length = 0; state.pendingScrolls.clear(); state.pendingPointers.length = 0; state.pendingScrollBys.clear();
-  $('android-content').inert = true; $('android-window-layer').inert = true;
-  if (error.navigation) state.canGoBack = !!error.navigation.canGoBack;
-  if (!apkVM.worker) { state.runtime = null; state.apkRunning = false; }
-  if (crash && state.mode === 'apk' && state.currentSource) closeCrashedApp();
-  if (state.mode === 'apk') showError(error, title);
-  else appendTrace(`APK ERROR: ${error.message || error}`);
-  if (crash && state.mode === 'apk' && state.currentSource) setStatus('The app stopped because of an error · tap its icon on the home screen to open it again', 'error');
+function reportAPKErrorFor(session, error, title, { crash = session?.state?.launchAttempted } = {}) {
+  const s = session.state, active = session === activeSession;
+  if (error?.code === 'debugger-paused') { if (active) setStatus('Paused in the debugger: the app\'s threads are suspended, so it takes no input now · resume (F8) to use the app'); appendTraceFor(session, `Refused while paused in the debugger: ${title ?? error.message}`); return; }   // not a failure of the app
+  if (error?.details?.kind === 'process-exit' && error.details.status === 0 && s.mode === 'apk' && s.currentSource) { endAppProcessFor(session, 'The app ended its own process (System.exit(0)); tap its icon on the home screen to open it again in a new VM.'); return; }
+  s.lastAPKError = { error, title }; s.needsRestart = !!s.currentSource;   // after a failure the VM may be stuck or half-dead: the next start reopens the APK in a fresh Worker
+  s.pendingInputs.clear(); s.pendingFocus.length = 0; s.pendingComposeActions.length = 0; s.pendingScrolls.clear(); s.pendingPointers.length = 0; s.pendingScrollBys.clear();
+  const c = session.dom('android-content'), w = session.dom('android-window-layer'); if (c) c.inert = true; if (w) w.inert = true;
+  if (error.navigation) s.canGoBack = !!error.navigation.canGoBack;
+  if (!session.vm.worker) { s.runtime = null; s.apkRunning = false; }
+  if (crash && s.mode === 'apk' && s.currentSource) closeCrashedAppFor(session);
+  if (s.mode === 'apk') showErrorFor(session, error, title);
+  else appendTraceFor(session, `APK ERROR: ${error.message || error}`);
+  if (active && crash && s.mode === 'apk' && s.currentSource) setStatus('The app stopped because of an error · tap its icon on the home screen to open it again', 'error');
+  fleetUI?.syncSlotBar?.(session);
 }
+function reportAPKError(error, title, opts) { return reportAPKErrorFor(activeSession, error, title, opts); }
 /** The app died (an uncaught exception, an unsupported API, the VM or its Worker lost): as Android does, its window goes and the launcher is on screen with the app's icon. */
-function closeCrashedApp(note = 'The app was ended by the error; tap its icon on the home screen to open it again in a new VM.') {
-  state.runtime = null; state.apkRunning = false; state.canGoBack = false; state.stickyError = false; state.viewSession++;   // the VM is detached: its frames and errors no longer reach the page
-  $('android-action-mode-layer')?.replaceChildren(); showScreenReady(null); showWarmup(null); orientationLock.reset();
-  taskSwitcher?.closed(); $('preview-name').textContent = state.inventory?.packageName || state.currentSource?.name || 'App preview';
-  appendTrace(note);
+function closeCrashedAppFor(session, note = 'The app was ended by the error; tap its icon on the home screen to open it again in a new VM.') {
+  const s = session.state, active = session === activeSession;
+  s.runtime = null; s.apkRunning = false; s.canGoBack = false; s.stickyError = false; s.viewSession++;   // the VM is detached: its frames and errors no longer reach the page
+  session.dom('android-action-mode-layer')?.replaceChildren?.();
+  if (active) { showScreenReady(null); showWarmup(null); orientationLock.reset(); $('preview-name').textContent = s.inventory?.packageName || s.currentSource?.name || 'App preview'; }
+  session.taskSwitcher?.closed();
+  appendTraceFor(session, note);
+  fleetUI?.syncSlotBar?.(session);
 }
+function closeCrashedApp(note) { return closeCrashedAppFor(activeSession, note); }
 /** The process behind the running app is gone with nothing more to show (System.exit, a force-stop, the recents card swiped away): the device goes to its launcher, the app's
  *  icon ready to open it again in a fresh VM (a new Worker: the old one is terminated, as a real process is once it exits). No error window — a device shows none either. */
-function endAppProcess(note) {
-  state.needsRestart = true; state.pendingInputs.clear(); state.pendingFocus.length = 0; state.pendingComposeActions.length = 0; state.pendingScrolls.clear(); state.pendingPointers.length = 0; state.pendingScrollBys.clear();
-  apkVM.cancel(); hideError(); markLastRunEnded();   // ended on its own: the next visit must not report it as a run that stopped without warning
-  closeCrashedApp(note);
-  setStatus('App ended · tap its icon on the home screen to open it again'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED';
+function endAppProcessFor(session, note) {
+  const s = session.state, active = session === activeSession;
+  s.needsRestart = true; s.pendingInputs.clear(); s.pendingFocus.length = 0; s.pendingComposeActions.length = 0; s.pendingScrolls.clear(); s.pendingPointers.length = 0; s.pendingScrollBys.clear();
+  session.vm.cancel(); if (active) hideError(); markLastRunEnded();   // ended on its own: the next visit must not report it as a run that stopped without warning
+  closeCrashedAppFor(session, note);
+  if (active) { setStatus('App ended · tap its icon on the home screen to open it again'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED'; }
+  fleetUI?.syncSlotBar?.(session);
 }
+function endAppProcess(note) { return endAppProcessFor(activeSession, note); }
 /** The user threw the app away (its recents card dragged off, or the window flung up: src/task-switcher.js), or adb closed it (am force-stop): as when Android removes a
  *  task from the recents, the app's process is killed with no further callback. */
-function dismissApp(by = 'by the user (swiped out of the recents)') {
-  if (state.mode === 'apk' && state.currentSource && state.opening) {   // thrown away while it opened: the open ends with its VM, and the icon opens it again from the start
-    cancelOperation(); state.needsRestart = true; taskSwitcher?.closed();
-    appendTrace(`The app was ended ${by} while it opened; tap its icon on the home screen to open it again in a new VM.`);
-    setStatus('App ended · tap its icon on the home screen to open it again'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED'; return;
+function dismissAppFor(session, by = 'by the user (swiped out of the recents)') {
+  const s = session.state, active = session === activeSession;
+  if (s.mode === 'apk' && s.currentSource && s.opening) {   // thrown away while it opened: the open ends with its VM, and the icon opens it again from the start
+    cancelOperationFor(session); s.needsRestart = true; session.taskSwitcher?.closed();
+    appendTraceFor(session, `The app was ended ${by} while it opened; tap its icon on the home screen to open it again in a new VM.`);
+    if (active) { setStatus('App ended · tap its icon on the home screen to open it again'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED'; }
+    fleetUI?.syncSlotBar?.(session); return;
   }
-  if (state.mode !== 'apk' || !state.currentSource || !state.runtime) return;
-  endAppProcess(`The app was ended ${by}: its process was killed; tap its icon on the home screen to open it again in a new VM.`);
+  if (s.mode !== 'apk' || !s.currentSource || !s.runtime) return;
+  endAppProcessFor(session, `The app was ended ${by}: its process was killed; tap its icon on the home screen to open it again in a new VM.`);
 }
+function dismissApp(by) { return dismissAppFor(activeSession, by); }
 /** "Close" (or Esc) on the error window: the device is on screen again, its launcher with the app's icon focused (Enter reopens it). */
 function dismissError() {
   if ($('error-panel').hidden) return;
   hideError(); state.lastAPKError = null; state.stickyError = false;
   if (state.mode === 'apk' && !state.apkRunning) taskSwitcher?.focusApp?.();   // the launcher was on screen under the window already
 }
-// The opening of an app (the page's opening session): from the moment its APK is chosen (or its icon tapped) until the app's first frame, one screen and one clock. The device
-// shows the app's starting window (#boot-overlay, inside the device like Android's splash screen: the app's icon on a plain background, under the system bars, moved by the
-// task gestures with the app's other windows) and the status line says one of two things, the APK being read or the Activity being opened, with the seconds since the start.
-// The time it took in all is the one the status bar keeps ("opened in"); the details say how it split.
+// The opening of an app (the page's opening session): from the moment its APK is chosen (or its icon tapped) until the app's first frame, one screen and one clock.
 const OPENING_MESSAGE = { read: 'Reading the APK…', open: 'Opening the activity…' };
-function beginOpening() { state.opening = { startedAt: performance.now(), stage: 'read' }; appInfo.render(); return state.opening; }
-function openingStage(stage) { if (!state.opening) return; state.opening.stage = stage; const message = OPENING_MESSAGE[stage]; $('operation-message').textContent = message; $('operation-progress').removeAttribute('value'); setBootCaption(message); if (state.mode === 'apk') setStatus(message); }
-/** The opening session `session` ended (the app's first frame, a failure, another APK): the status line and the starting window go as an operation's do. */
-function endOpening(session) {
-  if (!session || state.opening !== session) return; state.opening = null;
-  if (!state.busy) { clearInterval(state.operationTimer); $('operation-panel').hidden = true; }
-  hideBoot(); appInfo.render(); taskSwitcher?.opened?.();
-  const palette = state.paletteAfterOpen; state.paletteAfterOpen = null; if (palette && palette === taskSwitcher?.icon?.()) appPalette.fromURL(palette);
+function beginOpeningFor(session) { session.state.opening = { startedAt: performance.now(), stage: 'read' }; if (session === activeSession) appInfo.render(); return session.state.opening; }
+function beginOpening() { return beginOpeningFor(activeSession); }
+function openingStageFor(session, stage) {
+  const s = session.state; if (!s.opening) return; s.opening.stage = stage; const message = OPENING_MESSAGE[stage];
+  setBootCaptionFor(session, message);
+  if (session === activeSession) { $('operation-message').textContent = message; $('operation-progress').removeAttribute('value'); if (s.mode === 'apk') setStatus(message); }
 }
+function openingStage(stage) { return openingStageFor(activeSession, stage); }
+/** The opening session `openSess` ended (the app's first frame, a failure, another APK): the status line and the starting window go as an operation's do. */
+function endOpeningFor(session, openSess) {
+  const s = session.state, active = session === activeSession;
+  if (!openSess || s.opening !== openSess) return; s.opening = null;
+  if (!s.busy) { clearInterval(s.operationTimer); if (active) $('operation-panel').hidden = true; }
+  hideBootFor(session); if (active) appInfo.render(); session.taskSwitcher?.opened?.();
+  const palette = s.paletteAfterOpen; s.paletteAfterOpen = null; if (active && palette && palette === session.taskSwitcher?.icon?.()) appPalette.fromURL(palette);
+  fleetUI?.syncSlotBar?.(session);
+}
+function endOpening(openSess) { return endOpeningFor(activeSession, openSess); }
 /** The starting window goes at once, without its fade (the run it belonged to was ended). */
-function dropBoot() { const overlay = $('boot-overlay'); clearTimeout(state.bootTimer); state.bootVisible = false; if (overlay) { overlay.hidden = true; overlay.classList.remove('fading', 'idle'); } }
-// The caption sits in a box of fixed height under the logo (styles.css .boot-caption): a longer or shorter status never moves the logo; the full text is the tooltip.
+function dropBootFor(session) { const overlay = session.dom('boot-overlay'); clearTimeout(session.state.bootTimer); session.state.bootVisible = false; if (overlay) { overlay.hidden = true; overlay.classList.remove('fading', 'idle'); } }
+function dropBoot() { return dropBootFor(activeSession); }
 /** No app window on screen: the device shows its launcher. 'idle' (nothing opened yet), 'installing' (the package is being read) or 'installed' (tap the icon to start). */
-function showDeviceHome(mode = state.homeMode ?? 'idle', label = '') {
-  if (!taskSwitcher || !deviceView) return;
-  state.homeMode = mode; showDeviceFrame();
-  taskSwitcher.home(mode, { label, key: mode === 'installed' ? state.inventory : null });
+function showDeviceHomeFor(session, mode = session.state.homeMode ?? 'idle', label = '') {
+  if (!session?.taskSwitcher || !session?.deviceView) return;
+  session.state.homeMode = mode; showDeviceFrameFor(session);
+  session.taskSwitcher.home(mode, { label, key: mode === 'installed' ? session.state.inventory : null });
 }
+function showDeviceHome(mode, label) { return showDeviceHomeFor(activeSession, mode, label); }
 /** The device on the stage with its system bars (the app's own bars once it draws). */
-function showDeviceFrame() {
-  const d = resolveDevice(deviceState.settings), buttons = d.navigation === 'buttons';
-  if (!state.apkRunning) deviceView.renderSystemBars({ widthDp: d.widthDp, heightDp: d.heightDp, status: { height: 24, visible: true, color: 0, light: false }, nav: { mode: buttons ? 'buttons' : 'gesture', thickness: buttons ? 48 : 24, side: 'bottom', visible: true, color: 0, light: false }, contentFrame: { left: 0, top: 0, right: d.widthDp, bottom: d.heightDp } });
-  $('android-device').hidden = false; $('android-device').inert = false; $('empty-preview').hidden = true;
+function showDeviceFrameFor(session) {
+  const d = resolveDevice(session.deviceState.settings), buttons = d.navigation === 'buttons';
+  if (!session.state.apkRunning) session.deviceView.renderSystemBars({ widthDp: d.widthDp, heightDp: d.heightDp, status: { height: 24, visible: true, color: 0, light: false }, nav: { mode: buttons ? 'buttons' : 'gesture', thickness: buttons ? 48 : 24, side: 'bottom', visible: true, color: 0, light: false }, contentFrame: { left: 0, top: 0, right: d.widthDp, bottom: d.heightDp } });
+  const devEl = session.dom('android-device'); if (devEl) { devEl.hidden = false; devEl.inert = false; }
+  if (session === activeSession) $('empty-preview').hidden = true;
 }
+function showDeviceFrame() { return showDeviceFrameFor(activeSession); }
 /** The app's own icon on its starting window, like Android's splash screen (the Android mark while the package has none to show yet); one known only once the APK was read fades in. */
-function showBootIcon(url, { fade = true } = {}) {
-  const overlay = $('boot-overlay'), icon = $('boot-app-icon'); if (!overlay || !icon) return;
+function showBootIconFor(session, url, { fade = true } = {}) {
+  const overlay = session.dom('boot-overlay'), icon = session.dom('boot-app-icon'); if (!overlay || !icon) return;
   if (!url) { icon.hidden = true; icon.removeAttribute?.('src'); overlay.classList.remove('has-app-icon'); return; }
   if (icon.getAttribute?.('src') === url && !icon.hidden) return;
   icon.src = url; icon.hidden = false; overlay.classList.add('has-app-icon');
   if (fade) icon.animate?.([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
 }
-function setBootCaption(text) { const caption = $('boot-caption'); if (!caption) return; caption.textContent = text; caption.title = text; }
-function showBoot(caption) {
-  const overlay = $('boot-overlay'); if (!overlay) return;
-  clearTimeout(state.bootTimer); setBootCaption(caption); overlay.classList.remove('fading', 'idle'); overlay.hidden = false;
-  $('android-device').hidden = false; $('android-device').inert = false;
-  showBootIcon(taskSwitcher?.icon?.() ?? null, { fade: false });   // the app's own icon, like Android's splash screen; the Android mark only when the package has none to show
-  $('empty-preview').hidden = true; state.bootVisible = true;
+function setBootCaptionFor(session, text) { const caption = session.dom('boot-caption'); if (!caption) return; caption.textContent = text; caption.title = text; }
+function showBootFor(session, caption) {
+  const overlay = session.dom('boot-overlay'); if (!overlay) return;
+  clearTimeout(session.state.bootTimer); setBootCaptionFor(session, caption); overlay.classList.remove('fading', 'idle'); overlay.hidden = false;
+  const devEl = session.dom('android-device'); if (devEl) { devEl.hidden = false; devEl.inert = false; }
+  showBootIconFor(session, session.taskSwitcher?.icon?.() ?? null, { fade: false });
+  if (session === activeSession) $('empty-preview').hidden = true;
+  session.state.bootVisible = true;
 }
-function hideBoot({ force = false } = {}) {
-  const overlay = $('boot-overlay'); if (!overlay || !state.bootVisible) return;
-  if (!force && state.opening) return;   // between reading the APK and opening its Activity the starting window stays: one screen for the whole open
-  // An APK that is loaded but not running keeps the phone frame on screen, idle, with the one thing the user can do next; the frame only goes away when the app
-  // draws its first frame (force) or when there is no APK (an error, a closed file).
-  const left = ['home', 'overview'].includes(taskSwitcher?.state?.());   // the user left the app while it opened: the launcher or the recents stay as they are
-  if (!force && left) { dropBoot(); return; }
-  if (!force && state.currentSource && !state.apkRunning && !state.lastAPKError && state.mode === 'apk') { state.bootVisible = false; overlay.hidden = true; overlay.classList.remove('fading', 'idle'); showDeviceHome(state.runtime ? 'installed' : state.homeMode); return; }   // loaded but not running: the launcher with the app's icon
-  state.bootVisible = false; overlay.classList.add('fading'); overlay.classList.remove('idle'); clearTimeout(state.bootTimer);
-  state.bootTimer = setTimeout(() => { overlay.hidden = true; overlay.classList.remove('fading'); if (!state.apkRunning && state.mode === 'apk' && !['home', 'overview'].includes(taskSwitcher?.state?.())) showDeviceHome(); }, 380);
+function showBoot(caption) { return showBootFor(activeSession, caption); }
+function hideBootFor(session, { force = false } = {}) {
+  const s = session.state, overlay = session.dom('boot-overlay'); if (!overlay || !s.bootVisible) return;
+  if (!force && s.opening) return;
+  const left = ['home', 'overview'].includes(session.taskSwitcher?.state?.());
+  if (!force && left) { dropBootFor(session); return; }
+  if (!force && s.currentSource && !s.apkRunning && !s.lastAPKError && s.mode === 'apk') { s.bootVisible = false; overlay.hidden = true; overlay.classList.remove('fading', 'idle'); showDeviceHomeFor(session, s.runtime ? 'installed' : s.homeMode); return; }
+  s.bootVisible = false; overlay.classList.add('fading'); overlay.classList.remove('idle'); clearTimeout(s.bootTimer);
+  s.bootTimer = setTimeout(() => { overlay.hidden = true; overlay.classList.remove('fading'); if (!s.apkRunning && s.mode === 'apk' && !['home', 'overview'].includes(session.taskSwitcher?.state?.())) showDeviceHomeFor(session); }, 380);
 }
-function beginOperation(message) {
-  const token = ++state.operation;
-  setBusy(true); $('operation-panel').hidden = false;
-  $('operation-message').textContent = message; $('operation-progress').removeAttribute('value');
-  // Each operation counts its own time from zero: the line is written at once, so it never shows the seconds of the operation before it (loading, then starting the Activity).
-  const started = state.opening?.startedAt ?? performance.now(), tick = () => { $('operation-detail').textContent = `${Math.floor((performance.now() - started) / 1000)} s`; };   // an opening counts from its start, across the read and the launch   // the status line has room for the time; what it means is the element's title
-  clearInterval(state.operationTimer); tick();
-  state.operationTimer = setInterval(tick, 1000);
+function hideBoot(opts) { return hideBootFor(activeSession, opts); }
+function beginOperationFor(session, message) {
+  const s = session.state, active = session === activeSession, token = ++s.operation;
+  setBusyFor(session, true);
+  if (active) { $('operation-panel').hidden = false; $('operation-message').textContent = message; $('operation-progress').removeAttribute('value'); }
+  const started = s.opening?.startedAt ?? performance.now(), tick = () => { if (session === activeSession) $('operation-detail').textContent = `${Math.floor((performance.now() - started) / 1000)} s`; };
+  clearInterval(s.operationTimer); tick();
+  s.operationTimer = setInterval(tick, 1000);
   return token;
 }
-function finishOperation(token) {
-  if (token !== state.operation) return;
-  clearInterval(state.operationTimer); hideBoot(); if (!state.opening) $('operation-panel').hidden = true; state.abortController = null; setBusy(false); if (state.pendingInputs.size || state.pendingFocus.length || state.pendingComposeActions.length || state.pendingScrolls.size || state.pendingPointers.length || state.pendingScrollBys.size) flushPendingInputs();
+function beginOperation(message) { return beginOperationFor(activeSession, message); }
+function finishOperationFor(session, token) {
+  const s = session.state; if (token !== s.operation) return;
+  clearInterval(s.operationTimer); hideBootFor(session); if (session === activeSession && !s.opening) $('operation-panel').hidden = true;
+  s.abortController = null; setBusyFor(session, false);
+  if (s.pendingInputs.size || s.pendingFocus.length || s.pendingComposeActions.length || s.pendingScrolls.size || s.pendingPointers.length || s.pendingScrollBys.size) session.deviceView?.flushPendingInputs?.();
 }
+function finishOperation(token) { return finishOperationFor(activeSession, token); }
 /** Load timing per stage (shown under the inspection and in the execution log): the phases the Worker reports, from the first to the last. */
-function notePhase(phase) {
-  const times = state.loadTimes; if (!times || times.done || !phase) return;
+function notePhaseFor(session, phase) {
+  const times = session.state.loadTimes; if (!times || times.done || !phase) return;
   const now = performance.now(), last = times.phases.at(-1);
   if (last && last.phase === phase) return;
   if (last) last.ms = Math.round(now - last.at);
@@ -504,49 +635,60 @@ const appInfo = (() => {
     hide() { button.hidden = true; show(false); },
   };
 })();
-function onWorkerProgress(progress = {}) {
-  notePhase(progress.phase);
+function onWorkerProgressFor(session, progress = {}) {
+  const s = session.state, active = session === activeSession;
+  notePhaseFor(session, progress.phase);
   const phases = { 'framework-resources': 'Loading original Android styles data', framework: 'Loading compiled AOSP code', manifest: 'Reading the manifest', dex: 'Inspecting DEX', native: 'Taking inventory of native libraries', complete: 'Inspection complete', launch: 'Trying to start the Activity', intent: 'Opening the link', click: 'Running DEX callback', back: 'Returning to the previous Activity', resources: 'Reading resources and XML layouts' };
   const message = `${phases[progress.phase] || 'Processing in the Worker'}${progress.filename ? ` · ${progress.filename}` : ''}`;
-  if (state.opening) return;   // an opening says only what stage it is in (openingStage); the phases are in the load times and the execution log
-  $('operation-message').textContent = message; if (state.bootVisible) setBootCaption(message);
+  if (s.opening) return;
+  if (s.bootVisible) setBootCaptionFor(session, message);
+  if (!active) return;
+  $('operation-message').textContent = message;
   const bar = $('operation-progress');
   if (progress.total > 0) { bar.max = progress.total; bar.value = progress.completed || 0; }
   else bar.removeAttribute('value');
-  if (state.mode === 'apk') setStatus(message);
+  if (s.mode === 'apk') setStatus(message);
 }
-function cancelOperation({ keepOpening = false } = {}) {   // keepOpening: the VM is replaced inside an opening that goes on (a launch reopening its APK): its screen and clock stay
-  ++state.operation; state.abortController?.abort(); apkVM.cancel(); setTimeout(() => apkVM.prewarm?.(), 0); state.apiGaps = null; pluginHost.vmChanged();   // the next APK starts in a Worker that is already warming
-  state.viewSession++; resetWebViews(); state.pendingInputs.clear(); state.pendingFocus.length = 0; state.pendingComposeActions.length = 0; state.pendingScrolls.clear(); state.pendingPointers.length = 0; state.pendingScrollBys.clear(); state.runtime = null; state.apkRunning = false; state.canGoBack = false; state.lastAPKError = null;
-  clearInterval(state.operationTimer);
-  if (!keepOpening) { $('operation-panel').hidden = true; state.opening = null; state.paletteAfterOpen = null; dropBoot(); state.homeMode = 'idle'; showDeviceHome('idle'); }
-  setBusy(false);
-  if (state.mode === 'apk') { hideError(); setStatus('VM ended · reopen the APK to continue'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> CANCELED'; }
+function cancelOperationFor(session, { keepOpening = false, prewarm = true } = {}) {
+  if (!session) return;
+  const s = session.state, active = session === activeSession;
+  ++s.operation; s.abortController?.abort(); session.vm.cancel();
+  if (prewarm) setTimeout(() => session.vm.prewarm?.(), 0);
+  s.apiGaps = null; if (active) pluginHost.vmChanged();
+  s.viewSession++; resetWebViews(session); s.pendingInputs.clear(); s.pendingFocus.length = 0; s.pendingComposeActions.length = 0; s.pendingScrolls.clear(); s.pendingPointers.length = 0; s.pendingScrollBys.clear();
+  s.runtime = null; s.apkRunning = false; s.canGoBack = false; s.lastAPKError = null;
+  clearInterval(s.operationTimer);
+  if (!keepOpening) { if (active) $('operation-panel').hidden = true; s.opening = null; s.paletteAfterOpen = null; dropBootFor(session); s.homeMode = 'idle'; showDeviceHomeFor(session, 'idle'); }
+  setBusyFor(session, false);
+  if (active && s.mode === 'apk') { hideError(); setStatus('VM ended · reopen the APK to continue'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> CANCELED'; }
+  fleetUI?.syncSlotBar?.(session);
 }
+function cancelOperation(opts) { return cancelOperationFor(activeSession, opts); }
 // ---- App data persistence (src/app-data-store.js): the toggle, the usage line and Clear storage.
-function showAppData(info) {
+function showAppData(info, session = activeSession) {
+  if (session?.state) session.state.lastAppData = info ?? null;
+  if (session !== activeSession) return;
   const element = $('app-data-usage'); if (!element) return;
   if (!info) { element.textContent = 'App data: open an APK to see usage.'; return; }
   const cap = formatSize(info.limitBytes ?? 0), used = `${formatSize(info.bytes ?? 0)} of ${cap} · ${info.files ?? 0} file(s)`;
   element.textContent = info.enabled === false ? (info.reason === 'disabled' ? `Persistence is off for this run · stored: ${used}` : info.reason === 'storage-error' ? `The stored app data could not be read (${info.error}): this run started without it and stores nothing` : 'Persistence is unavailable in this browser (no IndexedDB).')
     : info.error ? `App data: error while saving (${info.error}) · ${used}` : info.overLimit ? `App data over the limit: the write was refused and the last saved state was kept · ${used}` : `App data stored: ${used}${info.restoredFiles ? ` · ${info.restoredFiles} restored` : ''}`;
 }
-apkVM.onAppData = showAppData;
 // ---- microG's device data (src/app-data-store.js attachDeviceData, src/microg-data-panel.js): the status line and "Clear microG data".
-function showMicrogData(statuses) { const element = $('dev-microg-data-status'); if (element) element.textContent = microgDataText(statuses, { loadedMicrog: !!state.runtime && state.loadedMicrog === true }); }
-apkVM.onMicrogData = showMicrogData;
-// ---- "Add Google account (microG)" (src/microg-account-panel.js, src/account-sessions.js addAccountFromSettings): Settings > Accounts > Add, done by the device; microG's sign-in screen opens on it.
-function accountUi() { return state.microgAccount ??= { pending: false, outcome: null }; }   // on `state`: setBusy (above) runs before this part of the module
-function microgAccountInputs() { let settings = null; try { settings = deviceState.settings; } catch { /* deviceState is created further down: setBusy may run first */ } return { busy: state.busy, running: !!state.runtime, loadedMicrog: state.loadedMicrog === true, checkin: settings?.microgServices?.checkin === true, relay: !!(settings && proxyInUse(settings).url) }; }
-function showMicrogAccount() {
-  const inputs = microgAccountInputs(), button = $('add-microg-account'), status = $('dev-microg-account-status');
-  if (button) button.disabled = accountUi().pending || !canAddGoogleAccount(inputs);
-  if (status) status.textContent = googleAccountText({ ...inputs, pending: accountUi().pending, outcome: accountUi().outcome });
+function showMicrogData(statuses, session = activeSession) {
+  if (session?.state) session.state.lastMicrogData = statuses ?? null;
+  if (session !== activeSession) return;
+  const element = $('dev-microg-data-status'); if (element) element.textContent = microgDataText(statuses, { loadedMicrog: !!state.runtime && state.loadedMicrog === true });
 }
-apkVM.onMicrogAccount = outcome => {
-  accountUi().pending = false; accountUi().outcome = outcome ?? null; showMicrogAccount();
-  appendTrace(outcome?.ok ? 'Add Google account (microG): microG added a Google account' : `Add Google account (microG): no account added (${outcome?.error ?? 'no answer'})`);
-};
+// ---- "Add Google account (microG)" (src/microg-account-panel.js, src/account-sessions.js addAccountFromSettings): Settings > Accounts > Add, done by the device; microG's sign-in screen opens on it.
+function accountUi(session = activeSession) { const s = session?.state ?? state; return s.microgAccount ??= { pending: false, outcome: null }; }   // on `state`: setBusy (above) runs before this part of the module
+function microgAccountInputs(session = activeSession) { const s = session?.state ?? state; let settings = null; try { settings = (session?.deviceState ?? deviceState).settings; } catch { /* deviceState is created further down: setBusy may run first */ } return { busy: s.busy, running: !!s.runtime, loadedMicrog: s.loadedMicrog === true, checkin: settings?.microgServices?.checkin === true, relay: !!(settings && proxyInUse(settings).url) }; }
+function showMicrogAccount(session = activeSession) {
+  if (session !== activeSession) return;
+  const inputs = microgAccountInputs(session), button = $('add-microg-account'), status = $('dev-microg-account-status');
+  if (button) button.disabled = accountUi(session).pending || !canAddGoogleAccount(inputs);
+  if (status) status.textContent = googleAccountText({ ...inputs, pending: accountUi(session).pending, outcome: accountUi(session).outcome });
+}
 $('add-microg-account')?.addEventListener('click', async () => {
   if (!canAddGoogleAccount(microgAccountInputs()) || accountUi().pending) return;
   try {
@@ -563,7 +705,6 @@ $('clear-microg-data')?.addEventListener('click', async () => {
   try { const statuses = await apkVM.clearMicrogData(); showMicrogData(statuses); appendTrace('microG data deleted (stored device data of com.google.android.gms and com.android.vending); reopen the APK to start microG from scratch.'); setStatus('microG data deleted · reopen the APK to start microG from scratch'); }
   catch (error) { reportAPKError(error, 'Could not clear the microG data', { crash: false }); }
 });
-apkVM.onApiGaps = report => { state.apiGaps = report; };
 // Page plugins (docs/PLUGINS.md, src/plugin-host.js): each enabled plugin runs in its own Worker and only reads. With no plugin running nothing here does any work.
 let pluginsPanel = null;
 let mcpLink = null;
@@ -634,7 +775,7 @@ const pluginActions = {
 // Plugin side tabs (src/lab-side-tabs.js), the drag from a tab onto the device (src/lab-drag.js: positions from the screen's live rectangle) and scrolling a scrollable to
 // a position or percentage through the app's own scroll paths (src/lab-scroll.js: the ScrollBy action / View.scrollBy the wheel uses).
 const labDrag = createDragLayer({ elements: () => pluginHost.query('layoutBounds', { names: false }), getDevice: () => {
-  const element = $('android-screen'), frame = deviceState.bars?.contentFrame; if (!element || $('android-device')?.hidden) return null;
+  const element = activeDom('android-screen'), frame = deviceState.bars?.contentFrame; if (!element || activeDom('android-device')?.hidden) return null;
   return { element, width: deviceState.bars?.widthDp ?? element.clientWidth, height: deviceState.bars?.heightDp ?? element.clientHeight, density: 1, origin: { x: frame?.left ?? 0, y: frame?.top ?? 0 } };
 } });
 const sideTabs = createSideTabHost({ drag: labDrag });
@@ -646,13 +787,13 @@ const labScroll = createLabScroll({ query: args => pluginHost.query('scrollState
   },
   async scrollToIndex(target, index) { deviceView.queueComposeAction(target.ownerViewId, target.nodeId, 'ScrollToIndex', [index]); await flushPendingInputs(); } });
 // lab.highlight (src/lab-highlight.js): outlines around components a plugin named by id, over the device screen, matched again against every drawn frame
-const labHighlights = createHighlightLayer({ root: () => $('lab-highlight-layer'), getOrigin: () => { const frame = deviceState.bars?.contentFrame; return { x: frame?.left ?? 0, y: frame?.top ?? 0 }; },
+const labHighlights = createHighlightLayer({ root: () => activeDom('lab-highlight-layer'), getOrigin: () => { const frame = deviceState.bars?.contentFrame; return { x: frame?.left ?? 0, y: frame?.top ?? 0 }; },
   elements: () => state.lastSnapshot ? buildLayoutBoundsElements(null, state.lastSnapshot).map(layoutBoundsElementOut) : [] });
 pluginActions.highlight = createHighlightAction(labHighlights);
 // lab.on('frame') / lab.frame(), lab.track and lab.overlay (src/lab-overlays.js): where the device's screen is on the page, components followed frame by frame, and the plugin's
 // HTML beside or over the device. The page's own geometry (the screen's rectangle and the elements of the drawn frame); nothing runs without overlays, tracks or listeners.
 function deviceGeometry() {
-  const screen = $('android-screen'), device = $('android-device'); if (!screen || !device || device.hidden || !screen.offsetWidth) return null;
+  const screen = activeDom('android-screen'), device = activeDom('android-device'); if (!screen || !device || device.hidden || !screen.offsetWidth) return null;
   const bars = deviceState.bars;
   return frameGeometry({ rect: screen.getBoundingClientRect(), size: { width: screen.offsetWidth, height: screen.offsetHeight }, frame: bars?.contentFrame ?? null, viewport: { width: window.innerWidth, height: window.innerHeight }, orientation: bars?.orientation ?? null, visible: !$('preview-stage')?.hidden });
 }
@@ -661,7 +802,7 @@ const overlayActions = createOverlayAction({ host: labOverlays, emit: (id, name,
 Object.assign(pluginActions, { overlay: overlayActions.overlay, track: overlayActions.track, frame: () => overlayActions.frame() ?? { visible: false, screen: null, window: null, scale: null, device: null, windowDp: null, viewport: { width: window.innerWidth, height: window.innerHeight }, orientation: null } });
 /** lab.invoke (src/app-invoke.js): one of the app's methods on its main thread, as an operation of the page like a click (the user's input waits for it; it shows in the operation bar). */
 pluginActions.invoke = async (plugin, args) => {
-  if (state.runtime !== apkVM || !state.apkRunning) throw Object.assign(new Error('No app is running: open an APK (it opens when loaded) or tap its icon on the home screen.'), { code: 'no-apk' });
+  if (!state.runtime || !state.apkRunning) throw Object.assign(new Error('No app is running: open an APK (it opens when loaded) or tap its icon on the home screen.'), { code: 'no-apk' });
   await flushPendingInputs(); await waitIdle(10000);
   if (state.busy || apkVM.pending) throw Object.assign(new Error('The VM is busy with another operation; try again.'), { code: 'busy' });
   const token = beginOperation(`Calling ${String(args.method ?? '').slice(0, 60)}() (extension ${plugin.name})…`);
@@ -679,11 +820,11 @@ const labScrollCall = (method, args) => { if (!state.runtime || !state.apkRunnin
 Object.assign(pluginActions, { tab: createTabAction({ tabs: sideTabs, emit: (id, event) => pluginHost.emit(id, 'tab', event) }), scrollTo: (plugin, args) => labScrollCall('scrollTo', args), scrollInfo: (plugin, args) => labScrollCall('info', args) });
 /** The Compose semantics tree of the last frame was paced behind the screen (snapshot.composeSemanticsStale): the Worker answers a fresh snapshot, drawn like any other (the layer of controls follows it). */
 async function freshenSemantics() {
-  if (!state.runtime || !state.apkRunning || state.busy || state.runtime !== apkVM || typeof apkVM.refreshSemantics !== 'function') return;
-  const token = state.operation; if (state.inputPromise) await state.inputPromise.catch(() => {});   // input already on its way answers first (one VM operation at a time)
-  if (state.busy || token !== state.operation) return;
-  const snapshot = await apkVM.refreshSemantics();
-  if (snapshot && token === state.operation && state.runtime === apkVM) renderSnapshot(snapshot);
+  if (!state.runtime || !state.apkRunning || state.busy || typeof state.runtime.refreshSemantics !== 'function') return;
+  const session = activeSession, token = session.state.operation; if (session.state.inputPromise) await session.state.inputPromise.catch(() => {});
+  if (session.state.busy || token !== session.state.operation || activeSession !== session) return;
+  const snapshot = await session.vm.refreshSemantics();
+  if (snapshot && token === session.state.operation && activeSession === session && session.state.runtime) renderSnapshot(snapshot);
 }
 const pluginHost = createPluginHost({ vm: apkVM, actions: pluginActions, freshen: freshenSemantics, getPackage: () => state.inventory?.packageName ?? null, captureImage: request => captureImage({ ...request, getHost: id => state.viewElements.get(String(id)) ?? null }), onChange: id => { pluginsPanel?.changed(id); if (!pluginHost?.get?.(id)?.worker) { for (const [modalId, entry] of pluginModals) if (entry.pluginId === id) entry.modal.close('stopped'); sideTabs.closeOwner(id, 'stopped'); labHighlights.closeOwner(id); labOverlays.closeOwner(id); } }, onLogStreaming: () => { syncLogcatStreaming().catch(() => {}); }, onFrameWatch: on => labOverlays.setFrameWatch(on),
   onStopped: id => { netRoutes.removeOwner(id).catch(error => appendTrace(`Extension network routes of a stopped extension could not be removed: ${error?.message ?? error}`)); methodHooksPanel?.removeOwner(id).catch(error => appendTrace(`App modified: the changes of a stopped extension could not be removed: ${error?.message ?? error}`)); codeTool?.removeOwner(id).catch(() => {}); } });   // a plugin's session ended: its method changes, file edits and breakpoints go with it
@@ -691,20 +832,22 @@ window.apkLabPlugins = pluginHost;   // test and console access: .list(), .stats
 window.apkLabVM = apkVM;   // test and console access: await apkLabVM.screenState() is the text Copy diagnostics copies
 window.apkLabOpen = (url, name = String(url).split('/').pop()) => importSource({ name, url: new URL(url, location.href).href }, true);   // test and console access: open and run an APK by URL (scripts/capture-plugin-examples.mjs)
 // The Worker streams Logcat lines while the Logcat panel is open or a running plugin listens to 'log'; opening the panel always asks again (it shows the ring's recent lines).
-let logcatPanelOpen = false, logcatStreamingSent = false;
+let logcatPanelOpen = false;
 const adbLogcatWatchers = new Set();   // `adb logcat` without -d from adb on this computer (src/relay-adb.js): the lines reach the page only while one follows
 let adbLogcatHold = 0, adbLogcatHoldTimer = null;   // `adb logcat -d` with the panel closed: the lines stream to the page for 30 s, then the Worker keeps them in its ring again
-function syncLogcatStreaming(force = false) {
-  const wanted = logcatPanelOpen || pluginHost.wantsLogs || !!mcpLink?.connected || adbLogcatWatchers.size > 0 || Date.now() < adbLogcatHold; if (!force && wanted === logcatStreamingSent) return Promise.resolve();
-  logcatStreamingSent = wanted; return apkVM.setLogcatStreaming(wanted);
+function syncLogcatStreaming(force = false, session = activeSession) {
+  const wanted = logcatPanelOpen || pluginHost.wantsLogs || !!mcpLink?.connected || adbLogcatWatchers.size > 0 || Date.now() < adbLogcatHold;
+  if (!session) return Promise.resolve();
+  if (!force && wanted === session.state.logcatStreamingSent) return Promise.resolve();
+  session.state.logcatStreamingSent = wanted;
+  return session.vm.setLogcatStreaming(wanted);
 }
-const logcatPanel = createLogcatPanel({ root: $('logcat'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', setStreaming: open => { logcatPanelOpen = !!open; return syncLogcatStreaming(!!open); }, keep: () => logcatStreamingSent });   // src/logcat-panel.js; closed, the Worker keeps the lines in its ring and posts only a counter
-const composeInspector = createComposeInspectorPanel({ root: $('compose-inspector'), inspect: () => apkVM.inspectCompose(), recompositions: { sync: on => apkVM.syncRecompositions(on), reset: () => apkVM.resetRecompositions() }, getSnapshot: () => state.apkRunning ? state.lastSnapshot : null, getHost: id => state.viewElements.get(String(id)) ?? null, getScreen: () => $('android-screen'),
+const logcatPanel = createLogcatPanel({ root: $('logcat'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', setStreaming: open => { logcatPanelOpen = !!open; return syncLogcatStreaming(!!open); }, keep: () => !!state.logcatStreamingSent });
+logcatPanel.setStore(state.logcatStore, { total: state.logcatTotal });
+const composeInspector = createComposeInspectorPanel({ root: $('compose-inspector'), inspect: () => apkVM.inspectCompose(), recompositions: { sync: on => apkVM.syncRecompositions(on), reset: () => apkVM.resetRecompositions() }, getSnapshot: () => state.apkRunning ? state.lastSnapshot : null, getHost: id => state.viewElements.get(String(id)) ?? null, getScreen: () => activeDom('android-screen'),
   domImage: async (element, canvas) => { const host = state.viewElements.get(String(element.id)) ?? null; if (!drawnByDom(element, host)) return false; await renderDomElement(host, canvas, { limit: 720 }); return true; },   // an XML View the page draws with its DOM
-  resourceNames: ids => adbDevice.resourceNames(ids) });   // src/compose-inspector-panel.js: nothing runs while it is closed
-apkVM.onRecompositions = update => composeInspector.recomposed(update);
+  resourceNames: ids => adbDevice.resourceNames(ids) });
 window.apkLabComposeInspector = composeInspector;   // test and console access: .state
-apkVM.onLogcat = message => { logcatPanel.push(message); pluginHost.logcat(message); for (const watcher of adbLogcatWatchers) watcher(); };
 const netlogPanel = createNetlogPanel({ openModal: options => modalHost.open(options), root: $('netlog'), getPackage: () => state.inventory?.packageName ?? state.fileName ?? 'app', getAllowedHosts: () => deviceState.settings.network.allowedHosts,
   allowHost: host => { if ($('dev-hosts-all').checked) return; $('dev-hosts').value = addAllowedHost($('dev-hosts').value, host); $('dev-hosts').dispatchEvent(new Event('input')); },
   // right click on a request: a mock of it (the dialog opens filled; nothing is saved until Save) or a host redirect rule with that origin
@@ -718,15 +861,11 @@ const netlogPanel = createNetlogPanel({ openModal: options => modalHost.open(opt
   // "Ignore this endpoint" / "Ignore this host": a rule of Controls › Network › Blocked calls (src/blocked-calls.js); the same entry takes it off again
   blockCalls: { has: (scope, entry) => blockedPanel.has(scope, entry), toggle: (scope, entry) => { for (const id of ['control-panel', 'cp-sec-network']) { const section = $(id); if (section) section.open = true; } return blockedPanel.toggle(scope, entry); } },
   redirectHost: entry => {
-    for (const id of ['control-panel', 'cp-sec-network']) { const section = $(id); if (section) section.open = true; }   // the Controls card and the section, so the destination field can take the focus
+    for (const id of ['control-panel', 'cp-sec-network']) { const section = $(id); if (section) section.open = true; }
     hostMapPanel.addRule(`${entry.scheme ? entry.scheme + '://' : ''}${entry.host}${entry.port && ![80, 443].includes(Number(entry.port)) ? ':' + entry.port : ''}`);
-  } });   // src/netlog-panel.js; "Allow" types the host into the Device field, the same path as typing it
-apkVM.onNetlog = message => { netlogPanel.push(message); pluginHost.netlog(message); };
-apkVM.onMethodHookCalls = message => pluginHost.hookCalls(message);
+  } });
+netlogPanel.setStore(state.netlogStore);
 const netRoutes = createPluginNetRoutes({ vm: apkVM, deliver: (id, message) => pluginHost.routeMessage(id, message), record: text => appendTrace(text) });   // lab.route (src/plugin-net-routes.js)
-apkVM.onNetRoute = message => netRoutes.fromVm(message);   // observed calls (lab.hook { observe }): each batch to the plugin that observes
-const glSurfaces = createGlSurfaces();   // OpenGL ES window surfaces of the app (src/gles-native.js -> src/gl-surfaces.js)
-apkVM.onGlFrame = frame => glSurfaces.frame(frame);
 window.apkLabNetlog = netlogPanel;   // test and console access: .store.entries
 window.apkLabLogcat = logcatPanel;   // test and console access: .store.entries
 try { if (localStorage.getItem('apkweb.keepAppData') === '0') $('keep-app-data').checked = false; } catch { /* storage may be blocked */ }
@@ -737,9 +876,9 @@ $('clear-app-data')?.addEventListener('click', async () => {
   try { const info = await apkVM.clearAppData(); showAppData(info); appendTrace('App data deleted (like Settings > Apps > Clear storage).'); if (state.currentSource) await importSource(state.currentSource); setStatus('App data deleted · open the app again to start from scratch'); }
   catch (error) { reportAPKError(error, 'Could not clear the app data', { crash: false }); }
 });
-// Page hidden or closing: ask the Worker to store the app data right away (best effort; the write is already a transaction by the time the page goes).
-document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'hidden') apkVM.flushAppData(); });
-globalThis.addEventListener?.('pagehide', () => apkVM.flushAppData());
+// Page hidden or closing: ask every running Worker to store app data right away (best effort).
+document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'hidden') for (const s of sessions) s.vm.flushAppData?.(); });
+globalThis.addEventListener?.('pagehide', () => { for (const s of sessions) s.vm.flushAppData?.(); });
 // Crash recorder: while an APK runs, the page keeps the latest state in localStorage every few seconds and marks the run as ended when the page goes away normally (pagehide). If the browser
 // kills the tab (out of memory) none of that runs, so the next load finds a run that never ended and offers the last recorded state, which is all that survives such a crash.
 const LAST_RUN_KEY = 'apkweb.lastRun';
@@ -783,103 +922,159 @@ function showInventory(inventory) {
   $('unsupported-notice').hidden = !unsupported.length;
   $('unsupported-list').replaceChildren(...unsupported.map((item) => { const li = document.createElement('li'); li.textContent = item; return li; }));
 }
-async function importSource(source, autoRun = false) {
-  const sameApp = state.currentSource === source, ongoing = autoRun ? null : state.opening, left = ['home', 'overview'].includes(taskSwitcher?.state?.());   // left: the user went to the launcher or the recents during the open   // ongoing: the opening of a launch that reopens its APK (runAPKOnce)
-  // Another APK (a file, a launcher icon, an example) while one loads or runs: the current VM is ended first, with no button for it (the new load would end it too; this also drops the operation in flight).
-  if (state.busy || state.runStarting) { cancelOperation({ keepOpening: !!ongoing }); state.runStarting = false; }
-  state.reimportShelfId = null;   // set again if this load fails for an installed app
-  state.currentSource = source; state.launchAttempted = false; state.lastAPKError = null; state.stickyError = false; state.needsRestart = false; state.viewSession++; resetWebViews(); for (const id of ['android-content', 'android-window-layer', 'android-action-mode-layer']) for (const child of [...($(id)?.children || [])]) child.remove(); state.viewElements.clear(); state.shadowElements.clear(); state.windowSurfaceElements.clear(); $('android-window-layer')?.replaceChildren?.(); state.composeElements.clear(); state.nativeOverlayElements.clear(); state.pendingInputs.clear(); state.pendingFocus.length = 0; state.pendingComposeActions.length = 0; state.pendingScrolls.clear(); state.pendingPointers.length = 0; state.pendingScrollBys.clear();
-  glSurfaces.reset(); permissionsPanel?.detach(); filesPanel?.detach(); appDataPanel?.reset(); cameraLab?.detach(); microgEntriesPanel?.reset(); overridesPanel?.detach(); methodHooksPanel?.vmEnded(); codeTool?.vmEnded(); ignoredPanel?.detach(); mocksPanel?.detach(); blockedPanel?.detach(); hostMapPanel?.resetHits(); pluginHost.vmChanged();
-  orientationLock.reset();   // no Activity on top until the new run has one
-  // A new run (another APK, or the app opened again from its launcher icon) starts clean: the Worker of the previous run is terminated by apkVM.load, and what the page still shows of it goes too
-  // (Logcat, network requests, memory meter, error report, last frame and heartbeat). App data follows the "Keep app data" option; the panel settings are kept.
-  logcatPanel.reset(); netlogPanel.reset(); composeInspector.reset(); state.oomSeen = 0; state.lastVmHealth = null; showClientCertState(); state.lastSnapshot = null; state.errorReport = null; apkVM.lastHeartbeat = null; apkVM.lastScreenSnapshot = null; if ($('memory-meter')) $('memory-meter').hidden = true;
-  taskSwitcher?.reset(); switchMode('apk'); hideError(); state.runtime = null; state.inventory = null; state.apkRunning = false; state.canGoBack = false;
-  $('empty-preview').querySelector('h2').textContent = 'Your app starts here.'; $('empty-preview').querySelector('p').innerHTML = emptyPreviewHint();
-  const opening = autoRun ? beginOpening() : ongoing;   // opened right away (a new clock), or reopened by a launch (its clock): the read is the first stage of the open
+async function importSourceFor(session, source, autoRun = false) {
+  if (!session) return;
+  const s = session.state, ds = session.deviceState, active = session === activeSession;
+  const sameApp = s.currentSource === source, ongoing = autoRun ? null : s.opening, left = ['home', 'overview'].includes(session.taskSwitcher?.state?.());
+  if (s.busy || s.runStarting) { cancelOperationFor(session, { keepOpening: !!ongoing }); s.runStarting = false; }
+  s.reimportShelfId = null;
+  s.currentSource = source; s.launchAttempted = false; s.lastAPKError = null; s.stickyError = false; s.needsRestart = false; s.viewSession++; resetWebViews(session);
+  for (const id of ['android-content', 'android-window-layer', 'android-action-mode-layer']) for (const child of [...(session.dom(id)?.children || [])]) child.remove();
+  s.viewElements.clear(); s.shadowElements.clear(); s.windowSurfaceElements.clear(); session.dom('android-window-layer')?.replaceChildren?.();
+  s.composeElements.clear(); s.nativeOverlayElements.clear(); s.pendingInputs.clear(); s.pendingFocus.length = 0; s.pendingComposeActions.length = 0; s.pendingScrolls.clear(); s.pendingPointers.length = 0; s.pendingScrollBys.clear();
+  session.glSurfaces.reset();
+  if (active) {
+    permissionsPanel?.detach(); filesPanel?.detach(); appDataPanel?.reset(); cameraLab?.detach(); microgEntriesPanel?.reset();
+    overridesPanel?.detach(); methodHooksPanel?.vmEnded(); codeTool?.vmEnded(); ignoredPanel?.detach(); mocksPanel?.detach(); blockedPanel?.detach(); hostMapPanel?.resetHits();
+    pluginHost.vmChanged(); orientationLock.reset();
+    logcatPanel.reset(); netlogPanel.reset(); composeInspector.reset();
+    if ($('memory-meter')) $('memory-meter').hidden = true;
+    hideError();
+  }
+  s.logcatStore.clear(); s.logcatTotal = 0; s.netlogStore.clear();
+  s.oomSeen = 0; s.lastVmHealth = null; s.lastSnapshot = null; s.errorReport = null; session.vm.lastHeartbeat = null; session.vm.lastScreenSnapshot = null;
+  session.taskSwitcher?.reset(); if (active) { showClientCertState(); switchMode('apk'); }
+  s.runtime = null; s.inventory = null; s.apkRunning = false; s.canGoBack = false;
+  if (active) { $('empty-preview').querySelector('h2').textContent = 'Your app starts here.'; $('empty-preview').querySelector('p').innerHTML = emptyPreviewHint(); }
+  const opening = autoRun ? beginOpeningFor(session) : ongoing;
   if (opening) opening.stage = 'read';
-  const token = beginOperation(opening ? OPENING_MESSAGE.read : 'Reading the APK…');
-  $('unsupported-notice').hidden = true;
-  $('preview-name').textContent = source.name;
-  if (opening) { if ((autoRun || !left) && taskSwitcher && deviceView) { showDeviceFrame(); taskSwitcher.launching({ label: source.name, fresh: !sameApp }); } showBoot(OPENING_MESSAGE.read); setStatus(OPENING_MESSAGE.read); }   // (the reset above put the launcher back: the starting window again, unless the user had left it)   // its starting window at once, the read and the launch under it
-  else showDeviceHome('installing', source.name);   // the app shows up on the launcher at once, under a spinner, while the package is read
-  state.shelfId = source.shelfId ?? null; await refreshShelf();
-  state.trace = []; appendTrace(`Opening ${source.name} in an isolated Web Worker. No upload.`);
-  setStatus(opening ? OPENING_MESSAGE.read : 'Reading the APK…');
+  const token = beginOperationFor(session, opening ? OPENING_MESSAGE.read : 'Reading the APK…');
+  if (active) { $('unsupported-notice').hidden = true; $('preview-name').textContent = source.name; }
+  if (opening) {
+    if ((autoRun || !left) && session.taskSwitcher && session.deviceView) { showDeviceFrameFor(session); session.taskSwitcher.launching({ label: source.name, fresh: !sameApp }); }
+    showBootFor(session, OPENING_MESSAGE.read); if (active) setStatus(OPENING_MESSAGE.read);
+  } else showDeviceHomeFor(session, 'installing', source.name);
+  s.shelfId = source.shelfId ?? null; await refreshShelf();
+  s.trace = []; appendTraceFor(session, `Opening ${source.name} in an isolated Web Worker (${session.label}). No upload.`);
+  if (active) setStatus(opening ? OPENING_MESSAGE.read : 'Reading the APK…');
   try {
-    let buffer; state.loadTimes = { startedAt: performance.now(), phases: [], readMs: 0, loadMs: 0 }; state.currentFileBytes = source.file?.size ?? null; appInfo.render();
+    let buffer; s.loadTimes = { startedAt: performance.now(), phases: [], readMs: 0, loadMs: 0 }; s.currentFileBytes = source.file?.size ?? null;
+    if (active) appInfo.render();
     if (source.file) buffer = await source.file.arrayBuffer();
     else {
-      state.abortController = new AbortController();
-      const response = await fetch(source.url, { cache: 'no-store', signal: state.abortController.signal });
+      s.abortController = new AbortController();
+      const response = await fetch(source.url, { cache: 'no-store', signal: s.abortController.signal });
       if (!response.ok) throw new Error(`Could not load the APK (HTTP ${response.status}).`);
       if (Number(response.headers.get('Content-Length')) > 1024 * 1024 * 1024) throw new Error('The APK exceeds the 1 GiB limit.');
       buffer = await response.arrayBuffer();
     }
-    if (token !== state.operation) return;
+    if (token !== s.operation) return;
     if (buffer.byteLength > 1024 * 1024 * 1024) throw new Error('The APK exceeds the 1 GiB limit.');
-    state.currentFileBytes = buffer.byteLength;
-    state.loadTimes.readMs = Math.round(performance.now() - state.loadTimes.startedAt); state.loadTimes.loadStartedAt = performance.now();
-    state.apiGaps = null;
-    frameMeter.reset();   // the frame counts of "Show frame rate" start with the app
-    await refreshRelay(); if (token !== state.operation) return;   // the relay found by itself is the device's proxy from the first request (src/relay-detect.js)
-    state.runProxy = proxyInUse(); appendTrace(describeProxyForTrace(state.runProxy));
-    state.runArm64 = deviceState.settings.arm64Native === true; state.runCustomIdentity = customIdentityForLoad(deviceState.settings); updateIdentityNote(); updateCustomIdentityHint();   // the ABI configuration of this run's device identity, and the custom identity the user typed (null: the lab's)
-    const result = await apkVM.load(buffer, { onProgress: onWorkerProgress, device: vmDevice(deviceState.settings), tolerateMissing: $('tolerate-missing')?.value ?? 'off', nativeVersionMismatch: $('native-version-mismatch')?.checked === true, strictCrash: $('strict-crash')?.checked === true, keepData: $('keep-app-data')?.checked !== false, memoryMiB: deviceState.settings.memoryMiB, eventSeconds: deviceState.settings.eventSeconds, motionRaster: params.get('raster') !== 'full', rasterScale: deviceState.settings.raster?.motionScale ?? 1, rasterNavigation: deviceState.settings.raster?.navigation === true, rasterSettled: deviceState.settings.raster?.stillScale ?? 1, logcatStreaming: logcatPanel.streaming, renderer: deviceState.settings.renderer ?? 'cpu', engine: engineForLoad(), coreMemory: deviceState.settings.coreMemory, realThreads: realThreadsForLoad(), textScale: Math.min(4, Math.max(1, Math.ceil(globalThis.devicePixelRatio || 1))), arm64Native: deviceState.settings.arm64Native === true, arm64Translate: deviceState.settings.arm64Translate !== false, glesCpu: deviceState.settings.glesCpu === true, hardwareWindow: deviceState.settings.hardwareWindow !== false, schedulingOf25: deviceState.settings.schedulingOf25 === true, prepareFromLastRun: deviceState.settings.prepareFromLastRun !== false, microg: deviceState.settings.microg === true, microgServices: deviceState.settings.microgServices, customIdentity: state.runCustomIdentity, loadImage: deviceState.settings.loadImage === true }); state.loadedEngine = engineForLoad(); state.loadedRealThreads = realThreadsForLoad(); state.realThreadsStatus = result.realThreads ?? null; showRealThreadsStatus(); state.loadedMicrog = deviceState.settings.microg === true; updateMicrogHint(); showMicrogData(result.microgData ?? null); showRendererStatus(result.renderer); state.loadedMemoryMiB = deviceState.settings.memoryMiB; state.loadedCoreMemory = { ...deviceState.settings.coreMemory }; updateVmMemoryHint(); // Ownership transfers to the Worker.
-    if (token !== state.operation) return;
-    state.runtime = apkVM; state.inventory = result.inventory; showAppData(result.appData);
-    { const times = state.loadTimes, last = times.phases.at(-1); if (last && !last.ms) last.ms = Math.round(performance.now() - last.at); times.loadMs = Math.round(performance.now() - times.startedAt); times.done = true; times.prepared = !!result.inventory.prepared; if (Array.isArray(result.loadTiming?.phases)) times.workerPhases = result.loadTiming.phases;
-      showLoadTimes(); appendTrace(`Loaded in ${times.loadMs} ms: ${times.phases.filter(item => item.ms > 0).map(item => `${item.phase} ${item.ms} ms`).join(', ')}`); }
-    await permissionsPanel.attach(result.inventory); await filesPanel.attach(); cameraLab.attach(); await overridesPanel.attach(result.inventory); await methodHooksPanel.attach(result.inventory); await codeTool.vmAttached(result.inventory); await ignoredPanel.attach(result.inventory); await mocksPanel.attach(result.inventory); await blockedPanel.attach(result.inventory); await netRoutes.attach().catch(error => appendTrace(`Extension network routes could not be applied: ${error?.message ?? error}`)); pluginHost.vmChanged(); if (logcatPanelOpen || pluginHost.wantsLogs) syncLogcatStreaming(true).catch(() => {});   // before any app code runs: permission state, simulated location, method return overrides, ignored Activities, endpoint mocks
-    showInventory(result.inventory); showDeviceHome('installed');
-    if (source.file && apkShelf) {   // an APK from a file is kept on the home screen (one entry per package: a new build replaces the old one); a hosted example is not
-      // The copy is written while the app starts, not before: the VM already holds the bytes, and writing a large APK took about a second (240 MB) that the launch waited for.
-      // The entry's id is taken when the write ends, if this is still the APK of the run (another APK chosen meanwhile has its own).
+    s.currentFileBytes = buffer.byteLength;
+    s.loadTimes.readMs = Math.round(performance.now() - s.loadTimes.startedAt); s.loadTimes.loadStartedAt = performance.now();
+    s.apiGaps = null;
+    session.frameMeter.reset();
+    await refreshRelay(); if (token !== s.operation) return;
+    s.runProxy = proxyInUse(ds.settings); appendTraceFor(session, describeProxyForTrace(s.runProxy));
+    s.runArm64 = ds.settings.arm64Native === true; s.runCustomIdentity = customIdentityForLoad(ds.settings);
+    if (session === activeSession) { updateIdentityNote(ds.settings); updateCustomIdentityHint(ds.settings); }
+    const engine = URL_ENGINE ?? ds.settings?.engine ?? DEFAULT_ENGINE;
+    const realThreads = URL_REAL_THREADS !== null ? URL_REAL_THREADS : ds.settings?.realThreads === true;
+    const result = await session.vm.load(buffer, {
+      onProgress: progress => onWorkerProgressFor(session, progress),
+      device: vmDevice(ds.settings),
+      tolerateMissing: $('tolerate-missing')?.value ?? 'off',
+      nativeVersionMismatch: $('native-version-mismatch')?.checked === true,
+      strictCrash: $('strict-crash')?.checked === true,
+      keepData: $('keep-app-data')?.checked !== false,
+      storageDb: session.storageDb,
+      memoryMiB: ds.settings.memoryMiB, eventSeconds: ds.settings.eventSeconds,
+      motionRaster: params.get('raster') !== 'full',
+      rasterScale: ds.settings.raster?.motionScale ?? 1, rasterNavigation: ds.settings.raster?.navigation === true, rasterSettled: ds.settings.raster?.stillScale ?? 1,
+      logcatStreaming: session === activeSession ? logcatPanel.streaming : false,
+      renderer: ds.settings.renderer ?? 'cpu', engine, coreMemory: ds.settings.coreMemory, realThreads,
+      textScale: Math.min(4, Math.max(1, Math.ceil(globalThis.devicePixelRatio || 1))),
+      arm64Native: ds.settings.arm64Native === true, arm64Translate: ds.settings.arm64Translate !== false, glesCpu: ds.settings.glesCpu === true,
+      hardwareWindow: ds.settings.hardwareWindow !== false, schedulingOf25: ds.settings.schedulingOf25 === true, prepareFromLastRun: ds.settings.prepareFromLastRun !== false,
+      microg: ds.settings.microg === true, microgServices: ds.settings.microgServices, customIdentity: s.runCustomIdentity, loadImage: ds.settings.loadImage === true,
+    });
+    if (token !== s.operation) return;
+    s.loadedEngine = engine; s.loadedRealThreads = realThreads; s.realThreadsStatus = result.realThreads ?? null;
+    s.loadedMicrog = ds.settings.microg === true; s.loadedMemoryMiB = ds.settings.memoryMiB; s.loadedCoreMemory = { ...ds.settings.coreMemory };
+    s.runtime = session.vm; s.inventory = result.inventory;
+    showAppData(result.appData, session);
+    showMicrogData(result.microgData ?? null, session);
+    s.rendererStatus = result.renderer ?? null;
+    if (session === activeSession) {
+      showRealThreadsStatus(ds.settings); updateMicrogHint(ds.settings); showRendererStatus(result.renderer); updateVmMemoryHint();
+    }
+    {
+      const times = s.loadTimes, last = times.phases.at(-1);
+      if (last && !last.ms) last.ms = Math.round(performance.now() - last.at);
+      times.loadMs = Math.round(performance.now() - times.startedAt); times.done = true; times.prepared = !!result.inventory.prepared;
+      if (Array.isArray(result.loadTiming?.phases)) times.workerPhases = result.loadTiming.phases;
+      if (session === activeSession) showLoadTimes();
+      appendTraceFor(session, `Loaded in ${times.loadMs} ms: ${times.phases.filter(item => item.ms > 0).map(item => `${item.phase} ${item.ms} ms`).join(', ')}`);
+    }
+    if (session === activeSession) {
+      await permissionsPanel.attach(result.inventory); await filesPanel.attach(); cameraLab.attach(); await overridesPanel.attach(result.inventory);
+      await methodHooksPanel.attach(result.inventory); await codeTool.vmAttached(result.inventory); await ignoredPanel.attach(result.inventory);
+      await mocksPanel.attach(result.inventory); await blockedPanel.attach(result.inventory);
+      await netRoutes.attach().catch(error => appendTraceFor(session, `Extension network routes could not be applied: ${error?.message ?? error}`));
+      pluginHost.vmChanged();
+      if (logcatPanelOpen || pluginHost.wantsLogs) syncLogcatStreaming(true, session).catch(() => {});
+      showInventory(result.inventory);
+    }
+    showDeviceHomeFor(session, 'installed');
+    if (source.file && apkShelf) {
       const inventory = result.inventory;
       apkShelf.save({ name: source.name, packageName: inventory.packageName || null, blob: source.file, handle: source.handle ?? null, previousId: source.shelfId ?? null })
-        .then(saved => { source.shelfId = saved.id; if (state.currentSource !== source) return; state.shelfId = saved.id; describeSavedApp(); apkShelf.describe(saved.id, { activities: intentActivities(inventory) }).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); },
-          error => { if (state.currentSource === source) appendTrace(`Home screen: could not store the APK (${error?.message ?? error})`); })
+        .then(saved => { source.shelfId = saved.id; if (s.currentSource !== source) return; s.shelfId = saved.id; describeSavedApp(session); apkShelf.describe(saved.id, { activities: intentActivities(inventory) }).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); },
+          error => { if (s.currentSource === source) appendTraceFor(session, `Home screen: could not store the APK (${error?.message ?? error})`); })
         .then(() => refreshShelf());
     }
-    appendTrace(`Package: ${result.inventory.packageName || '(not identified)'}`);
-    if (state.mode === 'apk') {
+    appendTraceFor(session, `Package: ${result.inventory.packageName || '(not identified)'}`);
+    if (session === activeSession && s.mode === 'apk') {
       if (!opening || result.inventory.unsupportedFeatures?.length) setStatus(result.inventory.unsupportedFeatures?.length ? 'File inspected · see the file limits' : autoRun ? 'Installed · opening the app…' : 'Installed · tap its icon on the home screen to open it', result.inventory.unsupportedFeatures?.length ? 'error' : '');
       $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = `<span></span> ${result.inventory.unsupportedFeatures?.length ? 'FILE LIMIT' : 'INSPECTED'}`;
     }
+    fleetUI?.syncSlotBar?.(session);
   } catch (error) {
-    if (token !== state.operation) return;
-    state.homeMode = 'idle'; appInfo.render();
-    // An installed app that failed to open keeps its icon on the launcher (it is not the app of a run any more: drawn as a saved app, to tap again), and the error offers to
-    // choose its APK again, which replaces the stored copy. Before, the entry stayed "the app of this run", whose icon the idle launcher hides: the app vanished from the home screen.
-    if (source.shelfId) { state.reimportShelfId = source.shelfId; state.shelfId = null; await refreshShelf(); }
-    endOpening(opening); dropBoot(); showDeviceHome('idle'); reportAPKError(error, source.shelfId ? 'Could not open the installed app' : 'Could not inspect the APK', { crash: false });
-  } finally { finishOperation(token); }
-  if (token === state.operation && autoRun && state.runtime && !state.inventory?.unsupportedFeatures?.length) await runAPK();
-  else if (autoRun) endOpening(opening);
+    if (token !== s.operation) return;
+    s.homeMode = 'idle'; if (session === activeSession) appInfo.render();
+    if (source.shelfId) { s.reimportShelfId = source.shelfId; s.shelfId = null; await refreshShelf(); }
+    endOpeningFor(session, opening); dropBootFor(session); showDeviceHomeFor(session, 'idle');
+    reportAPKErrorFor(session, error, source.shelfId ? 'Could not open the installed app' : 'Could not inspect the APK', { crash: false });
+  } finally { finishOperationFor(session, token); }
+  if (token === s.operation && autoRun && s.runtime && !s.inventory?.unsupportedFeatures?.length) await runAPKFor(session);
+  else if (autoRun) endOpeningFor(session, opening);
 }
+function importSource(source, autoRun = false) { return importSourceFor(activeSession, source, autoRun); }
 /**
  * An Android App Bundle (.aab) chosen or dropped: the APK of its base module (src/aab-bundle.js, what bundletool's universal APK holds), as a File named .apk; an .apk is returned
  * as it is. What the conversion left out (other modules) is reported in the status line.
  */
 async function bundleAsApk(file) {
   if (!/\.aab$/i.test(file.name)) return file;
-  const { appBundleToApk } = await import('./aab-bundle.js?v=a114940ff08e');
+  const { appBundleToApk } = await import('./aab-bundle.js?v=79929fc23eae');
   const { bytes, notes } = appBundleToApk(new Uint8Array(await file.arrayBuffer()));
   if (notes.length) console.warn(`App Bundle ${file.name}: ${notes.join('; ')}`);
   return new File([bytes], file.name.replace(/\.aab$/i, '.apk'), { type: 'application/vnd.android.package-archive' });
 }
-async function chooseFile(file, handle = null) {   // handle: a FileSystemFileHandle (or a promise of one) where the browser gives it, kept with the saved app
-  const replaces = state.pendingReplaceShelfId ?? null; state.pendingReplaceShelfId = null;   // "Choose the APK again" for an installed app: this file takes that entry's place
+async function chooseFileFor(session, file, handle = null) {
+  if (!session) return;
+  const s = session.state, replaces = s.pendingReplaceShelfId ?? null; s.pendingReplaceShelfId = null;
   if (!file) return;
-  if (file.size > 1024 * 1024 * 1024) { switchMode('apk'); showError(new Error('This lab limits APKs to 1 GiB. Choose a smaller file to continue.'), 'APK above the size limit'); return; }
-  if (!/\.(apk|aab|apks|xapk|apkm)$/i.test(file.name)) { switchMode('apk'); showError(new Error('Choose an .apk, .aab or a split-APK set (.apks / .xapk / .apkm).'), 'Invalid file format'); return; }
+  if (file.size > 1024 * 1024 * 1024) { if (session === activeSession) switchMode('apk'); showErrorFor(session, new Error('This lab limits APKs to 1 GiB. Choose a smaller file to continue.'), 'APK above the size limit'); return; }
+  if (!/\.(apk|aab|apks|xapk|apkm)$/i.test(file.name)) { if (session === activeSession) switchMode('apk'); showErrorFor(session, new Error('Choose an .apk, .aab or a split-APK set (.apks / .xapk / .apkm).'), 'Invalid file format'); return; }
   let fileHandle = null; try { fileHandle = await handle; if (fileHandle?.kind !== 'file') fileHandle = null; } catch { fileHandle = null; }
-  if (/\.aab$/i.test(file.name)) {   // the saved app keeps the converted APK, not a handle to the bundle
-    try { file = await bundleAsApk(file); } catch (error) { switchMode('apk'); showError(error, 'This App Bundle could not be converted'); return; }
+  if (/\.aab$/i.test(file.name)) {
+    try { file = await bundleAsApk(file); } catch (error) { if (session === activeSession) switchMode('apk'); showErrorFor(session, error, 'This App Bundle could not be converted'); return; }
     fileHandle = null;
   }
-  await importSource({ file, name: file.name, handle: fileHandle, ...(replaces ? { shelfId: replaces } : {}) }, true);   // installed and opened at once; the launcher keeps its icon to open it again
+  await importSourceFor(session, { file, name: file.name, handle: fileHandle, ...(replaces ? { shelfId: replaces } : {}) }, true);
 }
+function chooseFile(file, handle = null) { return chooseFileFor(activeSession, file, handle); }
 // Memory readout in the status bar: the memory in use (the Worker's measured memory plus, where the browser exposes it, the page's JS heap) and a bar of live VM objects against the
 // object budget (the OutOfMemoryError threshold); the parts are in the hover panel (src/worker-memory.js memorySummary).
 // One line with the total in use (Worker + page) and the Java heap bar; the details are a panel shown while the pointer is over the line (or it has the keyboard focus), redrawn
@@ -935,48 +1130,56 @@ function showMemoryDetail(on) {
   }
 }
 // "Show layout bounds": page overlay over the device screen, redrawn only when a snapshot is drawn or the option changes.
-function redrawLayoutBounds() {
-  labHighlights.refresh();   // a plugin's highlights follow their components (nothing to do without highlights)
-  labOverlays.refresh();     // and its overlays and tracks (src/lab-overlays.js; nothing to do without them)
-  const canvas = $('layout-bounds-canvas'); if (!canvas) return;
-  apkVM.syncLayoutBounds?.(!!deviceState.settings.layoutBounds);   // the Worker adds Compose's own rectangles to its snapshots only while the option is on
-  const on = !!deviceState.settings.layoutBounds && !!state.lastSnapshot; canvas.hidden = !on; if (!on) return;
-  const screen = $('android-screen'), frame = deviceState.bars?.contentFrame, width = screen.clientWidth || deviceState.bars?.widthDp || 411, height = screen.clientHeight || deviceState.bars?.heightDp || 914;
-  drawLayoutBounds(canvas, layoutBoundsRects(state.lastSnapshot, { origin: { x: frame?.left ?? 0, y: frame?.top ?? 0 } }), width, height, { density: state.lastSnapshot.density ?? 1 });
+function redrawLayoutBoundsFor(session = activeSession) {
+  if (!session) return;
+  if (session === activeSession) { labHighlights.refresh(); labOverlays.refresh(); }
+  const canvas = session.dom('layout-bounds-canvas'); if (!canvas) return;
+  session.vm.syncLayoutBounds?.(!!session.deviceState.settings.layoutBounds);
+  const s = session.state, ds = session.deviceState, on = !!ds.settings.layoutBounds && !!s.lastSnapshot;
+  canvas.hidden = !on; if (!on) return;
+  const screen = session.dom('android-screen'), frame = ds.bars?.contentFrame, width = screen.clientWidth || ds.bars?.widthDp || 411, height = screen.clientHeight || ds.bars?.heightDp || 914;
+  drawLayoutBounds(canvas, layoutBoundsRects(s.lastSnapshot, { origin: { x: frame?.left ?? 0, y: frame?.top ?? 0 } }), width, height, { density: s.lastSnapshot.density ?? 1 });
 }
-const deviceState = { settings: loadDeviceSettings(), clockTimer: null };
-// "Show frame rate": the FPS line and the frame-time bars over the device screen (src/frame-meter.js statistics, src/frame-graph.js drawing). A page-only developer option: the Worker measures
-// each frame only while it is on, the page keeps one 250 ms sampling timer and redraws on an animation frame after a frame or a sample; off, none of that exists.
-const frameMeter = new FrameMeter(); window.apkLabFrameMeter = frameMeter;   // read-only access for the checks that drive the page (scripts/validation)
-let frameGraphTimer = null, frameGraphDraw = 0;
-function drawFrameGraphNow() {
-  frameGraphDraw = 0; const canvas = $('frame-graph-canvas'), screen = $('android-screen'); if (!canvas || !screen || !frameMeter.enabled) return;
-  const width = screen.clientWidth || deviceState.bars?.widthDp || 411, height = screen.clientHeight || deviceState.bars?.heightDp || 914;
-  drawFrameGraph(canvas, frameMeter, { width, height, top: (deviceState.settings.statusBarHeightDp ?? 24) + 4 });
+function redrawLayoutBounds() { return redrawLayoutBoundsFor(activeSession); }
+// "Show frame rate": per-session FPS meter & overlay canvas.
+function drawFrameGraphNowFor(session) {
+  if (!session) return;
+  session.frameGraphDraw = 0;
+  const canvas = session.dom('frame-graph-canvas'), screen = session.dom('android-screen');
+  if (!canvas || !screen || !session.frameMeter.enabled) return;
+  const ds = session.deviceState, width = screen.clientWidth || ds.bars?.widthDp || 411, height = screen.clientHeight || ds.bars?.heightDp || 914;
+  drawFrameGraph(canvas, session.frameMeter, { width, height, top: (ds.settings.statusBarHeightDp ?? 24) + 4 });
 }
-frameMeter.onChange = () => { if (!frameGraphDraw) frameGraphDraw = (globalThis.requestAnimationFrame ?? (callback => setTimeout(callback, 16)))(drawFrameGraphNow); };
-function syncFrameGraph() {
-  const on = !!deviceState.settings.frameGraph, canvas = $('frame-graph-canvas'); apkVM.syncFrameTiming?.(on);
-  if (on === frameMeter.enabled) return;
-  frameMeter.setEnabled(on); if (canvas) canvas.hidden = !on;
-  if (on) { frameGraphTimer = setInterval(() => frameMeter.sample(), SAMPLE_MS); frameMeter.onChange(); }
-  else { clearInterval(frameGraphTimer); frameGraphTimer = null; if (frameGraphDraw) { (globalThis.cancelAnimationFrame ?? clearTimeout)(frameGraphDraw); frameGraphDraw = 0; } canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height); }
+function attachFrameMeter(session) {
+  session.frameMeter.onChange = () => {
+    if (!session.frameGraphDraw) session.frameGraphDraw = (globalThis.requestAnimationFrame ?? (callback => setTimeout(callback, 16)))(() => drawFrameGraphNowFor(session));
+  };
 }
+attachFrameMeter(primarySession);
+window.apkLabFrameMeter = frameMeter;   // read-only access for the checks that drive the page (scripts/validation)
+function syncFrameGraphFor(session = activeSession) {
+  if (!session) return;
+  const on = !!session.deviceState.settings.frameGraph, canvas = session.dom('frame-graph-canvas');
+  session.vm.syncFrameTiming?.(on);
+  if (on === session.frameMeter.enabled) return;
+  session.frameMeter.setEnabled(on); if (canvas) canvas.hidden = !on;
+  if (on) { session.frameGraphTimer = setInterval(() => session.frameMeter.sample(), SAMPLE_MS); session.frameMeter.onChange(); }
+  else { clearInterval(session.frameGraphTimer); session.frameGraphTimer = null; if (session.frameGraphDraw) { (globalThis.cancelAnimationFrame ?? clearTimeout)(session.frameGraphDraw); session.frameGraphDraw = 0; } canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height); }
+}
+function syncFrameGraph() { return syncFrameGraphFor(activeSession); }
 
-const permissionsPanel = createPermissionsPanel({ $, vm: apkVM, location: { get: () => deviceState.settings.location, set: block => { deviceState.settings = { ...deviceState.settings, location: block }; saveDeviceSettings(deviceState.settings); } } });
+const permissionsPanel = createPermissionsPanel({ $, vm: apkVM, location: { get: () => deviceState.settings.location, set: block => { deviceState.settings = { ...deviceState.settings, location: block }; fleetStore.saveSettings(activeSession.profileId, deviceState.settings); } } });
 const filesPanel = createSharedFilesPanel({ $, vm: apkVM });   // "Device files": the shared storage the file pickers and MediaStore read (src/shared-files-panel.js)
 // "App data": the app's SharedPreferences and SQLite databases, viewed and edited in modals (src/app-data-panel.js, src/app-storage.js); read when the section is opened and after a run
-const appDataPanel = createAppDataPanel({ $, vm: apkVM, modals: modalHost, ready: () => state.runtime === apkVM && state.launchAttempted && !state.busy, render: snapshot => renderSnapshot(snapshot) });
+const appDataPanel = createAppDataPanel({ $, vm: apkVM, modals: modalHost, ready: () => !!state.runtime && state.launchAttempted && !state.busy, render: snapshot => renderSnapshot(snapshot) });
 $('cp-sec-data')?.addEventListener('toggle', () => { if ($('cp-sec-data').open) appDataPanel.refresh(); });
 const cameraLab = createCameraLab({ $, vm: apkVM });   // the device's cameras: source, frames for the VM, the camera screen of the capture Intents
 const overridesPanel = createOverridesPanel({ $, vm: apkVM });
 methodHooksPanel = createMethodHooksPanel({ $, vm: apkVM, trace: appendTrace, removePageRow: key => overridesPanel.removeKey(key), getPackage: () => state.inventory?.packageName ?? null, removeFile: path => codeTool.revertFile(path) });
-// The Java debugger on the page (docs/DEBUGGER.md "The page, plugins and MCP"): one controller shared by the debugger UI of the Code tool, the plugins' lab.debug and MCP's debug_* tools.
-apkVM.onDebugEvent = event => { codeTool.handleDebugEvent(event); pluginHost.debugEvent(event); };   // only an attached session sends events
 const debugPausedView = {   // "Paused in the debugger": the preview bar's chip, the device's cover (it takes no input meanwhile) and the status bar
   last: null,
   paused(info) {
-    const chip = $('debug-paused'), cover = $('debug-paused-overlay'), key = info ? `${info.where}|${info.thread}|${info.reason}` : null;
+    const chip = $('debug-paused'), cover = activeDom('debug-paused-overlay'), key = info ? `${info.where}|${info.thread}|${info.reason}` : null;
     if (key === this.last) return; const was = this.last; this.last = key;
     if (chip) { chip.hidden = !info; if (info) { chip.textContent = `Paused · ${info.where}`; chip.title = `Paused in the debugger (${info.reason}, thread ${info.thread}): the app's threads are suspended. Open the Code tool; F8 resumes.`; } }
     if (cover) { cover.hidden = !info; const where = cover.querySelector('.dpo-where'); if (where && info) where.textContent = `${info.where} · ${info.reason}`; }
@@ -985,7 +1188,7 @@ const debugPausedView = {   // "Paused in the debugger": the preview bar's chip,
     this.resume = info?.resume ?? null;
   },
 };
-$('debug-paused-overlay')?.querySelector('.dpo-resume')?.addEventListener('click', () => debugPausedView.resume?.());
+activeDom('debug-paused-overlay')?.querySelector('.dpo-resume')?.addEventListener('click', () => debugPausedView.resume?.());
 $('debug-paused')?.addEventListener('click', () => { const tool = $('code-browser'); if (tool) { tool.open = true; tool.scrollIntoView?.({ block: 'nearest' }); } });
 // The Code tool (docs/CODE-BROWSER.md) and the debugger: nothing of them is fetched or runs until the Code tab opens, a plugin / MCP / the console calls code.* or debug.*, or
 // an APK with saved breakpoints opens (src/code-tool-loader.js). With the tab closed a session someone attached keeps working (pauses show here and flag or open the tab).
@@ -1097,7 +1300,7 @@ const mcpNamedApp = async ({ id = null, packageName = null, name = null } = {}) 
 const waitIdle = async (ms = 60000) => { for (const until = Date.now() + ms; (state.busy || state.runStarting || apkVM.pending) && Date.now() < until;) await new Promise(resolve => setTimeout(resolve, 50)); };
 const mcpControls = {
   async appData(payload) {
-    if (state.runtime !== apkVM || !state.launchAttempted) throw new Error('No app is running: open and start an app first.');
+    if (!state.runtime || !state.launchAttempted) throw new Error('No app is running: open and start an app first.');
     await waitIdle(); const { appData, snapshot } = await apkVM.appStorage(payload); if (snapshot) renderSnapshot(snapshot); if ($('cp-sec-data')?.open && payload.op !== 'overview') appDataPanel.refresh(); return appData;
   },
   device(set = null) {
@@ -1303,7 +1506,7 @@ const adbDevice = {
     deviceView.queueComposeAction(field.ownerViewId, field.nodeId, 'ime', [op]); await flushPendingInputs();
     return op.kind === 'key' ? 'cursor key through the focused field\'s InputConnection (sendKeyEvent)' : op.kind === 'enter' ? 'keyboard action (Enter) on the focused field' : op.kind === 'commit' ? `"${character}" by the keyboard (commitText) in the focused field` : 'delete in the focused field';
   },
-  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=a114940ff08e')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
+  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=79929fc23eae')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
   async nav(button) {
     await waitIdle(); const done = await taskSwitcher?.navigate?.(button);
     if (!done) throw adbFail(button === 'back' ? 'BACK: there is no app in front.' : button === 'home' ? 'HOME: the device is already on the home screen.' : 'APP_SWITCH: there is no open app.');
@@ -1313,7 +1516,7 @@ const adbDevice = {
   async snapshot() { await flushPendingInputs(); return state.lastSnapshot; },
   async resourceNames(ids) { const names = new Map(); for (let i = 0; i < ids.length; i += 256) { const reply = await pluginHost.query('resourceIds', { ids: ids.slice(i, i + 256) }).catch(() => null); for (const [id, name] of Object.entries(reply?.names ?? {})) if (name) names.set(Number(id), name); } return names; },
   async logcat() {
-    if (apkVM.worker && !logcatStreamingSent) {   // the Worker posts its ring's recent lines before it answers: they are in the store when this resolves
+    if (apkVM.worker && !state.logcatStreamingSent) {   // the Worker posts its ring's recent lines before it answers: they are in the store when this resolves
       adbLogcatHold = Date.now() + 30000; clearTimeout(adbLogcatHoldTimer); adbLogcatHoldTimer = setTimeout(() => { syncLogcatStreaming().catch(() => {}); }, 30050);
       await syncLogcatStreaming().catch(() => {});
     }
@@ -1361,7 +1564,7 @@ const relayAdb = createRelayAdb({ adb: adbInterpreter, props: () => adbDevice.bu
   base: () => relayAdbBase($('dev-proxy')?.value ?? deviceState.settings?.network?.proxyUrl ?? ''),
   allowed: async () => { const access = await localNetworkAccess(); return access === 'granted' || access === 'unsupported'; },   // a page that would make the browser ask looks only after the user's "Look for the relay"
   controls: { settings: () => adbDevice.settings(), setSettings: patch => adbDevice.setSettings(patch),
-    setLocation: async (latitude, longitude) => { const block = { ...deviceState.settings.location, enabled: true, latitude, longitude }; deviceState.settings = { ...deviceState.settings, location: block }; saveDeviceSettings(deviceState.settings); permissionsPanel.refreshLocation(); if (apkVM.worker) await apkVM.setPermissions({ location: block }).catch(() => {}); } },
+    setLocation: async (latitude, longitude) => { const block = { ...deviceState.settings.location, enabled: true, latitude, longitude }; deviceState.settings = { ...deviceState.settings, location: block }; fleetStore.saveSettings(activeSession.profileId, deviceState.settings); permissionsPanel.refreshLocation(); if (apkVM.worker) await apkVM.setPermissions({ location: block }).catch(() => {}); } },
   framebuffer: async () => {   // Android Studio's screenshot: the screen's PNG as RGBA pixels
     if (!state.runtime || !state.apkRunning || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') return null;
     const shot = await adbDevice.screenshot(), bitmap = await createImageBitmap(shot.blob), canvas = new OffscreenCanvas(bitmap.width, bitmap.height), context = canvas.getContext('2d');
@@ -1522,38 +1725,372 @@ mcpControls.config = {
   export(parts) { const { doc, lines, skipped } = exportConfiguration(parts); return { document: doc, includes: lines, ...(skipped.length ? { notWritten: skipped } : {}), notIncluded: NOT_INCLUDED }; },
   async import(document, { allowPlugins = false } = {}) { const result = await importConfiguration(document, 'MCP (import_config)', { confirmPlugins: allowPlugins === true }); if (!result.ok) throw Object.assign(new Error(result.error), { code: 'bad-args' }); return { imported: result.applied, ...(result.from ? { exportedFrom: result.from } : {}), packageName: result.packageName }; },
 };
-const deviceView = createDeviceView({ $, state, deviceState, frameMeter, hideError, appendTrace, updateTrace, reportAPKError, beginOperation, finishOperation, notifyParent, clickView: id => clickView(id), hooks: {
-  cameraSurface(element, info) { cameraLab.bindSurface(element, info); },
-  glSurface(element, info) { glSurfaces.bind(element, info); },
-  navigationChanged() {},   // Back is the device's own: its navigation bar or gesture (src/task-switcher.js), Esc on the screen or Alt+← (below), adb and the MCP tools
-  closed() {
-    taskSwitcher?.closed(); orientationLock.reset();   // the device shows its launcher: the app's icon starts it again
-    if (state.mode === 'apk') { setStatus('App ended · no active Activity'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED'; }
-  },
-  rendered(snapshot, composeReady) {
-    showScreenReady(snapshot.screenReady); showWarmup(snapshot.warmup); taskSwitcher?.sync(snapshot, state.inventory);
-    overridesPanel.hits(snapshot.methodOverrides); methodHooksPanel.update(snapshot.methodHooks); netRoutes.update(snapshot.netRoutes); microgEntriesPanel.update(snapshot.deviceOptions?.microg?.entryPoints ?? null); microgServicesPanel.update(snapshot.deviceOptions?.microg?.services ?? null, state.loadedMicrog); ignoredPanel.hits(snapshot.ignoredActivities); mocksPanel.hits(snapshot.endpointMocks); blockedPanel.hits(snapshot.blockedCalls); hostMapPanel.hits(snapshot.hostMap);
-    hideBoot({ force: true }); $('empty-preview').hidden = true; updateMemoryMeter(snapshot.vmHealth); showCoreUsage(snapshot.vmHealth); state.lastSnapshot = snapshot; redrawLayoutBounds(); syncFrameGraph(); if (snapshot.vmHealth) { const before = JSON.stringify(state.lastVmHealth?.clientIdentity ?? null); state.lastVmHealth = snapshot.vmHealth; if (JSON.stringify(snapshot.vmHealth.clientIdentity ?? null) !== before) showClientCertState(); } if (snapshot.vmHealth?.renderer) showRendererStatus(snapshot.vmHealth.renderer, true); composeInspector.rendered(snapshot); pluginHost.snapshot(snapshot);
-    if (snapshot.droppedEvent) appendTrace(`Event dropped: View ${snapshot.droppedEvent.id} (${snapshot.droppedEvent.type}) no longer exists in the VM.`);
-    // The VM raised java.lang.OutOfMemoryError (even if the app caught it): never silent.
-    if ((snapshot.vmHealth?.oomCount ?? 0) > (state.oomSeen ?? 0)) { state.oomSeen = snapshot.vmHealth.oomCount; appendTrace(`OutOfMemoryError: ${snapshot.vmHealth.lastOom?.reason} (${snapshot.vmHealth.liveObjects} live objects)`); setStatus(`java.lang.OutOfMemoryError in the VM (${snapshot.vmHealth.liveObjects} live objects, limit ${snapshot.vmHealth.limit})`, 'error'); }
-    if (state.mode === 'apk') { $('runtime-badge').className = 'runtime-badge running'; $('runtime-badge').innerHTML = '<span></span> RUNNING'; $('preview-name').textContent = snapshot.activityName?.split('.').pop() || state.inventory?.packageName || 'Local APK'; if (composeReady === false) { $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> STARTED'; setStatus('Activity started · composition has no accessible, drawn content yet'); } else setStatus('Activity running · interact with the UI', 'ok'); }
-    taskSwitcher?.restate();
-    orientationLock.show(state.mode === 'apk' && !snapshot.closed && !snapshot.navigation?.taskInBackground ? snapshot.orientationLock : null);
-  },
-} });
-const { renderSnapshot, flushPendingInputs, updateSystemBarIcons } = deviceView; deviceView.bindVM(apkVM);
-const appPalette = createAppPalette({ origin: () => $('android-screen') });   // src/app-palette.js: the page in the open app's colours, as soon as the launcher knows its icon (task switcher onIcon: the stored icon of a saved app, then the VM's)
+function tagDeviceSubtree(root, stripIds) {
+  if (!root) return;
+  const mark = (element) => {
+    if (element.id) {
+      element.dataset.devId = element.id;
+      if (stripIds) element.removeAttribute('id');
+    }
+  };
+  mark(root);
+  root.querySelectorAll?.('[id]')?.forEach(mark);
+}
+
+function mountSlotDom(session, { primary = false } = {}) {
+  if (!supportsFleetDom) { session.dom = $; return; }
+  const stage = $('preview-stage');
+  let deviceEl;
+  if (primary) {
+    deviceEl = $('android-device');
+    tagDeviceSubtree(deviceEl, false);
+  } else {
+    deviceEl = cleanDeviceTemplate.cloneNode(true);
+    tagDeviceSubtree(deviceEl, true);
+  }
+  const slot = document.createElement('div');
+  slot.className = `device-slot${session === activeSession ? ' is-focused' : ''}`;
+  slot.dataset.instanceId = session.id;
+  const bar = document.createElement('div'); bar.className = 'device-slot-bar';
+  const dot = document.createElement('span'); dot.className = 'device-slot-dot'; dot.dataset.status = 'idle';
+  const title = document.createElement('span'); title.className = 'device-slot-title'; title.textContent = session.label;
+  const app = document.createElement('span'); app.className = 'device-slot-app'; app.textContent = 'Idle';
+  const acts = document.createElement('span'); acts.className = 'device-slot-actions';
+  const solo = document.createElement('button'); solo.type = 'button'; solo.textContent = 'Solo'; solo.title = 'Focus and show only this device';
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'slot-close'; close.textContent = '×'; close.setAttribute('aria-label', `Close ${session.label}`); close.title = `Close ${session.label} and free its memory`;
+  acts.append(solo, close);
+  bar.append(dot, title, app, acts);
+  if (primary) {
+    deviceEl.parentNode?.insertBefore?.(slot, deviceEl);
+    slot.append(bar, deviceEl);
+  } else {
+    slot.append(bar, deviceEl);
+    const existing = stage?.querySelectorAll?.('.device-slot');
+    const after = existing?.length ? existing[existing.length - 1] : null;
+    if (after?.nextSibling) stage.insertBefore(slot, after.nextSibling);
+    else stage?.insertBefore?.(slot, $('empty-preview') ?? null);
+  }
+  slot.addEventListener('pointerdown', () => { if (activeSession !== session) focusSession(session.id); }, true);
+  solo.addEventListener('click', (event) => { event.stopPropagation(); focusSession(session.id); setStageMode('single'); });
+  close.addEventListener('click', (event) => { event.stopPropagation(); closeSession(session.id); });
+  slot.hidden = stageMode === 'single' && session !== activeSession;
+  session.slotEl = slot; session.slotDotEl = dot; session.slotTitleEl = title; session.slotAppEl = app; session.slotSoloBtn = solo; session.slotCloseBtn = close;
+  session.dom = (id) => {
+    if (DEVICE_DOM_IDS.has(id)) {
+      const hit = slot.querySelector(`[data-dev-id="${id}"]`) ?? (id === 'android-action-mode-layer' ? slot.querySelector('.android-action-mode-layer') : null);
+      if (hit) return hit;
+    }
+    return $(id);
+  };
+  session.dom('debug-paused-overlay')?.querySelector('.dpo-resume')?.addEventListener('click', () => { if (session === activeSession) debugPausedView.resume?.(); });
+}
+
+function wireSessionVM(session) {
+  const vm = session.vm, s = session.state;
+  vm.onHeartbeat = beat => {
+    if (session === activeSession && beat?.soft && s.mode === 'apk') setStatus(`Still running (${Math.round((beat.wallMs ?? 0) / 1000)} s) · the VM keeps advancing: ${(beat.stack ?? []).slice(0, 1).join('') || 'no Java stack'}`);
+  };
+  vm.onAppData = info => showAppData(info, session);
+  vm.onMicrogData = statuses => showMicrogData(statuses, session);
+  vm.onMicrogAccount = outcome => {
+    accountUi(session).pending = false; accountUi(session).outcome = outcome ?? null;
+    showMicrogAccount(session);
+    appendTraceFor(session, outcome?.ok ? 'Add Google account (microG): microG added a Google account' : `Add Google account (microG): no account added (${outcome?.error ?? 'no answer'})`);
+  };
+  vm.onApiGaps = report => { s.apiGaps = report; };
+  vm.onRecompositions = update => { if (session === activeSession) composeInspector.recomposed(update); };
+  vm.onLogcat = message => {
+    if (session === activeSession) {
+      logcatPanel.push(message);
+      s.logcatTotal = logcatPanel.total ?? s.logcatTotal;
+      pluginHost.logcat(message);
+      for (const watcher of adbLogcatWatchers) watcher();
+    } else {
+      s.logcatStore.apply(message);
+      if (Array.isArray(message?.entries) && message.entries.length) s.logcatTotal = (s.logcatTotal ?? 0) + message.entries.length;
+    }
+  };
+  vm.onNetlog = message => {
+    if (session === activeSession) {
+      netlogPanel.push(message);
+      pluginHost.netlog(message);
+    } else {
+      s.netlogStore.apply(message);
+    }
+  };
+  vm.onMethodHookCalls = message => { if (session === activeSession) pluginHost.hookCalls(message); };
+  vm.onNetRoute = message => { if (session === activeSession) netRoutes.fromVm(message); };
+  vm.onGlFrame = frame => session.glSurfaces.frame(frame);
+  vm.onDebugEvent = event => { if (session === activeSession) { codeTool.handleDebugEvent(event); pluginHost.debugEvent(event); } };
+}
+
+const appPalette = createAppPalette({ origin: () => activeDom('android-screen') });   // src/app-palette.js: the page in the open app's colours
 window.apkLabPalette = appPalette;   // test and console access: .state
-taskSwitcher = createTaskSwitcher({ dismiss: () => dismissApp(), opening: () => !!state.opening, shelf: { open: id => openSavedApp(id), remove: item => removeSavedApp(item), hasPackage: item => !!state.inventory && (item.current || item.id === state.shelfId), package: () => showPackageWindow() }, onInfo: info => { state.launcherInfo = { inventory: state.inventory, info }; describeSavedApp(); appInfo.render(); }, onIcon: url => { if (url) { if (state.opening) state.paletteAfterOpen = url; else appPalette.fromURL(url); } if (state.bootVisible) showBootIcon(url); } /* the page's colours change once the app opened: their reveal (a View Transition) takes every tap and gesture of the page while it runs */, $, vm: () => state.runtime, render: snapshot => renderSnapshot(snapshot), back: () => backAPK(), relaunch: () => runAPK(), canGoBack: () => !!state.canGoBack, busy: () => state.busy || !state.runtime,
-  begin: message => beginOperation(message), finish: token => finishOperation(token), report: (message, error) => { if (error) reportAPKError(error, 'Device navigation'); else appendTrace(message); },
-  announce: mode => { if (state.mode !== 'apk' || !['overview', 'home', 'closed'].includes(mode)) return; setStatus(mode === 'closed' ? 'App ended · tap its icon to open it again' : 'App in the background (onPause, onStop) · tap to go back'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = mode === 'closed' ? '<span></span> ENDED' : '<span></span> PAUSED'; } });
-// The stage changes size when the window does or a dock panel opens (the workspace fills the viewport above the dock): the device is fitted again.
-// "−  70%  +" over the stage's top right corner (src/device-zoom.js): the device's scale on the stage; the label resets to "fit".
-const refitDevice = () => { if (deviceState.bars) deviceView.fitDevice(deviceState.bars.widthDp, deviceState.bars.heightDp); else { const d = resolveDevice(deviceState.settings); deviceView.fitDevice(d.widthDp, d.heightDp); } };
-const deviceZoom = createDeviceZoom({ stage: $('preview-stage'), deviceState, refit: refitDevice, shownScale: () => Number($('android-device')?.style?.getPropertyValue?.('--scale')) || 0.7 });
-if (typeof ResizeObserver === 'function' && $('preview-stage')) new ResizeObserver(() => { const stage = $('preview-stage'); stage.style.setProperty('--stage-h', `${stage.clientHeight}px`); deviceZoom?.sync(); if (deviceState.bars) deviceView.fitDevice(deviceState.bars.widthDp, deviceState.bars.heightDp); }).observe($('preview-stage'));
-createDeviceFullscreen({ stage: $('preview-stage'), openButton: $('fullscreen-button'), closeButton: $('fullscreen-close'), deviceState, refit: () => { if (deviceState.bars) deviceView.fitDevice(deviceState.bars.widthDp, deviceState.bars.heightDp); } });   // "Full screen" (src/device-fullscreen.js): CSS scale only
+
+function mountSessionUI(session, { primary = false } = {}) {
+  mountSlotDom(session, { primary });
+  const s = session.state, ds = session.deviceState;
+  session.deviceView = createDeviceView({
+    $: session.dom, state: s, deviceState: ds, frameMeter: session.frameMeter,
+    hideError: () => { if (session === activeSession) hideError(); },
+    appendTrace: msg => appendTraceFor(session, msg),
+    updateTrace: snap => updateTraceFor(session, snap),
+    reportAPKError: (err, title, opts) => reportAPKErrorFor(session, err, title, opts),
+    beginOperation: msg => beginOperationFor(session, msg),
+    finishOperation: tok => finishOperationFor(session, tok),
+    notifyParent: (t, d) => { if (session === activeSession) notifyParent(t, d); },
+    clickView: id => (session === activeSession ? clickView(id) : clickViewFor(session, id)),
+    hooks: {
+      cameraSurface(element, info) { if (session === activeSession) cameraLab.bindSurface(element, info); },
+      glSurface(element, info) { session.glSurfaces.bind(element, info); },
+      navigationChanged() {},
+      closed() {
+        session.taskSwitcher?.closed();
+        if (session === activeSession) {
+          orientationLock.reset();
+          if (s.mode === 'apk') { setStatus('App ended · no active Activity'); $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> ENDED'; }
+        }
+        fleetUI?.syncSlotBar?.(session);
+      },
+      rendered(snapshot, composeReady) {
+        const active = session === activeSession;
+        if (active) {
+          showScreenReady(snapshot.screenReady); showWarmup(snapshot.warmup);
+          overridesPanel.hits(snapshot.methodOverrides); methodHooksPanel.update(snapshot.methodHooks); netRoutes.update(snapshot.netRoutes);
+          microgEntriesPanel.update(snapshot.deviceOptions?.microg?.entryPoints ?? null);
+          microgServicesPanel.update(snapshot.deviceOptions?.microg?.services ?? null, s.loadedMicrog);
+          ignoredPanel.hits(snapshot.ignoredActivities); mocksPanel.hits(snapshot.endpointMocks); blockedPanel.hits(snapshot.blockedCalls); hostMapPanel.hits(snapshot.hostMap);
+          $('empty-preview').hidden = true;
+          updateMemoryMeter(snapshot.vmHealth); showCoreUsage(snapshot.vmHealth);
+        }
+        session.taskSwitcher?.sync(snapshot, s.inventory);
+        hideBootFor(session, { force: true });
+        s.lastSnapshot = snapshot;
+        redrawLayoutBoundsFor(session);
+        syncFrameGraphFor(session);
+        if (snapshot.vmHealth) {
+          const before = JSON.stringify(s.lastVmHealth?.clientIdentity ?? null);
+          s.lastVmHealth = snapshot.vmHealth;
+          if (active && JSON.stringify(snapshot.vmHealth.clientIdentity ?? null) !== before) showClientCertState();
+        }
+        if (snapshot.vmHealth?.renderer) {
+          s.rendererStatus = snapshot.vmHealth.renderer;
+          if (active) showRendererStatus(snapshot.vmHealth.renderer, true);
+        }
+        if (active) { composeInspector.rendered(snapshot); pluginHost.snapshot(snapshot); }
+        if (snapshot.droppedEvent) appendTraceFor(session, `Event dropped: View ${snapshot.droppedEvent.id} (${snapshot.droppedEvent.type}) no longer exists in the VM.`);
+        if ((snapshot.vmHealth?.oomCount ?? 0) > (s.oomSeen ?? 0)) {
+          s.oomSeen = snapshot.vmHealth.oomCount;
+          appendTraceFor(session, `OutOfMemoryError: ${snapshot.vmHealth.lastOom?.reason} (${snapshot.vmHealth.liveObjects} live objects)`);
+          if (active) setStatus(`java.lang.OutOfMemoryError in the VM (${snapshot.vmHealth.liveObjects} live objects, limit ${snapshot.vmHealth.limit})`, 'error');
+        }
+        if (active && s.mode === 'apk') {
+          $('runtime-badge').className = 'runtime-badge running'; $('runtime-badge').innerHTML = '<span></span> RUNNING';
+          $('preview-name').textContent = snapshot.activityName?.split('.').pop() || s.inventory?.packageName || 'Local APK';
+          if (composeReady === false) { $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = '<span></span> STARTED'; setStatus('Activity started · composition has no accessible, drawn content yet'); }
+          else setStatus('Activity running · interact with the UI', 'ok');
+        }
+        session.taskSwitcher?.restate();
+        if (active) orientationLock.show(s.mode === 'apk' && !snapshot.closed && !snapshot.navigation?.taskInBackground ? snapshot.orientationLock : null);
+        fleetUI?.syncSlotBar?.(session);
+      },
+    },
+  });
+  session.deviceView.bindVM(session.vm);
+  wireSessionVM(session);
+  session.taskSwitcher = createTaskSwitcher({
+    dismiss: () => dismissAppFor(session),
+    opening: () => !!s.opening,
+    shelf: {
+      open: id => openSavedAppFor(session, id),
+      remove: item => removeSavedApp(item),
+      hasPackage: item => !!s.inventory && (item.current || item.id === s.shelfId),
+      package: () => { if (session !== activeSession) focusSession(session.id); return showPackageWindow(); },
+    },
+    onInfo: info => { s.launcherInfo = { inventory: s.inventory, info }; describeSavedApp(session); if (session === activeSession) appInfo.render(); },
+    onIcon: url => {
+      if (url) { if (s.opening) s.paletteAfterOpen = url; else if (session === activeSession) appPalette.fromURL(url); }
+      if (s.bootVisible) showBootIconFor(session, url);
+    },
+    $: session.dom, vm: () => s.runtime,
+    render: snapshot => session.deviceView.renderSnapshot(snapshot),
+    back: () => backAPKFor(session),
+    relaunch: () => runAPKFor(session),
+    canGoBack: () => !!s.canGoBack,
+    busy: () => s.busy || !s.runtime,
+    begin: message => beginOperationFor(session, message),
+    finish: token => finishOperationFor(session, token),
+    report: (message, error) => { if (error) reportAPKErrorFor(session, error, 'Device navigation'); else appendTraceFor(session, message); },
+    announce: mode => {
+      if (session !== activeSession || s.mode !== 'apk' || !['overview', 'home', 'closed'].includes(mode)) return;
+      setStatus(mode === 'closed' ? 'App ended · tap its icon to open it again' : 'App in the background (onPause, onStop) · tap to go back');
+      $('runtime-badge').className = 'runtime-badge'; $('runtime-badge').innerHTML = mode === 'closed' ? '<span></span> ENDED' : '<span></span> PAUSED';
+    },
+  });
+}
+
+mountSessionUI(primarySession, { primary: true });
+deviceView = primarySession.deviceView;
+taskSwitcher = primarySession.taskSwitcher;
+function renderSnapshot(snapshot) { return deviceView.renderSnapshot(snapshot); }
+function flushPendingInputs() { return deviceView.flushPendingInputs(); }
+function updateSystemBarIcons() { return deviceView.updateSystemBarIcons(); }
+
+function refitSession(session) {
+  if (!session?.deviceView) return;
+  if (session.deviceState.bars) session.deviceView.fitDevice(session.deviceState.bars.widthDp, session.deviceState.bars.heightDp);
+  else { const d = resolveDevice(session.deviceState.settings); session.deviceView.fitDevice(d.widthDp, d.heightDp); }
+}
+function refitAllDevices() {
+  for (const s of sessions) {
+    if (stageMode === 'grid' || s === activeSession) refitSession(s);
+  }
+}
+
+function setStageMode(mode) {
+  stageMode = mode === 'grid' ? 'grid' : 'single';
+  const stage = $('preview-stage');
+  if (stage) stage.dataset.stageMode = stageMode;
+  for (const s of sessions) {
+    if (s.slotEl) s.slotEl.hidden = stageMode === 'single' && s !== activeSession;
+  }
+  fleetUI?.render?.();
+  refitAllDevices();
+}
+
+function focusSession(id) {
+  const next = sessions.find(s => s.id === id);
+  if (!next || next === activeSession) return;
+  const prev = activeSession;
+  activeSession = next;
+  state = next.state;
+  deviceState = next.deviceState;
+  deviceView = next.deviceView;
+  taskSwitcher = next.taskSwitcher;
+  glSurfaces = next.glSurfaces;
+  frameMeter = next.frameMeter;
+  window.apkLabFrameMeter = frameMeter;
+
+  for (const s of sessions) {
+    if (s.slotEl) {
+      s.slotEl.classList.toggle('is-focused', s === next);
+      s.slotEl.hidden = stageMode === 'single' && s !== next;
+    }
+  }
+
+  writeDevicePanel(deviceState.settings);
+  updateVmMemoryHint();
+  updateIdentityNote(deviceState.settings);
+  updateCustomIdentityHint(deviceState.settings);
+  updateMicrogHint(deviceState.settings);
+  showRealThreadsStatus(deviceState.settings);
+  showRendererStatus(state.rendererStatus ?? null);
+  showAppData(state.lastAppData ?? null, next);
+  showMicrogData(state.lastMicrogData ?? null, next);
+  showMicrogAccount(next);
+
+  logcatPanel.setStore(state.logcatStore, { total: state.logcatTotal ?? 0 });
+  netlogPanel.setStore(state.netlogStore);
+  $('trace-output').textContent = state.trace.join('\n') || 'No events recorded.';
+  $('trace-count').textContent = `${state.trace.length} events`;
+
+  showInventory(state.inventory ?? { unsupportedFeatures: [] });
+  appInfo.render();
+  if (state.lastVmHealth) { updateMemoryMeter(state.lastVmHealth); showCoreUsage(state.lastVmHealth); }
+  else { if ($('memory-meter')) $('memory-meter').hidden = true; showCoreUsage(null); }
+  showScreenReady(state.lastSnapshot?.screenReady ?? null);
+  showWarmup(state.lastSnapshot?.warmup ?? null);
+  showClientCertState();
+  orientationLock.show(state.mode === 'apk' && state.lastSnapshot && !state.lastSnapshot.closed && !state.lastSnapshot.navigation?.taskInBackground ? state.lastSnapshot.orientationLock : null);
+
+  clearInterval(state.operationTimer);
+  if (state.busy || state.opening) {
+    $('operation-panel').hidden = false;
+    $('operation-message').textContent = state.opening ? OPENING_MESSAGE[state.opening.stage] : 'Working in the Worker…';
+    $('operation-progress').removeAttribute('value');
+    const started = state.opening?.startedAt ?? performance.now();
+    const tick = () => { if (activeSession === next) $('operation-detail').textContent = `${Math.floor((performance.now() - started) / 1000)} s`; };
+    tick();
+    state.operationTimer = setInterval(tick, 1000);
+  } else {
+    $('operation-panel').hidden = true;
+  }
+  setBusyFor(next, !!state.busy);
+
+  const inv = state.inventory;
+  permissionsPanel?.detach(); filesPanel?.detach(); appDataPanel?.reset(); cameraLab?.detach();
+  microgEntriesPanel?.reset(); overridesPanel?.detach(); methodHooksPanel?.vmEnded(); codeTool?.vmEnded();
+  ignoredPanel?.detach(); mocksPanel?.detach(); blockedPanel?.detach();
+  if (state.runtime && inv) {
+    permissionsPanel?.attach(inv); filesPanel?.attach(); cameraLab?.attach();
+    overridesPanel?.attach(inv); methodHooksPanel?.attach(inv); codeTool?.vmAttached(inv);
+    ignoredPanel?.attach(inv); mocksPanel?.attach(inv); blockedPanel?.attach(inv);
+    netRoutes?.attach?.().catch(() => {});
+  }
+  pluginHost?.vmChanged?.();
+  if (state.runtime) syncLogcatStreaming(true, next).catch(() => {});
+  composeInspector.reset();
+  if (state.apkRunning && state.lastSnapshot) composeInspector.rendered(state.lastSnapshot);
+
+  switchMode('apk');
+  if (prev?.deviceState?.settings?.frameGraph !== next.deviceState.settings.frameGraph || state.lastSnapshot) {
+    redrawLayoutBoundsFor(next);
+    syncFrameGraphFor(next);
+  }
+  fleetUI?.render?.();
+  refitAllDevices();
+}
+
+function spawnDevice(profileId = DEFAULT_PROFILE_ID) {
+  const profile = fleetStore.get(profileId) ?? fleetStore.get(DEFAULT_PROFILE_ID) ?? fleetStore.list()[0];
+  const slotIndex = nextSlotIndex(profile.id, sessions);
+  const next = makeSessionObject(profile, slotIndex);
+  attachFrameMeter(next);
+  sessions.push(next);
+  mountSessionUI(next, { primary: false });
+  showDeviceHomeFor(next, 'idle');
+  refreshShelf();
+  if (sessions.length > 1) stageMode = 'grid';
+  const stage = $('preview-stage');
+  if (stage) stage.dataset.stageMode = stageMode;
+  focusSession(next.id);
+  setStageMode(stageMode);
+  return next;
+}
+
+function closeSession(id) {
+  if (sessions.length <= 1) return false;
+  const idx = sessions.findIndex(s => s.id === id);
+  if (idx < 0) return false;
+  const target = sessions[idx];
+  clearInterval(target.state.operationTimer);
+  clearTimeout(target.state.bootTimer);
+  clearInterval(target.frameGraphTimer);
+  clearInterval(target.deviceState.clockTimer);
+  target.state.abortController?.abort?.();
+  try { target.vm.cancel(); } catch {}
+  try { target.deviceView?.resetWebViews?.(); } catch {}
+  target.slotEl?.remove?.();
+  sessions.splice(idx, 1);
+  if (sessions.length === 1) stageMode = 'single';
+  const stage = $('preview-stage');
+  if (stage) stage.dataset.stageMode = stageMode;
+  if (activeSession === target) {
+    const fallback = sessions[Math.min(idx, sessions.length - 1)];
+    focusSession(fallback.id);
+  } else {
+    for (const s of sessions) if (s.slotEl) s.slotEl.hidden = stageMode === 'single' && s !== activeSession;
+    fleetUI?.render?.();
+    refitAllDevices();
+  }
+  return true;
+}
+
+// "−  70%  +" over the stage's top right corner (src/device-zoom.js): fits every visible device on the stage.
+const refitDevice = refitAllDevices;
+const deviceZoom = createDeviceZoom({ stage: $('preview-stage'), deviceState, refit: refitAllDevices, shownScale: () => Number(activeDom('android-device')?.style?.getPropertyValue?.('--scale')) || 0.7 });
+if (typeof ResizeObserver === 'function' && $('preview-stage')) new ResizeObserver(() => { const stage = $('preview-stage'); stage.style.setProperty('--stage-h', `${stage.clientHeight}px`); deviceZoom?.sync(); refitAllDevices(); }).observe($('preview-stage'));
+createDeviceFullscreen({ stage: $('preview-stage'), openButton: $('fullscreen-button'), closeButton: $('fullscreen-close'), deviceState, refit: refitAllDevices });   // "Full screen" (src/device-fullscreen.js): CSS scale only
 const customScreenPanel = createCustomScreenPanel({ $ });   // "Screen" -> "Custom" (src/custom-screen-panel.js)
 // ---- Virtual device settings panel ("Virtual device") ----
 // Language and Region of the device: the locale is language-REGION (any ISO 3166 country with any of these languages: en-BR, pt-PT ...). Names come from the browser's Intl.DisplayNames.
@@ -1749,28 +2286,40 @@ function readCoreMemory() {
   return !checked || checked.error ? deviceState.settings.coreMemory : checked.value;
 }
 let deviceApplying = Promise.resolve();
-function applyDeviceSettings(settings) {
-  const rendererChanged = (deviceState.settings?.renderer ?? 'cpu') !== (settings.renderer ?? 'cpu');
-  const timeChanged = (deviceState.settings?.eventSeconds ?? 0) !== (settings.eventSeconds ?? 0), rasterChanged = JSON.stringify(deviceState.settings?.raster ?? null) !== JSON.stringify(settings.raster ?? null);
-  const vmDeviceChanged = !deviceState.settings || JSON.stringify(vmDeviceModel(deviceState.settings)) !== JSON.stringify(vmDeviceModel(settings));   // only what the running app sees goes through the exclusive 'device' RPC
-  deviceState.settings = settings; updateVmMemoryHint(); saveDeviceSettings(settings);
-  if (rasterChanged && apkVM.worker && params.get('raster') !== 'full') apkVM.setRasterSettings({ scale: settings.raster.motionScale, navigation: settings.raster.navigation, settled: settings.raster.stillScale }).catch(() => {});   // "Resolution while moving" / "New screen starts at low resolution" (src/motion-raster.js)
-  if (rendererChanged) { if (apkVM.worker) apkVM.setRenderer(settings.renderer).then(showRendererStatus, error => showRendererStatus({ requested: settings.renderer, active: 'cpu', reason: String(error?.message ?? error) })); else showRendererStatus(null); }   // "Rendering" applies live (src/gpu-raster.js)
-  if (timeChanged && apkVM.worker) apkVM.setTimeLimits(settings.eventSeconds).catch(() => {});   // "Maximum time per event" applies to the running VM at once (src/time-limits.js)
-  writeDevicePanel(settings); updateSystemBarIcons(); redrawLayoutBounds(); syncFrameGraph();
+function applyDeviceSettings(settings, session = activeSession) {
+  if (!session) return deviceApplying;
+  const s = session.state, ds = session.deviceState, active = session === activeSession;
+  const rendererChanged = (ds.settings?.renderer ?? 'cpu') !== (settings.renderer ?? 'cpu');
+  const timeChanged = (ds.settings?.eventSeconds ?? 0) !== (settings.eventSeconds ?? 0);
+  const rasterChanged = JSON.stringify(ds.settings?.raster ?? null) !== JSON.stringify(settings.raster ?? null);
+  const vmDeviceChanged = !ds.settings || JSON.stringify(vmDeviceModel(ds.settings)) !== JSON.stringify(vmDeviceModel(settings));
+  ds.settings = settings;
+  fleetStore.saveSettings(session.profileId, settings);
+  if (rasterChanged && session.vm.worker && params.get('raster') !== 'full') session.vm.setRasterSettings({ scale: settings.raster.motionScale, navigation: settings.raster.navigation, settled: settings.raster.stillScale }).catch(() => {});
+  if (rendererChanged) {
+    if (session.vm.worker) session.vm.setRenderer(settings.renderer).then(st => { s.rendererStatus = st; if (session === activeSession) showRendererStatus(st); }, error => { const st = { requested: settings.renderer, active: 'cpu', reason: String(error?.message ?? error) }; s.rendererStatus = st; if (session === activeSession) showRendererStatus(st); });
+    else { s.rendererStatus = null; if (active) showRendererStatus(null); }
+  }
+  if (timeChanged && session.vm.worker) session.vm.setTimeLimits(settings.eventSeconds).catch(() => {});
+  if (active) { updateVmMemoryHint(); writeDevicePanel(settings); updateSystemBarIcons(); }
+  else { session.deviceView?.updateSystemBarIcons?.(); }
+  redrawLayoutBoundsFor(session); syncFrameGraphFor(session);
+  fleetUI?.syncSlotBar?.(session);
   const note = $('device-status');
-  if (state.runtime !== apkVM || !state.apkRunning) { note.textContent = 'No app is running: the settings apply from the next launch.'; return deviceApplying; }
-  if (!vmDeviceChanged) return deviceApplying;   // motion/still resolution, renderer, time per event: applied above on their own side channels; no exclusive VM operation that would refuse the user's input
-  // One RPC at a time: wait for a VM operation in flight, then deliver the newest settings through ActivityThread semantics.
+  if (!s.runtime || !s.apkRunning) { if (active && note) note.textContent = 'No app is running: the settings apply from the next launch.'; return deviceApplying; }
+  if (!vmDeviceChanged) return deviceApplying;
   deviceApplying = deviceApplying.then(async () => {
-    for (let attempt = 0; attempt < 100 && apkVM.pending; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
-    const latest = deviceState.settings;
+    for (let attempt = 0; attempt < 100 && session.vm.pending; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+    const latest = ds.settings;
     try {
-      const { outcome, snapshot } = await apkVM.setDevice(vmDevice(latest));
-      { const proxy = proxyInUse(latest); if (proxy.url !== (state.runProxy?.url ?? '')) { state.runProxy = proxy; appendTrace(`${describeProxyForTrace(proxy)}; applied live`); showProxyState(); } }
-      if (snapshot) renderSnapshot(snapshot);
-      note.textContent = outcome?.changed ? `Applied live: ${outcome.relaunched ? `${outcome.relaunched} Activity(ies) recreated with saved state` : ''}${outcome.relaunched && outcome.delivered ? ' · ' : ''}${outcome.delivered ? `${outcome.delivered} onConfigurationChanged` : ''}${!outcome.relaunched && !outcome.delivered ? 'no Configuration change (status bar, network/battery/time zone)' : ''}.` : 'No change for the app.';
-    } catch (error) { note.textContent = 'The app did not accept the change: ' + (error?.message || error); reportAPKError(error, 'Device configuration change interrupted'); }
+      const { outcome, snapshot } = await session.vm.setDevice(vmDevice(latest));
+      { const proxy = proxyInUse(latest); if (proxy.url !== (s.runProxy?.url ?? '')) { s.runProxy = proxy; appendTraceFor(session, `${describeProxyForTrace(proxy)}; applied live`); if (session === activeSession) showProxyState(); } }
+      if (snapshot) session.deviceView.renderSnapshot(snapshot);
+      if (session === activeSession && note) note.textContent = outcome?.changed ? `Applied live: ${outcome.relaunched ? `${outcome.relaunched} Activity(ies) recreated with saved state` : ''}${outcome.relaunched && outcome.delivered ? ' · ' : ''}${outcome.delivered ? `${outcome.delivered} onConfigurationChanged` : ''}${!outcome.relaunched && !outcome.delivered ? 'no Configuration change (status bar, network/battery/time zone)' : ''}.` : 'No change for the app.';
+    } catch (error) {
+      if (session === activeSession && note) note.textContent = 'The app did not accept the change: ' + (error?.message || error);
+      reportAPKErrorFor(session, error, 'Device configuration change interrupted');
+    }
   });
   return deviceApplying;
 }
@@ -1791,68 +2340,96 @@ function initDevicePanel() {
   $('device-reset').addEventListener('click', () => { const wasReal = deviceState.settings?.realThreads === true; applyDeviceSettings(defaultDeviceSettings()); if (wasReal) syncCoopForRealThreads(false); hostMapPanel.refresh(); permissionsPanel.refreshLocation(); if (apkVM.worker) apkVM.setPermissions({ location: deviceState.settings.location }).catch(() => {}); });
 }
 // ---- "Open": a deep link / Intent resolved against the manifest's intent filters (src/deep-link-host.js) ----
-async function runAPK() {
-  if (!(state.runtime || (state.needsRestart && state.currentSource)) || state.busy || state.runStarting) return;
-  if (state.inventory?.unsupportedFeatures?.length) { endOpening(state.opening); switchMode('apk'); showDeviceHome('installed'); showError(new Error(`This APK cannot be run yet: ${state.inventory.unsupportedFeatures.join('; ')}`), 'File limit'); return; }   // the launcher icon of an APK the lab cannot run says why
-  const starts = !state.opening;   // a tap on its icon: the open starts here (with a read when its VM is replaced); after a load that opens right away it goes on
-  if (starts) beginOpening().stage = state.launchAttempted || state.needsRestart ? 'read' : 'open';
-  const session = state.opening;
-  state.runStarting = true;
-  if (starts && taskSwitcher && deviceView && !state.apkRunning) { showDeviceFrame(); taskSwitcher.launching(); }
-  showBoot(OPENING_MESSAGE[session.stage]); if (starts && state.mode === 'apk') setStatus(OPENING_MESSAGE[session.stage]);
-  try { await runAPKOnce(); } finally { state.runStarting = false; endOpening(session); }
+async function runAPKFor(session = activeSession) {
+  if (!session) return;
+  const s = session.state, active = session === activeSession;
+  if (!(s.runtime || (s.needsRestart && s.currentSource)) || s.busy || s.runStarting) return;
+  if (s.inventory?.unsupportedFeatures?.length) { endOpeningFor(session, s.opening); if (active) switchMode('apk'); showDeviceHomeFor(session, 'installed'); showErrorFor(session, new Error(`This APK cannot be run yet: ${s.inventory.unsupportedFeatures.join('; ')}`), 'File limit'); return; }
+  const starts = !s.opening;
+  if (starts) beginOpeningFor(session).stage = s.launchAttempted || s.needsRestart ? 'read' : 'open';
+  const openSess = s.opening;
+  s.runStarting = true;
+  if (starts && session.taskSwitcher && session.deviceView && !s.apkRunning) { showDeviceFrameFor(session); session.taskSwitcher.launching(); }
+  showBootFor(session, OPENING_MESSAGE[openSess.stage]); if (starts && active && s.mode === 'apk') setStatus(OPENING_MESSAGE[openSess.stage]);
+  try { await runAPKOnceFor(session); } finally { s.runStarting = false; endOpeningFor(session, openSess); }
 }
-async function runAPKOnce(retried = false) {
-  await flushPendingInputs();
-  if (state.launchAttempted || state.needsRestart) {   // a second run, or a run after a failure: the APK is reopened in a fresh Worker (a VM left busy or broken by the failure is replaced)
-    const source = state.currentSource;
+function runAPK() { return runAPKFor(activeSession); }
+async function syncRunProxyFor(session) {
+  await refreshRelay();
+  const s = session.state, ds = session.deviceState, proxy = proxyInUse(ds.settings);
+  if (!s.runtime || proxy.url === (s.runProxy?.url ?? '')) return;
+  try { await s.runtime.setDevice(vmDevice(ds.settings)); s.runProxy = proxy; appendTraceFor(session, `${describeProxyForTrace(proxy)}; set before the launch`); if (session === activeSession) showProxyState(); }
+  catch (error) { appendTraceFor(session, `Network proxy: not changed before the launch (${error?.message ?? error})`); }
+}
+async function runAPKOnceFor(session, retried = false) {
+  const s = session.state, active = session === activeSession;
+  await session.deviceView.flushPendingInputs();
+  if (s.launchAttempted || s.needsRestart) {
+    const source = s.currentSource;
     if (!source) return;
-    await importSource(source);
-    if (!state.runtime || state.busy) return;
+    await importSourceFor(session, source);
+    if (!s.runtime || s.busy) return;
   }
-  await taskSwitcher?.infoSettled?.();   // the launcher's label and icon request of the load just finished (the VM client takes one request at a time)
-  await syncRunProxy();   // a relay started (or stopped) since the load: the proxy the app starts with
-  switchMode('apk'); hideError(); state.lastAPKError = null; state.stickyError = false; state.launchAttempted = true;
-  if (!state.bootVisible) showBoot(OPENING_MESSAGE.open);   // the starting window, if a failure took it away
-  const token = beginOperation(OPENING_MESSAGE.open); openingStage('open');
-  state.runStartedAt = Date.now(); const launchStarted = performance.now();
-  try { const snapshot = await state.runtime.launch(activityToLaunch(), { onProgress: onWorkerProgress }); if (token === state.operation) { renderSnapshot(snapshot); if ($('cp-sec-data')?.open) setTimeout(() => appDataPanel.refresh(), 0); if (state.loadTimes) { state.loadTimes.launchMs = Math.round(performance.now() - launchStarted); state.loadTimes.totalMs = state.opening ? Math.round(performance.now() - state.opening.startedAt) : undefined; showLoadTimes(); appendTrace(`Activity opened in ${state.loadTimes.launchMs} ms`); } } }
-  catch (error) {
-    // The Worker was still inside an earlier operation (a run that failed while it kept working): start over once in a fresh Worker instead of reporting "already busy".
-    if (token === state.operation && !retried && error?.name === 'ProtocolError' && /processando|processing/i.test(error.message ?? '')) { finishOperation(token); state.needsRestart = true; return runAPKOnce(true); }
-    if (token === state.operation) reportAPKError(error);
-  }
-  finally { finishOperation(token); }
-}
-async function reloadActivity(mode = 'recreate') {
-  if (!state.runtime || state.busy || !state.apkRunning) return;
-  await flushPendingInputs(); hideError(); state.stickyError = false; const token = beginOperation(mode === 'reopen' ? 'Reopening the Activity…' : 'Recreating the Activity…');
-  try { const snapshot = await state.runtime.reloadActivity({ mode, onProgress: onWorkerProgress }); if (token === state.operation) renderSnapshot(snapshot); }
-  catch (error) { if (token === state.operation) reportAPKError(error, 'Could not reload the Activity'); }
-  finally { finishOperation(token); }
-}
-async function backAPK() {
-  if (!state.runtime || state.busy || !state.canGoBack) return;
-  await flushPendingInputs(); hideError(); state.stickyError = false; const token = beginOperation('Returning to the previous Activity…');
-  try { const snapshot = await state.runtime.back({ onProgress: onWorkerProgress }); if (token === state.operation) renderSnapshot(snapshot); }
-  catch (error) { if (token === state.operation) reportAPKError(error, 'Could not go back'); }
-  finally { finishOperation(token); }
-}
-async function clickView(id) {
-  if (!state.runtime) return;
-  // A tap during a running operation is queued, not dropped (Android delivers it when the main thread is free); bounded so a wedged VM cannot hold it forever.
-  state.pendingClicks = (state.pendingClicks ?? 0) + 1;
+  await session.taskSwitcher?.infoSettled?.();
+  await syncRunProxyFor(session);
+  if (active) { switchMode('apk'); hideError(); }
+  s.lastAPKError = null; s.stickyError = false; s.launchAttempted = true;
+  if (!s.bootVisible) showBootFor(session, OPENING_MESSAGE.open);
+  const token = beginOperationFor(session, OPENING_MESSAGE.open); openingStageFor(session, 'open');
+  s.runStartedAt = Date.now(); const launchStarted = performance.now();
   try {
-    for (let waited = 0; state.busy && waited < 15000; waited += 10) { await new Promise(resolve => setTimeout(resolve, 10)); if (!state.runtime) return; }
-    if (state.busy) return;
-    await flushPendingInputs();
-    if (state.busy) { for (let waited = 0; state.busy && waited < 15000; waited += 10) await new Promise(resolve => setTimeout(resolve, 10)); if (state.busy || !state.runtime) return; }
-  } finally { state.pendingClicks--; }
-  const token = beginOperation('Running DEX callback…');
-  try { const snapshot = await state.runtime.click(id, { onProgress: onWorkerProgress }); if (token === state.operation) renderSnapshot(snapshot); }
-  catch (error) { if (token === state.operation) reportAPKError(error, 'Callback interrupted'); }
-  finally { finishOperation(token); }
+    const snapshot = await s.runtime.launch(activityToLaunch(s.inventory), { onProgress: progress => onWorkerProgressFor(session, progress) });
+    if (token === s.operation) {
+      session.deviceView.renderSnapshot(snapshot);
+      if (session === activeSession && $('cp-sec-data')?.open) setTimeout(() => appDataPanel.refresh(), 0);
+      if (s.loadTimes) {
+        s.loadTimes.launchMs = Math.round(performance.now() - launchStarted);
+        s.loadTimes.totalMs = s.opening ? Math.round(performance.now() - s.opening.startedAt) : undefined;
+        if (session === activeSession) showLoadTimes();
+        appendTraceFor(session, `Activity opened in ${s.loadTimes.launchMs} ms`);
+      }
+    }
+  } catch (error) {
+    if (token === s.operation && !retried && error?.name === 'ProtocolError' && /processando|processing/i.test(error.message ?? '')) { finishOperationFor(session, token); s.needsRestart = true; return runAPKOnceFor(session, true); }
+    if (token === s.operation) reportAPKErrorFor(session, error);
+  } finally { finishOperationFor(session, token); }
 }
+async function reloadActivityFor(session = activeSession, mode = 'recreate') {
+  const s = session.state;
+  if (!s.runtime || s.busy || !s.apkRunning) return;
+  await session.deviceView.flushPendingInputs(); if (session === activeSession) hideError(); s.stickyError = false;
+  const token = beginOperationFor(session, mode === 'reopen' ? 'Reopening the Activity…' : 'Recreating the Activity…');
+  try { const snapshot = await s.runtime.reloadActivity({ mode, onProgress: progress => onWorkerProgressFor(session, progress) }); if (token === s.operation) session.deviceView.renderSnapshot(snapshot); }
+  catch (error) { if (token === s.operation) reportAPKErrorFor(session, error, 'Could not reload the Activity'); }
+  finally { finishOperationFor(session, token); }
+}
+function reloadActivity(mode = 'recreate') { return reloadActivityFor(activeSession, mode); }
+async function backAPKFor(session = activeSession) {
+  const s = session.state;
+  if (!s.runtime || s.busy || !s.canGoBack) return;
+  await session.deviceView.flushPendingInputs(); if (session === activeSession) hideError(); s.stickyError = false;
+  const token = beginOperationFor(session, 'Returning to the previous Activity…');
+  try { const snapshot = await s.runtime.back({ onProgress: progress => onWorkerProgressFor(session, progress) }); if (token === s.operation) session.deviceView.renderSnapshot(snapshot); }
+  catch (error) { if (token === s.operation) reportAPKErrorFor(session, error, 'Could not go back'); }
+  finally { finishOperationFor(session, token); }
+}
+function backAPK() { return backAPKFor(activeSession); }
+async function clickViewFor(session, id) {
+  const s = session.state;
+  if (!s.runtime) return;
+  s.pendingClicks = (s.pendingClicks ?? 0) + 1;
+  try {
+    for (let waited = 0; s.busy && waited < 15000; waited += 10) { await new Promise(resolve => setTimeout(resolve, 10)); if (!s.runtime) return; }
+    if (s.busy) return;
+    await session.deviceView.flushPendingInputs();
+    if (s.busy) { for (let waited = 0; s.busy && waited < 15000; waited += 10) await new Promise(resolve => setTimeout(resolve, 10)); if (s.busy || !s.runtime) return; }
+  } finally { s.pendingClicks--; }
+  const token = beginOperationFor(session, 'Running DEX callback…');
+  try { const snapshot = await s.runtime.click(id, { onProgress: progress => onWorkerProgressFor(session, progress) }); if (token === s.operation) session.deviceView.renderSnapshot(snapshot); }
+  catch (error) { if (token === s.operation) reportAPKErrorFor(session, error, 'Callback interrupted'); }
+  finally { finishOperationFor(session, token); }
+}
+function clickView(id) { return clickViewFor(activeSession, id); }
 async function runDemo() {
   if (state.noBundledApks) return;   // the published site carries no APKs: the demo is a local/test-build feature
   await importSource({ name: 'kotlin-counter.apk', url: new URL('./fixtures/kotlin-counter.apk', import.meta.url).href }, true);
@@ -1905,10 +2482,11 @@ async function loadScenarioCatalog() {
 // The lab has a single mode (APK); switchMode('apk') resets the preview chrome to the APK's current state.
 function switchMode() {
   state.mode = 'apk';
-  if (!state.apkRunning) showDeviceHome(); else { $('android-device').hidden = false; $('android-device').inert = false; $('empty-preview').hidden = true; }
+  const devEl = activeDom('android-device');
+  if (!state.apkRunning) showDeviceHome(); else if (devEl) { devEl.hidden = false; devEl.inert = false; $('empty-preview').hidden = true; }
   hideError();
   $('execution-engine').textContent = '411 × 840 dp · DENSITY 1';
-  $('preview-name').textContent = state.inventory?.packageName || 'App preview';
+  $('preview-name').textContent = (state.apkRunning ? state.lastSnapshot?.activityName?.split('.').pop() : null) || state.inventory?.packageName || state.currentSource?.name || 'App preview';
   const running = state.apkRunning;
   $('runtime-badge').className = `runtime-badge${running ? ' running' : ''}`;
   $('runtime-badge').innerHTML = `<span></span> ${running ? 'RUNNING' : state.inventory?.unsupportedFeatures?.length ? 'BLOCKED' : state.runtime ? 'INSPECTED' : 'INACTIVE'}`;
@@ -1937,7 +2515,12 @@ $('drop-zone').addEventListener('click', async event => {
 { const stage = $('preview-stage'), hasFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
   stage.addEventListener('dragover', event => { if (!hasFiles(event)) return; event.preventDefault(); stage.classList.add('apk-dragging'); });
   stage.addEventListener('dragleave', event => { if (!stage.contains(event.relatedTarget)) stage.classList.remove('apk-dragging'); });
-  stage.addEventListener('drop', event => { if (!hasFiles(event)) return; event.preventDefault(); stage.classList.remove('apk-dragging'); state.pendingReplaceShelfId = null; chooseFile(event.dataTransfer.files?.[0], droppedHandle(event)); }); }
+  stage.addEventListener('drop', event => {
+    if (!hasFiles(event)) return; event.preventDefault(); stage.classList.remove('apk-dragging');
+    const slotId = event.target?.closest?.('.device-slot[data-instance-id]')?.dataset?.instanceId;
+    if (slotId) focusSession(slotId);
+    state.pendingReplaceShelfId = null; chooseFile(event.dataTransfer.files?.[0], droppedHandle(event));
+  }); }
 showDeviceHome(state.homeMode ?? 'idle');   // by default the stage shows the Android device on its launcher
 refreshShelf();   // the apps saved by earlier visits, on that launcher
 $('error-close').addEventListener('click', dismissError);
@@ -1946,7 +2529,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$
 // anywhere outside a text field, does what the navigation bar's Back does (src/task-switcher.js navigate). A key the app or a window of the page already took is left alone.
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.repeat || modalHost.count || !$('error-panel').hidden) return;
-  const onScreen = !!event.target?.closest?.('#android-screen'), typing = !!event.target?.closest?.('input,textarea,select,[contenteditable]');
+  const onScreen = !!event.target?.closest?.('#android-screen, [data-dev-id="android-screen"]'), typing = !!event.target?.closest?.('input,textarea,select,[contenteditable]');
   const wanted = (event.key === 'Escape' && onScreen && !typing) || (event.key === 'ArrowLeft' && event.altKey && !event.ctrlKey && !event.metaKey && !typing);
   if (!wanted || !state.runtime) return;
   event.preventDefault(); taskSwitcher?.navigate?.('back');
@@ -1978,4 +2561,16 @@ const catalogReady = loadScenarioCatalog();
 notifyParent('apk-lab-ready');
 if (params.get('demo') === '1') catalogReady.then(() => runDemo());   // after the catalog check: a site without APKs has no demo
 initDevicePanel();
+fleetUI = createFleetUI({
+  $, doc: document, fleetStore, screenPresets: DEVICE_SCREENS, modalHost,
+  getSessions: () => sessions,
+  getActive: () => activeSession,
+  getStageMode: () => stageMode,
+  setStageMode,
+  onFocus: focusSession,
+  onSpawn: spawnDevice,
+  onClose: closeSession,
+});
+window.apkLabFleet = { getSessions: () => sessions, getActive: () => activeSession, focus: focusSession, spawn: spawnDevice, close: closeSession, setStageMode, store: fleetStore };
+fleetUI.render();
 initCollapsibleSections($('control-panel')); initHelpTips($('control-panel'), { modalHost }); initControlPanelUI($('control-panel'));   // all sections collapsed; the "Find a control" box and each section's one-line summary (src/control-panel-ui.js); one "?" per section opens its explanations in a dialog (src/help-tips.js)

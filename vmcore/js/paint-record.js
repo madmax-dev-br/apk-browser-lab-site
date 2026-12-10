@@ -31,7 +31,7 @@
 //
 // The JavaScript VM has no payload: there the state stays as it was and nothing here runs.
 
-import { APKError } from '../../runtime/apk-error.js?v=a114940ff08e';
+import { APKError } from '../../runtime/apk-error.js?v=79929fc23eae';
 
 /** paint.h: the Paint record's payload. */
 export const PAINT_RECORD = Object.freeze({

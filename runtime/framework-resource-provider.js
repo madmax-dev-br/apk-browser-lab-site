@@ -1,5 +1,5 @@
-import { FrameworkXmlProvider } from './framework-xml-provider.js?v=a114940ff08e';
-import { AndroidResources } from './android-resources.js?v=a114940ff08e';
+import { FrameworkXmlProvider } from './framework-xml-provider.js?v=79929fc23eae';
+import { AndroidResources } from './android-resources.js?v=79929fc23eae';
 
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });

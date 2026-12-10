@@ -1,7 +1,7 @@
 // The "Logcat" panel of the lab page: the app's log lines (src/logcat.js batches from the Worker) in `logcat -v threadtime` format, coloured by level, with a text filter,
 // a minimum level, autoscroll, "Limpar" and "Salvar". The formatting and filter functions are pure (tested without a DOM); createLogcatPanel() wires them to the page.
-import { LEVELS, MAX_LINES, formatThreadtime, rowToEntry } from './logcat.js?v=a114940ff08e';
-import { createReadingHold } from './reading-hold.js?v=a114940ff08e';
+import { LEVELS, MAX_LINES, formatThreadtime, rowToEntry } from './logcat.js?v=79929fc23eae';
+import { createReadingHold } from './reading-hold.js?v=79929fc23eae';
 
 export const RENDER_MAX = 2000;   // rows kept in the DOM; the whole buffer is still saved by "Salvar"
 export const LEVEL_NAMES = { V: 'Verbose', D: 'Debug', I: 'Info', W: 'Warning', E: 'Error', A: 'Assert' };
@@ -57,7 +57,7 @@ function download(name, text) {
  */
 export function createLogcatPanel({ root, getPackage = () => 'app', save = download, setStreaming = null, keep = () => false } = {}) {
   const q = selector => root.querySelector(selector), out = q('.logcat-lines'), count = q('.logcat-count'), filterInput = q('.logcat-filter'), levelSelect = q('.logcat-level'), scopeSelect = q('.logcat-scope'), auto = q('.logcat-autoscroll');
-  const store = createLogcatStore(); let lastSeq = -1, timer = null, visibleCount = 0, workerTotal = 0, waiting = false;
+  let store = createLogcatStore(), lastSeq = -1, timer = null, visibleCount = 0, workerTotal = 0, waiting = false;
   const gated = typeof setStreaming === 'function', live = () => !gated || !!root.open;
   const filter = () => ({ text: filterInput.value, minLevel: levelSelect.value });
   const row = entry => { const div = document.createElement('div'); div.className = `logcat-row level-${entry.level}`; div.textContent = formatEntry(entry); return div; };
@@ -109,7 +109,8 @@ export function createLogcatPanel({ root, getPackage = () => 'app', save = downl
   });
   renderAll();
   return {
-    store,
+    get store() { return store; },
+    setStore(nextStore, { total = 0 } = {}) { if (timer !== null) { clearTimeout(timer); timer = null; } store = nextStore; workerTotal = Number.isFinite(total) ? total : 0; waiting = false; lastSeq = -1; renderAll(); },
     push(message) {
       if (Number.isFinite(message.total)) workerTotal = message.total;
       if (!live()) {   // closed: only the counter, unless another reader asked for the rows (keep(): MCP, adb logcat, a plugin), which then go to the store without DOM work

@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=a114940ff08e';
-import { APKError } from './apk-error.js?v=a114940ff08e';
+import { createHostRegistry } from './host-contract.js?v=79929fc23eae';
+import { APKError } from './apk-error.js?v=79929fc23eae';
 
 // Data classes of the platform API that apps build and hand back to the framework: android.app.RemoteInput (+Builder), android.location.Address and
 // android.app.ActivityOptions. Validation follows android-13.0.0_r1 (RemoteInput.Builder / ActivityOptions); the values are held as the app set them. RemoteInput results travel in

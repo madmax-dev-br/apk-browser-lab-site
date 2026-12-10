@@ -1,6 +1,6 @@
-import { APKError } from './apk-runtime.js?v=a114940ff08e';
-import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=a114940ff08e';
-import { closure, defineClosureKind } from './snapshot-kinds.js?v=a114940ff08e';
+import { APKError } from './apk-runtime.js?v=79929fc23eae';
+import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=79929fc23eae';
+import { closure, defineClosureKind } from './snapshot-kinds.js?v=79929fc23eae';
 
 const VIEW='Landroid/view/View;', CHOREOGRAPHER='Landroid/view/Choreographer;', TOKEN='Lapkweb/bridge/WindowToken;',DISPLAY='Landroid/view/Display;';
 const RUNNABLE='Ljava/lang/Runnable;', CALLBACK='Landroid/view/Choreographer$FrameCallback;';

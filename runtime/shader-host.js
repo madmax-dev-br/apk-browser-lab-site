@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=a114940ff08e';
-import { createHostRegistry, bitsFloat } from './host-contract.js?v=a114940ff08e';
-import { getMatrixValues } from './matrix-native.js?v=a114940ff08e';
-import { gcRoot } from './heap-gc.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=79929fc23eae';
+import { createHostRegistry, bitsFloat } from './host-contract.js?v=79929fc23eae';
+import { getMatrixValues } from './matrix-native.js?v=79929fc23eae';
+import { gcRoot } from './heap-gc.js?v=79929fc23eae';
 // android.graphics.Shader / BitmapShader / Shader.TileMode. A BitmapShader samples a Bitmap's pixels at draw time (snapshot
 // semantics, as the Bitmap host already does for drawBitmap); RippleDrawable uses an ALPHA_8 mask this way. Skia builds the
 // real image shader when the recorded command is replayed (skia-canvas-host makePaint).

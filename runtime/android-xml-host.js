@@ -1,4 +1,4 @@
-import { APKError } from './apk-runtime.js?v=a114940ff08e';
+import { APKError } from './apk-runtime.js?v=79929fc23eae';
 const PARSER = 'Landroid/content/res/XmlBlock$Parser;', PULL = 'Lorg/xmlpull/v1/XmlPullParser;', ATTRS = 'Landroid/util/AttributeSet;', RES_PARSER = 'Landroid/content/res/XmlResourceParser;';
 const ANDROID = 'http://schemas.android.com/apk/res/android';
 const methods = [

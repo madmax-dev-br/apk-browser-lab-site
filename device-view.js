@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=a114940ff08e';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=a114940ff08e';
-import { isTrustedRasterURL } from './raster-cache.js?v=a114940ff08e';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=a114940ff08e';
+import { updateWebViewSlot } from './webview-slot.js?v=79929fc23eae';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=79929fc23eae';
+import { isTrustedRasterURL } from './raster-cache.js?v=79929fc23eae';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=79929fc23eae';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -261,7 +261,18 @@ function startClock() { clearInterval(deviceState.clockTimer); updateSystemBarIc
 /** Scale the whole device to the preview stage (CSS transform) and expose the screen extent in dp. */
 function fitDevice(widthDp, heightDp) {
   const device = $('android-device'), stage = $('preview-stage'); if (!device || !stage) return;
-  const available = { w: Math.max(120, stage.clientWidth - (deviceState.stagePadding ?? 24)), h: Math.max(160, stage.clientHeight - (deviceState.stagePadding ? deviceState.stagePadding / 2 : 16)) }, fitted = Math.min(deviceState.maxScale ?? 0.7, available.w / (widthDp + 10), available.h / (heightDp + 10)), zoom = deviceState.zoom, scale = Number.isFinite(zoom) && zoom > 0 && !stage.classList.contains('device-fullscreen') ? zoom : fitted;   // a zoom chosen on the stage (src/device-zoom.js) is absolute; fullscreen always fits
+  let fitted;
+  if (stage.dataset?.stageMode === 'grid' && !stage.classList?.contains?.('device-fullscreen')) {
+    const count = Math.max(1, Number(stage.dataset.deviceCount) || 1);
+    const cols = Math.min(count, Math.max(1, Math.floor((stage.clientWidth - 24) / 260)));
+    const slotW = Math.max(200, (stage.clientWidth - 32 - (cols - 1) * 18) / cols);
+    const slotH = Math.max(240, stage.clientHeight - 88);
+    fitted = Math.min(deviceState.maxScale ?? 0.62, slotW / (widthDp + 10), slotH / (heightDp + 10));
+  } else {
+    const available = { w: Math.max(120, stage.clientWidth - (deviceState.stagePadding ?? 24)), h: Math.max(160, stage.clientHeight - (deviceState.stagePadding ? deviceState.stagePadding / 2 : 16)) };
+    fitted = Math.min(deviceState.maxScale ?? 0.7, available.w / (widthDp + 10), available.h / (heightDp + 10));
+  }
+  const zoom = deviceState.zoom, scale = Number.isFinite(zoom) && zoom > 0 && !stage.classList?.contains?.('device-fullscreen') && stage.dataset?.stageMode !== 'grid' ? zoom : fitted;   // a zoom chosen on the stage (src/device-zoom.js) is absolute in single mode; fullscreen and grid always fit
   device.style.setProperty('--screen-w', String(widthDp)); device.style.setProperty('--screen-h', String(heightDp)); device.style.setProperty('--scale', scale.toFixed(4));
 }
 function renderSystemBars(bars) {
@@ -647,7 +658,7 @@ function bindPointerInput(host, owner, { skipControls = false } = {}) {
   // borders. Points outside it reached the app with coordinates no device produces (gesture detectors take an out-of-bounds pointer as cancelled, so a drag froze where the
   // pointer left the screen and its release was never handled).
   const onGlass = event => {
-    const screen = host.ownerDocument?.getElementById?.('android-screen'), r = screen?.getBoundingClientRect?.();
+    const screen = $('android-screen') ?? host.ownerDocument?.getElementById?.('android-screen'), r = screen?.getBoundingClientRect?.();
     if (!r || !(r.width > 0) || !(r.height > 0)) return { clientX: event.clientX, clientY: event.clientY };
     return { clientX: Math.min(Math.max(event.clientX, r.left), r.right - 0.01), clientY: Math.min(Math.max(event.clientY, r.top), r.bottom - 0.01) };
   };
@@ -704,7 +715,7 @@ function queueWheel(sample) {
 }
 /** A mark where the finger went down, at once (the app's own press ripple only shows when the VM's next frame arrives). */
 function markTouch(event) {
-  const screen = document.getElementById('android-screen'); if (!screen?.getBoundingClientRect) return;
+  const screen = $('android-screen'); if (!screen?.getBoundingClientRect) return;
   const r = screen.getBoundingClientRect(), scale = r.width / (screen.offsetWidth || r.width || 1), mark = document.createElement('span'); mark.className = 'touch-mark';
   mark.style.left = `${(event.clientX - r.left) / scale}px`; mark.style.top = `${(event.clientY - r.top) / scale}px`; screen.append(mark); setTimeout(() => mark.remove(), 520);
 }
@@ -919,9 +930,9 @@ const INPUT_WAIT_SHOW_MS = 350;
 let inputWaitTimer = null, inputWaitStart = 0;
 const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
 function inputWaitElement() {
-  const screen = document.getElementById('android-screen'); if (!screen) return null;
-  let bar = document.getElementById('input-wait');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'input-wait'; bar.className = 'input-wait'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite'); bar.hidden = true; bar.innerHTML = '<i aria-hidden="true"></i><span></span>'; screen.append(bar); }
+  const screen = $('android-screen'); if (!screen) return null;
+  let bar = typeof screen.querySelector === 'function' ? screen.querySelector('.input-wait') : document.getElementById?.('input-wait');
+  if (!bar) { bar = document.createElement('div'); if (!document.getElementById?.('input-wait')) bar.id = 'input-wait'; bar.className = 'input-wait'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite'); bar.hidden = true; bar.innerHTML = '<i aria-hidden="true"></i><span></span>'; screen.append(bar); }
   return bar;
 }
 function watchInputWait() {
@@ -936,7 +947,7 @@ function watchInputWait() {
     bar.hidden = false;
   }, 100);
 }
-function stopInputWait() { if (inputWaitTimer !== null) clearInterval(inputWaitTimer); inputWaitTimer = null; const bar = document.getElementById?.('input-wait'); if (bar) bar.hidden = true; }
+function stopInputWait() { if (inputWaitTimer !== null) clearInterval(inputWaitTimer); inputWaitTimer = null; const screen = $('android-screen'), bar = typeof screen?.querySelector === 'function' ? screen.querySelector('.input-wait') : document.getElementById?.('input-wait'); if (bar) bar.hidden = true; }
 async function checkView(id, checked) {
   if (!state.runtime || state.busy) return;
   await flushPendingInputs(); const token = beginOperation('Updating option in the DEX…');

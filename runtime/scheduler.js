@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=79929fc23eae';
 
 // Green-thread scheduler for the VM.
 //

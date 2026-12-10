@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=a114940ff08e';
+import { APKError } from './apk-error.js?v=79929fc23eae';
 
 // Java primitive arrays live in the VM heap as typed arrays: the storage of a byte[] of n elements is n bytes, not n boxed JavaScript numbers.
 //

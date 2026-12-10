@@ -1,9 +1,9 @@
-import { createHostRegistry } from './host-contract.js?v=a114940ff08e';
-import { APKError } from './apk-error.js?v=a114940ff08e';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=a114940ff08e';
-import { allocateFd } from './libcore-io-native.js?v=a114940ff08e';
+import { createHostRegistry } from './host-contract.js?v=79929fc23eae';
+import { APKError } from './apk-error.js?v=79929fc23eae';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=79929fc23eae';
+import { allocateFd } from './libcore-io-native.js?v=79929fc23eae';
 import { ACTION, EXTRA, AUTHORITY, SYSTEM_PICKERS, PICK_IMAGES_MAX_LIMIT, MAX_FILES, MAX_TOTAL_BYTES, QuerySyntaxError, compileSelection, directoryOf, extensionOf, fileRecord, kindOf, parseSortOrder, parseStorageUri,
-  pickerCandidates, pickerSpec, readPermissionFor, settleSelection, sortRows, titleOf, uniqueName, uriFor } from './shared-storage.js?v=a114940ff08e';
+  pickerCandidates, pickerSpec, readPermissionFor, settleSelection, sortRows, titleOf, uniqueName, uriFor } from './shared-storage.js?v=79929fc23eae';
 
 // The VM side of the virtual device's shared storage (src/shared-storage.js): the files the page attached, the system providers an app reads them through and the system pickers.
 //
