@@ -1,8 +1,33 @@
-import { FrameworkXmlProvider } from './framework-xml-provider.js?v=79929fc23eae';
-import { AndroidResources } from './android-resources.js?v=79929fc23eae';
+import { FrameworkXmlProvider } from './framework-xml-provider.js?v=6bc807d210c6';
+import { AndroidResources } from './android-resources.js?v=6bc807d210c6';
+import { inflateRaw } from './inflate.js?v=6bc807d210c6';
+import { crc32 } from './zip-entry.js?v=6bc807d210c6';
 
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
+export async function gunzipBounded(compressed, limit, label) {
+  if (compressed.length >= 18 && compressed[0] === 0x1f && compressed[1] === 0x8b && compressed[2] === 0x08 && (compressed[3] & 0xe0) === 0) {
+    try {
+      const flg = compressed[3];
+      let at = 10;
+      if (flg & 4) { if (at + 2 > compressed.length - 8) throw new Error('truncated'); const xlen = compressed[at] | (compressed[at + 1] << 8); at += 2 + xlen; }
+      if (flg & 8) { while (at < compressed.length - 8 && compressed[at] !== 0) at++; at++; }
+      if (flg & 16) { while (at < compressed.length - 8 && compressed[at] !== 0) at++; at++; }
+      if (flg & 2) at += 2;
+      if (at <= compressed.length - 8) {
+        const view = new DataView(compressed.buffer, compressed.byteOffset + compressed.length - 8, 8);
+        const expectedCrc = view.getUint32(0, true), isize = view.getUint32(4, true);
+        if (isize > limit) throw new Error(`${label} exceeds limit`);
+        const out = inflateRaw(compressed.subarray(at, compressed.length - 8), isize);
+        if (out.length === isize && crc32(out) === expectedCrc) return out;
+      }
+    } catch (error) {
+      if (error.message === `${label} exceeds limit`) throw error;
+    }
+  }
+  if (typeof DecompressionStream !== 'function') throw new Error(`${label} requires gzip DecompressionStream`);
+  return boundedBytes(new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))), limit, label);
+}
 async function boundedBytes(response, limit, label) {
   if (!response.ok) throw new Error(`${label}: HTTP ${response.status}`);
   if (Number(response.headers?.get('content-length')) > limit) throw new Error(`${label} exceeds ${limit} bytes`);
@@ -31,14 +56,14 @@ export class FrameworkResourceProvider {
       const compressed = await boundedBytes(dataResponse, 16 * 1024 * 1024, 'Framework resource data');
       let bytes = compressed;
       if (String(this.url).split('?')[0].endsWith('.gz') && compressed[0] === 0x1f && compressed[1] === 0x8b) {
-        if (typeof DecompressionStream !== 'function') throw new Error('Framework resource profile requires gzip DecompressionStream');
-        bytes = await boundedBytes(new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))), MAX_DATA_BYTES, 'Expanded framework resource data');
+        bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data');
       }
       sha256 = await digest(bytes);
       if (sha256 !== metadata.sha256) throw new Error('Original framework resource JSON SHA-256 mismatch');
       data = JSON.parse(utf8.decode(bytes));
     }
-    const table = AndroidResources.fromJSON(data, { sourceCookie: 2 });
+    const table = AndroidResources.fromJSON(data, { sourceCookie: 2, ownData: !this.data });
+    data = null;
     const result = { table, metadata: { ...metadata, enabled: true, selectedUniqueResourceIds: table.entries.size, sha256: sha256 || null, integrity: sha256 ? 'verified-SHA-256' : 'injected-object', executable: false, selectedProfile: 'unqualified-original-variants-only' } };
     let xmlProvider = typeof this.xmlProvider === 'function' ? this.xmlProvider(table) : this.xmlProvider;
     if (!xmlProvider && this.xmlIndexURL && this.xmlDataURL) xmlProvider = new FrameworkXmlProvider({ table, indexURL: this.xmlIndexURL, dataURL: this.xmlDataURL, sourceArscSha256: metadata.sourceArscSha256 || null, fetchImpl: this.fetch });
@@ -48,9 +73,19 @@ export class FrameworkResourceProvider {
       try {
         const fetched = await ninePatchResponse; if (fetched.error) throw fetched.error;
         const compressed = await boundedBytes(fetched.response, 4 * 1024 * 1024, 'Framework 9-patch data');
-        const bytes = compressed[0] === 0x1f && compressed[1] === 0x8b ? await boundedBytes(new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))), 16 * 1024 * 1024, 'Expanded framework 9-patch data') : compressed;
+        const bytes = compressed[0] === 0x1f && compressed[1] === 0x8b ? await gunzipBounded(compressed, 16 * 1024 * 1024, 'Expanded framework 9-patch data') : compressed;
         const parsed = JSON.parse(utf8.decode(bytes)); if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.entries) || parsed.density !== 160) throw new Error('Invalid framework 9-patch data');
-        table.ninePatch = new Map(parsed.entries.map(entry => { const binary = atob(entry.data), data = Uint8Array.from(binary, c => c.charCodeAt(0)); return [entry.id >>> 0, { name: entry.name, path: entry.path, bytes: data }]; }));
+        table.ninePatch = new Map(parsed.entries.map(entry => {
+          let raw = entry.data, decoded = null;
+          return [entry.id >>> 0, {
+            name: entry.name,
+            path: entry.path,
+            get bytes() {
+              if (decoded === null) { const binary = atob(raw); decoded = Uint8Array.from(binary, c => c.charCodeAt(0)); raw = null; }
+              return decoded;
+            },
+          }];
+        }));
         result.metadata.ninePatch = { entries: table.ninePatch.size, density: 160 };
       } catch (error) { result.metadata.ninePatch = { entries: 0, error: String(error.message || error) }; }
     }

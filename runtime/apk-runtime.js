@@ -1,44 +1,44 @@
-import { procFdFile } from './libcore-io-native.js?v=79929fc23eae';
-import { snapshotSymbol } from './snapshot-kinds.js?v=79929fc23eae';
-import STATIC_SHIMS from './shim-static-methods.js?v=79929fc23eae';
-import { VMClock } from './vm-clock.js?v=79929fc23eae';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=79929fc23eae';
-import { OperationMonitor } from './operation-monitor.js?v=79929fc23eae';
-import { ExecutionProfile } from './execution-profile.js?v=79929fc23eae';
-import { SamplingProfiler } from './sampling-profiler.js?v=79929fc23eae';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=79929fc23eae';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=79929fc23eae';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=79929fc23eae';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=79929fc23eae';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=79929fc23eae';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=79929fc23eae';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=79929fc23eae';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=79929fc23eae';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=79929fc23eae';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=79929fc23eae';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=79929fc23eae';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=79929fc23eae';
-import { APKError } from './apk-error.js?v=79929fc23eae';
-import { invokePolymorphic } from './method-handles.js?v=79929fc23eae';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=79929fc23eae';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=79929fc23eae';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=79929fc23eae';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=79929fc23eae';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=79929fc23eae';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=79929fc23eae';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=79929fc23eae';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=79929fc23eae';
+import { procFdFile } from './libcore-io-native.js?v=6bc807d210c6';
+import { snapshotSymbol } from './snapshot-kinds.js?v=6bc807d210c6';
+import STATIC_SHIMS from './shim-static-methods.js?v=6bc807d210c6';
+import { VMClock } from './vm-clock.js?v=6bc807d210c6';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=6bc807d210c6';
+import { OperationMonitor } from './operation-monitor.js?v=6bc807d210c6';
+import { ExecutionProfile } from './execution-profile.js?v=6bc807d210c6';
+import { SamplingProfiler } from './sampling-profiler.js?v=6bc807d210c6';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=6bc807d210c6';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=6bc807d210c6';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=6bc807d210c6';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=6bc807d210c6';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=6bc807d210c6';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=6bc807d210c6';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=6bc807d210c6';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=6bc807d210c6';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=6bc807d210c6';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=6bc807d210c6';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=6bc807d210c6';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
+import { invokePolymorphic } from './method-handles.js?v=6bc807d210c6';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=6bc807d210c6';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=6bc807d210c6';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=6bc807d210c6';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=6bc807d210c6';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=6bc807d210c6';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=6bc807d210c6';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=6bc807d210c6';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=6bc807d210c6';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=79929fc23eae';
-import { ProcessStartPending } from './package-registry.js?v=79929fc23eae';
-import { bootClassLacksMember } from './boot-class-members.js?v=79929fc23eae';
-export { APKError } from './apk-error.js?v=79929fc23eae';
-import { BinaryReader } from './binary-reader.js?v=79929fc23eae';
-import { recordCollection } from './runtime-stats.js?v=79929fc23eae';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=79929fc23eae';
-import { scrollsItself } from './scrolling-view.js?v=79929fc23eae';
-import { drawsItself } from './pointer-input-host.js?v=79929fc23eae';
-import { deviceCpuCount } from './device-identity.js?v=79929fc23eae';
+import { Scheduler, Blocked } from './scheduler.js?v=6bc807d210c6';
+import { ProcessStartPending } from './package-registry.js?v=6bc807d210c6';
+import { bootClassLacksMember } from './boot-class-members.js?v=6bc807d210c6';
+export { APKError } from './apk-error.js?v=6bc807d210c6';
+import { BinaryReader } from './binary-reader.js?v=6bc807d210c6';
+import { recordCollection } from './runtime-stats.js?v=6bc807d210c6';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=6bc807d210c6';
+import { scrollsItself } from './scrolling-view.js?v=6bc807d210c6';
+import { drawsItself } from './pointer-input-host.js?v=6bc807d210c6';
+import { deviceCpuCount } from './device-identity.js?v=6bc807d210c6';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -1385,9 +1385,9 @@ export class APKRuntime {
   }
   /** The green thread running now (src/scheduler.js VMThread). Assigning another one tells `onThreadIdentity` (the WebAssembly core keeps what Thread.currentThread() answers). */
   get thread() { return this.threadSlot; }
-  set thread(value) { if (value !== this.threadSlot) { this.threadSlot = value; if (this.onThreadIdentity !== null) this.onThreadIdentity(); } }
+  set thread(value) { if (value !== this.threadSlot) { this.threadSlot = value; if (this.onThreadIdentity !== null) this.onThreadIdentity(false); } }
   /** What Thread.currentThread() answers may have changed without a switch of `thread` (a host executor runs a task on behalf of a pool thread: src/concurrency-host.js). */
-  threadIdentityChanged() { if (this.onThreadIdentity !== null) this.onThreadIdentity(); }
+  threadIdentityChanged() { if (this.onThreadIdentity !== null) this.onThreadIdentity(true); }
   get trace() {
     const ring = this.traceRing; if (!ring) return [];
     const text = entry => typeof entry === 'string' ? entry : `DEX ${entry.method.key}${entry.origin === 'framework' ? ` [AOSP:${entry.method.dex.filename}]` : ''}`, out = ring.head.map(text);
@@ -2021,10 +2021,10 @@ export class APKRuntime {
   home() { this.platform?.looperHost?.hostEventRan(this); this.platform?.noteInput?.(); this.steps = 0; this.platform.goHome(this); return this.snapshot(); }
   /** The user picks the task again (launcher icon, recents card): onRestart, onStart, onResume. */
   resumeTask() { this.platform?.looperHost?.hostEventRan(this); this.platform?.noteInput?.(); this.steps = 0; this.platform.resumeTask(this); return this.snapshot(); }
-  snapshot() {
+  snapshot({ includeExecution = true, includeTrace = true } = {}) {
     const navigation = this.platform?.navigationState?.(this) ?? {}; navigation.taskInBackground = !!this.platform?.taskInBackground;
-    if (this.platform?.taskClosed) return { activityName: null, views: [], texts: [], counters: {}, trace: [...this.trace], clicks: this.clicks, closed: true, canGoBack: false, navigation, ...this.executionSnapshot() };
-    if (!this.root && this.platform?.launchPending?.()) return { activityName: null, views: [], texts: [], counters: {}, trace: [...this.trace], clicks: this.clicks, closed: false, canGoBack: false, navigation, ...this.executionSnapshot() };   // between a content-less caller and the Activity it queued
+    if (this.platform?.taskClosed) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: true, canGoBack: false, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };
+    if (!this.root && this.platform?.launchPending?.()) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: false, canGoBack: false, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };   // between a content-less caller and the Activity it queued
     if (!this.root) fail('No content view');
     const seen = new Set(), texts = [];
     const build = (value, depth = 0) => {
@@ -2094,7 +2094,7 @@ export class APKRuntime {
       }
       owner = this.parent(owner);
     }
-    return { systemBars: this.platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: this.platform?.orientationLock?.() ?? null, actionModes: this.platform?.actionModes?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: this.platform?.activityPackage && this.activityType ? (entry => entry.main ? this.platform.packageName : entry.name)(this.platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, trace: [...this.trace], closed: false, canGoBack: !!navigation.canGoBack, navigation, ...this.executionSnapshot() };
+    return { systemBars: this.platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: this.platform?.orientationLock?.() ?? null, actionModes: this.platform?.actionModes?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: this.platform?.activityPackage && this.activityType ? (entry => entry.main ? this.platform.packageName : entry.name)(this.platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };
   }
   /**
    * The end of a host call: its host allocations stop being roots. The most recent 8192 of them stay protected in a ring anyway (a platform closure queued by the call -- a listener delivery, a

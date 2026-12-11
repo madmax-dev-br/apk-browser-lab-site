@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=79929fc23eae';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
 
 // The lab's JPEG and WebP codecs: libjpeg-turbo 2.1.0 and libwebp 1.2.2 built to WebAssembly (scripts/wasm/build-codecs.sh, vendor/lab-codecs/<n>), the libraries Android's Skia uses, behind the C API of
 // scripts/wasm/codecs/lab-codecs.c. CanvasKit 0.42 has neither a JPEG nor a WebP encoder, applies a JPEG's EXIF orientation when it decodes (BitmapFactory does not), and has no libjpeg DCT scaling
@@ -106,7 +106,7 @@ const bounded = (promise, ms, label) => { let timer; return Promise.race([promis
  *  load is bounded by `timeoutMs`. The JPEG/WebP module is required; a missing or hung AVIF module only leaves AVIF unavailable (`avifError`).
  *  Emscripten's glue locates its wasm with `new URL(name, import.meta.url)` unless told otherwise, and inside a Worker that module is a Blob URL (`blob:` cannot be a base): the glue's async setup then throws
  *  into a promise nobody awaits and the factory never resolves. `locateFile` (an absolute URL) and `wasmBinary` (the verified bytes) keep it from ever asking. */
-export async function loadLabCodecs({ baseURL, readBytes = null, timeoutMs = 20000, blobImport = !(typeof globalThis.process === 'object' && !!globalThis.process.versions?.node) }) {
+export async function loadLabCodecs({ baseURL, readBytes = null, timeoutMs = 20000, includeAvif = true, blobImport = !(typeof globalThis.process === 'object' && !!globalThis.process.versions?.node) }) {
   const fetched = async (url, limit) => { const response = await globalThis.fetch(url); if (!response.ok) fail(`Image codec asset ${url} is unavailable`); const bytes = new Uint8Array(await response.arrayBuffer()); if (bytes.length > limit) fail(`Image codec asset ${url} is too large`); return bytes; };
   const read = (name, limit) => (readBytes ?? fetched)(new URL(name, baseURL), limit);
   const metadata = JSON.parse(new TextDecoder().decode(await bounded(read('provenance.json', 1 << 20), timeoutMs, 'Image codec provenance')));
@@ -117,8 +117,10 @@ export async function loadLabCodecs({ baseURL, readBytes = null, timeoutMs = 200
     const url = !blobImport ? new URL(`${stem}.mjs`, baseURL).href : blobImport === 'data' ? `data:text/javascript;base64,${Buffer.from(moduleBytes).toString('base64')}` : URL.createObjectURL(new Blob([moduleBytes], { type: 'text/javascript' }));   // 'data': the same no-usable-base situation for Node tests (Node cannot import blob:)
     try { const factory = (await import(/* @vite-ignore */ url)).default; return await factory({ wasmBinary: wasmBytes, locateFile: name => new URL(name, baseURL).href }); } finally { if (blobImport === true) URL.revokeObjectURL(url); }
   })(), timeoutMs, `Image codec module ${stem}`);
-  const [main, avif] = await Promise.allSettled([load('lab-codecs'), metadata.files['lab-avif.wasm'] ? load('lab-avif') : Promise.resolve(null)]);
+  const wantAvif = includeAvif && !!metadata.files['lab-avif.wasm'];
+  const [main, avif] = await Promise.allSettled([load('lab-codecs'), wantAvif ? load('lab-avif') : Promise.resolve(null)]);
   if (main.status === 'rejected') throw main.reason;
   const codecs = new LabCodecs(main.value, avif.status === 'fulfilled' ? avif.value : null); if (avif.status === 'rejected') codecs.avifError = avif.reason;
+  codecs.loadAvif = wantAvif ? () => Promise.resolve(codecs.A) : () => (metadata.files['lab-avif.wasm'] ? load('lab-avif').then(mod => (codecs.A = mod), err => { codecs.avifError = err; return null; }) : Promise.resolve(null));
   return codecs;
 }

@@ -1,6 +1,6 @@
 // Parallel worker of the WebAssembly core (vmcore/js/real-threads.js): runs Java background threads on their own OS thread over the shared WebAssembly.Memory (SharedArrayBuffer).
 // Works identically as a browser DedicatedWorker (requires COOP/COEP cross-origin isolation) and as a Node worker_thread. Pure DOM-free, no direct process.* globals.
-import { coreImports } from './boundary-imports.js?v=79929fc23eae';
+import { coreImports } from './boundary-imports.js?v=6bc807d210c6';
 
 const nodeThreads = globalThis.process?.versions?.node ? await import('node:worker_threads') : null;
 const channel = nodeThreads?.parentPort
@@ -30,7 +30,8 @@ channel.listen(async message => {
   if (!message || message.type !== 'init' || started) return;
   started = true;
   try {
-    const { workerId, slotIndex, module, memory, controlBuffer, stackPointer, ts, ownerRecord, argsOffset } = message;
+    const { workerId, slotIndex, module, memory, controlBuffer, stackPointer, ts, ownerRecord, argsOffset, ownerTimeOrigin } = message;
+    const clockDelta = typeof ownerTimeOrigin === 'number' ? performance.timeOrigin - ownerTimeOrigin : 0;
     const ctrl = new Int32Array(controlBuffer);
     const i32 = new Int32Array(memory.buffer), u32 = new Uint32Array(memory.buffer), view = new DataView(memory.buffer);
     const stopIdx = ts >> 2, ownerInterruptIdx = (ownerRecord + T_INTERRUPT) >> 2;
@@ -79,6 +80,7 @@ channel.listen(async message => {
       bridge: (methodId, call, t) => rpc(OP_BRIDGE, t >>> 0, methodId >>> 0, call >>> 0, t >>> 0),
       field: (t, object, caller, constant, op, reg) => rpc(OP_FIELD, t >>> 0, t >>> 0, object >>> 0, caller >>> 0, constant >>> 0, op >>> 0, reg >>> 0),
       exception: (t, event, object, a, b, c, stack, count) => { rpc(OP_EXCEPTION, t >>> 0, t >>> 0, event >>> 0, object >>> 0, a >>> 0, b >>> 0, c >>> 0, stack >>> 0, count >>> 0); },
+      clock_now_ms: () => performance.now() + clockDelta,
     });
 
     const instance = await WebAssembly.instantiate(module, imports);

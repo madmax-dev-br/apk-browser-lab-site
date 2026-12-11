@@ -29,14 +29,14 @@
 //   - One flag and one set of monitors: Thread.interrupted of a VMThread is the record's word (thr_interrupt also takes the thread out of Object.wait); the runtime's monitor
 //     entry points used by host code (monitorTryEnter, monitorExit, monitorFree, monitorEnter, ownsMonitor) are the core's lock words; a thread that ends wakes whoever waits on
 //     its Thread object (ART's notifyAll at thread exit).
-import { Blocked, defineWaitKind, waitFromData, deadlineData } from '../../runtime/scheduler.js?v=79929fc23eae';
+import { Blocked, defineWaitKind, waitFromData, deadlineData } from '../../runtime/scheduler.js?v=6bc807d210c6';
 // A wait in the core as data (docs/SNAPSHOT-RESTORE.md stage 3): parkCore describes it, CoreThreads.coreWait makes its closures (the same path at park time and from data).
 defineWaitKind('core', (runtime, _thread, data) => runtime.wasm.threads.coreWait(data));
 const MAX_LIVE_THREADS = 1000;   // threads.h: tids 1..1022, the collector's thread table holds 1024 (host-bridge.js)
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=79929fc23eae';
-import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=79929fc23eae';
-import { CLASS } from './linker.js?v=79929fc23eae';
-import { REMOTE_CMD } from './real-threads.js?v=79929fc23eae';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=6bc807d210c6';
+import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=6bc807d210c6';
+import { CLASS } from './linker.js?v=6bc807d210c6';
+import { REMOTE_CMD } from './real-threads.js?v=6bc807d210c6';
 const CLASS_INIT_STATE = CLASS.initState, CLASS_INITIALIZING = 1;   // vmcore/abi.h CLASS_INITIALIZING
 
 export const CORE_STATUS = Object.freeze({ OK: 0, OUT_OF_MEMORY: 5, INTERRUPTED: 7, UNCAUGHT: 48, HOST_STOPPED: 64, HOST_FAILED: 65, HOST_BLOCKED: 66, THREAD_BLOCKED: 80, YIELDED: 81, BREAKPOINT: 96, STEPPED: 97, EXCEPTION_EVENT: 98, HOST_THROW: 0x7fff0110 });
@@ -50,7 +50,7 @@ const T = { status: 12, detail: 16, interrupt: 20, steps: 32, result: 48, calls:
 // deadline, as a preemptive scheduler would end it, and a thread in plain Java yields at most every few hundred microseconds. Nothing the thread runs changes, only where it is
 // preempted. The main thread and runs outside a slice keep the core's own quantum (0).
 const QUANTUM_TARGET_MS = 1, QUANTUM_MIN = 256, QUANTUM_MAX = 20000;
-const LONG_WAIT_MS = 1000;   // host time the main thread's suspendable event may wait nested in the pump before it is suspended (waitFor)
+const LONG_WAIT_MS = 80;   // host time the main thread's suspendable event may wait nested in the pump before it is suspended (waitFor)
 export const THREADS_STATE_BYTES = 96 + 4 * 1024, MONITOR_BYTES = 48, MONITORS = 4096;
 const FLAG_NO_BLOCK = 1, FLAG_GREEN = 2, WAIT_LISTED = 1, WAIT_REACQUIRE = 2;
 const PARKED = -1, YIELD = -2, DONE = -3, REMOTE = -4;   // advance(): the thread is parked, yielded, done, or running on a parallel Core Worker
@@ -450,6 +450,7 @@ export class CoreThreads {
 
   /** WasmEngine.runNested's loop: `owner`'s run from `status` to its final status, the other threads running whenever the owner is parked or yields. */
   finish(owner, status) {
+    if (status === S.OK && owner.core.steps.length !== 0 && owner.core.steps[owner.core.steps.length - 1].kind === 'own') return S.OK;
     for (;;) {
       status = this.advance(owner, owner, status);
       if (status !== PARKED && status !== YIELD) return status;
@@ -481,7 +482,17 @@ export class CoreThreads {
       if (owner.state === 'blocked' || sched.starved) sched.serviceEvents();
       const choice = sched.pick(this.last ?? owner, owner);
       if (choice.thread === owner) { if (this.last !== owner) sched.switching(rt, this.last, owner); this.last = owner; rt.thread = owner; return; }
-      if (choice.thread !== null) { this.guest(choice.thread, owner); continue; }
+      if (choice.thread !== null) {
+        const holder = owner?.blocked?.holder?.();
+        if (choice.thread !== holder && !rt.sliceDeadline) {
+          const prevDeadline = rt.sliceDeadline;
+          rt.sliceDeadline = performance.now() + 4;
+          try { this.guest(choice.thread, owner, true); } finally { rt.sliceDeadline = prevDeadline; }
+        } else {
+          this.guest(choice.thread, owner);
+        }
+        continue;
+      }
       rt.thread = sched.mainThread();
       try { sched.idle(choice.earliest, `${owner.name} is blocked (${owner.blocked?.reason ?? 'unknown'})`); }
       catch (error) {
@@ -501,11 +512,11 @@ export class CoreThreads {
     if (sliced) thread.coreQuantumAt = performance.now();
   }
   /** One slice of `thread` (not the owner): it runs until it parks, yields, dispatches to a Core Worker, or its work is done. */
-  guest(thread, owner) {
+  guest(thread, owner, allowSlice = owner === null) {
     const rt = this.rt, previous = rt.thread;
     if (thread !== this.last) this.sched.switching(rt, this.last, thread);
     this.last = thread; rt.thread = thread; this.stats.slices++;
-    const sliced = owner === null && rt.sliceDeadline !== 0 && rt.sliceDeadline !== undefined, cut = rt.coreCut;
+    const sliced = allowSlice && rt.sliceDeadline !== 0 && rt.sliceDeadline !== undefined, cut = rt.coreCut;
     this.quantumFor(thread, sliced); rt.coreCut = sliced && thread.coreQuantum > 0;   // host-bridge.js cuts the quantum at the deadline only here, where the yield it causes ends the slice
     try { return this.advance(thread, owner, this.resume(thread, true)); }
     catch (error) { if (thread !== this.sched.mainThread()) rt.noteThreadFailure(thread, error); throw error; }   // a lab error on a background thread: recorded where it happens, whoever catches it

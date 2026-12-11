@@ -71,6 +71,15 @@ export const NATIVE_KEYS = [
   null,   // bound by bridge: String.trim()
   'Ljava/lang/System;->getSecurityManager()Ljava/lang/SecurityManager;',
   'Ljava/lang/System;->identityHashCode(Ljava/lang/Object;)I',
+  'Ljava/lang/Integer;->lowestOneBit(I)I',
+  'Ljava/lang/Integer;->highestOneBit(I)I',
+  'Ljava/lang/Long;->lowestOneBit(J)J',
+  'Ljava/lang/Long;->highestOneBit(J)J',
+  null,   // BRIDGE_NATIVES: System.nanoTime()J
+  null,   // BRIDGE_NATIVES: SystemClock.uptimeMillis()J
+  null,   // BRIDGE_NATIVES: Binder.clearCallingIdentity()J
+  null,   // BRIDGE_NATIVES: Binder.restoreCallingIdentity(J)V
+  null,   // Framework native: Trace.nativeGetEnabledTags()J
 ];
 const BRIDGE_FIRST = NATIVE_KEYS.indexOf(`${STRING}-><init>([CII)V`) + 1;   // natives.h NATIVE_BOX_VALUE_OF_B
 const IDENTITY_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Integer;->hashCode(I)I') + 1;   // natives.h NATIVE_THREAD_CURRENT
@@ -127,6 +136,8 @@ const ENUM_ORDINAL = NATIVE_KEYS.indexOf(`${STRING}->indexOf(II)I`) + 1;   // na
 const CANVAS_FIRST = ENUM_ORDINAL + 4;   // natives.h NATIVE_CANVAS_TRANSLATE
 const EXTRA_FIRST = CANVAS_FIRST + CANVAS_NATIVES.length;   // natives.h NATIVE_STRING_TO_STRING
 const PHASE2_FIRST = EXTRA_FIRST + 24;   // natives.h NATIVE_MATH_SIN_D
+const PHASE3_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/System;->identityHashCode(Ljava/lang/Object;)I') + 1;
+export const NATIVE_TRACE_GET_ENABLED_TAGS = PHASE3_FIRST + 8;
 export const ENUM = 'Ljava/lang/Enum;', ENUM_ORDINAL_METHOD = 'ordinal()I';
 export const THREAD = 'Ljava/lang/Thread;', CURRENT_THREAD_KEY = `${THREAD}->currentThread()${THREAD}`, THREAD_GET_ID_KEY = `${THREAD}->getId()J`;
 /** The java.lang box classes by kind (natives.h BOX_*: Z B S C I J F D). */
@@ -225,6 +236,15 @@ export const BRIDGE_NATIVES = new Map([
   [`${STRING_BUILDER}->charAt(I)C`, { id: PHASE2_FIRST + 18, anyReceiver: true }],
   [`${STRING_BUILDER}->setLength(I)V`, { id: PHASE2_FIRST + 19, anyReceiver: true }],
   [`${STRING}->trim()Ljava/lang/String;`, { id: PHASE2_FIRST + 25, anyReceiver: true, stringReceiver: true }],
+  ['Ljava/lang/Integer;->lowestOneBit(I)I', { id: PHASE3_FIRST }],
+  ['Ljava/lang/Integer;->highestOneBit(I)I', { id: PHASE3_FIRST + 1 }],
+  ['Ljava/lang/Long;->lowestOneBit(J)J', { id: PHASE3_FIRST + 2 }],
+  ['Ljava/lang/Long;->highestOneBit(J)J', { id: PHASE3_FIRST + 3 }],
+  ['Ljava/lang/System;->nanoTime()J', { id: PHASE3_FIRST + 4 }],
+  ['Landroid/os/SystemClock;->uptimeMillis()J', { id: PHASE3_FIRST + 5 }],
+  ['Landroid/os/Binder;->clearCallingIdentity()J', { id: PHASE3_FIRST + 6 }],
+  ['Landroid/os/Binder;->restoreCallingIdentity(J)V', { id: PHASE3_FIRST + 7 }],
+  ['Landroid/os/Trace;->nativeGetEnabledTags()J', { id: NATIVE_TRACE_GET_ENABLED_TAGS }],
 ]);
 /** The String constructors the core serves (the linker rewrites calls of them to INVOKE_STRING_INIT, classes.h). */
 export const STRING_CONSTRUCTORS = new Set(NATIVE_KEYS.filter(key => key?.startsWith(`${STRING}-><init>`)));

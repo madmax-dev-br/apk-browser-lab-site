@@ -18,7 +18,7 @@
 // WebGL context with one shared, grow-only drawing buffer and leave as ImageBitmaps the page crops onto a canvas (`{ transport: 'gpu-bitmap' }`: no read-back, no PNG; docs/INTERACTION-PERFORMANCE.md
 // section 32); a layer over SHARED_MAX is read back as raw RGBA (`gpu-rgba`). Without a page (Node, the servers) they are read back and encoded as the PNG of before (`gpu-png`).
 // What stays on the CPU even with GPU selected: Bitmap pixel reads (Bitmap.getPixel/compress, typed surfaces) and the other PNG rasters (shadows, nine-patches, text).
-import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=79929fc23eae';
+import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=6bc807d210c6';
 export const RENDERERS = Object.freeze(['cpu', 'gpu']);
 export const DEFAULT_RENDERER = 'cpu';   // what a caller that names no renderer gets (the Worker, Node, the servers): nothing of the GPU path is created
 /** The renderer of the device settings (the lab page and the player) when none was chosen: the GPU replay, which falls back to CPU by itself where WebGL is not available in the Worker. */
@@ -41,7 +41,7 @@ export const lostReason = cause => `WebGL context lost (${cause || 'the browser 
  * surface on its drawing buffer; `finish(surface)` flushes and transfers the drawing buffer as an ImageBitmap. Throws GpuRasterError with a reason the UI shows.
  * `createCanvas` is injectable (tests); the default needs a real OffscreenCanvas with WebGL (a browser Worker).
  */
-export function createWebGLRasterEngine(CK, { createCanvas = null } = {}) {
+export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCacheLimitBytes = 16 * 1024 * 1024 } = {}) {
   if (freeWebGLContexts() === 0) throw new GpuRasterError(`no WebGL context left: the browser keeps at most ${WORKER_WEBGL_CONTEXTS} per Worker and the lab holds ${liveWebGLContexts().map(c => c.label).join(', ')}`);
   if (!CK || typeof CK.GetWebGLContext !== 'function' || typeof CK.MakeWebGLContext !== 'function' || typeof CK.MakeOnScreenGLSurface !== 'function' || typeof CK.MakeRenderTarget !== 'function') throw new GpuRasterError('this CanvasKit version has no WebGL backend');
   if (!createCanvas && typeof OffscreenCanvas === 'undefined') throw new GpuRasterError('OffscreenCanvas unavailable in the Worker');
@@ -59,6 +59,7 @@ export function createWebGLRasterEngine(CK, { createCanvas = null } = {}) {
   let gl = null; try { gl = canvas.getContext?.('webgl2') ?? null; } catch { gl = null; } if (!gl) { try { gl = canvas.getContext?.('webgl') ?? null; } catch { gl = null; } }
   tracked = trackWebGLContext('gpu-raster', 'the GPU raster (Skia)', gl);
   const gr = CK.MakeWebGLContext(handle); if (!gr) { releaseWebGLContext(tracked); throw new GpuRasterError('Skia did not create the GPU context (GrDirectContext)'); }
+  try { gr.setResourceCacheLimitBytes?.(resourceCacheLimitBytes); } catch { /* unsupported */ }
   const info = { api: gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL', renderer: null };
   try { const ext = gl?.getExtension?.('WEBGL_debug_renderer_info'); if (ext) info.renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').slice(0, 160) || null; } catch { /* not exposed */ }
   let width = 0, height = 0, frames = 0, screen = null, screenBase = 1;
@@ -112,6 +113,8 @@ export function createWebGLRasterEngine(CK, { createCanvas = null } = {}) {
     },
     /** GPU memory this engine holds: the drawing buffer plus Skia's resource cache (textures, programs). */
     memory() { let cache = null; try { cache = typeof gr._getResourceCacheUsageBytes === 'function' ? gr._getResourceCacheUsageBytes() : null; } catch { cache = null; } return { drawingBufferBytes: width * height * 4, skiaCacheBytes: Number.isFinite(cache) ? cache : null, frames }; },
+    /** Purges unlocked GPU textures/buffers from Skia's Ganesh resource cache while preserving active limit. */
+    trim() { if (disposed || lost) return; try { gr.setResourceCacheLimitBytes?.(0); gr.setResourceCacheLimitBytes?.(resourceCacheLimitBytes); } catch { /* lost context */ } },
     dispose() {
       if (disposed) return; disposed = true;
       dropScreen();
@@ -128,7 +131,7 @@ export function createWebGLRasterEngine(CK, { createCanvas = null } = {}) {
  * so a stale entry is never served anyway; dropping them frees the memory). `onFallback(reason)` reports a switch to CPU.
  */
 export class GpuRasterController {
-  constructor({ CanvasKit, createEngine = CK => createWebGLRasterEngine(CK), onFallback = null, onRecover = null, slowFrameMs = SLOW_FRAME_MS, slowFrames = SLOW_FRAMES, layerBitmaps = true } = {}) {
+  constructor({ CanvasKit, createEngine = (CK, opts) => createWebGLRasterEngine(CK, opts), onFallback = null, onRecover = null, slowFrameMs = SLOW_FRAME_MS, slowFrames = SLOW_FRAMES, layerBitmaps = true } = {}) {
     this.CanvasKit = CanvasKit; this.createEngine = createEngine; this.onFallback = onFallback; this.onRecover = onRecover; this.slowFrameMs = slowFrameMs; this.slowFrames = slowFrames;
     this.requested = 'cpu'; this.active = 'cpu'; this.reason = null; this.engine = null; this.slowRun = 0; this.layers = null; this.layerBitmaps = layerBitmaps;
     this.stats = { frames: 0, ms: 0, maxMs: 0, fallbacks: 0, switches: 0, recoveries: 0 }; this.lastLoss = null;
@@ -144,7 +147,7 @@ export class GpuRasterController {
     if (this.active !== 'gpu') return null;
     if (this.layers) return this.layers;
     if (!this.layerBitmaps) return null;
-    try { this.layers = this.createEngine(this.CanvasKit); } catch { this.layerBitmaps = false; this.layers = null; }
+    try { this.layers = this.createEngine(this.CanvasKit, { resourceCacheLimitBytes: 8 * 1024 * 1024 }); } catch { this.layerBitmaps = false; this.layers = null; }
     return this.layers;
   }
   get layerOptions() { return this.layerOptionsFor(null); }
@@ -155,7 +158,7 @@ export class GpuRasterController {
     if (wanted === 'cpu') { this.dispose(); this.active = 'cpu'; this.reason = null; }
     else if (this.active !== 'gpu') {
       this.reason = null; this.slowRun = 0; this.stats.recoveries = 0;   // the user's explicit choice: a new session of the GPU path
-      try { this.engine = this.createEngine(this.CanvasKit); this.active = 'gpu'; }
+      try { this.engine = this.createEngine(this.CanvasKit, { resourceCacheLimitBytes: 16 * 1024 * 1024 }); this.active = 'gpu'; }
       catch (error) { this.engine = null; this.active = 'cpu'; this.reason = error instanceof GpuRasterError ? error.reason : `failed to start the GPU: ${String(error?.message ?? error).slice(0, 160)}`; this.stats.fallbacks++; this.onFallback?.(this.reason); }
     }
     if (runtime) { this.apply(runtime); if (before !== this.active) dropBackendRasters(runtime, before); }
@@ -196,6 +199,7 @@ export class GpuRasterController {
     if (ms > this.slowFrameMs) { if (++this.slowRun >= this.slowFrames) this.fallback(`${this.slowFrames} consecutive frames above ${this.slowFrameMs} ms on the GPU`, runtime); }
     else this.slowRun = 0;
   }
+  trim() { try { this.engine?.trim?.(); } catch { /* lost context */ } try { this.layers?.trim?.(); } catch { /* lost context */ } }
   dispose() { const engine = this.engine, layers = this.layers; this.engine = null; this.layers = null; try { engine?.dispose(); } catch { /* lost context */ } try { layers?.dispose(); } catch { /* lost context */ } }
   status() {
     const memory = this.engine?.memory?.() ?? null;

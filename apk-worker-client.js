@@ -1,9 +1,10 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=79929fc23eae';
-import { createRasterReceiver } from './raster-cache.js?v=79929fc23eae';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=79929fc23eae';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=79929fc23eae';
+import { createWebAudioPlayer } from './web-audio-player.js?v=6bc807d210c6';
+import { createRasterReceiver } from './raster-cache.js?v=6bc807d210c6';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=6bc807d210c6';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=6bc807d210c6';
+const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker.js?v=79929fc23eae', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker.js?v=6bc807d210c6', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
     this.workerFactory = workerFactory || ((url) => {
       if (typeof Worker === 'undefined') throw new Error('Web Workers are not available in this browser. Use a browser that supports module Workers; the APK will not be processed on the main thread.');
@@ -21,7 +22,14 @@ export class APKWorkerClient {
   ensureWorker() {
     if (this.worker) return;
     this.rasters.reset(); const worker = this.workerFactory(this.workerURL);
-    this.worker = worker; this.fresh = false;
+    this.worker = worker; this.fresh = false; this.inputSignal = null;
+    if (typeof SharedArrayBuffer === 'function' && (globalThis.crossOriginIsolated === true || typeof globalThis.window === 'undefined')) {
+      try {
+        const sab = new SharedArrayBuffer(4);
+        this.inputSignal = new Int32Array(sab);
+        worker.postMessage({ type: 'input-signal', buffer: sab });
+      } catch { this.inputSignal = null; }
+    }
     worker.onmessage = ({ data }) => {
       if (worker !== this.worker) return;
       // Every snapshot, delivered or not, passes the raster cache in order so Worker and page LRUs stay identical.
@@ -107,7 +115,10 @@ export class APKWorkerClient {
       };
       // Silence, not total time: every heartbeat of this operation re-arms the timer (up to 5x the timeout in all); without heartbeats the original timeout stands.
       this.rearm = () => { const pending = this.pending; if (!pending || pending.requestId !== requestId || Date.now() - pending.startedAt > timeoutMs * 8) return; clearTimeout(pending.timer); pending.timer = setTimeout(fire, timeoutMs); };
-      try { this.worker.postMessage({ type, requestId, ...payload }, transfer); }
+      try {
+        if (this.inputSignal && INPUT_SIGNAL_TYPES.has(type)) Atomics.store(this.inputSignal, 0, 1);
+        this.worker.postMessage({ type, requestId, ...payload }, transfer);
+      }
       catch (error) { this.cancel(error); }
     });
   }
@@ -341,6 +352,8 @@ export class APKWorkerClient {
   async inspectNative(paths, limits, { onProgress } = {}) {
     return this.request('inspect-native', { paths, limits }, { onProgress, timeoutMs: this.loadTimeoutMs });
   }
+  /** Asks the Worker to trim idle Skia/GPU caches and collect dead handles without disturbing locked raster cache state. */
+  trimMemory({ aggressive = false } = {}) { try { this.worker?.postMessage({ type: 'memory-trim', aggressive: aggressive === true }); } catch { /* the Worker is gone */ } }
   cancel(error, { keepFresh = false } = {}) {
     if (this.worker && !(keepFresh && this.fresh)) { this.worker.terminate(); this.worker = null; }
     for (const side of this.sideRequests?.values() ?? []) { clearTimeout(side.timer); side.resolve(this.cachedScreenState()); }

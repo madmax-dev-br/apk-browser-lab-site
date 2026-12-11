@@ -7,7 +7,7 @@
 // and all of that held for READY_QUIET_MS (a short quiet period, so a response that triggers the next request or a postDelayed of a few frames is not "ready" in between).
 // A screen that keeps animating forever (a progress spinner, a blinking cursor of a focused field) never becomes ready: `waitingFor` names why. The Worker attaches the result
 // to every snapshot (snapshot.screenReady) and wakes once the quiet period ends so the flip to ready is posted even when nothing else happens. DOM-free, no process.*.
-import { runPluginQuery } from './plugin-queries.js?v=79929fc23eae';
+import { runPluginQuery } from './plugin-queries.js?v=6bc807d210c6';
 
 export const READY_QUIET_MS = 300;
 const FRAGMENT_RESUMED = 7;   // androidx.fragment.app.Fragment.RESUMED (INITIALIZING -1 … AWAITING_ENTER_EFFECTS 6, RESUMED 7)
@@ -20,18 +20,23 @@ function fragmentsOf(runtime) {
 }
 
 /** What the VM says about the screen right now (no waiting): the inputs of the readiness rule. */
-export function readinessProbe(runtime) {
+export function readinessProbe(runtime, options = {}) {
   const platform = runtime?.platform; if (!platform || !runtime.activity) return { activity: null, activityRef: null, resumed: false, firstFrame: false, pendingFrames: 0, layoutPending: false, dueEvents: false, network: 0, fragments: [] };
   let frame = null; try { frame = platform.frame(runtime); } catch { frame = null; }
   const frames = platform.viewWindowHost?.frameState?.() ?? null;
   let layout = null; try { layout = platform.viewLayoutHost?.detail?.(runtime) ?? null; } catch { layout = null; }
   let network = 0; for (const source of platform.externalSources ?? []) { try { network += source.pending?.() ?? 0; } catch { /* a source that cannot tell is not busy */ } }
   let dueEvents = false; try { dueEvents = platform.looperHost?.nextDelay?.(platform.clock.now()) === 0; } catch { dueEvents = false; }
+  const resumed = frame?.lifecycleStage === 4;
+  const firstFrame = !!runtime.root && (((frames?.framesCommitted ?? frames?.framesRun ?? 0) > 0) || (platform.lastFrameMs ?? 0) > 0);
+  const pendingFrames = frames?.pendingFrames ?? 0;
+  const layoutPending = !!layout?.pending && (layout.roots ?? []).some(root => root.attached);
+  const skipFragments = options.skipFragments === true && (!resumed || !firstFrame || pendingFrames > 0 || layoutPending || dueEvents || network > 0);
   // layoutPending: only an attached root counts; a detached one (a destroyed Activity's view) is never laid out again and does not hold the screen
   return {
     activity: runtime.activityType ? runtime.activityType.slice(1, -1).replaceAll('/', '.') : null, activityRef: runtime.activity?.ref ?? null,
-    resumed: frame?.lifecycleStage === 4, firstFrame: !!runtime.root && ((frames?.framesRun ?? 0) > 0 || (platform.lastFrameMs ?? 0) > 0),
-    pendingFrames: frames?.pendingFrames ?? 0, layoutPending: !!layout?.pending && (layout.roots ?? []).some(root => root.attached), dueEvents, network, fragments: fragmentsOf(runtime),
+    resumed, firstFrame, pendingFrames, layoutPending, dueEvents, network,
+    fragments: skipFragments ? [] : fragmentsOf(runtime),
   };
 }
 

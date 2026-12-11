@@ -114,7 +114,12 @@ function scalar(type, data, strings, dynamicRefs = null) {
   if (type === 0x10 || type === 0x11) return { dataType: type, rawData: data, kind: 'integer', value: type === 0x10 ? data | 0 : data };
   return { dataType: type, rawData: data, kind: 'unresolved', value: null, reason: `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h` };
 }
-const bagReason = resourceType => `a ${resourceType} resource is a bag (a map of entries, as a style, an array, plurals and an attr are), not a single value`;
+const bagReasons = new Map();
+const bagReason = resourceType => {
+  let reason = bagReasons.get(resourceType);
+  if (reason === undefined) { reason = `a ${resourceType} resource is a bag (a map of entries, as a style, an array, plurals and an attr are), not a single value`; bagReasons.set(resourceType, reason); }
+  return reason;
+};
 function readValue(reader, at, end, strings, dynamicRefs = null) {
   reader.check(at, 8, end); const size = reader.u16(at);
   if (size < 8) fail('Invalid typed resource value size'); reader.check(at, size, end);
@@ -143,20 +148,33 @@ export class AndroidResources {
   }
   static fromJSON(data, callbacks = {}) {
     if (!data || data.schemaVersion !== 1 || !Array.isArray(data.entries) || data.entries.length > 100000 || !Array.isArray(data.packages)) fail('Invalid bounded resource JSON dataset');
+    const ownData = callbacks.ownData === true;
     const table = new AndroidResources(null, callbacks); table.packages = data.packages.map(({ id, name }) => ({ id, name })); let count = 0;
+    const configPool = new Map();
+    const internConfig = cfg => {
+      const key = `${cfg.isDefault ? 1 : 0}:${Array.isArray(cfg.bytes) ? cfg.bytes.join(',') : ''}`;
+      let shared = configPool.get(key);
+      if (shared === undefined) { shared = Object.freeze({ isDefault: !!cfg.isDefault, bytes: Array.isArray(cfg.bytes) ? cfg.bytes : Array.from(cfg.bytes || []) }); configPool.set(key, shared); }
+      return shared;
+    };
     for (const pair of data.entries) {
       if (!Array.isArray(pair) || pair.length !== 2 || !Number.isInteger(pair[0]) || pair[0] <= 0 || pair[0] > 0xffffffff || !Array.isArray(pair[1]) || !pair[1].length) fail('Invalid resource JSON entry');
       if (table.entries.has(pair[0])) fail('Duplicate resource JSON identifier');
       const variants = pair[1].map(value => {
         if (++count > 300000 || !value || value.id !== pair[0] || typeof value.kind !== 'string' || !value.config) fail('Invalid/excessive resource JSON variant');
         if (value.items && (!Array.isArray(value.items) || value.items.length > 65536)) fail('Invalid resource JSON bag');
-        const entry = { ...value, sourceCookie: table.sourceCookie };
+        const entry = ownData ? value : { ...value };
+        entry.config = internConfig(value.config);
+        entry.sourceCookie = table.sourceCookie;
         if (entry.kind === 'bag') entry.reason = bagReason(entry.resourceType);
-        if (entry.items) entry.items = entry.items.map(item => ({ ...item, sourceCookie: table.sourceCookie }));
+        if (entry.items) {
+          if (ownData) { for (let i = 0; i < entry.items.length; i++) entry.items[i].sourceCookie = table.sourceCookie; }
+          else entry.items = entry.items.map(item => ({ ...item, sourceCookie: table.sourceCookie }));
+        }
         return entry;
       });
       table.entries.set(pair[0], variants);
-      const first = variants[0]; table.names.set(first.fullName, pair[0]); table.names.set(`${first.resourceType}/${first.name}`, pair[0]);
+      const first = variants[0]; table.names.set(first.fullName, pair[0]);
     }
     table.dataset = { source: data.source ?? null, profile: data.profile ?? data.selectedProfile ?? null, entryCount: table.entries.size };
     return table;
@@ -336,10 +354,20 @@ export class AndroidResources {
       const entry = { sourceCookie: this.sourceCookie, id: resourceId, packageName: pkg.name, resourceType, name: resourceName, fullName: `${pkg.name}:${resourceType}/${resourceName}`, config, ...value };
       if (!this.entries.has(resourceId)) { if (this.entries.size >= 250000) fail('Resource entry count exceeds limit'); this.entries.set(resourceId, []); }
       this.entries.get(resourceId).push(entry);
-      this.names.set(`${resourceType}/${resourceName}`, resourceId); this.names.set(entry.fullName, resourceId);
+      this.names.set(entry.fullName, resourceId);
     }
   }
-  findId(name) { return this.names.get(name) ?? null; }
+  findId(name) {
+    const direct = this.names.get(name);
+    if (direct !== undefined) return direct;
+    if (typeof name === 'string' && !name.includes(':')) {
+      for (let i = 0; i < this.packages.length; i++) {
+        const qualified = this.names.get(`${this.packages[i].name}:${name}`);
+        if (qualified !== undefined) return qualified;
+      }
+    }
+    return null;
+  }
   selectVariant(id) {
     const variants = this.entries.get(Number(id) >>> 0); if (!variants) return null;
     const selected = typeof this.options.chooseConfiguration === 'function' ? this.options.chooseConfiguration(variants) : variants.find(entry => entry.config.isDefault);

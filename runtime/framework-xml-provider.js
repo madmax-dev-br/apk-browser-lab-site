@@ -1,3 +1,4 @@
+import { gunzipBounded } from './framework-resource-provider.js?v=6bc807d210c6';
 const MAX_COMPRESSED = 4 * 1024 * 1024, MAX_EXPANDED = 16 * 1024 * 1024;
 const fail = message => { throw new Error(`Framework XML: ${message}`); };
 const sha256 = async bytes => {
@@ -53,8 +54,7 @@ export class FrameworkXmlProvider {
     let bytes = compressed;
     if (compressed[0] === 0x1f && compressed[1] === 0x8b) {
       if (compressed.length !== index.compressedBytes || await sha256(compressed) !== index.compressedSha256) fail('compressed SHA-256 mismatch');
-      if (typeof DecompressionStream !== 'function') fail('gzip DecompressionStream is unavailable');
-      bytes = await bounded(new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))), MAX_EXPANDED);
+      bytes = await gunzipBounded(compressed, MAX_EXPANDED, 'Framework XML expanded data');
     }
     if (bytes.length !== index.expandedBytes || await sha256(bytes) !== index.expandedSha256) fail('expanded SHA-256 mismatch');
     const cache = new Map();

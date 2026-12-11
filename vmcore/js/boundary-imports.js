@@ -6,6 +6,6 @@
 // (vmcore/exceptions.h; vmcore/js/exceptions.js keeps what it reports); the default ignores it. `field` is env.field(t, object, caller, constant, op, register): a host field's
 // iget/iput (vmcore/host.h HOST_FIELD; host-bridge.js answers it); the default stops with UNBOUND_NATIVE.
 export const UNRESOLVED = 34, UNBOUND_NATIVE = 35;
-export function coreImports(memory, { bridge = () => UNBOUND_NATIVE, nop = () => {}, add3 = (a, b, c) => (a + b + c) | 0, resolve = () => UNRESOLVED, exception = () => {}, field = () => UNBOUND_NATIVE } = {}) {
-  return { env: { memory, nop, add3, bridge, resolve, exception, field } };
+export function coreImports(memory, { bridge = () => UNBOUND_NATIVE, nop = () => {}, add3 = (a, b, c) => (a + b + c) | 0, resolve = () => UNRESOLVED, exception = () => {}, field = () => UNBOUND_NATIVE, clock_now_ms = () => performance.now() } = {}) {
+  return { env: { memory, nop, add3, bridge, resolve, exception, field, clock_now_ms } };
 }

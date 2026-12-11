@@ -1,7 +1,7 @@
-import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=79929fc23eae';
-import { APKError } from './apk-error.js?v=79929fc23eae';
-import { gcRoot } from './heap-gc.js?v=79929fc23eae';
-import { Blocked } from './scheduler.js?v=79929fc23eae';
+import { APP_PID, SYSTEM_SERVER_PID } from './virtual-pids.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
+import { gcRoot } from './heap-gc.js?v=6bc807d210c6';
+import { Blocked } from './scheduler.js?v=6bc807d210c6';
 
 /**
  * Thrown by a host method that needs another package's process while that process starts on the main thread (ensureProcess off the main thread): the Java call site that
@@ -10,9 +10,9 @@ import { Blocked } from './scheduler.js?v=79929fc23eae';
 export class ProcessStartPending extends Error {
   constructor(blocked) { super(blocked.reason); this.name = 'ProcessStartPending'; this.blocked = blocked; }
 }
-import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=79929fc23eae';
-import { AndroidResources } from './android-resources.js?v=79929fc23eae';
-import { isSystemActivityCode } from './system-activities.js?v=79929fc23eae';
+import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=6bc807d210c6';
+import { AndroidResources } from './android-resources.js?v=6bc807d210c6';
+import { isSystemActivityCode } from './system-activities.js?v=6bc807d210c6';
 
 // The installed packages of the virtual device beyond the app being run (docs/MULTI-PACKAGE.md). Without a companion this registry is inert: `multi` is false and every
 // caller keeps its single-package path, so a device with one package behaves exactly as before.
@@ -71,6 +71,7 @@ export function createPackageRegistry(platform) {
     fs.mkdirs(codePath); fs.mount(`${codePath}/base.apk`, spec.bytes); fs.readOnly.add(codePath);
     for (const dir of [`/data/user/0/${entry.name}`, `/data/user/0/${entry.name}/cache`, `/data/user/0/${entry.name}/code_cache`, `/data/user_de/0/${entry.name}`]) fs.mkdirs(dir);
     companions.set(entry.name, entry);
+    api.onIdentityStateChange?.();
     return entry;
   }
 
@@ -123,13 +124,14 @@ export function createPackageRegistry(platform) {
   /** Runs `fn` as a transaction from package `caller` (Binder.getCallingUid/Pid answer the caller's ids inside it). */
   const withCaller = (runtime, caller, fn) => {
     const stack = stackOf(runtime), frame = { caller, override: null }; stack.push(frame);
-    try { return fn(); } finally { const at = stack.lastIndexOf(frame); if (at >= 0) stack.splice(at, 1); if (!stack.length) identities.delete(threadKey(runtime)); }
+    api.onIdentityStateChange?.();
+    try { return fn(); } finally { const at = stack.lastIndexOf(frame); if (at >= 0) stack.splice(at, 1); if (!stack.length) identities.delete(threadKey(runtime)); api.onIdentityStateChange?.(); }
   };
   /** The two halves of withCaller, for a transaction whose callee runs as frames of the calling thread (a continuation): enter before, leave when it returns or throws. */
-  const enterCaller = (runtime, caller) => { const frame = { caller, override: null }; stackOf(runtime).push(frame); return frame; };
-  const leaveCaller = (runtime, frame) => { const key = threadKey(runtime), stack = identities.get(key); if (!stack) return; const at = stack.lastIndexOf(frame); if (at >= 0) stack.splice(at, 1); if (!stack.length) identities.delete(key); };
+  const enterCaller = (runtime, caller) => { const frame = { caller, override: null }; stackOf(runtime).push(frame); api.onIdentityStateChange?.(); return frame; };
+  const leaveCaller = (runtime, frame) => { const key = threadKey(runtime), stack = identities.get(key); if (!stack) return; const at = stack.lastIndexOf(frame); if (at >= 0) stack.splice(at, 1); if (!stack.length) identities.delete(key); api.onIdentityStateChange?.(); };
   /** Makes `thread` a Binder thread serving a transaction from package `caller` (null: back to none); for a thread whose whole run is one transaction (system-services-host.js: oneway calls). */
-  const bindThreadCaller = (thread, caller) => { if (caller) identities.set(thread, [{ caller, override: null }]); else identities.delete(thread); };
+  const bindThreadCaller = (thread, caller) => { if (caller) identities.set(thread, [{ caller, override: null }]); else identities.delete(thread); api.onIdentityStateChange?.(); };
   const callingIdentity = runtime => {
     const top = identities.get(threadKey(runtime))?.at(-1);
     if (top) return top.override ?? { uid: top.caller.uid, pid: top.caller.pid, entry: top.caller };
@@ -393,6 +395,8 @@ export function createPackageRegistry(platform) {
     signerCertificateSource: null, signingCertificatesOf, refusedPermissions: new Set(), defaultGrants: new Map(),
     NOT_HANDLED,
     get multi() { return companions.size > 0; },
+    hasActiveTransactions: () => companions.size > 0 || identities.size > 0,
+    onIdentityStateChange: null,
     main, entries, companions: () => [...companions.values()], byName, byUid, install, refs,
     system, callerByName, inTransaction, codeEntry, serviceCaller, systemUiCode,
     callerEntry, contextEntry, entryOfClass, withCaller, enterCaller, leaveCaller, bindThreadCaller, callingIdentity, callingPackage, clearCallingIdentity, restoreCallingIdentity,

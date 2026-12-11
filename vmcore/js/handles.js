@@ -24,6 +24,7 @@ export class IdTable {
     chunk[id & CHUNK_MASK] = undefined; this.size--; if (--this.live[ci] === 0) this.chunks[ci] = undefined;
     return true;
   }
+  clear() { this.chunks.length = 0; this.live.length = 0; this.size = 0; }
   *entries() { for (let ci = 0; ci < this.chunks.length; ci++) { const chunk = this.chunks[ci]; if (chunk !== undefined) for (let i = 0; i < chunk.length; i++) if (chunk[i] !== undefined) yield [(ci << CHUNK_SHIFT) | i, chunk[i]]; } }
   *keys() { for (const [id] of this.entries()) yield id; }
   *values() { for (const [, value] of this.entries()) yield value; }
@@ -76,4 +77,5 @@ export class HandleTable {
   }
   /** Ids currently live. */
   get size() { return this.addressById.size; }
+  clear() { this.idByAddress.clear(); this.addressById.clear(); this.handleByAddress.clear(); this.issuedSinceCollection = 0; this.onCollectDue = null; }
 }

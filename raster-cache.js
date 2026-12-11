@@ -4,7 +4,7 @@
 // `rasterId`; the page turns each distinct PNG into one Blob URL (decoded once by the browser) and trusts only URLs it created itself.
 // Sender and receiver keep the same LRU (count + byte bounded) and must see every snapshot in order, so evictions stay in step.
 export const PNG_PREFIX = 'data:image/png;base64,';
-const DATA_PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/, LIMIT_ENTRIES = 512, LIMIT_BYTES = 96 * 1024 * 1024, MAX_RASTER = 24 * 1024 * 1024;
+const DATA_PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/, LIMIT_ENTRIES = 128, LIMIT_BYTES = 24 * 1024 * 1024, MAX_RASTER = 24 * 1024 * 1024;
 const trusted = new Set();
 export const isTrustedRasterURL = url => typeof url === 'string' && trusted.has(url);
 /** cyrb53 over the whole string, plus the length: stable across Worker and page. */
@@ -15,7 +15,13 @@ export function hashRaster(text) {
   return `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}-${text.length.toString(36)}`;
 }
 // Top-level parts of a snapshot that hold no raster (the semantics tree is the largest of them, and the Worker sends the same one for many frames): neither side walks them.
-const RASTER_FREE = ['composeSemantics', 'vmHealth'];
+const RASTER_FREE = [
+  'composeSemantics', 'vmHealth', 'trace', 'framework',
+  'missingVoid', 'missingReturns', 'missingClasses', 'missingLibraries',
+  'navigation', 'deviceOptions', 'counters', 'texts', 'screenReady',
+  'warmup', 'ime', 'composeLayout', 'methodOverrides', 'methodHooks',
+  'endpointMocks', 'netRoutes', 'blockedCalls', 'hostMap', 'ignoredActivities',
+];
 const rasterObjects = (root, visit) => {
   const stack = []; if (root && typeof root === 'object' && !Array.isArray(root)) { const keys = Object.keys(root); for (let i = keys.length - 1; i >= 0; i--) if (!RASTER_FREE.includes(keys[i])) { const child = root[keys[i]]; if (child && typeof child === 'object') stack.push(child); } if (typeof root.dataURL === 'string' || typeof root.rasterId === 'string' || root.kind === 'rgba-raster' || root.kind === 'bitmap-raster') visit(root); } else stack.push(root);
   while (stack.length) {

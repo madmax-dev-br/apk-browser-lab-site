@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=79929fc23eae';
-import { breakParagraphs } from './text-layout-native.js?v=79929fc23eae';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=79929fc23eae';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=79929fc23eae';
-import { getVectorGraphics } from './vector-native.js?v=79929fc23eae';
+import { APKError } from './apk-runtime.js?v=6bc807d210c6';
+import { breakParagraphs } from './text-layout-native.js?v=6bc807d210c6';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=6bc807d210c6';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=6bc807d210c6';
+import { getVectorGraphics } from './vector-native.js?v=6bc807d210c6';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -102,6 +102,8 @@ export function createViewLayoutHost(platform) {
   };
   const schedule = (runtime, root) => {
     if (queuedRoots.has(root.ref)) return; queuedRoots.add(root.ref); queued = true;
+    const delay = platform.traversalDelay?.(runtime, root) ?? 0;
+    if (delay > 0) platform.layoutsCoalesced = (platform.layoutsCoalesced ?? 0) + 1;
     platform.queueTask(() => {
       queuedRoots.delete(root.ref); queued = queuedRoots.size > 0;
       if (pendingRoots.has(root.ref) && !runtime.object(root).attached) { pendingRoots.delete(root.ref); pending = pendingRoots.size > 0; ephemeronMap(runtime, detachedRoots); detachedRoots.set(root.ref, root); return; }   // detached since the request (a layout asked for while the window was being removed): it waits for an attach without being held
@@ -129,7 +131,7 @@ export function createViewLayoutHost(platform) {
         return goodMeasure ? runtime.object(root) : performMeasure(rootSpec(desiredWidth, layoutWidth), heightSpec);
       };
       measureHierarchy(); performLayout(runtime, root, measureHierarchy); platform.requestDraw(runtime,root);
-    }, 0, [root], { ui: true });
+    }, delay, [root], { ui: true });
   };
   /** View.resolveRtlPropertiesIfNeeded (android-13.0.0_r1), the first thing a measure pass does. */
   const resolveRtl = (runtime, receiver) => {

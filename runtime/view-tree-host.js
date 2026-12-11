@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=79929fc23eae';
-import { gcRoot } from './heap-gc.js?v=79929fc23eae';
+import { APKError } from './apk-runtime.js?v=6bc807d210c6';
+import { gcRoot } from './heap-gc.js?v=6bc807d210c6';
 
 const OBSERVER = 'Landroid/view/ViewTreeObserver;';
 const GET_OBSERVER = 'Landroid/view/View;->getViewTreeObserver()Landroid/view/ViewTreeObserver;';

@@ -1,4 +1,4 @@
-import { createHostRegistry } from './host-contract.js?v=79929fc23eae';
+import { createHostRegistry } from './host-contract.js?v=6bc807d210c6';
 
 // android.preference.PreferenceManager's statics, following android-13.0.0_r1 frameworks/base/core/java/android/preference/PreferenceManager.java:
 //   getDefaultSharedPreferences(Context)  = context.getSharedPreferences(packageName + "_preferences", MODE_PRIVATE); getDefaultSharedPreferencesName(Context) = that name   (the same SharedPreferences instance, listeners and files as getSharedPreferences by that name)

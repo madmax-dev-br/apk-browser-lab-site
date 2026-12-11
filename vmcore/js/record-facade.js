@@ -13,9 +13,9 @@
 // `get(key)` answers the type's default (0, 0n, null) before a store, and iteration, `size` and `clear()` cover the whole layout. Keys outside the layout live in an extra Map on the
 // facade, as `fieldExtra` does today. Host state hung on the record (any own property) lives on the facade object itself, the JavaScript companion of the memory record: the facade is
 // cached per id, so the same properties are seen across reads, and it is dropped when the object is freed (RecordSpace.release).
-import { cellsClassOf, NO_FIELDS } from '../../runtime/java-arrays.js?v=79929fc23eae';
-import { HandleTable, IdTable } from './handles.js?v=79929fc23eae';
-import { stringText, writeStringUnits } from './strings.js?v=79929fc23eae';
+import { cellsClassOf, NO_FIELDS } from '../../runtime/java-arrays.js?v=6bc807d210c6';
+import { HandleTable, IdTable } from './handles.js?v=6bc807d210c6';
+import { stringText, writeStringUnits } from './strings.js?v=6bc807d210c6';
 
 // Field kinds: the descriptor letters of a field type (Z B S C I J F D), L for a reference.
 const KIND = { Z: 0, B: 1, S: 2, C: 3, I: 4, F: 5, J: 6, D: 7, L: 8 };
@@ -104,6 +104,7 @@ export class StringCache {
     const text = this.cache.get(address);
     if (text !== undefined) { this.cache.delete(address); if (this.byText.get(text) === address) this.byText.delete(text); }
   }
+  clear() { this.cache.clear(); this.byText.clear(); this.allocate = null; this.exportRecord = null; this.classAddressOf = null; }
 }
 export class RecordSpace {
   /** `memory`: the WebAssembly.Memory of the core; `autoRebind`: detect growth on every access (see fresh()); `handles`: the table shared with whoever else turns addresses into ids; `onReferenceStore(objectAddress, targetAddress)`: called after every
@@ -120,6 +121,10 @@ export class RecordSpace {
     const buffer = this.buffer = this.memory.buffer;
     this.i8 = new Int8Array(buffer); this.u8 = new Uint8Array(buffer); this.i16 = new Int16Array(buffer); this.u16 = new Uint16Array(buffer);
     this.i32 = new Int32Array(buffer); this.u32 = new Uint32Array(buffer); this.i64 = new BigInt64Array(buffer); this.f32 = new Float32Array(buffer);
+  }
+  dispose() {
+    this.layouts.clear(); this.facades.clear(); this.strings.clear();
+    this.memory = this.buffer = this.i8 = this.u8 = this.i16 = this.u16 = this.i32 = this.u32 = this.i64 = this.f32 = null;
   }
   /** Declares the layout of the class whose Class record is at `classAddress`. */
   registerClass(classAddress, { type, fields = [] }) {

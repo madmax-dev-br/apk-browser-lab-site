@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=79929fc23eae';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=79929fc23eae';
+import { createHostRegistry } from './host-contract.js?v=6bc807d210c6';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=6bc807d210c6';
 
 // android.window.OnBackInvokedDispatcher of an Activity window (WindowOnBackInvokedDispatcher): the registry of OnBackInvokedCallbacks a window keeps and the Back dispatch rule
 // of Android 13. AndroidX (AppCompat's Api33Impl, ComponentActivity / OnBackPressedDispatcher) registers its callbacks here when SDK_INT >= 33.

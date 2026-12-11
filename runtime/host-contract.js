@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=79929fc23eae';
-import { APKError } from './apk-error.js?v=79929fc23eae';
+import { runtimeStateMap } from './runtime-state.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
 
 // Registry for "contract hosts": JS reimplementations of named platform methods, each registered with its exact JVM
 // signature. The registry answers the runtime's supports()/invoke()/parent()/reflection queries uniformly so that

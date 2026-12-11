@@ -17,7 +17,7 @@ const OP_RESOLVE = 1, OP_BRIDGE = 2, OP_FIELD = 3, OP_EXCEPTION = 4, OP_COLLECT 
 
 const FLAG_NO_BLOCK = 1;
 const WORKER_STACK_BYTES = 64 * 1024;   // private C/Wasm stack per Worker in metaspace (core.wasm is flat freestanding C)
-const DEFAULT_MAX_WORKERS = 4;
+const DEFAULT_MAX_WORKERS = 2;
 const TS_ACK_SEQ = 4;                   // ThreadsState.ackSeq (+4, vmcore/threads.h)
 const T_INTERRUPT = 20, T_FLAGS = 2160; // Thread.interrupt (+20), Thread.flags (+2160, vmcore/threads.h)
 const STATUS_HOST_FAILED = 65, STATUS_HOST_BLOCKED = 66;
@@ -65,6 +65,7 @@ export class RealThreadPool {
     this.i32 = new Int32Array(engine.memory.buffer);
     this.workers = [];
     this.activeCount = 0;
+    this.activeDepth = 0;
     this.stopDepth = 0;
     this.harvesting = false;
     this.closed = false;
@@ -75,7 +76,7 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=79929fc23eae', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=6bc807d210c6', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
 
@@ -118,7 +119,7 @@ export class RealThreadPool {
           worker.onerror = event => onError(event.error ?? new Error(event.message || 'Worker error'));
           slot.worker = worker;
         }
-        slot.worker.postMessage({ type: 'init', workerId, slotIndex: i, module: this.module, memory: engine.memory, controlBuffer: this.controlBuffer, stackPointer, ts, ownerRecord, argsOffset });
+        slot.worker.postMessage({ type: 'init', workerId, slotIndex: i, module: this.module, memory: engine.memory, controlBuffer: this.controlBuffer, stackPointer, ts, ownerRecord, argsOffset, ownerTimeOrigin: performance.timeOrigin });
       }));
     }
     try { await Promise.all(ready); }
@@ -347,28 +348,52 @@ export class RealThreadPool {
     }
   }
 
+  /** Suppresses redundant Worker wakeup messages while the Owner is actively pumping/waiting. */
+  enterActive() {
+    if (this.activeDepth++ === 0 && !this.closed) Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 0);
+  }
+
+  /** Re-enables Worker wakeup messages when the Owner leaves an active pump and drains anything posted in the window. */
+  leaveActive() {
+    if (this.activeDepth === 0) return;
+    if (--this.activeDepth === 0 && !this.closed) {
+      Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
+      this.drain();
+    }
+  }
+
   /**
    * Waits synchronously up to `maxMs` for progress from active Core Workers (serving any RPCs and harvesting completions immediately).
-   * Called from Scheduler.idle() when the Owner is blocked waiting for background work running on Core Workers.
+   * Called from Scheduler.idle() or drainEvents() when the Owner is waiting for background work running on Core Workers.
    */
-  waitSync(maxMs = 10) {
+  waitSync(maxMs = 10, shouldAbort = null) {
     if (this.closed || this.activeCount === 0) return false;
     const ctrl = this.ctrl, deadline = performance.now() + maxMs;
     let progressed = false;
-    Atomics.store(ctrl, CTRL_OWNER_NOTIFY, 0);
+    const ownNotify = this.activeDepth === 0;
+    if (ownNotify) Atomics.store(ctrl, CTRL_OWNER_NOTIFY, 0);
     try {
       for (;;) {
         if (this.serviceRpc()) progressed = true;
         if (this.harvest() > 0) { progressed = true; break; }
-        if (this.activeCount === 0 || this.closed) break;
-        const left = deadline - performance.now();
+        if (this.activeCount === 0 || this.closed || shouldAbort?.()) break;
+        const now = performance.now(), left = deadline - now;
         if (left <= 0) break;
+        const spinUntil = now + Math.min(0.15, left);
+        let wokeEarly = false;
+        while (performance.now() < spinUntil) {
+          if (this.hasRpc() || this.hasDone() || shouldAbort?.()) { wokeEarly = true; break; }
+        }
+        if (wokeEarly) continue;
+        if (shouldAbort?.()) break;
+        const rem = deadline - performance.now();
+        if (rem <= 0) break;
         const wake = Atomics.load(ctrl, CTRL_WAKE);
         if (this.hasRpc() || this.hasDone()) continue;
-        safeWait(ctrl, CTRL_WAKE, wake, Math.max(1, Math.min(2, left)));
+        safeWait(ctrl, CTRL_WAKE, wake, Math.max(1, Math.min(2, rem)));
       }
     } finally {
-      Atomics.store(ctrl, CTRL_OWNER_NOTIFY, 1);
+      if (ownNotify) Atomics.store(ctrl, CTRL_OWNER_NOTIFY, 1);
       if (this.serviceRpc()) progressed = true;
       if (this.harvest() > 0) progressed = true;
     }

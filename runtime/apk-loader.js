@@ -1,24 +1,24 @@
-import { usesProcesses } from './system-programs.js?v=79929fc23eae';
-import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=79929fc23eae';
-import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=79929fc23eae';
-import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=79929fc23eae';
-import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=79929fc23eae';
-import { inspectELF } from './native-inspector.js?v=79929fc23eae';
-import { elfBuildId } from './elf-build-id.js?v=79929fc23eae';
-import { crc32 } from './zip-entry.js?v=79929fc23eae';
-import { resolveDevice } from './device-profile.js?v=79929fc23eae';
-import { resourceProfileFor } from './device-configuration.js?v=79929fc23eae';
-import { JniBridge } from './jni-host.js?v=79929fc23eae';
-import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=79929fc23eae';
-import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=79929fc23eae';
-import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=79929fc23eae';
-import { AndroidResources } from './android-resources.js?v=79929fc23eae';
-import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=79929fc23eae';
-import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=79929fc23eae';
-import { FrameworkProvider } from './framework-provider.js?v=79929fc23eae';
-import { APKArchive } from './apk-archive.js?v=79929fc23eae';
-import { beginLoadImage, routeImageReads } from './load-image.js?v=79929fc23eae';
-import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=79929fc23eae';
+import { usesProcesses } from './system-programs.js?v=6bc807d210c6';
+import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=6bc807d210c6';
+import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=6bc807d210c6';
+import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=6bc807d210c6';
+import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=6bc807d210c6';
+import { inspectELF } from './native-inspector.js?v=6bc807d210c6';
+import { elfBuildId } from './elf-build-id.js?v=6bc807d210c6';
+import { crc32 } from './zip-entry.js?v=6bc807d210c6';
+import { resolveDevice } from './device-profile.js?v=6bc807d210c6';
+import { resourceProfileFor } from './device-configuration.js?v=6bc807d210c6';
+import { JniBridge } from './jni-host.js?v=6bc807d210c6';
+import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=6bc807d210c6';
+import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=6bc807d210c6';
+import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=6bc807d210c6';
+import { AndroidResources } from './android-resources.js?v=6bc807d210c6';
+import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=6bc807d210c6';
+import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=6bc807d210c6';
+import { FrameworkProvider } from './framework-provider.js?v=6bc807d210c6';
+import { APKArchive } from './apk-archive.js?v=6bc807d210c6';
+import { beginLoadImage, routeImageReads } from './load-image.js?v=6bc807d210c6';
+import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=6bc807d210c6';
 export { APKArchive };
 
 const fail = message => { throw new APKError(message); };
@@ -849,7 +849,8 @@ export async function loadAPK(arrayBuffer, options = {}) {
   if(!skia&&options.skiaProvider&&(needsSkia||options.forceSkia===true)){const source=options.skiaProvider;skia=typeof source==='function'?await source({onProgress:options.onProgress}):await source.load({onProgress:options.onProgress});}
   // JPEG/WebP/AVIF codecs (vendor/lab-codecs) load only for an APK that can decode or encode images: it references BitmapFactory / ImageDecoder / Bitmap.CompressFormat, or ships image files.
   const usesImageCodecs=program.someType(['Landroid/graphics/BitmapFactory','Landroid/graphics/ImageDecoder','Landroid/graphics/Bitmap$CompressFormat;','Landroid/media/ImageReader;'],type=>/^Landroid\/graphics\/(BitmapFactory|ImageDecoder)(\$|;)/.test(type)||type==='Landroid/graphics/Bitmap$CompressFormat;'||type==='Landroid/media/ImageReader;')||[...archive.entries.keys()].some(name=>/\.(jpe?g|webp|avif)$/i.test(name));
-  if(skia&&usesImageCodecs&&typeof skia.prepareCodecs==='function')await skia.prepareCodecs();
+  const usesAvifCodecs=[...archive.entries.keys()].some(name=>/\.avif$/i.test(name))||(manifest.usesPermissions??[]).includes('android.permission.INTERNET')||(options.companionPackages?.length??0)>0||!!options.microg;
+  if(skia&&usesImageCodecs&&typeof skia.prepareCodecs==='function')await skia.prepareCodecs({avif:usesAvifCodecs});
   // A native text engine reads the system fonts itself (the path of fonts.xml is in its library): they are fetched now, all at once, instead of one synchronous read after another in the launch.
   if(skia&&options.arm64Native&&typeof skia.prepareSystemFonts==='function'&&[...archive.entries.keys()].some(name=>/^lib\/arm64-v8a\/[^/]+\.so$/.test(name)&&libraryContains(archive,name,'/system/etc/fonts.xml'))){
     await options.onProgress?.({phase:'skia',completed:3,total:3,message:'Loading the system fonts'}); await skia.prepareSystemFonts();

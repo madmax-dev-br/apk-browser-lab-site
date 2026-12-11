@@ -3,14 +3,14 @@
 // time. Every clock the app can observe (System.currentTimeMillis/nanoTime, SystemClock, Date, java.time.Clock, Handler/Looper deadlines) reads this clock, so the skipped
 // interval is visible to the app exactly as if it had slept. Real time keeps flowing as well; skipping only ever adds to it.
 export class VMClock {
-  constructor() { this.skew = 0; this.frozenAt = null; this.reads = 0; }
+  constructor() { this.skew = 0; this.frozenAt = null; this.reads = 0; this.onChange = null; }
   /** Monotonic milliseconds (performance.now() timeline). While a Choreographer frame is dispatched (freeze/thaw) the clock is the frame's start time, advanced one microsecond
    *  per read and never past real time: a simulated device runs a frame's callbacks in no time, so work that checks "how much of this frame is left"
    *  (Compose's prefetch scheduler against the vsync deadline) sees the budget a fast device would, not the host interpreter's slowness. A spin on nanoTime still ends. */
   /** Deterministic mode (tests, recorded runs): the host's elapsed time is not part of the clock. Time stands still while code runs and moves only by skip() (a sleep, a timed wait or a
    *  timer the scheduler jumps to), so the position of anything driven by the clock (an audio track's playback head, an animation, a timeout) depends on the program alone. System.nanoTime
    *  still moves one microsecond per read, so a spin on it ends. */
-  makeDeterministic() { this.base = performance.now(); this.nanoReads = 0; return this; }
+  makeDeterministic() { this.base = performance.now(); this.nanoReads = 0; this.onChange?.(); return this; }
   now() {
     if (this.base !== undefined) return this.base + this.skew + this.nanoReads * 0.001;
     if (this.frozenAt === null) return performance.now() + this.skew;
@@ -23,8 +23,8 @@ export class VMClock {
     return Math.min(performance.now(), this.frozenAt + this.reads * 0.001) + this.skew;
   }
   /** Starts an event: time stands still (apart from per-read ticks) until thaw(). Nested calls keep the outer start. */
-  freeze() { if (this.frozenAt === null) { this.frozenAt = performance.now(); this.reads = 0; return true; } return false; }
-  thaw() { this.frozenAt = null; this.reads = 0; }
+  freeze() { if (this.frozenAt === null) { this.frozenAt = performance.now(); this.reads = 0; this.onChange?.(); return true; } return false; }
+  thaw() { this.frozenAt = null; this.reads = 0; this.onChange?.(); }
   /** Wall-clock milliseconds since the epoch. */
   wall() { return Math.floor(performance.timeOrigin + this.now()); }   // the same timeline as now(): wall = origin + monotonic, so a frozen frame or a skip moves both together (Date.now() could drift from performance.now())
   /** The clocks side by side, for the report: all derived from one timeline. */
@@ -43,6 +43,7 @@ export class VMClock {
     this.debugPausedAt = performance.now();
     this.debugFroze = this.base === undefined && this.frozenAt === null;   // while paused the clock reads as a frozen frame does (one microsecond per read): monotonic, never past the pause
     if (this.debugFroze) { this.frozenAt = this.debugPausedAt; this.reads = 0; }
+    this.onChange?.();
   }
   debugResume() {
     const at = this.debugPausedAt; if (at === undefined || at === null) return 0;
@@ -53,8 +54,9 @@ export class VMClock {
     else { this.skew -= pause; if (this.frozenAt !== null) this.frozenAt += pause; }
     this.debugFroze = false;
     this.debugPausedMs = (this.debugPausedMs ?? 0) + pause;
+    this.onChange?.();
     return pause;
   }
   /** Advances the clock by `ms` (no real waiting). */
-  skip(ms) { if (ms > 0) this.skew += ms; }
+  skip(ms) { if (ms > 0) { this.skew += ms; this.onChange?.(); } }
 }

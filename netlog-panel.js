@@ -1,10 +1,10 @@
 // The "Rede" panel of the lab page: the app's network requests (src/netlog.js batches from the Worker) as a table coloured by outcome, with a text filter, an outcome filter, a detail
 // view per row (full URL, headers, timing, failure), "Permitir <host>" for a request the allowlist refused, "Limpar" and "Salvar" (HAR 1.2 or plain text, bodies omitted).
 // The formatting, filter and export functions are pure (tested without a DOM); createNetlogPanel() wires them to the page. Nothing here is persisted: the entries live in memory.
-import { renderRequestDetails } from './netlog-details.js?v=79929fc23eae';
-import { MAX_ENTRIES } from './netlog.js?v=79929fc23eae';
-import { createReadingHold } from './reading-hold.js?v=79929fc23eae';
-import { sanitizeHosts } from './device-settings.js?v=79929fc23eae';
+import { renderRequestDetails } from './netlog-details.js?v=6bc807d210c6';
+import { MAX_ENTRIES } from './netlog.js?v=6bc807d210c6';
+import { createReadingHold } from './reading-hold.js?v=6bc807d210c6';
+import { sanitizeHosts } from './device-settings.js?v=6bc807d210c6';
 
 export const RENDER_MAX = 500;   // rows kept in the DOM; "Salvar" still writes the whole buffer
 export const CATEGORIES = ['pending', 'ok', 'redirect', 'fail', 'refused', 'blocked', 'error', 'loopback'];
@@ -179,7 +179,7 @@ function download(name, text, type) {
 /** root: the <details id="netlog"> element (see index.html). allowHost(host) puts the host in the Dispositivo field. Returns { push(message), reset(), store }. */
 export function createNetlogPanel({ root, getPackage = () => 'app', getAllowedHosts = () => [], allowHost = () => {}, save = download, createMock = null, redirectHost = null, blockCalls = null, openModal = null } = {}) {
   const q = selector => root.querySelector(selector), out = q('.netlog-rows'), count = q('.netlog-count'), filterInput = q('.netlog-filter'), categorySelect = q('.netlog-category'), scopeSelect = q('.netlog-scope'), formatSelect = q('.netlog-format'), auto = q('.netlog-autoscroll');
-  let store = createNetlogStore(), timer = null, visibleCount = 0; const expanded = new Set();
+  let store = createNetlogStore(), timer = null, visibleCount = 0, dirty = false; const expanded = new Set();
   const filter = () => ({ text: filterInput.value, category: categorySelect.value });
   const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
   const headerTable = (title, headers) => {
@@ -302,12 +302,18 @@ export function createNetlogPanel({ root, getPackage = () => 'app', getAllowedHo
   };
   const renderAll = () => {
     timer = null;
+    if (root?.open === false) {
+      dirty = true; visibleCount = store.entries.length; updateCount();
+      return;
+    }
+    dirty = false;
     const f = filter(), visible = store.entries.filter(entry => matchesFilter(entry, f)); visibleCount = visible.length;
     out.replaceChildren(...visible.slice(-RENDER_MAX).map(row));
     if (!visible.length) out.append(el('div', 'netlog-empty', store.entries.length ? 'No request matches the filter.' : 'The app\'s network requests will appear here (HTTP, DNS, refused connections).'));
     updateCount(); if (auto.checked) out.scrollTop = out.scrollHeight;
     renderDetails();
   };
+  root?.addEventListener?.('toggle', () => { if (root.open && dirty) renderAll(); });
   // while the person selects text in the list or has a request's menu open, new requests wait (a redraw would drop the selection and its scroll would close the menu)
   const hold = createReadingHold(out, { alsoBusy: () => menu !== null });
   const schedule = () => { if (timer !== null) return; if (hold.busy()) { hold.onRelease(schedule); return; } timer = setTimeout(() => { if (hold.busy()) { timer = null; hold.onRelease(schedule); return; } renderAll(); }, 80); };

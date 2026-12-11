@@ -1,36 +1,36 @@
-import { APKError, DexFile } from './apk-runtime.js?v=79929fc23eae';
-import { createVectorNativeBindings } from './vector-native.js?v=79929fc23eae';
-import { createMatrixNativeBindings } from './matrix-native.js?v=79929fc23eae';
-import { createCharsetNativeBindings } from './charset-native.js?v=79929fc23eae';
-import { createSqliteNativeBindings } from './sqlite-native.js?v=79929fc23eae';
-import { createJavaTimeNativeBindings } from './java-time-native.js?v=79929fc23eae';
-import { createMathNativeBindings } from './math-native.js?v=79929fc23eae';
-import { createUnsafeNativeBindings } from './unsafe-native.js?v=79929fc23eae';
-import { createZipNativeBindings } from './zip-native.js?v=79929fc23eae';
-import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=79929fc23eae';
-import { createNetworkNativeBindings } from './network-native.js?v=79929fc23eae';
-import { createServicesNativeBindings } from './services-native.js?v=79929fc23eae';
-import { createParcelNativeBindings } from './parcel-native.js?v=79929fc23eae';
-import { createInputNativeBindings } from './input-native.js?v=79929fc23eae';
-import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=79929fc23eae';
-import { createAudioNativeBindings } from './audio-native.js?v=79929fc23eae';
-import { createFileObserverNativeBindings } from './file-observer-native.js?v=79929fc23eae';
-import { createRegionNativeBindings } from './region-native.js?v=79929fc23eae';
-import { createGlesNativeBindings } from './gles-native.js?v=79929fc23eae';
-import { createRenderThreadAnimators } from './rt-animators.js?v=79929fc23eae';
-import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=79929fc23eae';
-import { createCoreApiNativeBindings } from './core-api-natives.js?v=79929fc23eae';
-import { createMessageQueueNativeBindings } from './message-queue-native.js?v=79929fc23eae';
-import { createProcessNativeBindings } from './process-native.js?v=79929fc23eae';
-import { createTextLayoutNativeBindings } from './text-layout-native.js?v=79929fc23eae';
-import { createColorFilterNativeBindings } from './color-filter-native.js?v=79929fc23eae';
-import { createRenderNodeNativeBindings } from './rendernode-native.js?v=79929fc23eae';
-import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=79929fc23eae';
-import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=79929fc23eae';
-import { createRegexNativeBindings } from './regex-native.js?v=79929fc23eae';
-import { createMemoryFileNativeBindings } from './memory-file-native.js?v=79929fc23eae';
-import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=79929fc23eae';
-import { methodHandleNativeBindings } from './method-handles.js?v=79929fc23eae';
+import { APKError, DexFile } from './apk-runtime.js?v=6bc807d210c6';
+import { createVectorNativeBindings } from './vector-native.js?v=6bc807d210c6';
+import { createMatrixNativeBindings } from './matrix-native.js?v=6bc807d210c6';
+import { createCharsetNativeBindings } from './charset-native.js?v=6bc807d210c6';
+import { createSqliteNativeBindings } from './sqlite-native.js?v=6bc807d210c6';
+import { createJavaTimeNativeBindings } from './java-time-native.js?v=6bc807d210c6';
+import { createMathNativeBindings } from './math-native.js?v=6bc807d210c6';
+import { createUnsafeNativeBindings } from './unsafe-native.js?v=6bc807d210c6';
+import { createZipNativeBindings } from './zip-native.js?v=6bc807d210c6';
+import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=6bc807d210c6';
+import { createNetworkNativeBindings } from './network-native.js?v=6bc807d210c6';
+import { createServicesNativeBindings } from './services-native.js?v=6bc807d210c6';
+import { createParcelNativeBindings } from './parcel-native.js?v=6bc807d210c6';
+import { createInputNativeBindings } from './input-native.js?v=6bc807d210c6';
+import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=6bc807d210c6';
+import { createAudioNativeBindings } from './audio-native.js?v=6bc807d210c6';
+import { createFileObserverNativeBindings } from './file-observer-native.js?v=6bc807d210c6';
+import { createRegionNativeBindings } from './region-native.js?v=6bc807d210c6';
+import { createGlesNativeBindings } from './gles-native.js?v=6bc807d210c6';
+import { createRenderThreadAnimators } from './rt-animators.js?v=6bc807d210c6';
+import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=6bc807d210c6';
+import { createCoreApiNativeBindings } from './core-api-natives.js?v=6bc807d210c6';
+import { createMessageQueueNativeBindings } from './message-queue-native.js?v=6bc807d210c6';
+import { createProcessNativeBindings } from './process-native.js?v=6bc807d210c6';
+import { createTextLayoutNativeBindings } from './text-layout-native.js?v=6bc807d210c6';
+import { createColorFilterNativeBindings } from './color-filter-native.js?v=6bc807d210c6';
+import { createRenderNodeNativeBindings } from './rendernode-native.js?v=6bc807d210c6';
+import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=6bc807d210c6';
+import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=6bc807d210c6';
+import { createRegexNativeBindings } from './regex-native.js?v=6bc807d210c6';
+import { createMemoryFileNativeBindings } from './memory-file-native.js?v=6bc807d210c6';
+import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=6bc807d210c6';
+import { methodHandleNativeBindings } from './method-handles.js?v=6bc807d210c6';
 
 const MAX_FRAMEWORK_BYTES = 64 * 1024 * 1024;
 const NATIVE_GET_INT = 'Landroid/os/SystemProperties;->native_get_int(Ljava/lang/String;I)I';
@@ -146,9 +146,11 @@ export function createFrameworkNativeBindings({ properties = {}, onBoundary = nu
   // The web device has no atrace/kernel tracing session. Original Trace.java
   // decides whether to emit each section/counter from this explicit tag mask.
   // Emission and enablement natives remain unbound rather than reporting success.
-  bindings.set('Landroid/os/Trace;->nativeGetEnabledTags()J', runtime => {
+  const defaultTraceTags = runtime => {
     runtime.record('TRACE enabled tags=0 [web-device profiling disabled]'); return 0n;
-  });
+  };
+  defaultTraceTags.isDefaultTraceEnabledTags = true;
+  bindings.set('Landroid/os/Trace;->nativeGetEnabledTags()J', defaultTraceTags);
   // Trace.setAppTracingAllowed (android_os_Trace.cpp -> atrace_set_tracing_enabled): only sets whether app sections may be traced once a session asks for them; with no
   // session (enabled tags 0 above) nothing is ever emitted either way. The flag is kept on the runtime and recorded.
   bindings.set('Landroid/os/Trace;->nativeSetAppTracingAllowed(Z)V', (runtime, [allowed]) => { runtime.appTracingAllowed = !!allowed; runtime.record(`TRACE app tracing allowed=${!!allowed} [no tracing session]`); });

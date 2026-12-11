@@ -1,10 +1,10 @@
-import { runtimeStateMap } from './runtime-state.js?v=79929fc23eae';
-import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=79929fc23eae';
-import { APKError } from './apk-error.js?v=79929fc23eae';
-import { getSolidPaint, recordedPaint } from './paint-host.js?v=79929fc23eae';
-import { getMatrixValues } from './matrix-native.js?v=79929fc23eae';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=79929fc23eae';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=79929fc23eae';
+import { runtimeStateMap } from './runtime-state.js?v=6bc807d210c6';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
+import { getSolidPaint, recordedPaint } from './paint-host.js?v=6bc807d210c6';
+import { getMatrixValues } from './matrix-native.js?v=6bc807d210c6';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=6bc807d210c6';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=6bc807d210c6';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));
@@ -50,19 +50,19 @@ const GROUP_DEFAULTS={rotation:0,pivotX:0,pivotY:0,scaleX:1,scaleY:1,translateX:
 const groupKeys=Object.keys(GROUP_DEFAULTS), propertyKeys=Object.keys(FULL_DEFAULTS);
 const states=runtimeStateMap('src/vector-native.js vector graphics');
 defineClosureKind('vector graphics collection pacing',(runtime,{graphics})=>()=>{graphics.atCollection=graphics.handles.size;graphics.collectionAsked=false;});
-defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas')graphics.handles.delete(handle);},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
+defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas'){graphics.handles.delete(handle);graphics.canvases.delete(handle);}},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
 /** Graphics handles (Canvas, vector trees and nodes, path data) created since the last collection before they ask for one (VectorGraphics.create). */
 export const VECTOR_PACE_MIN=4096;
 
 export class VectorGraphics {
  // No ceiling on the handles (Android has none on Canvas, VectorDrawable trees and path data): they are freed by their owners' finalizers, i.e. by collections. So, as ART paces
  // collections by native growth (NativeAllocationRegistry), handles that doubled since the last collection (at least VECTOR_PACE_MIN more) ask for one, once per collection.
- constructor(runtime){this.runtime=runtime;this.handles=new Map();this.next=0x200000000n;this.commandCount=0;this.pathChars=0;this.accountedBytes=0n;this.atCollection=0;this.collectionAsked=false;
+ constructor(runtime){this.runtime=runtime;this.handles=new Map();this.canvases=new Map();this.next=0x200000000n;this.commandCount=0;this.pathChars=0;this.accountedBytes=0n;this.atCollection=0;this.collectionAsked=false;
   (runtime.nativeCollectionHooks??=new Set()).add(closure(runtime,'vector graphics collection pacing',{graphics:this}));}
- create(kind,props={}){const handle=this.next++;this.handles.set(handle,{kind,refs:0,...props});
+ create(kind,props={}){const handle=this.next++,entry={kind,refs:0,...props};this.handles.set(handle,entry);if(kind==='canvas')this.canvases.set(handle,entry);
   if(!this.collectionAsked&&this.handles.size-this.atCollection>Math.max(VECTOR_PACE_MIN,this.atCollection)){this.collectionAsked=true;this.runtime.requestNativeCollection?.('vector');}
   return handle;}
- release(handle){this.get(handle);const pending=[handle],seen=new Set();while(pending.length){const h=pending.pop();if(seen.has(h)||!this.handles.has(h))continue;seen.add(h);const object=this.get(h);if(object.kind==='tree')pending.push(object.root);else if(object.kind==='group')pending.push(...object.children);this.pathChars-=(object.path||'').length;this.handles.delete(h);}}
+ release(handle){this.get(handle);const pending=[handle],seen=new Set();while(pending.length){const h=pending.pop();if(seen.has(h)||!this.handles.has(h))continue;seen.add(h);const object=this.get(h);if(object.kind==='tree')pending.push(object.root);else if(object.kind==='group')pending.push(...object.children);this.pathChars-=(object.path||'').length;this.handles.delete(h);this.canvases.delete(h);}}
  get(handle,kind=null){const value=this.handles.get(handle);if(!value||kind&&value.kind!==kind)problem(`Invalid ${kind||'graphics'} VM handle ${handle}`,'invalid-vector-handle');if(value[CORE])this.runtime.wasm.canvases.pull(value);return value;}
  /** The canvas state's save stack as the core's natives left it (a no-op without the core, or for a canvas no record is bound to). */
  pullCanvasStack(state){if(state[CORE])this.runtime.wasm.canvases.pullStack(state);return state;}
@@ -114,18 +114,30 @@ export class VectorGraphics {
  releaseWithOwner(owner,handle){addCleaner(this.runtime,this.runtime.object(owner),'vector canvas handle',{handle});}
  canvasDraws(handle){return this.get(handle,'canvas').draws.slice();}
  captureVector(handle){const tree=this.get(handle,'tree'),active=new Set();let count=0;const capture=(pointer,depth=0)=>{if(depth>128||active.has(pointer)||++count>20000)problem('Cyclic/excessive vector draw snapshot');active.add(pointer);const node=this.get(pointer),copy={kind:node.kind,props:{...node.props},path:node.path??''};if(node.kind==='group')copy.children=node.children.map(child=>capture(child,depth+1));active.delete(pointer);return copy;};return {...tree,root:capture(tree.root)};}
- /** Every recorded command checks the storage of all live canvases' draws plus `extra` against the limit. Each canvas's sum is kept and extended by the draws appended since
-  *  (a draw is not changed once recorded); a canvas whose list was cleared, shortened or replaced is summed again. It was a walk of every draw of every canvas per command. */
- reserveDrawStorage(extra){
-  let used=extra;
-  for(const object of this.handles.values())if(object.kind==='canvas'){
-   const draws=object.draws,n=draws.length;let memo=object.drawBytes;
-   if(memo===undefined||memo.draws!==draws||memo.count>n||(memo.count>0&&draws[memo.count-1]!==memo.last))memo=object.drawBytes={draws,count:0,bytes:0,last:undefined};
-   for(let i=memo.count;i<n;i++){const draw=draws[i];memo.bytes+=(draw.svg?.length??0)+(draw.commands?.length??0)*4+(draw.text?.length??0);}
-   memo.count=n;memo.last=n?draws[n-1]:undefined;used+=memo.bytes;
-   if(used>32*1024*1024)problem('Aggregate recorded graphics storage limit exceeded');
+ /** Sums recorded draw bytes, Skia geometry/text cells, and raster bytes across live canvases in O(new draws) per check, rebuilding a canvas memo only if its draw list was shortened or replaced. */
+ canvasTotals(){
+  let bytes=0,cells=0,rasterBytes=0;
+  for(const object of this.canvases.values()){
+   const draws=object.draws,n=draws.length;let memo=object.drawMemo;
+   if(memo===undefined||memo.draws!==draws||memo.count>n||(memo.count>0&&draws[memo.count-1]!==memo.last))memo=object.drawMemo={draws,count:0,bytes:0,cells:0,rasterBytes:0,last:undefined};
+   for(let i=memo.count;i<n;i++){
+    const draw=draws[i],cmdLen=draw.commands?.length??0,textLen=draw.text?.length??0;
+    memo.bytes+=(draw.svg?.length??0)+cmdLen*4+textLen;
+    memo.cells+=draw.commands?.length??textLen;
+    memo.rasterBytes+=(draw.raster?.dataURL?.length??0)+(draw.pixelData?.base64?.length??0);
+   }
+   memo.count=n;memo.last=n?draws[n-1]:undefined;bytes+=memo.bytes;cells+=memo.cells;rasterBytes+=memo.rasterBytes;
   }
+  return {bytes,cells,rasterBytes};
  }
+ /** Checks an aggregate recorded draw storage total against the limit. */
+ checkDrawStorage(used){if(used>32*1024*1024)problem('Aggregate recorded graphics storage limit exceeded');}
+ /** Every recorded command checks the storage of all live canvases' draws plus `extra` against the limit. */
+ reserveDrawStorage(extra){
+  this.checkDrawStorage(extra+this.canvasTotals().bytes);
+ }
+ recordedSkiaCells(){return this.canvasTotals().cells;}
+ recordedRasterBytes(){return this.canvasTotals().rasterBytes;}
  resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
  snapshotCanvas(receiver,width,height,options){
   if(!(width>0&&height>0&&width*height<=16*1024*1024))problem('Invalid canvas snapshot extent');

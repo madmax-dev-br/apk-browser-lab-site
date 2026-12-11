@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=79929fc23eae';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=79929fc23eae';
-import { isTrustedRasterURL } from './raster-cache.js?v=79929fc23eae';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=79929fc23eae';
+import { updateWebViewSlot } from './webview-slot.js?v=6bc807d210c6';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=6bc807d210c6';
+import { isTrustedRasterURL } from './raster-cache.js?v=6bc807d210c6';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=6bc807d210c6';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -157,8 +157,21 @@ function bindVM(vm) {
   if (ctx.webViews !== false) { webviews?.close(); webviews = createWebViewManager({ send: event => vm.webViewEvent?.(event) }); vm.onWebView = message => { if (state.runtime === vm) webviews.handle(message); }; }
 }
 function reconcileChildren(parent, children) {
-  children.forEach((child, index) => { if (parent.children[index] !== child) parent.insertBefore(child, parent.children[index] || null); });
-  for (const child of [...parent.children]) if (!children.includes(child)) child.remove();
+  const existing = parent.children, n = children.length;
+  if (existing.length === n) {
+    let same = true;
+    for (let i = 0; i < n; i++) if (existing[i] !== children[i]) { same = false; break; }
+    if (same) return;
+  }
+  const keep = n > 8 ? new Set(children) : null;
+  for (let i = existing.length - 1; i >= 0; i--) {
+    const child = existing[i];
+    if (!(keep ? keep.has(child) : children.includes(child))) child.remove();
+  }
+  for (let i = 0; i < n; i++) {
+    const child = children[i];
+    if (parent.children[i] !== child) parent.insertBefore(child, parent.children[i] || null);
+  }
 }
 // AndroidView widgets remain actual native View objects in the snapshot. Their
 // HTML controls are transparent input/accessibility surfaces over the Canvas;
@@ -244,20 +257,47 @@ function navBarPaint(nav) {
   return { background: argbToCSS(argb), foreground: luminance > 0.55 ? '#1b1b1f' : '#ffffff' };
 }
 const argbToCSS = argb => { const a = argb >>> 0; return `rgba(${(a >>> 16) & 255},${(a >>> 8) & 255},${a & 255},${((a >>> 24) / 255).toFixed(3)})`; };
+let clockFormatterKey = '', clockFormatter = null, lastClockBucket = -1, lastClockFmtKey = '', lastClockText = '';
 function formatClock(date = new Date()) {
   const settings = deviceState.settings;
-  try { return new Intl.DateTimeFormat(settings.locale, { hour: settings.hour24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !settings.hour24, timeZone: settings.timeZone || undefined }).format(date).replace(/\s?(AM|PM)$/i, ''); }
-  catch { return date.toTimeString().slice(0, 5); }
+  const tz = settings.timeZone || '', key = `${settings.locale}|${settings.hour24 ? 1 : 0}|${tz}`;
+  const bucket = Math.floor(date.getTime() / 60000);
+  if (bucket === lastClockBucket && key === lastClockFmtKey) return lastClockText;
+  let text;
+  try {
+    if (key !== clockFormatterKey || !clockFormatter) {
+      clockFormatter = new Intl.DateTimeFormat(settings.locale, { hour: settings.hour24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !settings.hour24, timeZone: tz || undefined });
+      clockFormatterKey = key;
+    }
+    text = clockFormatter.format(date).replace(/\s?(AM|PM)$/i, '');
+  } catch {
+    text = date.toTimeString().slice(0, 5);
+  }
+  lastClockBucket = bucket; lastClockFmtKey = key; lastClockText = text;
+  return text;
 }
+let lastSysbarIconsKey = '', lastSysbarDevice = null;
 function updateSystemBarIcons() {
   const { connectivity, battery } = deviceState.settings, device = $('android-device'); if (!device) return;
-  $('sysbar-clock').textContent = formatClock();
+  const clock = formatClock();
+  const key = `${clock}|${connectivity}|${battery.level}|${battery.charging ? 1 : 0}`;
+  if (lastSysbarDevice === device && lastSysbarIconsKey === key) return;
+  lastSysbarDevice = device; lastSysbarIconsKey = key;
+  $('sysbar-clock').textContent = clock;
   $('sysbar-wifi').hidden = connectivity !== 'online'; $('sysbar-cell').hidden = connectivity === 'offline';
   $('sysbar-battery-level').style.height = `${battery.level}%`; $('sysbar-bolt').hidden = !battery.charging;
   $('sysbar-battery-level').style.opacity = battery.level <= 15 && !battery.charging ? '.55' : '1';
 }
-globalThis.addEventListener?.('resize', () => { if (deviceState.bars) fitDevice(deviceState.bars.widthDp, deviceState.bars.heightDp); });
+const onWindowResize = () => { if (deviceState.bars) fitDevice(deviceState.bars.widthDp, deviceState.bars.heightDp); };
+globalThis.addEventListener?.('resize', onWindowResize);
 function startClock() { clearInterval(deviceState.clockTimer); updateSystemBarIcons(); deviceState.clockTimer = setInterval(updateSystemBarIcons, 15000); }
+function dispose() {
+  globalThis.removeEventListener?.('resize', onWindowResize);
+  clearInterval(deviceState.clockTimer);
+  deviceState.clockTimer = null;
+  stopInputWait();
+}
+let lastFitKey = '', lastFitDevice = null;
 /** Scale the whole device to the preview stage (CSS transform) and expose the screen extent in dp. */
 function fitDevice(widthDp, heightDp) {
   const device = $('android-device'), stage = $('preview-stage'); if (!device || !stage) return;
@@ -273,16 +313,25 @@ function fitDevice(widthDp, heightDp) {
     fitted = Math.min(deviceState.maxScale ?? 0.7, available.w / (widthDp + 10), available.h / (heightDp + 10));
   }
   const zoom = deviceState.zoom, scale = Number.isFinite(zoom) && zoom > 0 && !stage.classList?.contains?.('device-fullscreen') && stage.dataset?.stageMode !== 'grid' ? zoom : fitted;   // a zoom chosen on the stage (src/device-zoom.js) is absolute in single mode; fullscreen and grid always fit
-  device.style.setProperty('--screen-w', String(widthDp)); device.style.setProperty('--screen-h', String(heightDp)); device.style.setProperty('--scale', scale.toFixed(4));
+  const scaleStr = scale.toFixed(4), fitKey = `${widthDp}|${heightDp}|${scaleStr}`;
+  if (lastFitDevice === device && lastFitKey === fitKey) return;
+  lastFitDevice = device; lastFitKey = fitKey;
+  device.style.setProperty('--screen-w', String(widthDp)); device.style.setProperty('--screen-h', String(heightDp)); device.style.setProperty('--scale', scaleStr);
 }
+let lastBarsKey = '', lastBarsDevice = null;
 function renderSystemBars(bars) {
   const device = $('android-device'); if (!device || !bars) return; deviceState.bars = bars;
   fitDevice(bars.widthDp, bars.heightDp);
-  const status = $('sysbar-status'), nav = $('sysbar-nav'), content = $('android-content');
-  device.style.setProperty('--status-h', String(bars.status.height)); device.style.setProperty('--nav-h', String(bars.nav.thickness));
-  status.hidden = !bars.status.visible; status.style.setProperty('--sb-bg', argbToCSS(bars.status.color)); device.style.setProperty('--sb-fg', bars.status.light ? '#1b1b1f' : '#ffffff'); device.style.setProperty('--sb-bg', argbToCSS(bars.status.color));
-  nav.hidden = !bars.nav.visible; nav.classList.toggle('buttons', bars.nav.mode === 'buttons'); nav.classList.toggle('side-right', bars.nav.side === 'right'); { const paint = navBarPaint(bars.nav); device.style.setProperty('--nav-bg', paint.background); device.style.setProperty('--nav-fg', paint.foreground); nav.classList.toggle('adaptive', !!paint.adaptive); }
-  const frame = bars.contentFrame; Object.assign(content.style, { left: `${frame.left}px`, top: `${frame.top}px`, width: `${frame.right - frame.left}px`, height: `${frame.bottom - frame.top}px` });
+  const frame = bars.contentFrame;
+  const barsKey = `${bars.status.height}|${bars.status.visible ? 1 : 0}|${bars.status.color}|${bars.status.light ? 1 : 0}|${bars.nav.thickness}|${bars.nav.visible ? 1 : 0}|${bars.nav.mode}|${bars.nav.side}|${bars.nav.color}|${bars.nav.light ? 1 : 0}|${frame.left},${frame.top},${frame.right},${frame.bottom}`;
+  if (lastBarsDevice !== device || lastBarsKey !== barsKey) {
+    lastBarsDevice = device; lastBarsKey = barsKey;
+    const status = $('sysbar-status'), nav = $('sysbar-nav'), content = $('android-content');
+    device.style.setProperty('--status-h', String(bars.status.height)); device.style.setProperty('--nav-h', String(bars.nav.thickness));
+    status.hidden = !bars.status.visible; status.style.setProperty('--sb-bg', argbToCSS(bars.status.color)); device.style.setProperty('--sb-fg', bars.status.light ? '#1b1b1f' : '#ffffff'); device.style.setProperty('--sb-bg', argbToCSS(bars.status.color));
+    nav.hidden = !bars.nav.visible; nav.classList.toggle('buttons', bars.nav.mode === 'buttons'); nav.classList.toggle('side-right', bars.nav.side === 'right'); { const paint = navBarPaint(bars.nav); device.style.setProperty('--nav-bg', paint.background); device.style.setProperty('--nav-fg', paint.foreground); nav.classList.toggle('adaptive', !!paint.adaptive); }
+    Object.assign(content.style, { left: `${frame.left}px`, top: `${frame.top}px`, width: `${frame.right - frame.left}px`, height: `${frame.bottom - frame.top}px` });
+  }
   if (!deviceState.clockTimer) startClock(); else updateSystemBarIcons();
 }
 
@@ -300,8 +349,36 @@ function shadowElement(child) {
   return element;
 }
 const SIGNATURE_SKIP = new Set(['children', 'image']);   // `image`: the ImageData of a raw-pixel raster (identified in the signature by its rasterId; walking its bytes costs ~200 ms)
+function serializeSig(value) {
+  if (value === null || value === undefined) return 'n';
+  const t = typeof value;
+  if (t !== 'object') return t === 'string' ? `s${value.length}:${value}` : `${t[0]}:${value}`;
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return '';
+  if (Array.isArray(value)) {
+    let out = '[';
+    for (let i = 0; i < value.length; i++) {
+      if (i > 0) out += ',';
+      const item = value[i];
+      out += item === undefined ? 'n' : serializeSig(item);
+    }
+    return out + ']';
+  }
+  if (value.kind === 'raster' || value.kind === 'rgba-raster' || value.kind === 'bitmap-raster') {
+    const id = value.rasterId ?? value.rasterSerial ?? '';
+    return `{r:${value.kind}|${id}|${id ? '' : (value.dataURL ?? '')}|${value.scale ?? ''}|${value.width ?? ''}|${value.height ?? ''}|${value.bufferWidth ?? ''}|${value.bufferHeight ?? ''}|${value.drawCalls ?? ''}}`;
+  }
+  let out = '{', first = true;
+  for (const key in value) {
+    if (!Object.prototype.hasOwnProperty.call(value, key) || SIGNATURE_SKIP.has(key)) continue;
+    const item = value[key];
+    if (item === undefined || typeof item === 'function') continue;
+    if (!first) out += ','; first = false;
+    out += `${key}:${serializeSig(item)}`;
+  }
+  return out + '}';
+}
 function viewSignature(view, parentKind, parentLaidOut, clipOwnBounds, renderChildren, focusBusy) {
-  return `${parentKind}|${parentLaidOut}|${clipOwnBounds}|${renderChildren}|${focusBusy}|${state.viewSession}|${JSON.stringify(view, (key, value) => SIGNATURE_SKIP.has(key) ? undefined : value)}`;
+  return `${parentKind}|${parentLaidOut}|${clipOwnBounds}|${renderChildren}|${focusBusy}|${state.viewSession}|${serializeSig(view)}`;
 }
 function createView(view, parentKind = '', parentLaidOut = false, clipOwnBounds = false, renderChildren = true) {
   if (!view || typeof view !== 'object') throw new Error('The VM returned an invalid interface tree.');
@@ -704,6 +781,15 @@ function bindPointerInput(host, owner, { skipControls = false } = {}) {
     active = event.pointerId; markTouch(event);
     send(0, event);
   });
+  if (!skipControls) {
+    host.addEventListener('wheel', event => {
+      if (session !== state.viewSession || !state.runtime || state.lastAPKError || !host._composeOwner || event.defaultPrevented || event.ctrlKey || !pointerClicks()) return;
+      const rect = host.getBoundingClientRect(), width = host.offsetWidth || host._composeOwner.width || rect.width, scale = rect.width / width || 1, at = onGlass(event);
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (host.offsetHeight || host._composeOwner.height || rect.height) : 1;
+      event.preventDefault(); event.stopPropagation();
+      queueWheel({ ownerViewId: host._composeOwner.ownerViewId, action: 8, x: (at.clientX - rect.left) / scale, y: (at.clientY - rect.top) / scale, dx: event.deltaX * unit / scale, dy: event.deltaY * unit / scale, t: event.timeStamp });
+    }, { passive: false });
+  }
 }
 /** A wheel / trackpad scroll sample (ACTION_SCROLL) for the VM: consecutive samples of the same View that have not been sent yet add up into one. */
 function queueWheel(sample) {
@@ -735,20 +821,31 @@ function renderComposeSemantics(snapshot) {
     // The Worker reuses a tree between walks (src/semantics-pacing.js) and stamps every walk with a `version`: the controls of the same tree on the same elements need no DOM work (a frame of a
     // scrolling list used to rewrite every control's style and attributes for a tree that had not changed). Text fields and sliders are always rendered: their DOM state (focus, caret, value) follows the page.
     const treeVersion = snapshot.composeSemantics?.version, memo = host._semanticsMemo, unchanged = !!memo && treeVersion !== undefined && memo.version === treeVersion && memo.session === state.viewSession && memo.layer === host._semanticsLayer;
+    let layer = host._semanticsLayer;
+    if (!layer) {
+      layer = host._semanticsLayer = document.createElement('div');
+      layer.className = 'compose-semantics-layer';
+      layer.style.cssText = 'position:absolute;inset:0;padding:0;margin:0;pointer-events:none;overflow:hidden;z-index:2';
+    }
+    bindPointerInput(host, owner);
+    layers.add(layer);
+    if (unchanged && !memo.hasDynamic && layer.parentNode === host && layer.children.length === memo.controls.size) {
+      for (const key of memo.controls.keys()) active.add(key);
+      if (memo.hasPlacedContent && view.contentRaster.drawCalls > 0) readyOwners++;
+      continue;
+    }
     const nodes = owner.nodes || [];
     if (nodes.length > 4096) throw new Error('Compose accessibility tree too large.');
     const byId = new Map(nodes.map(node => [node.nodeId, node]));
     const visible = node => { const seen = new Set(); while (node) { if (node.invisibleToUser || seen.has(node.nodeId)) return false; seen.add(node.nodeId); node = byId.get(node.parentId); } return true; };
-    bindPointerInput(host, owner);
-    const layer = host._semanticsLayer ||= document.createElement('div');
-    layer.className = 'compose-semantics-layer'; layer.style.cssText = 'position:absolute;inset:0;padding:0;margin:0;pointer-events:none;overflow:hidden;z-index:2';
-    layers.add(layer); const controls = [], controlKeys = []; let hasPlacedContent = false;
+    const controls = [], controlKeys = []; let hasPlacedContent = false, hasDynamic = false;
     for (const node of nodes) {
       const b = node.boundsInRoot;
       if (!visible(node) || !node.placed || !b || ![b.left,b.top,b.right,b.bottom].every(Number.isFinite) || b.right <= 0 || b.bottom <= 0 || b.left >= owner.width || b.top >= owner.height) continue;
       const actions = new Set((node.actions || []).map(action => action.name)), texts = [...(node.contentDescriptions || []), ...(node.texts || [])].filter(value => typeof value === 'string' && value.length);
       const editable = actions.has('SetText'), activation = ['OnClick', 'Dismiss', 'Expand', 'Collapse'].find(action => actions.has(action)), clickable = !!activation, scrollable = actions.has('ScrollBy');
       const slider = actions.has('SetProgress') && !!node.rangeInfo;
+      if (editable || slider) hasDynamic = true;
       if (!editable && !clickable && !scrollable && !slider && !texts.length) continue;
       hasPlacedContent = true;
       const key = `${owner.ownerViewId}:${node.nodeId}`, kind = editable ? 'input' : slider ? 'slider' : clickable ? 'button' : 'text';
@@ -860,7 +957,7 @@ function renderComposeSemantics(snapshot) {
     }
     reconcileChildren(layer, controls);
     if (layer.parentNode !== host) host.append(layer);
-    host._semanticsMemo = treeVersion === undefined ? null : { version: treeVersion, session: state.viewSession, layer, controls: new Map(controlKeys.map((key, i) => [key, controls[i]])) };
+    host._semanticsMemo = treeVersion === undefined ? null : { version: treeVersion, session: state.viewSession, layer, hasDynamic, hasPlacedContent, controls: new Map(controlKeys.map((key, i) => [key, controls[i]])) };
     if (hasPlacedContent && view.contentRaster.drawCalls > 0) readyOwners++;
   }
   for (const element of state.viewElements.values()) if (element._semanticsLayer && !layers.has(element._semanticsLayer)) element._semanticsLayer.remove();
@@ -927,12 +1024,13 @@ async function flushPendingInputs() {
  * takes milliseconds, here it can take seconds; the app's own frames follow as soon as it lets go. The last VM signal (heartbeat) names what it is doing, in the bar's title.
  */
 const INPUT_WAIT_SHOW_MS = 350;
-let inputWaitTimer = null, inputWaitStart = 0;
+let inputWaitTimer = null, inputWaitStart = 0, inputWaitBar = null;
 const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
 function inputWaitElement() {
   const screen = $('android-screen'); if (!screen) return null;
-  let bar = typeof screen.querySelector === 'function' ? screen.querySelector('.input-wait') : document.getElementById?.('input-wait');
-  if (!bar) { bar = document.createElement('div'); if (!document.getElementById?.('input-wait')) bar.id = 'input-wait'; bar.className = 'input-wait'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite'); bar.hidden = true; bar.innerHTML = '<i aria-hidden="true"></i><span></span>'; screen.append(bar); }
+  let bar = inputWaitBar?.parentNode === screen ? inputWaitBar : (typeof screen.querySelector === 'function' ? screen.querySelector('.input-wait') : null);
+  if (!bar) { bar = document.createElement('div'); bar.className = 'input-wait'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite'); bar.hidden = true; bar.innerHTML = '<i aria-hidden="true"></i><span></span>'; screen.append(bar); }
+  inputWaitBar = bar;
   return bar;
 }
 function watchInputWait() {
@@ -947,7 +1045,7 @@ function watchInputWait() {
     bar.hidden = false;
   }, 100);
 }
-function stopInputWait() { if (inputWaitTimer !== null) clearInterval(inputWaitTimer); inputWaitTimer = null; const screen = $('android-screen'), bar = typeof screen?.querySelector === 'function' ? screen.querySelector('.input-wait') : document.getElementById?.('input-wait'); if (bar) bar.hidden = true; }
+function stopInputWait() { if (inputWaitTimer !== null) clearInterval(inputWaitTimer); inputWaitTimer = null; const screen = $('android-screen'), bar = inputWaitBar ?? (typeof screen?.querySelector === 'function' ? screen.querySelector('.input-wait') : null); if (bar) bar.hidden = true; }
 async function checkView(id, checked) {
   if (!state.runtime || state.busy) return;
   await flushPendingInputs(); const token = beginOperation('Updating option in the DEX…');
@@ -1040,6 +1138,10 @@ function layoutToolbar(toolbar, layer, mode, viewport) {
 }
 function renderActionModes(modes = []) {
   const layer = actionModeLayer(); if (!layer) return;
+  if (!Array.isArray(modes) || !modes.length) {
+    if (layer.children?.length || layer.childNodes?.length) layer.replaceChildren();
+    return;
+  }
   const screen = layer.parentNode, screenRect = screen.getBoundingClientRect(), scale = screenRect.width / (screen.offsetWidth || screenRect.width) || 1;
   const width = screen.offsetWidth || screenRect.width / scale, height = screen.offsetHeight || screenRect.height / scale, toolbars = [];
   for (const mode of Array.isArray(modes) ? modes : []) {
@@ -1085,13 +1187,13 @@ function renderSnapshot(snapshot) {
     updateTrace(snapshot); hooks.closed?.(snapshot); return;
   }
   if (!Array.isArray(snapshot?.views) || !snapshot.views.length) throw new Error('The Activity ran without producing a supported Android Views interface. See the execution log.');
+  renderSystemBars(snapshot.systemBars);
   // Roots registered through the real WindowManager (windowSurface) are layered above the Activity window; the DOM invents no dialog UI.
   const surfaces = snapshot.views.filter(view => view.windowSurface);
   liveShadowKeys = new Set();
   reconcileChildren($('android-content'), snapshot.views.filter(view => !view.windowSurface).map(view => createView(view)));
   renderWindowSurfaces(surfaces);
   webviews?.sweep(webViewIds(snapshot.views));
-  renderSystemBars(snapshot.systemBars);
   // PhoneWindow background from the Activity theme (android:windowBackground, resolved by the VM through the real theme).
   { const content = $('android-content'), background = snapshot.views.find(view => !view.windowSurface)?.windowBackground; content.style.background = ''; content.style.backgroundColor = '#fff'; content.style.backgroundImage = '';
     if (background?.kind === 'color') { const a = background.argb >>> 0; content.style.backgroundColor = `rgba(${(a >>> 16) & 255},${(a >>> 8) & 255},${a & 255},${(a >>> 24) / 255})`; }
@@ -1111,5 +1213,5 @@ function renderSnapshot(snapshot) {
   notifyParent('apk-lab-snapshot', { activityName: snapshot.activityName, texts: snapshot.texts, counters: snapshot.counters });
   if (meter) meter.frame(snapshot, { at: meterAt, drawMs: nowMs() - meterAt, putMs: runtimeFrames.putMs - putBefore });
 }
-return { resetWebViews: () => webviews?.reset(), renderSnapshot, createView, queueComposeAction, flushPendingInputs, bindVM, runtimeFrames, renderSystemBars, updateSystemBarIcons, fitDevice, startClock };
+return { resetWebViews: () => webviews?.reset(), renderSnapshot, createView, queueComposeAction, flushPendingInputs, bindVM, runtimeFrames, renderSystemBars, updateSystemBarIcons, fitDevice, startClock, dispose };
 }

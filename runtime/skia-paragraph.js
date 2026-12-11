@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=79929fc23eae';
-import { APKError } from './apk-runtime.js?v=79929fc23eae';
+import { runtimeStateMap } from './runtime-state.js?v=6bc807d210c6';
+import { APKError } from './apk-runtime.js?v=6bc807d210c6';
 
 const fail = message => { throw new APKError(message, { kind: 'skia-paragraph-unsupported' }); };
 const fontWeightOf = (CK, weight) => { if(!Number.isInteger(weight)||weight<0||weight>1000)fail('Font weight must be in [0,1000]'); return Object.values(CK.FontWeight).find(value=>value?.value===weight)??{value:weight}; };
@@ -337,7 +337,7 @@ function fontsFor(CK,entry,state,skew){
  * and replays the same runs frame after frame. Bounded by entries and glyphs, least recently used first; an evicted entry frees its typefaces and fonts. A run whose shaping
  * fails is not kept (the next draw fails the same way).
  */
-const SHAPED_ENTRIES=4096,SHAPED_GLYPHS=262144,shapedRuns=runtimeStateMap('src/skia-paragraph.js shaped runs');
+const SHAPED_ENTRIES=1024,SHAPED_GLYPHS=65536,shapedRuns=runtimeStateMap('src/skia-paragraph.js shaped runs');
 const shapedRunsOf=CK=>{let cache=shapedRuns.get(CK);if(!cache)shapedRuns.set(CK,cache={entries:new Map(),glyphs:0});return cache;};
 function rememberShaped(cache,key,entry){
  cache.entries.set(key,entry);cache.glyphs+=entry.glyphCount;

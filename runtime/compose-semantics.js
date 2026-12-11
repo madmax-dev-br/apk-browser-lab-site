@@ -1,9 +1,19 @@
-import { APKError } from './apk-runtime.js?v=79929fc23eae';
+import { APKError } from './apk-runtime.js?v=6bc807d210c6';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', OWNER_VIEW = 'Landroidx/compose/ui/platform/AndroidComposeView;';
 const OWNER = 'Landroidx/compose/ui/semantics/SemanticsOwner;', NODE = 'Landroidx/compose/ui/semantics/SemanticsNode;', CONFIG = 'Landroidx/compose/ui/semantics/SemanticsConfiguration;', KEY = 'Landroidx/compose/ui/semantics/SemanticsPropertyKey;';
 const ACTION = 'Landroidx/compose/ui/semantics/AccessibilityAction;', ANNOTATED = 'Landroidx/compose/ui/text/AnnotatedString;', RECT = 'Landroidx/compose/ui/geometry/Rect;';
 const ACTION_TYPES = new Map([['OnClick', []], ['OnLongClick', []], ['RequestFocus', []], ['Dismiss', []], ['Expand', []], ['Collapse', []], ['CopyText', []], ['CutText', []], ['PasteText', []], ['SetText', ['text']], ['InsertTextAtCursor', ['text']], ['ScrollBy', ['float', 'float']], ['ScrollToIndex', ['int']], ['SetProgress', ['float']], ['SetSelection', ['int', 'int', 'boolean']]]);
 const params = signature => signature.slice(1, signature.indexOf(')')).match(/\[*L[^;]+;|\[*[ZBCSIFJD]/g) || [];
+const METHOD_CACHE = new Map();
+const methodRef = (owner, name, signature) => {
+  const key = `${owner}->${name}${signature}`;
+  let entry = METHOD_CACHE.get(key);
+  if (entry === undefined) {
+    entry = { owner, name, signature, nameSig: `${name}${signature}`, key, parameters: params(signature), result: signature.slice(signature.indexOf(')') + 1) };
+    METHOD_CACHE.set(key, entry);
+  }
+  return entry;
+};
 const floats = new DataView(new ArrayBuffer(4));
 const float = bits => { floats.setInt32(0, bits, true); return floats.getFloat32(0, true); };
 const bits = value => { floats.setFloat32(0, value, true); return floats.getInt32(0, true); };
@@ -27,14 +37,20 @@ export function createComposeSemanticsDriver(runtime) {
   };
   // The Activity root may sit below framework-owned decor Views, so the owning window is the nearest ancestor-or-self that is a registered root.
   const windowOf = (all, view) => { const seen = new Set(); let ref = view; while (ref && !seen.has(ref.ref) && seen.size < 4096) { const found = all.find(value => value.root.ref === ref.ref); if (found) return found; seen.add(ref.ref); ref = runtime.object(ref).parent; } return null; };
-  const call = (receiver, owner, name, signature, values = [], mode = 'virtual') => runtime.dispatch({ owner, name, signature, parameters: params(signature), result: signature.slice(signature.indexOf(')') + 1) }, mode === 'static' ? values : [receiver, ...values], mode);
+  const call = (receiver, owner, name, signature, values = [], mode = 'virtual') => runtime.dispatch(methodRef(owner, name, signature), mode === 'static' ? values : [receiver, ...values], mode);
   const string = value => value == null ? null : runtime.javaString(value, 'Ljava/lang/String;');
   const list = (value, limit = 1024) => {
     if (!value) return []; const count = call(value, 'Ljava/util/List;', 'size', '()I');
     if (!Number.isInteger(count) || count < 0 || count > limit) fail('Excessive Compose semantics collection', { count, limit });
     return Array.from({ length: count }, (_, index) => call(value, 'Ljava/util/List;', 'get', '(I)Ljava/lang/Object;', [index]));
   };
-  const boolean = value => !!call(value, 'Ljava/lang/Boolean;', 'booleanValue', '()Z');
+  const boolean = value => {
+    if (value && typeof value === 'object' && runtime.typeOf(value) === 'Ljava/lang/Boolean;') {
+      const boxed = runtime.object(value).boxed;
+      if (boxed !== undefined) return !!boxed;
+    }
+    return !!call(value, 'Ljava/lang/Boolean;', 'booleanValue', '()Z');
+  };
   const annotatedText = value => string(call(value, ANNOTATED, 'getText', '()Ljava/lang/String;'));
   const ownerViews = roots => {
     const result = [], seen = new Set();
@@ -71,9 +87,10 @@ export function createComposeSemanticsDriver(runtime) {
   };
   const normalize = (viewId, ref, parentId) => {
     const nodeId = call(ref, NODE, 'getId', '()I'), config = call(ref, NODE, 'getConfig', `()${CONFIG}`), values = properties(config);
-    const rect = call(ref, NODE, 'getBoundsInRoot', `()${RECT}`), bounds = {};
-    for (const side of ['left', 'top', 'right', 'bottom']) bounds[side] = float(call(rect, RECT, 'get' + side[0].toUpperCase() + side.slice(1), '()F'));
-    if (Object.values(bounds).some(value => !Number.isFinite(value))) fail('Non-finite bounds returned by original Compose semantics');
+    const rect = call(ref, NODE, 'getBoundsInRoot', `()${RECT}`);
+    const left = float(call(rect, RECT, 'getLeft', '()F')), top = float(call(rect, RECT, 'getTop', '()F')), right = float(call(rect, RECT, 'getRight', '()F')), bottom = float(call(rect, RECT, 'getBottom', '()F'));
+    if (!Number.isFinite(left) || !Number.isFinite(top) || !Number.isFinite(right) || !Number.isFinite(bottom)) fail('Non-finite bounds returned by original Compose semantics');
+    const bounds = { left, top, right, bottom };
     const actions = [], actionRefs = new Map();
     for (const [name] of ACTION_TYPES) if (values.has(name)) {
       const value = values.get(name), fn = call(value, ACTION, 'getAction', '()Lkotlin/Function;');
@@ -98,22 +115,27 @@ export function createComposeSemanticsDriver(runtime) {
   };
   const snapshot = ({ roots: explicitRoots, merged = true, maxNodes = 1024 } = {}) => {
     if (!Number.isInteger(maxNodes) || maxNodes < 1 || maxNodes > 4096) fail('Invalid semantics node limit');
-    const all = windowRoots(), roots = explicitRoots ?? reachable(all).map(value => value.root);
-    refs.clear(); lastRoots = explicitRoots ?? null; lastMerged = merged;
-    const owners = []; let totalNodes = 0;
-    for (const view of ownerViews(roots)) {
-      const owner = call(view, OWNER_VIEW, 'getSemanticsOwner', `()${OWNER}`);
-      if (!owner) fail('AndroidComposeView has no initialized SemanticsOwner', { ownerViewId: view.ref });
-      const root = call(owner, OWNER, merged ? 'getRootSemanticsNode' : 'getUnmergedRootSemanticsNode', `()${NODE}`), nodes = [], seen = new Set();
-      const visit = (ref, parentId = null, depth = 0) => {
-        if (depth > 128 || totalNodes >= maxNodes) fail('Compose semantics node limit exceeded', { maxNodes });
-        const value = normalize(view.ref, ref, parentId); if (seen.has(value.nodeId)) fail('Duplicate/cyclic Compose semantics node ID', { nodeId: value.nodeId });
-        seen.add(value.nodeId); nodes.push(value); totalNodes++;
-        for (const child of list(call(ref, NODE, 'getChildren', '()Ljava/util/List;'))) visit(child, value.nodeId, depth + 1);
-      };
-      visit(root); owners.push({ ownerViewId: view.ref, window: (w => w ? { id: w.window?.id ?? null, kind: w.window?.kind ?? 'activity', modal: w.window ? !!w.window.modal : true } : null)(windowOf(all, view)), rootNodeId: nodes[0].nodeId, attached: !!call(view, VIEW, 'isAttachedToWindow', '()Z'), width: call(view, VIEW, 'getWidth', '()I'), height: call(view, VIEW, 'getHeight', '()I'), merged, nodes });
+    const hostMark = runtime.hostAllocs.length;
+    try {
+      const all = windowRoots(), roots = explicitRoots ?? reachable(all).map(value => value.root);
+      refs.clear(); lastRoots = explicitRoots ?? null; lastMerged = merged;
+      const owners = []; let totalNodes = 0;
+      for (const view of ownerViews(roots)) {
+        const owner = call(view, OWNER_VIEW, 'getSemanticsOwner', `()${OWNER}`);
+        if (!owner) fail('AndroidComposeView has no initialized SemanticsOwner', { ownerViewId: view.ref });
+        const root = call(owner, OWNER, merged ? 'getRootSemanticsNode' : 'getUnmergedRootSemanticsNode', `()${NODE}`), nodes = [], seen = new Set();
+        const visit = (ref, parentId = null, depth = 0) => {
+          if (depth > 128 || totalNodes >= maxNodes) fail('Compose semantics node limit exceeded', { maxNodes });
+          const value = normalize(view.ref, ref, parentId); if (seen.has(value.nodeId)) fail('Duplicate/cyclic Compose semantics node ID', { nodeId: value.nodeId });
+          seen.add(value.nodeId); nodes.push(value); totalNodes++;
+          for (const child of list(call(ref, NODE, 'getChildren', '()Ljava/util/List;'))) visit(child, value.nodeId, depth + 1);
+        };
+        visit(root); owners.push({ ownerViewId: view.ref, window: (w => w ? { id: w.window?.id ?? null, kind: w.window?.kind ?? 'activity', modal: w.window ? !!w.window.modal : true } : null)(windowOf(all, view)), rootNodeId: nodes[0].nodeId, attached: !!call(view, VIEW, 'isAttachedToWindow', '()Z'), width: call(view, VIEW, 'getWidth', '()I'), height: call(view, VIEW, 'getHeight', '()I'), merged, nodes });
+      }
+      return { schemaVersion: 1, source: 'original-Compose-DEX/public-SemanticsOwner', owners, totalNodes, merged };
+    } finally {
+      if (runtime.hostAllocs.length > hostMark) runtime.releaseHostAllocs(hostMark);
     }
-    return { schemaVersion: 1, source: 'original-Compose-DEX/public-SemanticsOwner', owners, totalNodes, merged };
   };
   const box = (kind, value) => {
     if (kind === 'text') {

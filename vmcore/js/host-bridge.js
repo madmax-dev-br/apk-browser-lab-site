@@ -64,31 +64,31 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=79929fc23eae';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY } from './natives.js?v=79929fc23eae';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=79929fc23eae';
-import { HandleTable } from './handles.js?v=79929fc23eae';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=79929fc23eae';
-import { coreImports } from './boundary-imports.js?v=79929fc23eae';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED } from './host-linking.js?v=79929fc23eae';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=79929fc23eae';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=79929fc23eae';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=79929fc23eae';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=79929fc23eae';
-import { timedExports, timedBridge } from './core-timing.js?v=79929fc23eae';
-import { HostFreeStretches } from './host-free-stretches.js?v=79929fc23eae';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=79929fc23eae';
-import { Blocked } from '../../runtime/scheduler.js?v=79929fc23eae';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=79929fc23eae';
-import { RealThreadPool } from './real-threads.js?v=79929fc23eae';
-import { CoreDebugAdapter } from './core-debug.js?v=79929fc23eae';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=79929fc23eae';
-import { PaintRecords } from './paint-record.js?v=79929fc23eae';
-import { CanvasRecords } from './canvas-record.js?v=79929fc23eae';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=6bc807d210c6';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=6bc807d210c6';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=6bc807d210c6';
+import { HandleTable } from './handles.js?v=6bc807d210c6';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=6bc807d210c6';
+import { coreImports } from './boundary-imports.js?v=6bc807d210c6';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW } from './host-linking.js?v=6bc807d210c6';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=6bc807d210c6';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=6bc807d210c6';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=6bc807d210c6';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=6bc807d210c6';
+import { timedExports, timedBridge } from './core-timing.js?v=6bc807d210c6';
+import { HostFreeStretches } from './host-free-stretches.js?v=6bc807d210c6';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=6bc807d210c6';
+import { Blocked } from '../../runtime/scheduler.js?v=6bc807d210c6';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=6bc807d210c6';
+import { RealThreadPool } from './real-threads.js?v=6bc807d210c6';
+import { CoreDebugAdapter } from './core-debug.js?v=6bc807d210c6';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=6bc807d210c6';
+import { PaintRecords } from './paint-record.js?v=6bc807d210c6';
+import { CanvasRecords } from './canvas-record.js?v=6bc807d210c6';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
-export const HANDLE_PACE_MIN = 131072;
+export const HANDLE_PACE_MIN = 32768;
 /** Memory map (bytes): low memory is the module's data; metaspace; the Thread records with their Java and native stacks; the collected heap. */
 // THREADS: the main thread's record (its Java stack, and the one native stack of the module at the top of its span); GUESTS: the records of the other Java threads (a Java stack each).
 // Sized for a large app (hundreds of thousands of methods, hundreds of threads), not for the lab's examples: the memory is address space until it is written, so a region nobody uses costs nothing.
@@ -100,9 +100,9 @@ export const HANDLE_PACE_MIN = 131072;
 // heap's address range). The WebAssembly memory has its full size from the start in both modes (src/core-memory.js says why it is never grown).
 export const LAYOUT = coreLayout({ ...CORE_MEMORY_DEFAULT, mode: 'fixed' });
 export const DEFAULT_PAGES = LAYOUT.pages;   // 2 GiB of memory (the most this module's memory may have): a collected heap of 512 MiB above LAYOUT.HEAP
-export const LINKER_LIMITS = Object.freeze({ maxMethods: 1 << 21, maxClasses: 1 << 18, maxStrings: 1 << 20 });
+export const LINKER_LIMITS = Object.freeze({ maxMethods: 1 << 19, maxClasses: 1 << 17, maxStrings: 1 << 18 });
 export const THREAD = Object.freeze({ vm: 0, stackBase: 4, stackEnd: 8, status: 12, detail: 16, interrupt: 20, ringIndex: 24, quantumCut: 28, steps: 32, maxSteps: 40, result: 48, calls: 56, peakDepth: 64,
-  tlabTop: 68, tlabEnd: 72, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148, spinWatch: 2228, spinDue: 2232, args: 2304, javaStack: 4096, javaStackBytes: 2 * MiB });
+  tlabTop: 68, tlabEnd: 72, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148, spinWatch: 2228, spinDue: 2232, javaThread: 2236, javaThreadIdValid: 2240, javaThreadId: 2248, args: 2304, javaStack: 4096, javaStackBytes: 2 * MiB });
 const GC = Object.freeze({ base: 4, end: 8, startBits: 12, threadCap: 44, rootCap: 56, roots: 52, rootCount: 60, reports: 76, reportCap: 80, reportCount: 84, reportOverflow: 88, freed: 92, freedCap: 96, freedCount: 100,
   allocated: 112, trigger: 116, collectRequested: 120, collections: 124, liveObjects: 128, liveBytes: 132, freedObjects: 136, freedBytes: 140, marked: 152, badRefs: 168, stress: 436, threadsState: 440, slowPaths: 444, grow: 196, SIZE: 448 });
 const GROW = Object.freeze({ limit: 0, holeBytes: 4, holeCount: 8, wanted: 16 });   // gc.h GcGrow
@@ -295,9 +295,20 @@ export class WasmEngine {
     return this.resolveImport(t, method, what) >>> 0;
   }
 
-  /** Releases any parallel Workers attached to this core (called when closing or reopening an APK). */
+  /** Releases all native and JS references held by this engine (called when closing or reopening an APK). */
   dispose() {
     if (this.realThreads !== null) { this.realThreads.close(); this.realThreads = null; }
+    this.pins.length = 0; this.patched.length = 0;
+    this.sites?.clear(); this.fieldSites?.clear();
+    this.initWaits?.clear(); this.pendingErroneous?.clear();
+    this.routedRecords?.clear(); this.routedKeys?.clear();
+    this.handles?.clear?.();
+    this.space?.dispose?.();
+    this.linker?.dispose?.();
+    this.paints = null; this.canvases = null;
+    this.u32view = this.i32view = this.dv = undefined;
+    this.memory = null; this.x = null;
+    if (this.runtime?.wasm === this) { try { delete this.runtime.wasm; } catch { /* non-configurable */ } }
   }
 
   /** The current Java thread's core Thread record (the scheduler's running thread; the main thread's before any runs). */
@@ -312,8 +323,9 @@ export class WasmEngine {
   }
   /** A record whose thread ended goes back to its empty state (registered, its tid kept). */
   resetRecord(t) {
-    for (const field of ['frame', 'pc', 'depth', 'throwing', 'status', 'detail']) this.w32(t + THREAD[field], 0);
+    for (const field of ['frame', 'pc', 'depth', 'throwing', 'status', 'detail', 'javaThread', 'javaThreadIdValid']) this.w32(t + THREAD[field], 0);
     for (let at = 2208; at < 2224; at += 4) this.w32(t + at, 0);   // abi.h debugFlags, debugPc, debugWord, debugThrown
+    this.view.setBigUint64(t + THREAD.javaThreadId, 0n, true);
     this.view.setBigUint64(t + THREAD.maxSteps, 1n << 60n, true);
     this.w32(t + THREAD.stackTop, 0); this.view.setBigUint64(t + THREAD.result, 0n, true);
     this.view.setBigUint64(t + THREAD.steps, 0n, true); this.view.setBigUint64(t + THREAD.calls, 0n, true);
@@ -458,6 +470,18 @@ export class WasmEngine {
     if (manager) { const addr = this.refWord(manager); if (addr) this.w32(base + HOST_STATE_ACCESSIBILITY_MGR, addr); }
     this.w32(base + HOST_STATE_ACCESSIBILITY_ENABLED, enabled ? 1 : 0);
   }
+  syncClockState() {
+    const base = this.linker?.hostState, clock = this.runtime.clock; if (!base || !clock) return;
+    const fast = clock.base === undefined && clock.frozenAt === null ? 1 : 0;
+    Atomics.store(this.i32, (base + HOST_STATE_CLOCK_FAST) >> 2, 0);
+    this.view.setFloat64(base + HOST_STATE_CLOCK_SKEW, clock.skew, true);
+    if (fast) Atomics.store(this.i32, (base + HOST_STATE_CLOCK_FAST) >> 2, 1);
+  }
+  syncBinderTxState() {
+    const base = this.linker?.hostState; if (!base) return;
+    const active = this.runtime.platform?.packages?.hasActiveTransactions?.() ? 1 : 0;
+    Atomics.store(this.i32, (base + HOST_STATE_BINDER_TX) >> 2, active);
+  }
 
   // ---- the runtime's entry points (see the header)
   redirect() {
@@ -522,8 +546,18 @@ export class WasmEngine {
     // The thread identity of natives.h HostState (Thread.currentThread / getId in C): cleared whenever the runtime's running thread, or the thread a host executor runs a task
     // for, changes; filled by the bridges' own answers (noteIdentity).
     const identity = linker.hostState + HOST_STATE_THREAD.valid;
-    rt.onThreadIdentity = () => { engine.u32[identity >>> 2] = 0; };
-    rt.onThreadIdentity();
+    rt.onThreadIdentity = (clearRecord = false) => {
+      engine.u32[identity >>> 2] = 0;
+      if (clearRecord) {
+        const cur = rt.thread?.core?.t ?? engine.mainRecord;
+        if (cur) { Atomics.store(engine.i32, (cur + THREAD.javaThread) >> 2, 0); Atomics.store(engine.i32, (cur + THREAD.javaThreadIdValid) >> 2, 0); }
+      }
+    };
+    rt.onThreadIdentity(false);
+    if (rt.clock) rt.clock.onChange = () => engine.syncClockState();
+    engine.syncClockState();
+    if (rt.platform?.packages) rt.platform.packages.onIdentityStateChange = () => engine.syncBinderTxState();
+    engine.syncBinderTxState();
     // the time breakdown's buckets: Java run from host code is a core run (timedExports), class initialization its own
     // (an initialized class returns before the clock is read, as APKRuntime.initialize does)
     rt.initialize = type => { if (engine.initialized(type)) return; const previous = tb.enter(BUCKET.INIT); try { return engine.initialize(type); } finally { tb.leave(previous); } };
@@ -866,7 +900,17 @@ export class WasmEngine {
       this.usedBridge = null;
       let outcome = this.call(site, args);
       if (spin) this.runtime.monitor.nativeSpin = false;   // a call that reached no bridge
-      if (this.usedBridge !== null) { const used = this.usedBridge; this.usedBridge = null; if (used.vmNative !== 0) this.bindNative(methodId, site, args, used); if (site.identity) this.noteIdentity(used, args, outcome); }
+      if (this.usedBridge !== null) { const used = this.usedBridge; this.usedBridge = null; if (used.vmNative !== 0) this.bindNative(methodId, site, args, used); if (site.identity) this.noteIdentity(used, args, outcome, t); }
+      else if (site.native !== null && site.native.definition?.method?.key === 'Landroid/os/Trace;->nativeGetEnabledTags()J' && this.runtime.methodOverrides === null) {
+        const binding = this.runtime.nativeBindings.get('Landroid/os/Trace;->nativeGetEnabledTags()J');
+        if (binding?.isDefaultTraceEnabledTags === true) {
+          const mi = this.linker.methodList[methodId];
+          if (mi !== undefined && mi.kind === METHOD_KIND_UNBOUND && mi.def?.method?.key === 'Landroid/os/Trace;->nativeGetEnabledTags()J' && !mi.hostDispatch && (mi.flags & 1)) {
+            mi.kind = NATIVE_TRACE_GET_ENABLED_TAGS; this.w32(mi.address + METHOD.kind, NATIVE_TRACE_GET_ENABLED_TAGS);
+            this.patched.push(mi); this.patchEpoch = this.runtime.dex.dynamicFiles?.length ?? 0;
+          }
+        }
+      }
       if (outcome instanceof PendingCall) {
         const mi = this.bodyInfo(outcome.method);
         if (mi && (outcome.args === args || sameWords(outcome.args, args))) { this.stats.frames++; this.w32(t + THREAD.detail, mi.address); return Status.HOST_FRAME; }
@@ -1028,15 +1072,22 @@ export class WasmEngine {
    * The thread identity (natives.h HostState) from what a Thread bridge just answered: Thread.currentThread()'s Thread record, valid until the runtime clears it
    * (APKRuntime.onThreadIdentity); then getId() of that same record. Only the bridges the natives stand for fill it (a subclass's own getId, a DEX body, is not one of them).
    */
-  noteIdentity(used, args, outcome) {
-    if (this.realThreads !== null) return;   // HostState.threadObject is a single global slot; with parallel Workers, Thread.currentThread/getId always route per thread
+  noteIdentity(used, args, outcome, t) {
     const base = this.linker.hostState;
     if (used.key === CURRENT_THREAD_KEY) {
       const address = outcome !== null && typeof outcome === 'object' ? this.refWord(outcome) : 0; if (!address) return;
-      this.w32(base + HOST_STATE_THREAD.object, address); this.w32(base + HOST_STATE_THREAD.idValid, 0); this.w32(base + HOST_STATE_THREAD.valid, 1);
-    } else if (used.key === THREAD_GET_ID_KEY && args.length === 1 && this.r32(base + HOST_STATE_THREAD.valid) === 1 && (typeof outcome === 'bigint' || typeof outcome === 'number')) {
-      if (args[0] === null || typeof args[0] !== 'object' || this.refWord(args[0]) !== this.r32(base + HOST_STATE_THREAD.object)) return;
-      this.view.setBigUint64(base + HOST_STATE_THREAD.id, BigInt.asUintN(64, BigInt(outcome)), true); this.w32(base + HOST_STATE_THREAD.idValid, 1);
+      if (t) { Atomics.store(this.i32, (t + THREAD.javaThreadIdValid) >> 2, 0); Atomics.store(this.i32, (t + THREAD.javaThread) >> 2, address | 0); }
+      if (this.realThreads === null) { this.w32(base + HOST_STATE_THREAD.object, address); this.w32(base + HOST_STATE_THREAD.idValid, 0); this.w32(base + HOST_STATE_THREAD.valid, 1); }
+    } else if (used.key === THREAD_GET_ID_KEY && args.length === 1 && (typeof outcome === 'bigint' || typeof outcome === 'number')) {
+      if (args[0] === null || typeof args[0] !== 'object') return;
+      const argAddr = this.refWord(args[0]);
+      if (t && (Atomics.load(this.i32, (t + THREAD.javaThread) >> 2) >>> 0) === argAddr) {
+        this.view.setBigUint64(t + THREAD.javaThreadId, BigInt.asUintN(64, BigInt(outcome)), true);
+        Atomics.store(this.i32, (t + THREAD.javaThreadIdValid) >> 2, 1);
+      }
+      if (this.realThreads === null && this.r32(base + HOST_STATE_THREAD.valid) === 1 && argAddr === this.r32(base + HOST_STATE_THREAD.object)) {
+        this.view.setBigUint64(base + HOST_STATE_THREAD.id, BigInt.asUintN(64, BigInt(outcome)), true); this.w32(base + HOST_STATE_THREAD.idValid, 1);
+      }
     }
   }
   /** The bound natives go back to the trampoline (the routing may answer differently now). */

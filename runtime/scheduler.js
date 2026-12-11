@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=79929fc23eae';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
 
 // Green-thread scheduler for the VM.
 //
@@ -183,6 +183,23 @@ export class Scheduler {
    */
   pick(current, owner) {
     const earliest = this.wake(), n = this.threads.length;
+    if (this.main?.state === 'blocked' && typeof this.main.blocked?.holder === 'function') {
+      const seen = new Set([this.main]);
+      let target = this.main;
+      for (let depth = 0; depth < 8 && target?.state === 'blocked' && typeof target.blocked?.holder === 'function'; depth++) {
+        const next = target.blocked.holder();
+        if (!next || seen.has(next)) break;
+        seen.add(next);
+        target = next;
+        if (target.state === 'runnable') {
+          if ((this.held === null || !this.held.has(target)) && this.eligible(target, owner)) {
+            this.lastPicked = target; this.lastPickedName = target.name;
+            return { thread: target, earliest };
+          }
+          break;
+        }
+      }
+    }
     // A scheduling slice without an owner (runThreads from a nested host wait or the event pump) runs one thread and ends, and the next slice picks again: starting the round robin at the
     // head of the list every time let the first runnable threads monopolize the processor while a thread created later (a HandlerThread whose getLooper() the main thread waits for) never
     // ran. The cursor remembers where the last pick left off, so consecutive slices go around the whole list.

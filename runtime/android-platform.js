@@ -1,149 +1,149 @@
-import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=79929fc23eae';
-import { createPackageRegistry } from './package-registry.js?v=79929fc23eae';
-import { describeMicrogEntryPoints, describeMicrogStubs, describeMicrogServices } from './microg-device.js?v=79929fc23eae';
-import { hostDefinitions } from './host-contract.js?v=79929fc23eae';
-import { Invoke } from './interpreter.js?v=79929fc23eae';
-import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=79929fc23eae';
-import { createComposeCanvasHost } from './compose-canvas-host.js?v=79929fc23eae';
-import { createViewTransformHost } from './view-transform-host.js?v=79929fc23eae';
-import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=79929fc23eae';
-import { createViewOutlineHost } from './view-outline-host.js?v=79929fc23eae';
-import { createShaderHost } from './shader-host.js?v=79929fc23eae';
-import { createSystemBarsHost } from './system-bars-host.js?v=79929fc23eae';
-import { createDeviceStateHost } from './device-state-host.js?v=79929fc23eae';
-import { createJobSchedulerHost } from './job-scheduler-host.js?v=79929fc23eae';
-import { createPendingIntentHost } from './pending-intent-host.js?v=79929fc23eae';
-import { createTelephonySms } from './telephony-sms.js?v=79929fc23eae';
-import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=79929fc23eae';
-import { ignoreActivityStart } from './ignored-activities.js?v=79929fc23eae';
-import { resolveIntentFields } from './intent-resolver.js?v=79929fc23eae';
-import { createBinderHost } from './binder-host.js?v=79929fc23eae';
-import { createInputManagerHost } from './input-native.js?v=79929fc23eae';
-import { createBackDispatcherHost } from './back-dispatcher-host.js?v=79929fc23eae';
-import { createRenderThreadAnimators } from './rt-animators.js?v=79929fc23eae';
-import { renderNodeByHandle } from './rendernode-native.js?v=79929fc23eae';
-import { resolveDevice } from './device-profile.js?v=79929fc23eae';
-import { configurationFor } from './device-configuration.js?v=79929fc23eae';
-import { createViewCoordinateHost } from './view-coordinate-host.js?v=79929fc23eae';
-import { createEditableTextHost } from './editable-text-host.js?v=79929fc23eae';
-import { createComponentCallbacksHost } from './component-callbacks-host.js?v=79929fc23eae';
-import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=79929fc23eae';
-import { createLocaleServiceHost } from './locale-service-host.js?v=79929fc23eae';
-import { APKError, dottedName } from './apk-runtime.js?v=79929fc23eae';
-import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=79929fc23eae';
-import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=79929fc23eae';
+import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=6bc807d210c6';
+import { createPackageRegistry } from './package-registry.js?v=6bc807d210c6';
+import { describeMicrogEntryPoints, describeMicrogStubs, describeMicrogServices } from './microg-device.js?v=6bc807d210c6';
+import { hostDefinitions } from './host-contract.js?v=6bc807d210c6';
+import { Invoke } from './interpreter.js?v=6bc807d210c6';
+import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=6bc807d210c6';
+import { createComposeCanvasHost } from './compose-canvas-host.js?v=6bc807d210c6';
+import { createViewTransformHost } from './view-transform-host.js?v=6bc807d210c6';
+import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=6bc807d210c6';
+import { createViewOutlineHost } from './view-outline-host.js?v=6bc807d210c6';
+import { createShaderHost } from './shader-host.js?v=6bc807d210c6';
+import { createSystemBarsHost } from './system-bars-host.js?v=6bc807d210c6';
+import { createDeviceStateHost } from './device-state-host.js?v=6bc807d210c6';
+import { createJobSchedulerHost } from './job-scheduler-host.js?v=6bc807d210c6';
+import { createPendingIntentHost } from './pending-intent-host.js?v=6bc807d210c6';
+import { createTelephonySms } from './telephony-sms.js?v=6bc807d210c6';
+import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=6bc807d210c6';
+import { ignoreActivityStart } from './ignored-activities.js?v=6bc807d210c6';
+import { resolveIntentFields } from './intent-resolver.js?v=6bc807d210c6';
+import { createBinderHost } from './binder-host.js?v=6bc807d210c6';
+import { createInputManagerHost } from './input-native.js?v=6bc807d210c6';
+import { createBackDispatcherHost } from './back-dispatcher-host.js?v=6bc807d210c6';
+import { createRenderThreadAnimators } from './rt-animators.js?v=6bc807d210c6';
+import { renderNodeByHandle } from './rendernode-native.js?v=6bc807d210c6';
+import { resolveDevice } from './device-profile.js?v=6bc807d210c6';
+import { configurationFor } from './device-configuration.js?v=6bc807d210c6';
+import { createViewCoordinateHost } from './view-coordinate-host.js?v=6bc807d210c6';
+import { createEditableTextHost } from './editable-text-host.js?v=6bc807d210c6';
+import { createComponentCallbacksHost } from './component-callbacks-host.js?v=6bc807d210c6';
+import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=6bc807d210c6';
+import { createLocaleServiceHost } from './locale-service-host.js?v=6bc807d210c6';
+import { APKError, dottedName } from './apk-runtime.js?v=6bc807d210c6';
+import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=6bc807d210c6';
+import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=6bc807d210c6';
 export { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT };
-import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=79929fc23eae';
-import { createViewTreeHost } from './view-tree-host.js?v=79929fc23eae';
-import { createDialogWindowHost } from './dialog-window-host.js?v=79929fc23eae';
-import { createStrictModeHost } from './strictmode-host.js?v=79929fc23eae';
-import { createVmDebugHost } from './vm-debug-host.js?v=79929fc23eae';
-import { createProgressBarApiHost } from './progress-bar-api-host.js?v=79929fc23eae';
-import { createViewGroupApiHost } from './viewgroup-api-host.js?v=79929fc23eae';
-import { createViewInternalsHost } from './view-internals-host.js?v=79929fc23eae';
-import { createWindowManagerGlobal } from './window-manager-global.js?v=79929fc23eae';
-import { createViewWindowHost } from './view-window-host.js?v=79929fc23eae';
-import { defineCompanionAccessors } from './snapshot-kinds.js?v=79929fc23eae';
-import { sideTable } from './runtime-state.js?v=79929fc23eae';
+import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=6bc807d210c6';
+import { createViewTreeHost } from './view-tree-host.js?v=6bc807d210c6';
+import { createDialogWindowHost } from './dialog-window-host.js?v=6bc807d210c6';
+import { createStrictModeHost } from './strictmode-host.js?v=6bc807d210c6';
+import { createVmDebugHost } from './vm-debug-host.js?v=6bc807d210c6';
+import { createProgressBarApiHost } from './progress-bar-api-host.js?v=6bc807d210c6';
+import { createViewGroupApiHost } from './viewgroup-api-host.js?v=6bc807d210c6';
+import { createViewInternalsHost } from './view-internals-host.js?v=6bc807d210c6';
+import { createWindowManagerGlobal } from './window-manager-global.js?v=6bc807d210c6';
+import { createViewWindowHost } from './view-window-host.js?v=6bc807d210c6';
+import { defineCompanionAccessors } from './snapshot-kinds.js?v=6bc807d210c6';
+import { sideTable } from './runtime-state.js?v=6bc807d210c6';
 // a View companion's accessors over its own fields (AndroidPlatform.installViewFieldAccessors), installed again on a restored companion without writing a field
 // the XML tag and parser session a LayoutParams was built from (generateLayoutParams(AttributeSet)), kept with the record: a side table travels with its key in a snapshot
 const LAYOUT_PARAMS_SOURCE = sideTable('src/android-platform.js layout params source');
 defineCompanionAccessors('nativeFieldAccessors', ['padding', 'context', 'minimumWidth', 'minimumHeight', 'androidId', 'parent'], (runtime, view) => runtime.platform.installViewFieldAccessors(runtime, view, { initial: false }));
-import { createVectorCanvasHost } from './vector-native.js?v=79929fc23eae';
-import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=79929fc23eae';
-import { createContentResolverHost } from './content-resolver-host.js?v=79929fc23eae';
-import { createDrawableViewHost } from './drawable-view-host.js?v=79929fc23eae';
-import { createDeviceServicesHost } from './device-services-host.js?v=79929fc23eae';
-import { createSystemServicesHost } from './system-services-host.js?v=79929fc23eae';
-import { createJavaIoHost } from './java-io-host.js?v=79929fc23eae';
-import { createClassLoaderHost } from './class-loader-host.js?v=79929fc23eae';
-import { createAppServicesHost } from './app-services-host.js?v=79929fc23eae';
-import { createConcurrencyHost } from './concurrency-host.js?v=79929fc23eae';
-import { createMethodHandlesHost } from './method-handles.js?v=79929fc23eae';
-import { createLooperHost } from './looper-host.js?v=79929fc23eae';
-import { createDateTimeHost } from './datetime-host.js?v=79929fc23eae';
+import { createVectorCanvasHost } from './vector-native.js?v=6bc807d210c6';
+import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=6bc807d210c6';
+import { createContentResolverHost } from './content-resolver-host.js?v=6bc807d210c6';
+import { createDrawableViewHost } from './drawable-view-host.js?v=6bc807d210c6';
+import { createDeviceServicesHost } from './device-services-host.js?v=6bc807d210c6';
+import { createSystemServicesHost } from './system-services-host.js?v=6bc807d210c6';
+import { createJavaIoHost } from './java-io-host.js?v=6bc807d210c6';
+import { createClassLoaderHost } from './class-loader-host.js?v=6bc807d210c6';
+import { createAppServicesHost } from './app-services-host.js?v=6bc807d210c6';
+import { createConcurrencyHost } from './concurrency-host.js?v=6bc807d210c6';
+import { createMethodHandlesHost } from './method-handles.js?v=6bc807d210c6';
+import { createLooperHost } from './looper-host.js?v=6bc807d210c6';
+import { createDateTimeHost } from './datetime-host.js?v=6bc807d210c6';
 const LOCALE_CONSTANTS = { US: 'en-US', UK: 'en-GB', ENGLISH: 'en', ROOT: 'und', CANADA: 'en-CA', CANADA_FRENCH: 'fr-CA', FRANCE: 'fr-FR', FRENCH: 'fr', GERMAN: 'de', GERMANY: 'de-DE', ITALIAN: 'it', ITALY: 'it-IT', JAPAN: 'ja-JP', JAPANESE: 'ja', KOREA: 'ko-KR', KOREAN: 'ko', CHINA: 'zh-CN', CHINESE: 'zh', PRC: 'zh-CN', SIMPLIFIED_CHINESE: 'zh-CN', TAIWAN: 'zh-TW', TRADITIONAL_CHINESE: 'zh-TW' };
-import { createNumberFormatHost } from './number-format-host.js?v=79929fc23eae';
-import { createCookieHost } from './cookie-host.js?v=79929fc23eae';
-import { createViewApiHost } from './view-api-host.js?v=79929fc23eae';
-import { createActionModeHost } from './action-mode-host.js?v=79929fc23eae';
-import { createTextViewApiHost } from './textview-api-host.js?v=79929fc23eae';
-import { createIntentApiHost } from './intent-api-host.js?v=79929fc23eae';
-import { createImageDecoderHost } from './image-decoder-host.js?v=79929fc23eae';
-import { createAnimatedImageHost } from './animated-image-host.js?v=79929fc23eae';
-import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=79929fc23eae';
-import { createToastHost } from './toast-host.js?v=79929fc23eae';
-import { createIcuTextHost } from './icu-text-host.js?v=79929fc23eae';
-import { createMiscPlatformHost } from './misc-platform-host.js?v=79929fc23eae';
-import { createRemoteViewsHost } from './remote-views-host.js?v=79929fc23eae';
-import { createPackageManagerApiHost } from './package-manager-api-host.js?v=79929fc23eae';
-import { createPackageValueObjectsHost } from './package-value-objects.js?v=79929fc23eae';
-import { createNetworkInfoHost } from './network-info-host.js?v=79929fc23eae';
-import { createApkChecksumsHost } from './apk-checksums-host.js?v=79929fc23eae';
-import { createContentResolverApiHost } from './content-resolver-api-host.js?v=79929fc23eae';
-import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=79929fc23eae';
-import { createImageViewApiHost } from './image-view-api-host.js?v=79929fc23eae';
-import { createUriApiHost } from './uri-api-host.js?v=79929fc23eae';
-import { createFormatterHost } from './formatter-host.js?v=79929fc23eae';
-import { createJcaHost } from './jca-host.js?v=79929fc23eae';
-import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=79929fc23eae';
-import { createIcuBidiHost } from './icu-bidi-host.js?v=79929fc23eae';
-import { createSecurityHost } from './security-host.js?v=79929fc23eae';
-import { createReflectionHost } from './reflection-host.js?v=79929fc23eae';
-import { createSerializationHost } from './serialization-host.js?v=79929fc23eae';
-import { createBitmapCodecHost } from './bitmap-codec-host.js?v=79929fc23eae';
-import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=79929fc23eae';
-import { createImageViewHost } from './image-view-host.js?v=79929fc23eae';
-import { createWebViewHost } from './webview-host.js?v=79929fc23eae';
-import { createContentExtrasHost } from './content-extras-host.js?v=79929fc23eae';
-import { createPreferenceManagerHost } from './preference-manager-host.js?v=79929fc23eae';
-import { createProcessHost } from './process-host.js?v=79929fc23eae';
-import { createStatsHost } from './stats-host.js?v=79929fc23eae';
-import { createTelephonyHost } from './telephony-host.js?v=79929fc23eae';
-import { createSurfaceTextureHost } from './surface-texture-host.js?v=79929fc23eae';
-import { createCameraHost } from './camera-host.js?v=79929fc23eae';
-import { createScaleGestureHost } from './scale-gesture-host.js?v=79929fc23eae';
-import { createBuildHost } from './build-host.js?v=79929fc23eae';
-import { createSensorHost } from './sensor-host.js?v=79929fc23eae';
-import { createGeocoderHost } from './geocoder-host.js?v=79929fc23eae';
-import { createCoreLangHost } from './core-lang-host.js?v=79929fc23eae';
-import { createResourcesExtrasHost } from './resources-extras-host.js?v=79929fc23eae';
-import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=79929fc23eae';
-import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=79929fc23eae';
-import { createManagersExtrasHost } from './managers-extras-host.js?v=79929fc23eae';
-import { createAccountSessionsHost } from './account-sessions.js?v=79929fc23eae';
-import { createStrictMathHost } from './strict-math-host.js?v=79929fc23eae';
-import { createLocaleExtrasHost } from './locale-extras-host.js?v=79929fc23eae';
-import { createUnicodeHost } from './unicode-host.js?v=79929fc23eae';
-import { createMessageFormatHost } from './message-format-host.js?v=79929fc23eae';
-import { createSettingsHost } from './settings-host.js?v=79929fc23eae';
-import { createHardwareServicesHost } from './hardware-services-host.js?v=79929fc23eae';
-import { createPermissionHost } from './permission-host.js?v=79929fc23eae';
-import { createPeripheralServicesHost } from './peripheral-services-host.js?v=79929fc23eae';
-import { createStorageServicesHost } from './storage-services-host.js?v=79929fc23eae';
-import { createSharedStorageHost } from './shared-storage-host.js?v=79929fc23eae';
-import { createSystemManagersHost } from './system-managers-host.js?v=79929fc23eae';
-import { createJavaServicesHost } from './java-services-host.js?v=79929fc23eae';
-import { DEVICE_FEATURES } from './service-kit.js?v=79929fc23eae';
-import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=79929fc23eae';
-import { createViewTouchHost } from './view-touch-host.js?v=79929fc23eae';
-import { createMagnifierHost } from './magnifier-host.js?v=79929fc23eae';
-import { createDisplayHost } from './display-host.js?v=79929fc23eae';
-import { createNotificationHost } from './notification-host.js?v=79929fc23eae';
-import { createDatabaseSupportHost } from './database-support-host.js?v=79929fc23eae';
-import { VMClock } from './vm-clock.js?v=79929fc23eae';
-import { createWindowInsetsHost } from './window-insets-host.js?v=79929fc23eae';
-import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=79929fc23eae';
-import { createViewLayoutHost } from './view-layout-host.js?v=79929fc23eae';
-import { createInputMethodServiceHost } from './input-method-service-host.js?v=79929fc23eae';
-import { createAutofillServiceHost } from './autofill-service-host.js?v=79929fc23eae';
-import { createClipboardServiceHost } from './clipboard-service-host.js?v=79929fc23eae';
-import { createViewInputHost } from './view-input-host.js?v=79929fc23eae';
-import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=79929fc23eae';
-import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=79929fc23eae';
-import { maybeCollect, ephemeronMap } from './heap-gc.js?v=79929fc23eae';
-import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=79929fc23eae';
-import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=79929fc23eae';
+import { createNumberFormatHost } from './number-format-host.js?v=6bc807d210c6';
+import { createCookieHost } from './cookie-host.js?v=6bc807d210c6';
+import { createViewApiHost } from './view-api-host.js?v=6bc807d210c6';
+import { createActionModeHost } from './action-mode-host.js?v=6bc807d210c6';
+import { createTextViewApiHost } from './textview-api-host.js?v=6bc807d210c6';
+import { createIntentApiHost } from './intent-api-host.js?v=6bc807d210c6';
+import { createImageDecoderHost } from './image-decoder-host.js?v=6bc807d210c6';
+import { createAnimatedImageHost } from './animated-image-host.js?v=6bc807d210c6';
+import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=6bc807d210c6';
+import { createToastHost } from './toast-host.js?v=6bc807d210c6';
+import { createIcuTextHost } from './icu-text-host.js?v=6bc807d210c6';
+import { createMiscPlatformHost } from './misc-platform-host.js?v=6bc807d210c6';
+import { createRemoteViewsHost } from './remote-views-host.js?v=6bc807d210c6';
+import { createPackageManagerApiHost } from './package-manager-api-host.js?v=6bc807d210c6';
+import { createPackageValueObjectsHost } from './package-value-objects.js?v=6bc807d210c6';
+import { createNetworkInfoHost } from './network-info-host.js?v=6bc807d210c6';
+import { createApkChecksumsHost } from './apk-checksums-host.js?v=6bc807d210c6';
+import { createContentResolverApiHost } from './content-resolver-api-host.js?v=6bc807d210c6';
+import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=6bc807d210c6';
+import { createImageViewApiHost } from './image-view-api-host.js?v=6bc807d210c6';
+import { createUriApiHost } from './uri-api-host.js?v=6bc807d210c6';
+import { createFormatterHost } from './formatter-host.js?v=6bc807d210c6';
+import { createJcaHost } from './jca-host.js?v=6bc807d210c6';
+import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=6bc807d210c6';
+import { createIcuBidiHost } from './icu-bidi-host.js?v=6bc807d210c6';
+import { createSecurityHost } from './security-host.js?v=6bc807d210c6';
+import { createReflectionHost } from './reflection-host.js?v=6bc807d210c6';
+import { createSerializationHost } from './serialization-host.js?v=6bc807d210c6';
+import { createBitmapCodecHost } from './bitmap-codec-host.js?v=6bc807d210c6';
+import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=6bc807d210c6';
+import { createImageViewHost } from './image-view-host.js?v=6bc807d210c6';
+import { createWebViewHost } from './webview-host.js?v=6bc807d210c6';
+import { createContentExtrasHost } from './content-extras-host.js?v=6bc807d210c6';
+import { createPreferenceManagerHost } from './preference-manager-host.js?v=6bc807d210c6';
+import { createProcessHost } from './process-host.js?v=6bc807d210c6';
+import { createStatsHost } from './stats-host.js?v=6bc807d210c6';
+import { createTelephonyHost } from './telephony-host.js?v=6bc807d210c6';
+import { createSurfaceTextureHost } from './surface-texture-host.js?v=6bc807d210c6';
+import { createCameraHost } from './camera-host.js?v=6bc807d210c6';
+import { createScaleGestureHost } from './scale-gesture-host.js?v=6bc807d210c6';
+import { createBuildHost } from './build-host.js?v=6bc807d210c6';
+import { createSensorHost } from './sensor-host.js?v=6bc807d210c6';
+import { createGeocoderHost } from './geocoder-host.js?v=6bc807d210c6';
+import { createCoreLangHost } from './core-lang-host.js?v=6bc807d210c6';
+import { createResourcesExtrasHost } from './resources-extras-host.js?v=6bc807d210c6';
+import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=6bc807d210c6';
+import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=6bc807d210c6';
+import { createManagersExtrasHost } from './managers-extras-host.js?v=6bc807d210c6';
+import { createAccountSessionsHost } from './account-sessions.js?v=6bc807d210c6';
+import { createStrictMathHost } from './strict-math-host.js?v=6bc807d210c6';
+import { createLocaleExtrasHost } from './locale-extras-host.js?v=6bc807d210c6';
+import { createUnicodeHost } from './unicode-host.js?v=6bc807d210c6';
+import { createMessageFormatHost } from './message-format-host.js?v=6bc807d210c6';
+import { createSettingsHost } from './settings-host.js?v=6bc807d210c6';
+import { createHardwareServicesHost } from './hardware-services-host.js?v=6bc807d210c6';
+import { createPermissionHost } from './permission-host.js?v=6bc807d210c6';
+import { createPeripheralServicesHost } from './peripheral-services-host.js?v=6bc807d210c6';
+import { createStorageServicesHost } from './storage-services-host.js?v=6bc807d210c6';
+import { createSharedStorageHost } from './shared-storage-host.js?v=6bc807d210c6';
+import { createSystemManagersHost } from './system-managers-host.js?v=6bc807d210c6';
+import { createJavaServicesHost } from './java-services-host.js?v=6bc807d210c6';
+import { DEVICE_FEATURES } from './service-kit.js?v=6bc807d210c6';
+import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=6bc807d210c6';
+import { createViewTouchHost } from './view-touch-host.js?v=6bc807d210c6';
+import { createMagnifierHost } from './magnifier-host.js?v=6bc807d210c6';
+import { createDisplayHost } from './display-host.js?v=6bc807d210c6';
+import { createNotificationHost } from './notification-host.js?v=6bc807d210c6';
+import { createDatabaseSupportHost } from './database-support-host.js?v=6bc807d210c6';
+import { VMClock } from './vm-clock.js?v=6bc807d210c6';
+import { createWindowInsetsHost } from './window-insets-host.js?v=6bc807d210c6';
+import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=6bc807d210c6';
+import { createViewLayoutHost } from './view-layout-host.js?v=6bc807d210c6';
+import { createInputMethodServiceHost } from './input-method-service-host.js?v=6bc807d210c6';
+import { createAutofillServiceHost } from './autofill-service-host.js?v=6bc807d210c6';
+import { createClipboardServiceHost } from './clipboard-service-host.js?v=6bc807d210c6';
+import { createViewInputHost } from './view-input-host.js?v=6bc807d210c6';
+import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=6bc807d210c6';
+import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=6bc807d210c6';
+import { maybeCollect, ephemeronMap } from './heap-gc.js?v=6bc807d210c6';
+import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=6bc807d210c6';
+import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=6bc807d210c6';
 
 const ACTIVITY = 'Landroid/app/Activity;', INTENT = 'Landroid/content/Intent;', BUNDLE = 'Landroid/os/Bundle;';
 const APPLICATION = 'Landroid/app/Application;', APP_CONTEXT = 'Landroid/app/ContextImpl;';
@@ -152,7 +152,7 @@ const CONTEXTS = [ACTIVITY, APPLICATION, APP_CONTEXT, 'Landroid/content/Context;
 const KEYS = new Set();
 let hostedIndex = null;   // AndroidPlatform.hostedResults: owner->name(params) -> result types of the served keys
 const UI_FIRST_BEHIND_MS = 2000, DRAIN_HOST_BUDGET_MS = 30;
-const REAL_THREAD_LINGER_MS = 2, REAL_THREAD_LINGER_PUMP_MS = 3;   // drainEvents: the longest a pump waits, in all, for Core Workers to hand work to the main thread before it returns to the event loop, and only while the pump is younger than REAL_THREAD_LINGER_PUMP_MS (a longer one holds the page's next input back: the Worker reads its messages only between tasks)
+const REAL_THREAD_LINGER_MS = 8, REAL_THREAD_LINGER_PUMP_MS = 12;   // drainEvents: the longest a pump waits, in all, for Core Workers to hand work to the main thread before it returns to the event loop, and only while the pump is younger than REAL_THREAD_LINGER_PUMP_MS (a longer one holds the page's next input back: the Worker reads its messages only between tasks)
 // drainEvents' next main-thread "event" when the main thread's suspended event can go on (vmcore/js/host-bridge.js suspendable): the pump resumes it, named for the watchdog and the reports.
 const RESUME_SUSPENDED = Object.freeze({ event: Object.freeze({ platformTask: function resumeSuspendedEvent() {}, suspendedResume: true }), direct: true });
 // Main thread first while the screen moves (Android gives the UI thread priority over background pools): while a Choreographer frame is pending or running, or an input arrived in the
@@ -2381,7 +2381,8 @@ export class AndroidPlatform {
     view.displayText = nullish(value) ? '' : typeof value === 'string' ? value : runtime.javaString(value);
   }
   setInput(runtime, id, text, options = {}) {
-    this.noteInput(); const receiver = { ref: id }, view = runtime.object(receiver);
+    if (!options.replaceBuffer && !options.alreadyUpdated && !options.restore) this.noteInput();
+    const receiver = { ref: id }, view = runtime.object(receiver);
     if (!runtime.isSubtype(view.type, 'Landroid/widget/TextView;') || typeof text !== 'string' || text.length > 100000) error('Invalid bounded text input');
     if (runtime.isSubtype(view.type, 'Landroid/widget/EditText;') && view.keyListenerInitialized && !view.keyListener && !options.replaceBuffer) error('This EditText has no KeyListener and is read-only for user input');
     const before = view.text || '', watchers = [...(view.textWatchers || [])]; let start = 0, end = 0;
@@ -2569,6 +2570,13 @@ export class AndroidPlatform {
     if(view.type&&runtime.objectOverride(view.type,'computeScroll()V'))(this.computeScrollPending??=new Map()).set(receiver.ref,receiver);
     this.scheduleTraversal(runtime, root, delay);
   }
+  traversalDelay(runtime, root) {
+    if (!runtime.drawEveryInvalidate && !this.inputSinceDraw) {
+      const now = this.clock.now(), interval = vsyncIndex(now);
+      if (runtime.object(root).drawnInVsync === interval) return (interval + 1) * VSYNC_MS + 1 - now;
+    }
+    return 0;
+  }
   /** Queues the draw of the window whose root is `root` (ViewRootImpl.scheduleTraversals); a window has one queued at most. */
   scheduleTraversal(runtime, root, delay = 0) {
     this.drawRootsQueued??=new Set();if(this.drawRootsQueued.has(root.ref))return;this.drawRootsQueued.add(root.ref);
@@ -2579,9 +2587,9 @@ export class AndroidPlatform {
     // Without this, a draw that invalidates its own window (Compose's overscroll stretch writes its redraw signal while drawing; the snapshot observer then invalidates the
     // layer from a Handler message right after the draw) ran draw after draw with no vsync between them, 13-23 times per display frame (docs/INTERACTION-PERFORMANCE.md
     // section 26). `runtime.drawEveryInvalidate = true` restores the old behavior; `platform.drawsCoalesced` counts the draws moved to the next vsync.
-    if(delay<=0&&!runtime.drawEveryInvalidate&&!this.inputSinceDraw){
-      const now=this.clock.now(),interval=vsyncIndex(now);
-      if(runtime.object(root).drawnInVsync===interval){delay=(interval+1)*VSYNC_MS+1-now;this.drawsCoalesced=(this.drawsCoalesced??0)+1;}
+    if(delay<=0){
+      const coalesced = this.traversalDelay(runtime, root);
+      if (coalesced > 0) { delay = coalesced; this.drawsCoalesced = (this.drawsCoalesced ?? 0) + 1; }
     }
     this.queueTask(() => {
       this.drawRootsQueued.delete(root.ref);
@@ -2591,7 +2599,7 @@ export class AndroidPlatform {
       if(this.viewLayoutHost.layoutQueued(root))return;
       const scrolling=this.computeScrollPending;
       if(scrolling?.size){this.computeScrollPending=null;for(const target of scrolling.values())if(runtime.object(target).attached)runtime.dispatch({owner:'Landroid/view/View;',name:'computeScroll',signature:'()V',parameters:[],result:'V'},[target],'virtual');}
-      const draw=()=>{runtime.object(root).drawnInVsync=vsyncIndex(this.clock.now());this.inputSinceDraw=false;this.drawableViewHost.drawTree(runtime,root);this.composeCanvasHost.renderTree(runtime,root);};
+      const draw=()=>{runtime.object(root).drawnInVsync=vsyncIndex(this.clock.now());this.inputSinceDraw=false;this.drawableViewHost.drawTree(runtime,root);this.composeCanvasHost.renderTree(runtime,root);this.viewWindowHost?.noteTraversalCommitted?.();};
       if(runtime.classes.has('Landroid/view/ViewTreeObserver;')){if(!this.viewTreeHost.dispatchFrame(runtime,root,draw)){this.requestDraw(runtime,root,1000/60);return;}}else draw();
       runtime.object(root).invalidated=false;
     },delay,[root],{ui:true});   // the traversal's draw is view-tree work of the app's main thread (ViewRootImpl.performDraw), never a host task served on top of a waiting main thread
@@ -2615,7 +2623,7 @@ export class AndroidPlatform {
     for (const child of view.children) if (runtime.object(child).saveFromParentEnabled !== false) this.captureViewState(runtime, child, result); return result;
   }
   restoreViewState(runtime, root, state = []) {
-    for (const saved of state) { const ref = this.find(runtime, root, saved.androidId); if (!ref) continue; const view = runtime.object(ref); if (runtime.isSubtype(view.type, 'Landroid/widget/EditText;')) this.setInput(runtime, view.id, saved.text); if (runtime.isSubtype(view.type, 'Landroid/widget/CompoundButton;')) this.setChecked(runtime, ref, !!saved.checked); if (view.type === 'Landroid/widget/ProgressBar;') view.progress = saved.progress; }
+    for (const saved of state) { const ref = this.find(runtime, root, saved.androidId); if (!ref) continue; const view = runtime.object(ref); if (runtime.isSubtype(view.type, 'Landroid/widget/EditText;')) this.setInput(runtime, view.id, saved.text, { restore: true }); if (runtime.isSubtype(view.type, 'Landroid/widget/CompoundButton;')) this.setChecked(runtime, ref, !!saved.checked); if (view.type === 'Landroid/widget/ProgressBar;') view.progress = saved.progress; }
   }
   /**
    * "Recriar" / "Reabrir" (lab page, player, backends). mode 'recreate': the Activity on top is recreated exactly as Activity.recreate() does it (ActivityThread.handleRelaunchActivity:
@@ -3055,7 +3063,7 @@ export class AndroidPlatform {
   // `untilFrame`: the pump ends once a Choreographer frame (or traversal) committed a new frame, so its caller can show it before the next one runs (the Worker's frame pacing,
   // src/apk-worker.js drainReadyEvents); the events still due stay queued, in their order, for the next pump.
   // `hostBudgetMs`: the host time after which the pump returns to its caller (DRAIN_HOST_BUDGET_MS; the Worker asks for less when it wants to yield sooner: src/apk-worker.js ioYieldMs).
-  drainEvents(runtime, { now = this.clock.now(), maxEvents = 32, untilFrame = false, hostBudgetMs = DRAIN_HOST_BUDGET_MS } = {}) {
+  drainEvents(runtime, { now = this.clock.now(), maxEvents = 32, untilFrame = false, hostBudgetMs = DRAIN_HOST_BUDGET_MS, scheduled = false, inputPending = null } = {}) {
     if (!Number.isFinite(now) || !Number.isInteger(maxEvents) || maxEvents < 1 || maxEvents > 256) error('Invalid bounded message queue drain');
     this.vmRuntime = runtime;
     if (runtime.debugger?.mainHeld) return runtime.debugger.drainHeld(runtime, hostBudgetMs);   // the debugger suspends the main thread: only the threads it lets run run (src/debugger.js)
@@ -3082,7 +3090,8 @@ export class AndroidPlatform {
     };
     // Fair scheduling: every round runs the main Looper's due events first (bounded by host time once background work is waiting), then ONE bounded background slice of green threads (coroutine workers, executors:
     // 8 ms of host time, 2 ms until the first frame is committed), and repeats -- so a flood of background work makes steady progress without ever starving the main thread's traversal and frame.
-    const firstFrameDone = (this.viewWindowHost?.frameState?.().framesRun ?? 1) > 0, MAIN_BUDGET_MS = 16;
+    const committedFrames = () => { const s = this.viewWindowHost?.frameState?.(); return s ? (s.framesCommitted ?? s.framesRun ?? 0) : 1; };
+    const firstFrameDone = committedFrames() > 0, MAIN_BUDGET_MS = 16;
     const inMotion = () => { const motion = this.mainThreadMotion(); return motion === 'frame-pending' || motion === 'frame-running' || motion === 'input'; };
     let backgroundMs = 0;
     const floor = this.backgroundFloor ??= new BackgroundFloor(), floorPending = () => runtime.multiThreaded && runtime.scheduler.hasRunnable();
@@ -3104,7 +3113,7 @@ export class AndroidPlatform {
         try { runtime.monitor.sliceRan(); runtime.runThreads(); } finally { runtime.sliceDeadline = 0; const ms = performance.now() - at; floor.record(ms); backgroundMs += ms; runtime.scheduler.charge(runtime.scheduler.lastPicked, ms); const window = this.interactionWindow(); if (window) { window.floorMs += ms; window.endedAt = performance.now(); this.noteThreadSlice(window, runtime.scheduler.lastPickedName, ms); } }
       }
     };
-    const drainStart = performance.now(), framesRun = () => this.viewWindowHost?.frameState?.().framesRun ?? 0, framesBefore = untilFrame ? framesRun() : 0;
+    const drainStart = performance.now(), framesRun = () => { const s = this.viewWindowHost?.frameState?.(); return s?.framesCommitted ?? s?.framesRun ?? 0; }, framesBefore = untilFrame ? framesRun() : 0;
     let framed = false;
     // One main-thread event: the watchdog, the clock and the collector see it as they always did; the original Looper.loopOnce (or, for a UI event that jumps the queue, the Runnable itself) runs it.
     const runEvent = due => {
@@ -3142,17 +3151,22 @@ export class AndroidPlatform {
         finally { runtime.gcSafeDepth = savedSafeDepth; runtime.hostRoots.pop(); }
       } finally { runtime.monitor.mainEventEnd(); if (frozen) this.clock.thaw(); if (runtime.hostAllocs.length > hostMark) runtime.releaseHostAllocs(hostMark); }   // what the event's host code allocated is not in flight any more (natives further out stay below the mark)
     };
-    let lingerMs = 0;
+    const realPool = runtime.wasm?.realThreads;
+    realPool?.enterActive();
+    try {
+    let lingerMs = 0, innerCut = false;
     for (let round = 0, slices = 0; round < 64 && (round === 0 || performance.now() - drainStart < hostBudgetMs); round++) {   // one pump returns to its caller within ~DRAIN_HOST_BUDGET_MS of host time (the page, input and the next pump get their turn)
+      if (scheduled && firstFrameDone && inputPending?.()) break;
       let ran = 0; const roundStart = performance.now();
       for (let due; processed < maxEvents && (payFloor(), due = nextDue());) {   // the floor runs before the next event is chosen (what it posts is then in the queue, as on a device)
         if (runtime.monitor.active) runtime.monitor.tick();
         runtime.stressCollect();   // APKWEB_GC_STRESS: whatever the next task needs must be reachable now
         ran++; runEvent(due); processed++; mainProcessed++;
         if (untilFrame && framesRun() > framesBefore) { framed = true; break; }
+        if (scheduled && firstFrameDone && (inputPending?.() || (hostBudgetMs > 0 && performance.now() - drainStart >= hostBudgetMs))) { innerCut = true; break; }
         if (performance.now() - roundStart > MAIN_BUDGET_MS && runtime.multiThreaded && runtime.scheduler.hasRunnable()) break;   // background work gets its turn between main-thread events
       }
-      if (framed) break;   // a committed frame goes to the page before any background slice: a slice here (one that could not be preempted ran 20-70 ms) would hold the frame back
+      if (framed || innerCut) break;   // a committed frame goes to the page before any background slice: a slice here (one that could not be preempted ran 20-70 ms) would hold the frame back
       const moving = firstFrameDone && inMotion(), sliceMs = !firstFrameDone ? 2 : moving ? MOTION_SLICE_MS : 8;
       if (moving && backgroundMs >= MOTION_BACKGROUND_BUDGET_MS) { if (!ran || framed) break; continue; }   // the screen moves: background had its share of this pump; the main thread's next event or frame comes first
       if (runtime.multiThreaded && slices < 64 && runtime.scheduler.hasRunnable()) { const sliceStart = performance.now(), sliceLog = runtime.sliceLog, mark = sliceLog ? sliceLog.sliceBegin(runtime) : null; runtime.steps = 0; runtime.sliceDeadline = performance.now() + sliceMs; try { runtime.monitor.sliceRan(); runtime.runThreads(); } finally { runtime.sliceDeadline = 0; backgroundMs += performance.now() - sliceStart; runtime.scheduler.charge(runtime.scheduler.lastPicked, performance.now() - sliceStart); if (mark) sliceLog.sliceEnd(runtime, mark, runtime.scheduler.lastPicked?.name, false); floor.record(performance.now() - sliceStart);
@@ -3168,9 +3182,9 @@ export class AndroidPlatform {
       // ends) arrives through shared memory: wait for it here, briefly (REAL_THREAD_LINGER_MS a pump), and go on in this pump. Returning to the event loop instead costs the
       // Worker's wake message and a new task per hand-off (about half a millisecond each, a coroutine that hops between Dispatchers.Default and Main pays it twice a hop).
       // Only early in a pump: one that keeps lingering strings hand-offs into a long task, and the page's input waits for it.
-      if (!ran && lingerMs < REAL_THREAD_LINGER_MS && !parked && !suspended()) {
+      if (!ran && lingerMs < REAL_THREAD_LINGER_MS && !parked && !suspended() && !inputPending?.()) {
         const real = runtime.wasm?.realThreads, left = Math.min(REAL_THREAD_LINGER_MS - lingerMs, REAL_THREAD_LINGER_PUMP_MS - (performance.now() - drainStart));
-        if (real && real.activeCount > 0 && left > 0.05) { const waitStart = performance.now(), progressed = real.waitSync(left); lingerMs += performance.now() - waitStart; if (progressed) { runtime.scheduler.wake(); continue; } }
+        if (real && real.activeCount > 0 && left > 0.05) { const waitStart = performance.now(), progressed = real.waitSync(left, inputPending); lingerMs += performance.now() - waitStart; if (progressed) { runtime.scheduler.wake(); continue; } }
       }
       if (!ran) break;
     }
@@ -3184,6 +3198,7 @@ export class AndroidPlatform {
     // The main thread's idle moment (nothing due, so next() is about to block): a collection the pacing deferred while the screen was in motion runs here, once no frame is pending either
     // (maybeCollect asks mainThreadMotion again: an IdleHandler may have posted work).
     if (runtime.gcDeferral && !nextDue()) maybeCollect(runtime);
+    } finally { realPool?.leaveActive(); }
     const eventDelay = this.nextEventDelay(), threadDelay = runtime.scheduler.threadDelay();
     let waitingIO = 0; if (this.externalSources) for (const source of this.externalSources) waitingIO += source.pending?.() ?? 0;
     return { processed, mainProcessed, pending: looper.count(runtime), waitingIO, eventDelay, nextDelay: eventDelay === null ? threadDelay : threadDelay === null ? eventDelay : Math.min(eventDelay, threadDelay) };   // eventDelay: the main thread's own next event (null: none queued)

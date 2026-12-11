@@ -5,7 +5,7 @@
 // failed in any way (an error, a crash, no helper left), expands the entry on its own thread, so results and error messages are those of the sequential path.
 // The VM Worker starts the pool when the page opens (src/apk-worker.js warmAssets): the helpers load their two modules and warm crc32 while the user picks an APK.
 
-import { crc32Combine } from './zip-entry.js?v=79929fc23eae';
+import { crc32Combine } from './zip-entry.js?v=6bc807d210c6';
 
 /** `create()` makes one helper: an object with postMessage(message, transfer), terminate(), and the onmessage / onerror properties of a Worker. */
 export class InflatePool {
@@ -17,7 +17,7 @@ export class InflatePool {
   static forBrowser({ size = null, url = null } = {}) {
     if (typeof Worker !== 'function' || typeof DecompressionStream !== 'function') return null;
     const cores = Number(globalThis.navigator?.hardwareConcurrency) || 2, workerURL = url ?? new URL(`./zip-inflate-worker.js${new URL(import.meta.url).search}`, import.meta.url);
-    return new InflatePool({ size: size ?? Math.max(1, Math.min(4, cores - 1)), create: () => new Worker(workerURL, { type: 'module', name: 'apk-zip-inflate' }) });
+    return new InflatePool({ size: size ?? Math.max(1, Math.min(2, cores - 1)), create: () => new Worker(workerURL, { type: 'module', name: 'apk-zip-inflate' }) });
   }
   /** Starts the helpers (idempotent). A helper that cannot be created is left out; with none, inflate() rejects and the caller expands on its own thread. */
   start() {

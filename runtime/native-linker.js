@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=79929fc23eae';
-import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=79929fc23eae';
-import { hostFunction, indirectStub } from './wasm-host-function.js?v=79929fc23eae';
-import { markNoJavaRefs } from './heap-gc.js?v=79929fc23eae';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
+import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=6bc807d210c6';
+import { hostFunction, indirectStub } from './wasm-host-function.js?v=6bc807d210c6';
+import { markNoJavaRefs } from './heap-gc.js?v=6bc807d210c6';
 
 // The lab's dynamic linker for wasm32 native libraries: one linear memory, one function table, one stack pointer and one C++ exception tag per
 // process, shared by every library -- the same arrangement Android's linker gives a process, which is what lets libreactnative, libfbjni, libjsi
@@ -36,7 +36,7 @@ export class NativeLinker {
    * @param {number} [options.stackBytes] size of the single native stack
    * @param {number} [options.initialPages] [options.maxPages] linear-memory limits in 64 KiB pages
    */
-  constructor({ hostImport = () => undefined, override = () => undefined, base = 'libc++_shared.so', stackBytes = 8 << 20, initialPages = 512, maxPages = 32768 } = {}) {
+  constructor({ hostImport = () => undefined, override = () => undefined, base = 'libc++_shared.so', stackBytes = 8 << 20, initialPages = 256, maxPages = 32768 } = {}) {
     this.hostImport = hostImport; this.override = override; this.baseSoname = base; this.stackBytes = stackBytes;
     this.memory = new WebAssembly.Memory({ initial: initialPages, maximum: maxPages });
     this.table = new WebAssembly.Table({ element: 'anyfunc', initial: 1 }); // slot 0 stays null

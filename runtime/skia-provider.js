@@ -1,15 +1,15 @@
-import {APKError} from './apk-runtime.js?v=79929fc23eae';
-import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=79929fc23eae';
-import {PathApproxProvider} from './path-approx-provider.js?v=79929fc23eae';
-import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=79929fc23eae';
-import {createFontFallback} from './font-fallback.js?v=79929fc23eae';
-import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=79929fc23eae';
-import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=79929fc23eae';
-import {FontShelf,digestAhead} from './font-shelf.js?v=79929fc23eae';
-import {loadMinikin} from './minikin-provider.js?v=79929fc23eae';
-import {createMinikinText} from './minikin-text.js?v=79929fc23eae';
-import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=79929fc23eae';
-import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=79929fc23eae';
+import {APKError} from './apk-runtime.js?v=6bc807d210c6';
+import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=6bc807d210c6';
+import {PathApproxProvider} from './path-approx-provider.js?v=6bc807d210c6';
+import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=6bc807d210c6';
+import {createFontFallback} from './font-fallback.js?v=6bc807d210c6';
+import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=6bc807d210c6';
+import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=6bc807d210c6';
+import {FontShelf,digestAhead} from './font-shelf.js?v=6bc807d210c6';
+import {loadMinikin} from './minikin-provider.js?v=6bc807d210c6';
+import {createMinikinText} from './minikin-text.js?v=6bc807d210c6';
+import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=6bc807d210c6';
+import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=6bc807d210c6';
 // A Roboto face of the backend is named by its weight and slant (snapshot restore asks the backend for the same face again; src/snapshot-kinds.js).
 defineSkiaKind('Roboto face',(runtime,{weight,italic})=>runtime.skia.selectTypeface(weight,italic));
 const MAX_WASM=16*1024*1024,MAX_FONT=4*1024*1024,MAX_MODULE=1024*1024;
@@ -45,7 +45,7 @@ export class SkiaProvider{
   const node=typeof globalThis.process==='object'&&!!globalThis.process.versions?.node;if(node)return null;
   this.prefetched={bytes:new Map(),sync:new Map()};
   const codecs=this.codecBaseURL();
-  for(const[name,limit]of[['provenance.json',1<<20],['lab-codecs.mjs',1<<20],['lab-codecs.wasm',16<<20],['lab-avif.mjs',1<<20],['lab-avif.wasm',16<<20]]){const url=new URL(name,codecs);const job=read(this.fetch,url,limit);job.catch(()=>{});this.prefetched.bytes.set(url.href,job);}
+  for(const[name,limit]of[['provenance.json',1<<20],['lab-codecs.mjs',1<<20],['lab-codecs.wasm',16<<20]]){const url=new URL(name,codecs);const job=read(this.fetch,url,limit);job.catch(()=>{});this.prefetched.bytes.set(url.href,job);}
   const manifest=new URL('manifest.json',this.fallbackBaseURL());
   read(this.fetch,manifest,2*1024*1024).then(bytes=>{this.prefetched.sync.set(manifest.href,bytes);},()=>{});
   // the text layout module (src/minikin-provider.js), which the launch of nearly every app reads with synchronous requests
@@ -71,6 +71,8 @@ export class SkiaProvider{
  fallbackBaseURL(){return new URL('../../android-fonts/android-13.0.0_r1/',this.baseURL);}
  /** The prefetched bytes of `url` (taken once), else a read. */
  readCodecBytes(url,limit){const job=this.prefetched?.bytes.get(String(url));if(job){this.prefetched.bytes.delete(String(url));return job.then(bytes=>bytes.length>limit?read(this.fetch,url,limit):bytes,()=>read(this.fetch,url,limit));}return read(this.fetch,url,limit);}
+ /** Drops unused prefetched asset buffers after APK loading completes. */
+ clearPrefetch(){this.prefetched?.bytes?.clear();this.prefetched?.sync?.clear();}
  async loadOnce(onProgress){
   await onProgress?.({phase:'skia',completed:0,total:3,message:'Loading official Skia CPU WebAssembly'});
   const metadata=this.metadata??JSON.parse(new TextDecoder().decode(await read(this.fetch,new URL('provenance.json',this.baseURL),1024*1024)));
@@ -132,7 +134,11 @@ export class SkiaProvider{
   // JPEG/WebP/AVIF codecs (vendor/lab-codecs) are not part of Skia's own load: apk-loader prepares them when the APK can decode or encode images. The load is bounded; a failure is recorded in codecsError
   // (the hosts that need a codec then fail with that message) instead of blocking the run.
   result.prepareSystemFonts=()=>this.prefetchSystemFonts();
-  result.prepareCodecs=()=>this.codecsPending??=loadLabCodecs({baseURL:this.codecBaseURL(),readBytes:this.codecReadBytes??((url,limit)=>this.readCodecBytes(url,limit)),timeoutMs:this.codecTimeoutMs}).then(codecs=>{result.codecs=codecs;return codecs;},error=>{result.codecsError=error;return null;});
+  result.clearPrefetch=()=>this.clearPrefetch();
+  result.prepareCodecs=({avif=true}={})=>{
+   const p=this.codecsPending??=loadLabCodecs({baseURL:this.codecBaseURL(),readBytes:this.codecReadBytes??((url,limit)=>this.readCodecBytes(url,limit)),timeoutMs:this.codecTimeoutMs,includeAvif:avif}).then(codecs=>{result.codecs=codecs;return codecs;},error=>{result.codecsError=error;return null;});
+   return avif?p.then(async codecs=>{if(codecs&&!codecs.hasAvif&&codecs.loadAvif)await codecs.loadAvif();return codecs;}):p;
+  };
   await onProgress?.({phase:'skia',completed:3,total:3,message:'Skia CPU rasterizer ready'});return result;
  }
 }

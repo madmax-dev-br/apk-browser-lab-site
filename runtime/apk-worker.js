@@ -1,101 +1,102 @@
-import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=79929fc23eae';
-import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=79929fc23eae';
-import { launcherInfo } from './launcher-info.js?v=79929fc23eae';
-import { buildScreenState } from './screen-state.js?v=79929fc23eae';
-import { createLogcat } from './logcat.js?v=79929fc23eae';
-import { createNetlog } from './netlog.js?v=79929fc23eae';
-import { reportSummary } from './report-summary.js?v=79929fc23eae';
-import { nameSilentError } from './error-naming.js?v=79929fc23eae';
-import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=79929fc23eae';
-import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=79929fc23eae';
-import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=79929fc23eae';
-import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=79929fc23eae';
-import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=79929fc23eae';
-import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=79929fc23eae';
-import { noteConfigImport } from './config-import-note.js?v=79929fc23eae';
-import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=79929fc23eae';
-import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=79929fc23eae';
-import { describeRedirects } from './host-map.js?v=79929fc23eae';
-import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=79929fc23eae';
-import { InflatePool } from './zip-inflate-pool.js?v=79929fc23eae';
-import { warmCrc32 } from './zip-entry.js?v=79929fc23eae';
-import { createAppStorage } from './app-storage.js?v=79929fc23eae';
-import { listMethods, invokeAppMethod } from './app-invoke.js?v=79929fc23eae';
-import { createMessageSink } from './audio-native.js?v=79929fc23eae';
-import { loadAPK } from './apk-loader.js?v=79929fc23eae';
-import { AndroidPlatform } from './android-platform.js?v=79929fc23eae';
-import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=79929fc23eae';
-import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=79929fc23eae';
-import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=79929fc23eae';
-import { createWebViewBackend } from './webview-backend.js?v=79929fc23eae';
-import { FrameworkProvider } from './framework-provider.js?v=79929fc23eae';
-import { createRasterSender } from './raster-cache.js?v=79929fc23eae';
-import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=79929fc23eae';
-import { dispatchPointer, pressView } from './pointer-input-host.js?v=79929fc23eae';
-import { resolveDevice } from './device-profile.js?v=79929fc23eae';
-import { FrameworkResourceProvider } from './framework-resource-provider.js?v=79929fc23eae';
-import { ResourceConfigProvider } from './resource-config-provider.js?v=79929fc23eae';
-import { SkiaProvider } from './skia-provider.js?v=79929fc23eae';
-import { inspectCompose } from './compose-inspector.js?v=79929fc23eae';
-import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=79929fc23eae';
-import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=79929fc23eae';
-import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=79929fc23eae';
-import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=79929fc23eae';
-import { readScrollInfo } from './scroll-info.js?v=79929fc23eae';
-import { SemanticsPacer } from './semantics-pacing.js?v=79929fc23eae';
-import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=79929fc23eae';
-import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=79929fc23eae';
-import { disposeGles } from './gles-native.js?v=79929fc23eae';
-import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=79929fc23eae';
-import { WarmupTracker, firstTimeWork } from './warmup.js?v=79929fc23eae';
-import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=79929fc23eae';
-import { holdDelay } from './frame-flow.js?v=79929fc23eae';
-import { disposeTextLayout } from './text-layout-native.js?v=79929fc23eae';
-import { IcuBreakProvider } from './icu-break-provider.js?v=79929fc23eae';
-import { SqliteProvider } from './sqlite-native.js?v=79929fc23eae';
-import { SqlcipherProvider } from './sqlcipher-native.js?v=79929fc23eae';
-import { TzdataProvider } from './java-time-native.js?v=79929fc23eae';
-import { ZlibProvider } from './zip-native.js?v=79929fc23eae';
-import { SystemProgramsProvider } from './system-programs.js?v=79929fc23eae';
-import { IcuConverterProvider } from './icu-converter-native.js?v=79929fc23eae';
-import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=79929fc23eae';
-import { JavacryptoProvider } from './javacrypto-native.js?v=79929fc23eae';
-import { disposeColorFilters } from './color-filter-native.js?v=79929fc23eae';
-import { disposeRegex } from './regex-native.js?v=79929fc23eae';
-import { disposeRenderNodes } from './rendernode-native.js?v=79929fc23eae';
-import { startDeepLink } from './deep-link-host.js?v=79929fc23eae';
-import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=79929fc23eae';
-import { renderVariant, RenderVariantError } from './render-variant.js?v=79929fc23eae';
-import { probeWebCodecs } from './media-codec-backend.js?v=79929fc23eae';
-import { APKError } from './apk-error.js?v=79929fc23eae';
-import { MICROG_VERSION, microgFiles } from './microg-device.js?v=79929fc23eae';
-import { FrameProbe } from './frame-meter.js?v=79929fc23eae';
-import { encodeAddress } from './telephony-sms.js?v=79929fc23eae';
-import { composeLayoutBounds } from './compose-layout-bounds.js?v=79929fc23eae';
-import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=79929fc23eae';
-import { opfsImageBackend, apkFingerprint } from './load-image.js?v=79929fc23eae';
-import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=79929fc23eae';
+import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=6bc807d210c6';
+import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=6bc807d210c6';
+import { launcherInfo } from './launcher-info.js?v=6bc807d210c6';
+import { buildScreenState } from './screen-state.js?v=6bc807d210c6';
+import { createLogcat } from './logcat.js?v=6bc807d210c6';
+import { createNetlog } from './netlog.js?v=6bc807d210c6';
+import { reportSummary } from './report-summary.js?v=6bc807d210c6';
+import { nameSilentError } from './error-naming.js?v=6bc807d210c6';
+import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=6bc807d210c6';
+import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=6bc807d210c6';
+import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=6bc807d210c6';
+import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=6bc807d210c6';
+import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=6bc807d210c6';
+import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=6bc807d210c6';
+import { noteConfigImport } from './config-import-note.js?v=6bc807d210c6';
+import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=6bc807d210c6';
+import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=6bc807d210c6';
+import { describeRedirects } from './host-map.js?v=6bc807d210c6';
+import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=6bc807d210c6';
+import { InflatePool } from './zip-inflate-pool.js?v=6bc807d210c6';
+import { warmCrc32 } from './zip-entry.js?v=6bc807d210c6';
+import { createAppStorage } from './app-storage.js?v=6bc807d210c6';
+import { listMethods, invokeAppMethod } from './app-invoke.js?v=6bc807d210c6';
+import { createMessageSink } from './audio-native.js?v=6bc807d210c6';
+import { loadAPK } from './apk-loader.js?v=6bc807d210c6';
+import { AndroidPlatform } from './android-platform.js?v=6bc807d210c6';
+import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=6bc807d210c6';
+import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=6bc807d210c6';
+import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=6bc807d210c6';
+import { createWebViewBackend } from './webview-backend.js?v=6bc807d210c6';
+import { FrameworkProvider } from './framework-provider.js?v=6bc807d210c6';
+import { createRasterSender } from './raster-cache.js?v=6bc807d210c6';
+import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=6bc807d210c6';
+import { dispatchPointer, pressView } from './pointer-input-host.js?v=6bc807d210c6';
+import { resolveDevice } from './device-profile.js?v=6bc807d210c6';
+import { FrameworkResourceProvider } from './framework-resource-provider.js?v=6bc807d210c6';
+import { ResourceConfigProvider } from './resource-config-provider.js?v=6bc807d210c6';
+import { SkiaProvider } from './skia-provider.js?v=6bc807d210c6';
+import { trimSkiaMemory } from './skia-canvas-host.js?v=6bc807d210c6';
+import { inspectCompose } from './compose-inspector.js?v=6bc807d210c6';
+import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=6bc807d210c6';
+import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=6bc807d210c6';
+import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=6bc807d210c6';
+import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=6bc807d210c6';
+import { readScrollInfo } from './scroll-info.js?v=6bc807d210c6';
+import { SemanticsPacer } from './semantics-pacing.js?v=6bc807d210c6';
+import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=6bc807d210c6';
+import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=6bc807d210c6';
+import { disposeGles } from './gles-native.js?v=6bc807d210c6';
+import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=6bc807d210c6';
+import { WarmupTracker, firstTimeWork } from './warmup.js?v=6bc807d210c6';
+import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=6bc807d210c6';
+import { holdDelay } from './frame-flow.js?v=6bc807d210c6';
+import { disposeTextLayout } from './text-layout-native.js?v=6bc807d210c6';
+import { IcuBreakProvider } from './icu-break-provider.js?v=6bc807d210c6';
+import { SqliteProvider } from './sqlite-native.js?v=6bc807d210c6';
+import { SqlcipherProvider } from './sqlcipher-native.js?v=6bc807d210c6';
+import { TzdataProvider } from './java-time-native.js?v=6bc807d210c6';
+import { ZlibProvider } from './zip-native.js?v=6bc807d210c6';
+import { SystemProgramsProvider } from './system-programs.js?v=6bc807d210c6';
+import { IcuConverterProvider } from './icu-converter-native.js?v=6bc807d210c6';
+import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=6bc807d210c6';
+import { JavacryptoProvider } from './javacrypto-native.js?v=6bc807d210c6';
+import { disposeColorFilters } from './color-filter-native.js?v=6bc807d210c6';
+import { disposeRegex } from './regex-native.js?v=6bc807d210c6';
+import { disposeRenderNodes } from './rendernode-native.js?v=6bc807d210c6';
+import { startDeepLink } from './deep-link-host.js?v=6bc807d210c6';
+import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=6bc807d210c6';
+import { renderVariant, RenderVariantError } from './render-variant.js?v=6bc807d210c6';
+import { probeWebCodecs } from './media-codec-backend.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=6bc807d210c6';
+import { MICROG_VERSION, microgFiles } from './microg-device.js?v=6bc807d210c6';
+import { FrameProbe } from './frame-meter.js?v=6bc807d210c6';
+import { encodeAddress } from './telephony-sms.js?v=6bc807d210c6';
+import { composeLayoutBounds } from './compose-layout-bounds.js?v=6bc807d210c6';
+import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=6bc807d210c6';
+import { opfsImageBackend, apkFingerprint } from './load-image.js?v=6bc807d210c6';
+import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=6bc807d210c6';
 installWasmMemoryMeter();   // before anything is instantiated: every WebAssembly memory of this Worker is counted for the page's memory line (src/wasm-memory-meter.js)
 const hostCodecs = probeWebCodecs(self).catch(() => null);   // the device's video codecs are this Worker's WebCodecs (null: none); asked once, when the Worker starts
-const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=79929fc23eae';
-const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=79929fc23eae';
-const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=79929fc23eae';
-const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=79929fc23eae';
-const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=79929fc23eae';
-const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=79929fc23eae';
-const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=79929fc23eae';
-const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=79929fc23eae';
-const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=79929fc23eae';
-const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=79929fc23eae';
-const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=79929fc23eae';
-const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=79929fc23eae';
-const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=79929fc23eae';
+const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=6bc807d210c6';
+const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=6bc807d210c6';
+const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=6bc807d210c6';
+const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=6bc807d210c6';
+const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=6bc807d210c6';
+const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=6bc807d210c6';
+const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=6bc807d210c6';
+const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=6bc807d210c6';
+const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=6bc807d210c6';
+const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=6bc807d210c6';
+const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=6bc807d210c6';
+const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=6bc807d210c6';
+const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=6bc807d210c6';
 const SKIA_ASSET_URL = '../vendor/canvaskit/0.42.0/';
-const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=79929fc23eae';
-const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=79929fc23eae';
-const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=79929fc23eae';
-const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '79929fc23eae';
-const LAB_REVISION = '79929fc23eae'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
+const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=6bc807d210c6';
+const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=6bc807d210c6';
+const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=6bc807d210c6';
+const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '6bc807d210c6';
+const LAB_REVISION = '6bc807d210c6'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
 
 let sharedSkiaProvider = null;
 let sharedSqlcipherProvider = null, sharedICUBreakProvider = null, sharedSqliteProvider = null, sharedTzdataProvider = null, sharedZlibProvider = null, sharedSystemProgramsProvider = null, sharedIcuConverterProvider = null;
@@ -143,6 +144,24 @@ function prepareListAfterLaunch() {
     } catch { /* an optimization: without it the app's first use does the work */ }
   }, 0);
 }
+function memoryTrim({ aggressive = false } = {}) {
+  if (busy || !runtime) return;
+  if (runtime.wasm && (runtime.wasm.stats.collections === 0 || runtime.wasm.handles.size > 4096 || aggressive)) {
+    runtime.wasm.unpinTopLevel?.();
+    runtime.wasm.collect?.('memory-trim');
+  } else if (!runtime.wasm && aggressive && runtime.gcEnabled) {
+    collectGarbage(runtime, { reason: 'memory-trim' });
+  }
+  if (runtime.skia) trimSkiaMemory(runtime, runtime.skia, { aggressive });
+}
+function schedulePostLaunchTrim() {
+  const target = runtime; if (!target) return;
+  const timer = setTimeout(() => {
+    if (runtime !== target || busy) return;
+    if (target.wasm?.stats?.collections === 0 || (target.wasm?.handles?.size ?? 0) > 4096) memoryTrim({ aggressive: false });
+  }, 1500);
+  timer?.unref?.();
+}
 function loadImageAfterLaunch() {
   const session = loadImage, target = runtime; if (!session || !target || session.afterLaunch) return;
   session.afterLaunch = true;
@@ -189,6 +208,7 @@ function attachLayoutExport(snapshot) {
   snapshot.composeLayout = lastLayoutExport;
 }
 let lastComposeSemantics = null, semanticsVersion = 0;   // the tree of the last walk, reused by scheduled events inside the pacing gap (src/semantics-pacing.js)
+let lastMetaAt = 0, lastExecSnapshot = null, lastHeavyHealth = null, lastMetaLists = null;
 // Progressive raster (src/motion-raster.js): display rasters are replayed at a reduced scale while the screen is moving and at full density once it is still. `load { motionRaster: false }` turns it off.
 let motionRaster = new MotionRasterPolicy(), lastPointerAt = 0;
 // What the Worker did task by task (src/worker-task-log.js): a measurement aid read over the DevTools protocol (scripts/validation/profile-smoothness.mjs --hitches) to attribute a gap between frames
@@ -230,7 +250,8 @@ function currentSnapshot({ paced = false, pacedSemantics = paced, request = null
   try { motionRaster.noteScreen(`${runtime.activity?.ref ?? 0}:${runtime.platform.viewRoots?.(runtime)?.length ?? 0}`); } catch { /* no screen yet */ }   // "new screen": a new Activity instance or window
   const signal = motionSignal(request); runtime.displayRasterScale = motionRaster.scaleFor(signal); runtime.displayRasterSettledScale = motionRaster.settledScale(); runtime.displayRasterReducedServed = [];
   const rasterizedBefore = runtime.rasterStats?.rasterized ?? 0;
-  const viewsStarted = performance.now(); let snapshot; try { snapshot = runtime.snapshot(); } finally { runtime.displayRasterScale = 1; workerTiming.viewsMs += performance.now() - viewsStarted; }   // only the page's snapshot is ever replayed reduced
+  const fullMeta = !paced || (snapshotStarted - lastMetaAt >= 500) || lastExecSnapshot === null;
+  const viewsStarted = performance.now(); let snapshot; try { snapshot = runtime.snapshot({ includeExecution: false, includeTrace: fullMeta }); } finally { runtime.displayRasterScale = 1; workerTiming.viewsMs += performance.now() - viewsStarted; }   // only the page's snapshot is ever replayed reduced
   motionRaster.noteContent((runtime.rasterStats?.rasterized ?? 0) > rasterizedBefore);   // new content (not a cache hit): the cadence of the motion signal
   const reducedIds = runtime.displayRasterReducedServed; runtime.displayRasterReducedServed = null;
   const rasterReduced = reducedIds.length > 0; motionRaster.noteSnapshot(reducedIds); snapshot.rasterReduced = rasterReduced;   // the page's idle rule waits for the full-density refinement
@@ -241,20 +262,33 @@ function currentSnapshot({ paced = false, pacedSemantics = paced, request = null
   }
   attachLayoutExport(snapshot);
   if (!snapshot.closed) try { snapshot.ime = runtime.platform.inputMethodService?.imeState?.(runtime) ?? null; } catch { snapshot.ime = null; }   // where the page's keyboard types: the served view and whether it has an InputConnection
-  Object.assign(snapshot, runtime.executionSnapshot());
-  try { snapshot.screenReady = readyTracker.observe(readinessProbe(runtime), performance.now()); } catch { snapshot.screenReady = null; }
+  if (fullMeta) {
+    lastMetaAt = snapshotStarted;
+    lastExecSnapshot = runtime.executionSnapshot();
+    const lists = {};
+    if (runtime.methodOverridesAll?.size) lists.methodOverrides = describeMethodOverrides(runtime);
+    if (runtime.methodHookRegistry?.hooks.size) lists.methodHooks = listMethodHooks(runtime);   // "App modified" on the page: every active method change with its live count (src/method-hooks.js)
+    if (runtime.platform?.endpointMocksAll?.size) lists.endpointMocks = describeEndpointMocks(runtime);
+    if (runtime.platform?.netRoutesAll?.size) lists.netRoutes = describeNetworkRoutes(runtime);
+    if (runtime.platform?.blockedCallsAll?.size) lists.blockedCalls = describeBlockedCalls(runtime);   // live counts for the "Blocked calls" rows (src/blocked-calls.js)
+    if (runtime.network?.redirectTable?.size) lists.hostMap = describeRedirects(runtime.network.redirectTable);   // live counts for the "Redirect hosts" rows (src/host-map.js)   // live hit counts for the "Mock de endpoints" section (src/endpoint-mocks.js)
+    if (runtime.platform?.ignoredActivitiesAll?.size) lists.ignoredActivities = describeIgnoredActivities(runtime);   // live counts for the "Ignored activities" section (src/ignored-activities.js)   // live hit counts for the "Method returns" section (src/method-overrides.js)
+    lastMetaLists = lists;
+    lastHeavyHealth = {
+      core: runtime.wasm ? (m => ({ metaBytes: m.metaBytes, metaCapacity: m.metaCapacity, threads: m.threadRecords - m.threadRecordsFree, threadCapacity: m.threadCapacity, heapBytes: m.heapBytes, liveBytes: m.liveBytes, dynamic: m.dynamic, areaBytes: m.areaBytes, areaLimit: m.areaLimit }))(runtime.wasm.memoryInfo()) : null,
+      workerWasm: wasmMemoryUsage(),
+      threads: threadCensus(runtime),
+      clientIdentity: runtime.network?.clientIdentitySummary?.() ?? [],
+    };
+  }
+  Object.assign(snapshot, lastExecSnapshot);
+  Object.assign(snapshot, lastMetaLists);
+  try { snapshot.screenReady = readyTracker.observe(readinessProbe(runtime, { skipFragments: true }), performance.now()); } catch { snapshot.screenReady = null; }
   try { snapshot.warmup = warmTracker.observe(firstTimeWork(runtime), performance.now()); } catch { snapshot.warmup = null; }   // read-only: field reads, no bytecode
-  if (runtime.methodOverridesAll?.size) snapshot.methodOverrides = describeMethodOverrides(runtime);
-  if (runtime.methodHookRegistry?.hooks.size) snapshot.methodHooks = listMethodHooks(runtime);   // "App modified" on the page: every active method change with its live count (src/method-hooks.js)
-  if (runtime.platform?.endpointMocksAll?.size) snapshot.endpointMocks = describeEndpointMocks(runtime);
-  if (runtime.platform?.netRoutesAll?.size) snapshot.netRoutes = describeNetworkRoutes(runtime);
-  if (runtime.platform?.blockedCallsAll?.size) snapshot.blockedCalls = describeBlockedCalls(runtime);   // live counts for the "Blocked calls" rows (src/blocked-calls.js)
-  if (runtime.network?.redirectTable?.size) snapshot.hostMap = describeRedirects(runtime.network.redirectTable);   // live counts for the "Redirect hosts" rows (src/host-map.js)   // live hit counts for the "Mock de endpoints" section (src/endpoint-mocks.js)
-  if (runtime.platform?.ignoredActivitiesAll?.size) snapshot.ignoredActivities = describeIgnoredActivities(runtime);   // live counts for the "Ignored activities" section (src/ignored-activities.js)   // live hit counts for the "Method returns" section (src/method-overrides.js)
   // VM health the page can show: live Java objects, collections, and any OutOfMemoryError the VM raised (even if the app caught it).
   snapshot.pendingEventDelay = runtime.platform.nextEventDelay?.() ?? null;   // ms until the VM's next scheduled event (frame, timer); null when nothing is scheduled
   if (rasterReduced) snapshot.pendingEventDelay = Math.min(snapshot.pendingEventDelay ?? Infinity, motionRaster.quietMs);   // the refinement is due within the quiet period
-  snapshot.vmHealth = { engine: runtime.engine, realThreads: runtime.wasm?.realThreads?.status?.() ?? runtime.realThreadsStatus ?? null, core: runtime.wasm ? (m => ({ metaBytes: m.metaBytes, metaCapacity: m.metaCapacity, threads: m.threadRecords - m.threadRecordsFree, threadCapacity: m.threadCapacity, heapBytes: m.heapBytes, liveBytes: m.liveBytes, dynamic: m.dynamic, areaBytes: m.areaBytes, areaLimit: m.areaLimit }))(runtime.wasm.memoryInfo()) : null, framesSkipped: runtime.platform.framesSkipped ?? 0, framesConsecutive: runtime.platform.framesConsecutive ?? 0, workerHeapBytes: self.performance?.memory?.usedJSHeapSize ?? null, workerWasm: wasmMemoryUsage(), coreMemoryBytes: runtime.wasm?.memory?.buffer?.byteLength ?? null, skiaHeapBytes: runtime.skia?.CanvasKit?.HEAPU8?.buffer?.byteLength ?? null, raster: runtime.rasterStats ? { ...runtime.rasterStats, keyMs: Math.round(runtime.rasterStats.keyMs), replayMs: Math.round(runtime.rasterStats.replayMs), encodeMs: Math.round(runtime.rasterStats.encodeMs), reducedMs: Math.round(runtime.rasterStats.reducedMs ?? 0), refinedMs: Math.round(runtime.rasterStats.refinedMs ?? 0) } : null, motionRaster: { enabled: motionRaster.enabled, scale: motionRaster.scale, ...motionRaster.stats }, renderer: rendererStatus(), framesProduced: runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 0, threads: threadCensus(runtime), clientIdentity: runtime.network?.clientIdentitySummary?.() ?? [], liveObjects: runtime.heap.size, limit: runtime.maxHeapObjects, bytesPerObject: BYTES_PER_OBJECT, lastEventMs, workerTiming: { ...workerTiming, snapshotMs: Math.round(workerTiming.snapshotMs), semanticsMs: Math.round(workerTiming.semanticsMs), scheduledMs: Math.round(workerTiming.scheduledMs) }, collections: runtime.gcStats?.collections ?? 0, freedObjects: runtime.gcStats?.freed ?? 0, gcMs: Math.round(runtime.gcStats?.totalMs ?? 0), oomCount: runtime.oomCount ?? 0, lastOom: runtime.lastOom ? { ...runtime.lastOom, census: undefined } : null, heapCensus: runtime.lastOom?.census && runtime.lastOom.count !== reportedCensus ? (reportedCensus = runtime.lastOom.count, runtime.lastOom.census) : undefined };
+  snapshot.vmHealth = { engine: runtime.engine, realThreads: runtime.wasm?.realThreads?.status?.() ?? runtime.realThreadsStatus ?? null, core: lastHeavyHealth.core, framesSkipped: runtime.platform.framesSkipped ?? 0, framesConsecutive: runtime.platform.framesConsecutive ?? 0, workerHeapBytes: self.performance?.memory?.usedJSHeapSize ?? null, workerWasm: lastHeavyHealth.workerWasm, coreMemoryBytes: runtime.wasm?.memory?.buffer?.byteLength ?? null, skiaHeapBytes: runtime.skia?.CanvasKit?.HEAPU8?.buffer?.byteLength ?? null, raster: runtime.rasterStats ? { ...runtime.rasterStats, keyMs: Math.round(runtime.rasterStats.keyMs), replayMs: Math.round(runtime.rasterStats.replayMs), encodeMs: Math.round(runtime.rasterStats.encodeMs), reducedMs: Math.round(runtime.rasterStats.reducedMs ?? 0), refinedMs: Math.round(runtime.rasterStats.refinedMs ?? 0) } : null, motionRaster: { enabled: motionRaster.enabled, scale: motionRaster.scale, ...motionRaster.stats }, renderer: rendererStatus(), framesProduced: runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 0, threads: lastHeavyHealth.threads, clientIdentity: lastHeavyHealth.clientIdentity, liveObjects: runtime.heap.size, limit: runtime.maxHeapObjects, bytesPerObject: BYTES_PER_OBJECT, lastEventMs, workerTiming: { ...workerTiming, snapshotMs: Math.round(workerTiming.snapshotMs), semanticsMs: Math.round(workerTiming.semanticsMs), scheduledMs: Math.round(workerTiming.scheduledMs) }, collections: runtime.gcStats?.collections ?? 0, freedObjects: runtime.gcStats?.freed ?? 0, gcMs: Math.round(runtime.gcStats?.totalMs ?? 0), oomCount: runtime.oomCount ?? 0, lastOom: runtime.lastOom ? { ...runtime.lastOom, census: undefined } : null, heapCensus: runtime.lastOom?.census && runtime.lastOom.count !== reportedCensus ? (reportedCensus = runtime.lastOom.count, runtime.lastOom.census) : undefined };
   workerTiming.snapshots++; workerTiming.snapshotMs += performance.now() - snapshotStarted; pace('snapshot', performance.now() - snapshotStarted);
   const internStarted = performance.now(); try { const sent = rasterSender.intern(snapshot); if (frameProbe.enabled) sent.frameTiming = frameProbe.take(performance.now() - snapshotStarted, rasterMs(runtime) - rasterAtStart); return sent; } finally { workerTiming.internMs += performance.now() - internStarted; } // repeated PNGs travel once; the page resolves rasterId to a cached Blob URL
 }
@@ -296,12 +330,15 @@ const frameProbe = new FrameProbe();
 // only once main is back in its Looper, as on a device, where input waits for a blocked main thread. Meanwhile this request keeps the VM going as the scheduled pumps do (the
 // answers arrive between the pumps, the other threads run) for up to MAIN_BLOCKED_INPUT_MS of host time; past that the input is dropped and the reply and the trace say why.
 const MAIN_BLOCKED_INPUT_MS = 10000;
+let inputSignal = null;
+const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
+const hasPendingInput = () => inputSignal !== null && Atomics.load(inputSignal, 0) !== 0;
 async function awaitSuspendedMain(type) {
   const engine = runtime?.wasm; if (!engine?.mainSuspended) return true;
   const started = performance.now();
   runtime.record(`EVENT ${type} waits: the main thread is blocked in its suspended event`);
   while (engine.mainSuspended && performance.now() - started < MAIN_BLOCKED_INPUT_MS) {
-    const drained = drainReadyEvents(SETTLE_WINDOW_MS); logcat.flush(); netlog.flush();
+    const drained = drainReadyEvents(50, { framePaced: true }); logcat.flush(); netlog.flush();
     if (!engine.mainSuspended) break;
     await new Promise(resolve => setTimeout(resolve, Math.max(1, Math.min(50, drained?.nextDelay ?? 50))));
   }
@@ -322,18 +359,19 @@ let quietPumpYield = true;   // debug-scheduling { quietPumpYield }: a pump the 
 const SCHEDULING_DEFAULTS = { pumpYieldMs: 50, quietPumpYield: true, rearmNow: true, inputFrame: true }, SCHEDULING_OF_25 = { pumpYieldMs: 0, quietPumpYield: false, rearmNow: false, inputFrame: false };
 let defaultIoBoostMs = 0;   // the I/O boost of every runtime this Worker loads (src/scheduler.js ioBoostMs; debug-scheduling { ioBoostMs })
 function drainReadyEventsNow(maxMs = SETTLE_WINDOW_MS, { framePaced = false, launchWindow = true, input = false } = {}) {   // launchWindow: before the first frame, a page request settles up to FIRST_FRAME_SETTLE_MS; a scheduled pump never does (it keeps maxMs)
-  let processed = 0, mainProcessed = 0, result; const started = performance.now(), frames = () => runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 0, framesBefore = framePaced ? frames() : 0;
-  const ioState = () => ({ input, ioYieldMs, elapsedMs: performance.now() - started, pendingInRealm: ioYieldMs > 0 ? runtime.network?.pendingInRealm ?? 0 : 0, framesRun: runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 1 });
+  let processed = 0, mainProcessed = 0, result; const started = performance.now(), frames = () => { const s = runtime.platform.viewWindowHost?.frameState?.(); return s?.framesCommitted ?? s?.framesRun ?? 0; }, hasFrame = () => { const s = runtime.platform.viewWindowHost?.frameState?.(); return (s ? (s.framesCommitted ?? s.framesRun ?? 0) : 1) > 0; }, framesBefore = framePaced ? frames() : 0;
+  const ioState = () => ({ input, ioYieldMs, elapsedMs: performance.now() - started, pendingInRealm: ioYieldMs > 0 ? runtime.network?.pendingInRealm ?? 0 : 0, framesRun: hasFrame() ? 1 : 0 });
   for (let round = 0; round < 32; round++) {
     const hostBudgetMs = ioYieldBudget(ioState());   // drainEvents returns near the I/O yield's moment
-    result = runtime.platform.drainEvents(runtime, { untilFrame: framePaced && framesBefore > 0, ...(hostBudgetMs !== null ? { hostBudgetMs } : {}) }); processed += result.processed; mainProcessed += result.mainProcessed ?? result.processed;
+    result = runtime.platform.drainEvents(runtime, { untilFrame: framePaced && framesBefore > 0, scheduled: !input, ...(!input && inputSignal !== null ? { inputPending: hasPendingInput } : {}), ...(hostBudgetMs !== null ? { hostBudgetMs } : {}) }); processed += result.processed; mainProcessed += result.mainProcessed ?? result.processed;
     if (!result.processed || result.nextDelay !== 0) break;
-    if (input && inputFirst && result.eventDelay !== 0 && (runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 1) > 0) break;   // only background threads are due: the input's reply goes first
-    if (!input && pumpYieldMs > 0 && (result.eventDelay !== 0 || pumpYieldMain) && performance.now() - started > pumpYieldMs && (runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 1) > 0) return { ...result, processed, mainProcessed, cut: 'yield' };   // only background due: let a queued input in
+    if (!input && hasPendingInput() && hasFrame()) return { ...result, processed, mainProcessed, cut: 'input' };
+    if (input && inputFirst && result.eventDelay !== 0 && hasFrame()) break;   // only background threads are due: the input's reply goes first
+    if (!input && pumpYieldMs > 0 && (result.eventDelay !== 0 || pumpYieldMain) && performance.now() - started > pumpYieldMs && hasFrame()) return { ...result, processed, mainProcessed, cut: 'yield' };   // only background due: let a queued input in
     if (framePaced && framesBefore > 0 && frames() > framesBefore) break;   // a new frame to show: the page gets it first
     if (ioYieldDue({ ...ioState(), eventDelay: result.eventDelay })) return { ...result, processed, mainProcessed, cut: 'io' };   // only background due and answers may be waiting: the event loop gets a turn
-    if (input && inputDrainMs > 0 && performance.now() - started > inputDrainMs && (runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 1) > 0) return { ...result, processed, mainProcessed, cut: true };   // an input's reply must not wait for every due event (inputDrainMs)
-    if (performance.now() - started > (!launchWindow || (runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 1) > 0 ? maxMs : Math.max(maxMs, FIRST_FRAME_SETTLE_MS))) return {...result, processed, mainProcessed, cut: true};   // the rest is left queued for the next pump
+    if (input && inputDrainMs > 0 && performance.now() - started > inputDrainMs && hasFrame()) return { ...result, processed, mainProcessed, cut: true };   // an input's reply must not wait for every due event (inputDrainMs)
+    if (performance.now() - started > (!launchWindow || hasFrame() ? maxMs : Math.max(maxMs, FIRST_FRAME_SETTLE_MS))) return {...result, processed, mainProcessed, cut: true};   // the rest is left queued for the next pump
   }
   return {...result, processed, mainProcessed, cut: false};
 }
@@ -459,10 +497,10 @@ let debugSession = null;
 // The Code browser's service (src/code-service.js) and the debugger (src/debugger.js, src/debug-channel.js) are imported on their first message: a page that never opens the
 // Code tab nor attaches a debugger never loads them, and nothing of them runs per event, per load or per frame (the VM's own hooks test rt.debugger === null).
 let codeServiceModule = null, debuggerModules = null;
-const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=79929fc23eae');
+const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=6bc807d210c6');
 async function loadDebugger() {   // with the code service: a stop held in place blocks this Worker's messages, so the Code browser's reads must be servable from the debugger's channel
   if (debuggerModules) return debuggerModules;
-  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=79929fc23eae'), import('./debug-channel.js?v=79929fc23eae'), loadCodeService()]);
+  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=6bc807d210c6'), import('./debug-channel.js?v=6bc807d210c6'), loadCodeService()]);
   return (debuggerModules ??= { JavaDebugger: debuggerModule.JavaDebugger, SharedDebugChannel: channelModule.SharedDebugChannel });
 }
 const DEBUG_REQUESTS = new Set(['debug-attach', 'debug-detach', 'debug-state', 'debug-set-breakpoint', 'debug-remove-breakpoint', 'debug-enable-breakpoint', 'debug-breakpoints', 'debug-pause', 'debug-resume',
@@ -765,11 +803,10 @@ async function createAssetProviders() {
 /** Starts every asset load at once (they download, verify and compile in parallel; loadAPK then awaits them one by one) and the WebAssembly core's modules. Called when the page
  *  opens ('prewarm'), before an APK is chosen, so the downloads overlap the choice, and again at the load (every load() is memoized). Failures are left to the load to report. */
 async function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } skips an asset the load brings its own bytes for
-  sharedInflatePool();
   const providers = await urlAssetProviders();
-  for (const name of ['framework', 'layouts', 'configuration', 'skia', 'frameworkResources', 'resourceConfig', 'icuBreak', 'sqlite', 'tzdata', 'zlib', 'icuConverter']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
+  for (const name of ['framework', 'skia', 'frameworkResources', 'resourceConfig']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
   providers.javacrypto?.prefetch(providers.nativeLibraries).catch(() => {});   // every launch links javacrypto (src/javacrypto-native.js prefetch): fetched, verified and compiled ahead, not inside the interpreter
-  import('../vmcore/js/attach.js?v=79929fc23eae').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
+  import('../vmcore/js/attach.js?v=6bc807d210c6').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
   try { providers.skia?.prefetch?.(); } catch { /* the load reads them itself */ }   // image codec modules and the font fallback manifest: bytes only, checked where they are used
   sharedAppDataBackend()?.warm?.();   // the app-data database opened (attachAppData reads it before the launch)
   warmLoadCode();
@@ -798,10 +835,12 @@ self.onmessage = async event => {
   try { await handleMessage(event); } finally { if (kind && taskLog.open?.kind === kind) taskLog.end(runtime); }
 };
 async function handleMessage({ data }) {
+  if (data?.type === 'input-signal' && typeof SharedArrayBuffer === 'function' && data.buffer instanceof SharedArrayBuffer) { inputSignal = new Int32Array(data.buffer); return; }
   if (data?.type === 'frame-ack') { frameAcked(data.seq); return; }
   if (data?.type === 'api-gaps-request') { startApiGapScan(); return; }   // the page shows an error and wants the static API estimate for its diagnostics
   if (data?.type === 'camera') { cameraMessage(data.message); return; }   // the page's camera source (src/camera-lab.js): frames and the camera screen's answers only queue VM tasks
   if (data?.type === 'prewarm') { warmAssets().catch(() => {}); return; }   // the page opened: fetch and compile the lab's assets while the user picks an APK
+  if (data?.type === 'memory-trim') { memoryTrim({ aggressive: data.aggressive === true }); return; }
   if (data?.type === 'net-route-decision') {   // a plugin's answer for a request its route holds (src/network-routes.js; no reply: the outcome goes back as a 'net-route' message)
     try { runtime?.network?.routeDecision(Number(data.rid), data.decision ?? {}); } catch (error) { runtime?.record?.(`NET plugin route decision failed: ${error?.message ?? error}`); }
     if (runtime && !busy) scheduleEvents();
@@ -1083,6 +1122,7 @@ async function handleMessage({ data }) {
   }   // the Java debugger (src/debugger.js): answered between VM events, also while it holds threads
   if (debugSession !== null && debugSession.rt === runtime && debugSession.held.size && PAUSE_REFUSED.has(type)) { send({ type: 'error', error: { name: 'DebuggerPaused', code: 'debugger-paused', message: 'The VM is paused in the debugger: resume it first (the app\'s threads are suspended).' } }); return; }
   if (busy) { send({ type: 'error', error: { name: 'ProtocolError', message: 'The VM is already processing another operation.' } }); return; }
+  if (inputSignal && INPUT_SIGNAL_TYPES.has(type)) Atomics.store(inputSignal, 0, 0);
   busy = true; activeRequestId = requestId; let succeeded = false; cancelPump(); endIdle(); if (type === 'load' || type === 'launch') operationSpans[type] = { start: epochNow(), end: null }; taskLog.begin('request:' + type, runtime);
   try {
     if (type === 'load') {
@@ -1092,7 +1132,7 @@ async function handleMessage({ data }) {
       if (appData) { await appData.close().catch(() => {}); } appData = null; appDataInfo = null; loadImage?.release(); loadImage = null;
       for (const persistence of deviceData) await persistence.close().catch(() => {}); deviceData = [];
       dropDebugSession();
-      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); disposeGles(runtime); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null;
+      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); disposeGles(runtime); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null;
       if (!(data.buffer instanceof ArrayBuffer)) throw new TypeError('The Worker needs to receive an APK ArrayBuffer.');
       // data.companionPackages: APK ArrayBuffers installed as further packages of the virtual device (src/package-registry.js, docs/MULTI-PACKAGE.md); absent = the app alone.
       if (data.companionPackages !== undefined && (!Array.isArray(data.companionPackages) || data.companionPackages.some(bytes => !(bytes instanceof ArrayBuffer)))) throw new TypeError('companionPackages must be a list of APK ArrayBuffers.');
@@ -1112,6 +1152,8 @@ async function handleMessage({ data }) {
       const microg = data.microg === true ? { ...(await microgCompanions()), services: data.microgServices ?? null } : null;
       const result = await loadAPK(data.buffer, { arm64Native: data.arm64Native === true, customIdentity: data.customIdentity && typeof data.customIdentity === 'object' ? data.customIdentity : null, arm64Translate: data.arm64Translate !== false, nativeVersionMismatch: data.nativeVersionMismatch === true, companionPackages: data.companionPackages ?? [], ...(microg ? { microg } : {}), inflatePool: sharedInflatePool(), maxEventWallMs: timeLimitsFor(data.eventSeconds).eventWallMs ?? EVENT_WALL_LIMIT_MS, maxHeapObjects: heapLimitFor(data), nativeLibraryProvider, javacryptoProvider, device: resolveDevice(data.device || {}), engine: data.engine === 'wasm' ? 'wasm' : 'js', tolerateMissing: ['void', 'primitives', 'all'].includes(data.tolerateMissing) ? data.tolerateMissing : 'off', strictCrash: data.strictCrash === true, enableLayoutProfile: layouts ? true : undefined, forceSkia: skiaProvider ? true : undefined, frameworkProfileProviders, frameworkProvider, frameworkResourceProvider, resourceConfigProvider, skiaProvider, icuBreakProvider, sqliteProvider, sqlcipherProvider: sharedSqlcipherProvider ??= new SqlcipherProvider(), tzdataProvider, zlibProvider, systemProgramsProvider, icuConverterProvider, ...(data.loadImage === true ? { loadImage: { backend: sharedImageBackend(), revision: LAB_REVISION } } : {}), onProgress: (progress) => { loadTiming.mark(progress?.phase); self.postMessage({ type: 'progress', requestId: activeRequestId, progress }); } });
       runtime = result.runtime; archive = result.archive; loadImage = result.loadImage ?? null; if (!loadImage) runtime.loadImage = { state: 'off', reason: 'the Load image setting is off' };
+      skiaProvider?.clearPrefetch?.();
+      if (inflatePool) { inflatePool.dispose(); inflatePool = undefined; if (runtime) runtime.helperPool = null; }
       prepareFromLastRun = data.prepareFromLastRun !== false;
       runtime.platform.hostEventLoop = true;   // this Worker turns its event loop between pumps: work that settles a Promise can wake the VM (src/apk-checksums-host.js)
       { const of25 = data.schedulingOf25 === true, values = of25 ? SCHEDULING_OF_25 : SCHEDULING_DEFAULTS; pumpYieldMs = values.pumpYieldMs; quietPumpYield = values.quietPumpYield; rearmNow = values.rearmNow; inputFrame = values.inputFrame;
@@ -1122,7 +1164,7 @@ async function handleMessage({ data }) {
       runtime.platform.glPresent = frame => self.postMessage({ type: 'gl-frame', frame }, frame.bitmap ? [frame.bitmap] : []);   // eglSwapBuffers of a window surface (src/gles-native.js): the picture goes to the page as it is, transferred
       loadTiming.mark('core'); runtime.platform.camera?.attachCodecs(await hostCodecs);
       if (runtime.engine === 'wasm') {   // the WebAssembly core (docs/WASM-CORE-PLANO.md), before anything runs. A core that cannot start fails the load naming the other engine; the JavaScript VM is never substituted silently
-        try { await (await import('../vmcore/js/attach.js?v=79929fc23eae')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
+        try { await (await import('../vmcore/js/attach.js?v=6bc807d210c6')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
         catch (error) { error.message = `${coreStartMessage(error)}`; throw error; }
       } else if (data.realThreads === true) {
         runtime.realThreadsStatus = { requested: true, active: false, reason: 'real multithreading requires the WebAssembly core engine (not the JavaScript VM)', workers: 0, cpuCount: 1 };
@@ -1300,7 +1342,10 @@ async function handleMessage({ data }) {
       drainReadyEvents(SETTLE_WINDOW_MS, { framePaced: framePacedRequest(type, data, inputFrame), input: !['launch', 'intent', 'resume-task', 'reload-activity', 'home'].includes(type) });   // input: its reply carries the first new frame, the rest follows in scheduled pumps (inputFrame)
       if (deepLink && !deepLink.ok && !runtime.activity) { send({ type: 'result', deepLink }); succeeded = true; return; }   // nothing matched and no Activity runs yet: there is no screen to snapshot
       const motionRequest = type === 'scrollby' ? 'scrollby' : type === 'pointer' && data.action !== 1 && data.action !== 3 ? 'pointer-motion' : null;   // input in flight: a wheel step, a pointer DOWN/MOVE (UP/CANCEL end the gesture)
-      const resultSnapshot = currentSnapshot({ request: motionRequest, pacedSemantics: type === 'scrollby' || (type === 'pointer' && data.action === 2) }); if (deepLink) resultSnapshot.deepLink = deepLink; if (droppedComposeAction) resultSnapshot.droppedComposeAction = droppedComposeAction; if (droppedEvent) resultSnapshot.droppedEvent = droppedEvent; if (imeFallback) resultSnapshot.imeFallback = imeFallback;
+      const framesPending = runtime.platform.viewWindowHost?.frameState?.().pendingFrames ?? 0;
+      const isPacedPointer = type === 'pointer' && (data.action === 0 || data.action === 2 || data.action === 8 || (data.action === 1 && framesPending > 0));
+      const isScrollOrProgress = type === 'compose-action' && (data.action === 'ScrollBy' || data.action === 'SetProgress');
+      const resultSnapshot = currentSnapshot({ request: motionRequest, pacedSemantics: type === 'scrollby' || isPacedPointer || isScrollOrProgress }); if (deepLink) resultSnapshot.deepLink = deepLink; if (droppedComposeAction) resultSnapshot.droppedComposeAction = droppedComposeAction; if (droppedEvent) resultSnapshot.droppedEvent = droppedEvent; if (imeFallback) resultSnapshot.imeFallback = imeFallback;
       send({ type: 'result', snapshot: resultSnapshot });
     } else throw new Error(`Unknown Worker operation: ${type}`);
     succeeded = true;
@@ -1312,6 +1357,6 @@ async function handleMessage({ data }) {
     // src/motion-raster.js), and the next request would wake it anyway. Only a failed start (load, launch, intent, restart) leaves nothing to resume.
     const resumable = !['load', 'launch', 'intent', 'reload-activity', 'resume-task'].includes(type) && !!runtime?.activity;
     if (operationSpans[type]?.end === null) operationSpans[type].end = epochNow();
-    taskLog.end(runtime); runtime?.monitor?.end(); busy = false; surfaceThreadFailure(); if (succeeded || resumable) scheduleEvents(); if (type === 'launch' || type === 'intent') { loadImageAfterLaunch(); prepareListAfterLaunch(); }   // the load image (src/load-image.js): released, or written at quiet moments
+    taskLog.end(runtime); runtime?.monitor?.end(); busy = false; surfaceThreadFailure(); if (succeeded || resumable) scheduleEvents(); if (type === 'launch' || type === 'intent') { loadImageAfterLaunch(); prepareListAfterLaunch(); schedulePostLaunchTrim(); }   // the load image (src/load-image.js): released, or written at quiet moments
   }
 }

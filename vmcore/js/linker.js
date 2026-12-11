@@ -31,9 +31,9 @@
 // Threads (vmcore/threads.h, vmcore/js/threads.js): the linker lives in one thread, its owner; Workers send their env.resolve requests to it through a slot in ThreadsState.
 // Whatever a reader tests to see a record as published (a constant's `a`, Method.kind, the class and string counts) is written last, with Atomics.store.
 
-import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=79929fc23eae';
-import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=79929fc23eae';
-import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=79929fc23eae';
+import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=6bc807d210c6';
+import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=6bc807d210c6';
+import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=6bc807d210c6';
 
 export const CLASS = { super: 0, instanceSize: 4, refMap: 8, flags: 12, depth: 16, display: 20, vtable: 24, vtableLength: 28, itable: 32, itableLength: 36, statics: 40, staticRefMap: 44,
   initState: 48, initThread: 52, initList: 56, clinit: 60, component: 64, accessFlags: 68, id: 72, SIZE: 76 };
@@ -102,11 +102,12 @@ const align = (n, a) => (n + a - 1) & -a;
 class MethodInfo {
   constructor(id, address, owner, name, nameSig, def, accessFlags, kind, flags, registers, ins, parameters) {
     this.id = id; this.address = address; this.owner = owner; this.name = name; this.nameSig = nameSig;
-    this.key = `${owner.type}->${nameSig}`;
+    this._key = undefined;
     this.def = def; this.accessFlags = accessFlags; this.vtableIndex = NO_SLOT; this.pool = null; this.poolAddress = 0;
     this.kind = kind; this.flags = flags; this.registers = registers; this.ins = ins;
     if (parameters !== undefined) this.parameters = parameters;
   }
+  get key() { return this._key ??= `${this.owner.type}->${this.nameSig}`; }
 }
 
 export class Linker {
@@ -128,6 +129,11 @@ export class Linker {
     this.classObjectTable = this.alloc(4 * maxClasses); this.w32(this.vm + VM_RECORD.classObjects, this.classObjectTable);   // classes.h: the Class object of each class by id
     this.linkErrors = new Map();   // thread -> the message of the link error env.resolve just answered (takeLinkError)
     this.imports = { resolve: (t, method, what) => this.resolve(t >>> 0, method >>> 0, what >>> 0) };
+  }
+  dispose() {
+    this.classes.clear(); this.classList.length = 0; this.methodList.length = 0; this.methodsAt.clear();
+    this.strings.clear(); this.staticRoots.length = 0; this.extraRoots.length = 0; this.linkErrors.clear();
+    this.view = this.view8 = this.view8Of = this.view16 = this.view16Of = this.memory = this.core = null;
   }
 
   // ---- memory

@@ -1,6 +1,6 @@
-import { APKError } from './apk-runtime.js?v=79929fc23eae';
-import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=79929fc23eae';
-import { closure, defineClosureKind } from './snapshot-kinds.js?v=79929fc23eae';
+import { APKError } from './apk-runtime.js?v=6bc807d210c6';
+import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=6bc807d210c6';
+import { closure, defineClosureKind } from './snapshot-kinds.js?v=6bc807d210c6';
 
 const VIEW='Landroid/view/View;', CHOREOGRAPHER='Landroid/view/Choreographer;', TOKEN='Lapkweb/bridge/WindowToken;',DISPLAY='Landroid/view/Display;';
 const RUNNABLE='Ljava/lang/Runnable;', CALLBACK='Landroid/view/Choreographer$FrameCallback;';
@@ -25,7 +25,7 @@ defineClosureKind('window view callback',(runtime,{callback})=>()=>{runtime.reco
 export function createViewWindowHost(platform){
  // Choreographer.sFrameDelay is a legacy animation setting, not the VSYNC interval.
  // The host's state is one object (`state`, on the host), so that a snapshot sees it (docs/SNAPSHOT-RESTORE.md stage 4): what a closure's own variables held is invisible to any walk.
- const frameInterval=1000/60, pendingViews=gcRoot(new Map()), pendingFrames=gcRoot([]), tokens=gcRoot(new Map());const S={legacyFrameDelay:10n,framesRun:0,callbacksRun:0,display:null,choreographer:null,handler:null,frameTime:null,lastFrameMs:0,currentPhase:-1,pendingViewCount:0,focusDepth:0,inTouchMode:true,focusQueryNodes:0};
+ const frameInterval=1000/60, pendingViews=gcRoot(new Map()), pendingFrames=gcRoot([]), tokens=gcRoot(new Map());const S={legacyFrameDelay:10n,framesRun:0,traversalsRun:0,callbacksRun:0,display:null,choreographer:null,handler:null,frameTime:null,lastFrameMs:0,currentPhase:-1,pendingViewCount:0,focusDepth:0,inTouchMode:true,focusQueryNodes:0};
  const focusedWindows=gcRoot(new Map()),focusQueryStack=new Set(); /* config_defaultInTouchMode is true on a touchscreen device: a window starts in touch mode and leaves it on a key press */
  const rootOf=(runtime,receiver)=>{let current=receiver;const seen=new Set();while(runtime.object(current).parent){if(seen.has(current.ref)||seen.size>=4096)error('Cyclic/excessive View window hierarchy');seen.add(current.ref);current=runtime.object(current).parent;}return current;};
  const frameOf=(runtime,receiver)=>{const root=rootOf(runtime,receiver);const context=runtime.object(receiver).context;return platform.allFrames().find(frame=>same(frame.root,root)||frame.window&&same(runtime.object(frame.window).decor,root)||same(frame.activity,context))||null;};
@@ -104,7 +104,7 @@ export function createViewWindowHost(platform){
  };
  /** A JS callback run in the next frame's traversal phase (RenderThread animators): `fn(runtime, frameTimeMs)`. */
  const planJsFrame=(runtime,fn,phase=3)=>{ if(pendingFrames.length>=1024)error('Frame callback limit exceeded'); const when=Math.ceil((Math.max(platform.clock.now(),S.lastFrameMs)+0.000001)/frameInterval)*frameInterval; pendingFrames.push({js:fn,callback:null,token:null,runnable:false,phase,when}); ensureFrameEvent(runtime,when); };
- return { runFrame, planJsFrame, framesPending: () => pendingFrames.length, frameState: () => ({ framesRun: S.framesRun, callbacksRun: S.callbacksRun, pendingFrames: pendingFrames.length, nextFrameAt: pendingFrames.reduce((min, x) => Math.min(min, x.when), Infinity), lastFrameMs: S.lastFrameMs, detachedCallbacks: S.pendingViewCount }), state: Object.assign(S, { pendingViews, pendingFrames, tokens, focusedWindows }), [GC_ROOTS](visit) { visit(S.display); visit(S.choreographer); visit(S.handler); },
+ return { runFrame, planJsFrame, noteTraversalCommitted: () => { S.traversalsRun = (S.traversalsRun || 0) + 1; }, framesPending: () => pendingFrames.length, frameState: () => ({ framesRun: S.framesRun, traversalsRun: S.traversalsRun || 0, framesCommitted: S.framesRun + (S.traversalsRun || 0), callbacksRun: S.callbacksRun, pendingFrames: pendingFrames.length, nextFrameAt: pendingFrames.reduce((min, x) => Math.min(min, x.when), Infinity), lastFrameMs: S.lastFrameMs, detachedCallbacks: S.pendingViewCount }), state: Object.assign(S, { pendingViews, pendingFrames, tokens, focusedWindows }), [GC_ROOTS](visit) { visit(S.display); visit(S.choreographer); visit(S.handler); },
   supports:key=>keys.has(key),
   interfaces:type=>type===TOKEN?['Landroid/os/IBinder;']:[],
   parent:type=>type===TOKEN||type===DISPLAY?'Ljava/lang/Object;':null,
