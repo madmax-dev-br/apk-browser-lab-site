@@ -1,44 +1,44 @@
-import { procFdFile } from './libcore-io-native.js?v=6bc807d210c6';
-import { snapshotSymbol } from './snapshot-kinds.js?v=6bc807d210c6';
-import STATIC_SHIMS from './shim-static-methods.js?v=6bc807d210c6';
-import { VMClock } from './vm-clock.js?v=6bc807d210c6';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=6bc807d210c6';
-import { OperationMonitor } from './operation-monitor.js?v=6bc807d210c6';
-import { ExecutionProfile } from './execution-profile.js?v=6bc807d210c6';
-import { SamplingProfiler } from './sampling-profiler.js?v=6bc807d210c6';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=6bc807d210c6';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=6bc807d210c6';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=6bc807d210c6';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=6bc807d210c6';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=6bc807d210c6';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=6bc807d210c6';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=6bc807d210c6';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=6bc807d210c6';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=6bc807d210c6';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=6bc807d210c6';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=6bc807d210c6';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=6bc807d210c6';
-import { APKError } from './apk-error.js?v=6bc807d210c6';
-import { invokePolymorphic } from './method-handles.js?v=6bc807d210c6';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=6bc807d210c6';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=6bc807d210c6';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=6bc807d210c6';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=6bc807d210c6';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=6bc807d210c6';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=6bc807d210c6';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=6bc807d210c6';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=6bc807d210c6';
+import { procFdFile } from './libcore-io-native.js?v=e273234601c5';
+import { snapshotSymbol } from './snapshot-kinds.js?v=e273234601c5';
+import STATIC_SHIMS from './shim-static-methods.js?v=e273234601c5';
+import { VMClock } from './vm-clock.js?v=e273234601c5';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=e273234601c5';
+import { OperationMonitor } from './operation-monitor.js?v=e273234601c5';
+import { ExecutionProfile } from './execution-profile.js?v=e273234601c5';
+import { SamplingProfiler } from './sampling-profiler.js?v=e273234601c5';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=e273234601c5';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=e273234601c5';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=e273234601c5';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=e273234601c5';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=e273234601c5';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=e273234601c5';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=e273234601c5';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=e273234601c5';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=e273234601c5';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=e273234601c5';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=e273234601c5';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=e273234601c5';
+import { invokePolymorphic } from './method-handles.js?v=e273234601c5';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=e273234601c5';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=e273234601c5';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=e273234601c5';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=e273234601c5';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=e273234601c5';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=e273234601c5';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=e273234601c5';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=e273234601c5';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=6bc807d210c6';
-import { ProcessStartPending } from './package-registry.js?v=6bc807d210c6';
-import { bootClassLacksMember } from './boot-class-members.js?v=6bc807d210c6';
-export { APKError } from './apk-error.js?v=6bc807d210c6';
-import { BinaryReader } from './binary-reader.js?v=6bc807d210c6';
-import { recordCollection } from './runtime-stats.js?v=6bc807d210c6';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=6bc807d210c6';
-import { scrollsItself } from './scrolling-view.js?v=6bc807d210c6';
-import { drawsItself } from './pointer-input-host.js?v=6bc807d210c6';
-import { deviceCpuCount } from './device-identity.js?v=6bc807d210c6';
+import { Scheduler, Blocked } from './scheduler.js?v=e273234601c5';
+import { ProcessStartPending } from './package-registry.js?v=e273234601c5';
+import { bootClassLacksMember } from './boot-class-members.js?v=e273234601c5';
+export { APKError } from './apk-error.js?v=e273234601c5';
+import { BinaryReader } from './binary-reader.js?v=e273234601c5';
+import { recordCollection } from './runtime-stats.js?v=e273234601c5';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=e273234601c5';
+import { scrollsItself } from './scrolling-view.js?v=e273234601c5';
+import { drawsItself } from './pointer-input-host.js?v=e273234601c5';
+import { deviceCpuCount } from './device-identity.js?v=e273234601c5';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -2021,10 +2021,11 @@ export class APKRuntime {
   home() { this.platform?.looperHost?.hostEventRan(this); this.platform?.noteInput?.(); this.steps = 0; this.platform.goHome(this); return this.snapshot(); }
   /** The user picks the task again (launcher icon, recents card): onRestart, onStart, onResume. */
   resumeTask() { this.platform?.looperHost?.hostEventRan(this); this.platform?.noteInput?.(); this.steps = 0; this.platform.resumeTask(this); return this.snapshot(); }
-  snapshot({ includeExecution = true, includeTrace = true } = {}) {
+  snapshot({ includeExecution = true, includeTrace = true, includeRasters = true } = {}) {
     const navigation = this.platform?.navigationState?.(this) ?? {}; navigation.taskInBackground = !!this.platform?.taskInBackground;
-    if (this.platform?.taskClosed) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: true, canGoBack: false, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };
-    if (!this.root && this.platform?.launchPending?.()) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: false, canGoBack: false, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };   // between a content-less caller and the Activity it queued
+    const headlessFlag = includeRasters ? {} : { headless: true };
+    if (this.platform?.taskClosed) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: true, canGoBack: false, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };
+    if (!this.root && this.platform?.launchPending?.()) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: false, canGoBack: false, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };   // between a content-less caller and the Activity it queued
     if (!this.root) fail('No content view');
     const seen = new Set(), texts = [];
     const build = (value, depth = 0) => {
@@ -2041,6 +2042,9 @@ export class APKRuntime {
         : this.isSubtype(v.type, 'Landroid/widget/LinearLayout;') ? 'linear' : null);
       if (!kind) fail(`Unsupported renderer view: ${v.type}`);
       if (['text', 'button', 'input', 'check'].includes(kind)) texts.push(v.text);
+      if (includeRasters && v.textLayoutPending) this.platform?.viewLayoutHost?.materializeTextRaster?.(this, value);
+      const contentRaster = includeRasters ? (v.contentRaster ? { ...v.contentRaster } : null) : null;
+      const overlaySVG = includeRasters ? v.overlaySVG : null;
       return { id: v.id, type: v.type, kind, text: v.text, orientation: v.orientation === 1 ? 'vertical' : 'horizontal',
         textSize: v.textSize, alpha: v.alpha ?? 1, renderAlpha: v.renderAlpha ?? 1, defaultFocusHighlightEnabled: v.defaultFocusHighlightEnabled !== false, readOnly: !!v.keyListenerInitialized && !v.keyListener, clickable: v.clickable ?? !!v.listener, hasClickListener: !!v.listener, ...(scrollsItself(this, v.type) ? { touchInput: true, selfScroll: true } : (this.classes.has('Landroid/widget/AbsListView;') && this.isSubtype(v.type, 'Landroid/widget/AbsListView;')) || (isComposeOwner(this, v.type) && !this.isSubtype(v.type, COMPOSE_OWNER_NAME)) || drawsItself(this, v) ? { touchInput: true } : {}) /* a View that scrolls itself (src/scrolling-view.js: its drag and wheel reach it as MotionEvents, its children are shown moved by its scroll), an original list, a SurfaceView an EGL window surface draws into, or a Compose owner renamed by R8 (its semantics tree is unreadable, so the page binds its pointer here): the page sends it real pointer input (src/pointer-input-host.js) */, androidId: v.androidId ?? null, enabled: v.enabled !== false,
         padding: v.padding ?? { top: 0, right: 0, bottom: 0, left: 0 }, layoutWidth: v.layoutWidth ?? null,
@@ -2056,24 +2060,24 @@ export class APKRuntime {
         textStyle: v.textStyle ?? 0, textAllCaps: !!v.textAllCaps, singleLine: !!v.singleLine,
         switchWidget: this.platform?.drawableViewHost?.switchWidget?.(this, value)?.bounds ?? null, progressTint: v.progressTint ?? null, fillViewport: !!(v.fields.get('Landroid/widget/ScrollView;->mFillViewport:Z') ?? v.fillViewport), progressStyle: v.progressStyle ?? null,
         scrollX: v.fields.get('Landroid/view/View;->mScrollX:I') ?? 0, scrollY: v.fields.get('Landroid/view/View;->mScrollY:I') ?? 0,
-        drawableSVG: v.backgroundInContent && v.contentRaster ? null : layerCopy(v.drawableSVG),   // a View with a layer draws its background in its content layer (compose-canvas-host leafDraw)
+        drawableSVG: !includeRasters ? null : (v.backgroundInContent && contentRaster ? null : layerCopy(v.drawableSVG)),   // a View with a layer draws its background in its content layer (compose-canvas-host leafDraw)
         webview: this.platform?.webView?.nodeState?.(this, v) ?? null,
         cameraSurface: this.platform?.camera?.nodeState?.(this, v),
         glSurface: this.platform?.gles?.nodeState?.(this, v),   // a SurfaceView an EGL window surface draws into (src/gles-native.js): the page draws its frames in the box   // a TextureView / SurfaceView: the camera stream the page draws in its box (undefined for every other View)
-        buttonSVG: v.buttonSVG ?? null, buttonBounds: v.buttonBounds ?? null, compoundPadding: v.compoundPadding ?? null,
-        foregroundSVG: layerCopy(v.foregroundSVG),
-        ...(v.overlaySVG ? { overlaySVG: layerCopy(v.overlaySVG) } : {}),   // what a group's own draw(Canvas) drew after its children (compose-canvas-host renderTree), drawn over them
+        buttonSVG: includeRasters ? (v.buttonSVG ?? null) : null, buttonBounds: v.buttonBounds ?? null, compoundPadding: v.compoundPadding ?? null,
+        foregroundSVG: includeRasters ? layerCopy(v.foregroundSVG) : null,
+        ...(overlaySVG ? { overlaySVG: layerCopy(overlaySVG) } : {}),   // what a group's own draw(Canvas) drew after its children (compose-canvas-host renderTree), drawn over them
         foregroundBounds: v.foregroundBounds ?? null,
-        contentRaster: v.contentRaster ? { ...v.contentRaster } : null,   // a copy: the transport (src/raster-cache.js) rewrites the raster object of the message, not the View's
-         canvasChildrenCaptured: !!v.canvasChildrenCaptured,
-        textInContent: !!(v.contentRaster && v.nativeCanvasText),   // the View drew its own text on the Canvas that became contentRaster (a TextView/EditText subclass with its own onDraw): the page must not draw the text again
+        contentRaster,   // a copy: the transport (src/raster-cache.js) rewrites the raster object of the message, not the View's
+        canvasChildrenCaptured: !!v.canvasChildrenCaptured,
+        textInContent: !!(contentRaster && v.nativeCanvasText),   // the View drew its own text on the Canvas that became contentRaster (a TextView/EditText subclass with its own onDraw): the page must not draw the text again
         transformMatrix: this.platform?.viewTransformHost?.snapshot(this, value) ?? null,
         shadow: this.platform?.viewTransformHost?.shadow?.(this, value) ?? null,
         contentDescription: v.contentDescription ?? null,
         focused: !!v.focused, displayText: v.displayText ?? v.text,
         textFontWeight: v.textFontWeight ?? null, textFontItalic: !!v.textFontItalic,
         textCss: kind === 'input' || kind === 'check' ? this.platform?.textViewApi?.pageTextStyle?.(this, value) ?? null : null,   // the letter spacing, shadow layer and font features of an EditText or a compound button's label, for the page's own element
-        bounds: v.bounds ?? null, laidOut: !!v.laidOut, textLineHeight: v.textLineHeight ?? null, textMetrics: v.textMetrics ?? null, textRaster: v.textRaster ?? null, textParagraph: v.textParagraph ?? null,
+        bounds: v.bounds ?? null, laidOut: !!v.laidOut, textLineHeight: v.textLineHeight ?? null, textMetrics: v.textMetrics ?? null, textRaster: includeRasters ? (v.textRaster ?? null) : null, textParagraph: v.textParagraph ?? null,
         // where TextView.onDraw puts the text: inside the compound padding, moved down by the vertical gravity (textOffsetY) in a box taller than the text (textBlockHeight);
         // ellipsizedText: the single line TextUtils.ellipsize cut, the one Android draws (text keeps the whole one)
         ...(v.textPadding ? { textPadding: v.textPadding, textOffsetY: v.textOffsetY ?? 0, textBlockHeight: v.textBlockHeight ?? null } : {}), ...(v.ellipsizedText != null ? { ellipsizedText: v.ellipsizedText } : {}),
@@ -2081,7 +2085,7 @@ export class APKRuntime {
         // thumb, track and preview), in the View's coordinates
         children: (v.overlay || v.vg?.disappearing?.length ? [...v.children, ...(this.platform?.extraChildren?.(this, value) ?? [])] : v.children).map(child => build(child, depth + 1)) };
     };
-    const roots = this.platform?.viewRoots?.(this) ?? [{ root: this.root, window: null }];
+    const roots = this.platform?.viewRoots?.(this, { includeBackground: includeRasters }) ?? [{ root: this.root, window: null }];
     const views = roots.map(({root, window, windowBackground}) => ({ ...build(root), ...(window ? { windowSurface: window } : {}), ...(windowBackground ? { windowBackground } : {}) })), counters = Object.create(null), activity = this.object(this.activity), seenClasses = new Set();
     this.platform?.forceDarkHost?.snapshot(this, views);   // force dark: the colours the page draws itself (src/force-dark-host.js)
     let owner = this.activityType;
@@ -2094,7 +2098,7 @@ export class APKRuntime {
       }
       owner = this.parent(owner);
     }
-    return { systemBars: this.platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: this.platform?.orientationLock?.() ?? null, actionModes: this.platform?.actionModes?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: this.platform?.activityPackage && this.activityType ? (entry => entry.main ? this.platform.packageName : entry.name)(this.platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...(includeExecution ? this.executionSnapshot() : {}) };
+    return { systemBars: this.platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: this.platform?.orientationLock?.() ?? null, actionModes: this.platform?.actionModes?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: this.platform?.activityPackage && this.activityType ? (entry => entry.main ? this.platform.packageName : entry.name)(this.platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };
   }
   /**
    * The end of a host call: its host allocations stop being roots. The most recent 8192 of them stay protected in a ring anyway (a platform closure queued by the call -- a listener delivery, a

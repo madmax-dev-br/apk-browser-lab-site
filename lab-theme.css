@@ -1403,4 +1403,5 @@ body.cb-resizing{cursor:col-resize;user-select:none}
 #preview-stage[data-stage-mode=grid] .device-slot.is-focused{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 32%,transparent)}
 #preview-stage[data-stage-mode=grid] .device-slot-bar{display:flex}
 #preview-stage:not([data-stage-mode=grid]) .device-slot[data-multi=true] .device-slot-bar{display:flex;max-width:340px}
+.android-device[data-headless="true"]::after{content:"Headless (on-demand)";position:absolute;top:28px;right:8px;z-index:55;padding:3px 8px;border-radius:999px;background:rgba(15,23,42,.82);color:#e2e8f0;font:600 11px/16px var(--sans);pointer-events:none;border:1px solid rgba(148,163,184,.35)}
 

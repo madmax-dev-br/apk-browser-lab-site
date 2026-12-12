@@ -1,5 +1,5 @@
-import { APKError } from './apk-error.js?v=6bc807d210c6';
-import { gcRoot } from './heap-gc.js?v=6bc807d210c6';
+import { APKError } from './apk-error.js?v=e273234601c5';
+import { gcRoot } from './heap-gc.js?v=e273234601c5';
 
 // The broadcast queue of the virtual device (ActivityManagerService.broadcastIntentLocked + BroadcastQueue, android-13.0.0_r1), for every installed package (the app and the
 // companion packages of src/package-registry.js):

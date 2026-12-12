@@ -1,14 +1,14 @@
-import { coreMemorySetting } from './core-memory.js?v=6bc807d210c6';
-import { isMemoryStep } from './memory-budget.js?v=6bc807d210c6';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=6bc807d210c6';
-import { sanitizeHostMap } from './host-map.js?v=6bc807d210c6';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=6bc807d210c6';
-import { sanitizeLocation } from './runtime-permissions.js?v=6bc807d210c6';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=6bc807d210c6';
-import { sanitizeMicrogServices } from './microg-services.js?v=6bc807d210c6';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=6bc807d210c6';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=6bc807d210c6';
-import { checkCustomIdentity } from './device-identity.js?v=6bc807d210c6';
+import { coreMemorySetting } from './core-memory.js?v=e273234601c5';
+import { isMemoryStep } from './memory-budget.js?v=e273234601c5';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=e273234601c5';
+import { sanitizeHostMap } from './host-map.js?v=e273234601c5';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=e273234601c5';
+import { sanitizeLocation } from './runtime-permissions.js?v=e273234601c5';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=e273234601c5';
+import { sanitizeMicrogServices } from './microg-services.js?v=e273234601c5';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=e273234601c5';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=e273234601c5';
+import { checkCustomIdentity } from './device-identity.js?v=e273234601c5';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };
@@ -80,6 +80,7 @@ export function sanitizeSettings(input = {}) {
   out.location = sanitizeLocation(input.location);   // simulated device location ("Permissions" section): page-only, sent to the VM through the permission channel, never as part of the device model
   out.raster = { motionScale: [1, 0.75, 0.5, 0.35, 0.25].includes(Number(input.raster?.motionScale)) ? Number(input.raster.motionScale) : 1, navigation: input.raster?.navigation === true, stillScale: [1, 0.9, 0.8].includes(Number(input.raster?.stillScale)) ? Number(input.raster.stillScale) : 1 };   // "Resolution in motion" / "New screen in low resolution" (src/motion-raster.js MOTION_SCALE_STEPS)
   out.renderer = sanitizeRendererSetting(input.renderer);   // "Rendering": 'gpu' (default: WebGL replay in the Worker, src/gpu-raster.js, falling back to CPU by itself) or 'cpu'; applied live, never part of the device model the app sees
+  out.headlessRender = input.headlessRender === true;   // "Headless rendering (on demand)": off by default; skips continuous raster replay and DOM painting until Photo / Record / screenshot / screencap
   out.engine = input.engine === 'wasm' || input.engine === 'js' ? input.engine : DEFAULT_ENGINE;   // the VM engine: 'wasm' (default: the WebAssembly core, docs/WASM-CORE-PLANO.md) or 'js' (the JavaScript VM); applies at the next load, never part of the device model the app sees
   out.coreMemory = coreMemorySetting(input.coreMemory);   // "Wasm core memory" { mode, heapMiB, metaMiB, threads } (src/core-memory.js): the mode (dynamic by default, or fixed) and the sizes of the WebAssembly core's memory; applies at the next load, only with engine 'wasm', never part of the device model the app sees
   out.layoutBounds = input.layoutBounds === true;   // page-only developer option ("Show layout bounds"); the VM never sees it
@@ -136,4 +137,4 @@ export { resolveDevice, checkCustomScreen };
 /** The part of the settings the running app's Configuration/device model reads (src/device-profile.js resolveDevice): a change of anything else (motion/still
  * resolution, renderer, time per event: side calls; memory, core memory, engine: next load) needs no exclusive 'device' VM operation. */
 export function vmDeviceModel(settings) { const { raster, eventSeconds, memoryMiB, coreMemory, engine, ...device } = deviceForVM(settings); return device; }
-export function deviceForVM(settings) { const { location, renderer, microg, microgServices, customIdentity, arm64Native, arm64Translate, glesCpu, hardwareWindow, schedulingOf25, prepareFromLastRun, layoutBounds, frameGraph, ...device } = settings; return device; }   // layoutBounds and frameGraph: page overlays, the app never sees them (turning one on is not a Configuration change); microg: a load option (the installed packages), not part of the device model
+export function deviceForVM(settings) { const { location, renderer, headlessRender, microg, microgServices, customIdentity, arm64Native, arm64Translate, glesCpu, hardwareWindow, schedulingOf25, prepareFromLastRun, layoutBounds, frameGraph, ...device } = settings; return device; }   // layoutBounds and frameGraph: page overlays, the app never sees them (turning one on is not a Configuration change); microg: a load option (the installed packages), not part of the device model

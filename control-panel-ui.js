@@ -46,7 +46,7 @@ export function sectionSummaries($) {
   const files = text('files-summary'), appdata = text('appdata-summary');
   const data = [files && files !== 'none' ? `${files.split(' · ')[0]} file${files.startsWith('1 ') ? '' : 's'}` : '', appdata && appdata !== '—' ? appdata : '', on('keep-app-data') ? '' : 'not kept'].filter(Boolean);
   const engine = value('vm-engine') === 'js' ? 'JS VM' : 'Wasm core', tolerant = { off: 'strict', void: 'tolerant: void', primitives: '', all: 'tolerant: all' }[value('tolerate-missing')] ?? '';
-  const run = [engine, value('vm-renderer') === 'cpu' ? 'CPU' : 'GPU', tolerant, on('strict-crash') ? 'strict crash' : ''].filter(Boolean);
+  const run = [engine, value('vm-renderer') === 'cpu' ? 'CPU' : 'GPU', on('vm-headless-render') ? 'headless' : '', tolerant, on('strict-crash') ? 'strict crash' : ''].filter(Boolean);
   const returns = count(text('ov-summary')), ignored = count(text('ia-summary'));
   const debug = [returns ? plural(returns, 'return') : '', ignored ? `${ignored} ignored` : '', on('dev-layout-bounds') ? 'bounds' : '', on('dev-frame-graph') ? 'FPS' : ''].filter(Boolean);
   const plugins = count(text('pl-summary')), running = Number(/(\d+) running/.exec(text('pl-summary') ?? '')?.[1] ?? 0), mcp = text('mcp-summary');

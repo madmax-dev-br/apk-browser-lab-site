@@ -8,10 +8,10 @@
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=6bc807d210c6") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=6bc807d210c6">
-  <link rel="stylesheet" href="./lab-theme.css?v=6bc807d210c6">
-  <meta name="apk-browser-build" content="6bc807d210c6">
+  <style>@import url("./styles.css?v=e273234601c5") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=e273234601c5">
+  <link rel="stylesheet" href="./lab-theme.css?v=e273234601c5">
+  <meta name="apk-browser-build" content="e273234601c5">
 </head>
 <body>
   <header class="topbar">
@@ -263,6 +263,7 @@
               <section class="cp-sub" id="cp-sub-rendering" aria-labelledby="cp-sub-rendering-title"><h4 class="cp-subtitle" id="cp-sub-rendering-title">Rendering</h4>
                 <label class="cp-field" for="vm-renderer"><span>Rendering<small>Where screen content (Compose, Canvas) is drawn. GPU uses WebGL in the Worker and falls back to CPU by itself if it fails; applies immediately</small></span><select id="vm-renderer" aria-describedby="vm-renderer-status"><option value="gpu">GPU (default)</option><option value="cpu">CPU</option></select></label>
                 <p id="vm-renderer-status" class="cp-note" role="status">GPU selected: it starts when an app draws its first frame</p>
+                <label class="cp-check" for="vm-headless-render"><input id="vm-headless-render" type="checkbox" role="switch"><span>Headless rendering (on demand)<small>Skips continuous frame rasterization and DOM painting while the VM runs; renders full-density frames only when requested by Photo, Record, MCP screenshot/record_screen, or ADB screencap/framebuffer. Applies immediately</small></span></label>
                 <details class="cp-advanced"><summary>Advanced</summary>
                   <label class="cp-field" for="vm-raster-scale"><span>Resolution while moving<small>While the screen moves (animation, scrolling, transition), the frame is drawn at this scale and redrawn sharp when it stops; applies immediately</small></span><select id="vm-raster-scale"><option value="1">100% (default, always sharp)</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.35">35%</option><option value="0.25">25%</option></select></label>
                   <label class="cp-field" for="vm-raster-still"><span>Resolution when still<small>The scale of the final frame, when the screen stops moving. Below 100% the screen is slightly less sharp and each frame costs less; applies immediately</small></span><select id="vm-raster-still"><option value="1">100% (default)</option><option value="0.9">90%</option><option value="0.8">80%</option></select></label>
@@ -442,7 +443,7 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"><span id="dock-device-badge" class="dock-device-badge" hidden></span></div>
   </div>
-  <script type="module" src="./app.js?v=6bc807d210c6"></script>
+  <script type="module" src="./app.js?v=e273234601c5"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>

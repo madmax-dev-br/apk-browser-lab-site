@@ -1,7 +1,7 @@
-import { FrameworkXmlProvider } from './framework-xml-provider.js?v=6bc807d210c6';
-import { AndroidResources } from './android-resources.js?v=6bc807d210c6';
-import { inflateRaw } from './inflate.js?v=6bc807d210c6';
-import { crc32 } from './zip-entry.js?v=6bc807d210c6';
+import { FrameworkXmlProvider } from './framework-xml-provider.js?v=e273234601c5';
+import { AndroidResources } from './android-resources.js?v=e273234601c5';
+import { inflateRaw } from './inflate.js?v=e273234601c5';
+import { crc32 } from './zip-entry.js?v=e273234601c5';
 
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });

@@ -1,102 +1,102 @@
-import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=6bc807d210c6';
-import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=6bc807d210c6';
-import { launcherInfo } from './launcher-info.js?v=6bc807d210c6';
-import { buildScreenState } from './screen-state.js?v=6bc807d210c6';
-import { createLogcat } from './logcat.js?v=6bc807d210c6';
-import { createNetlog } from './netlog.js?v=6bc807d210c6';
-import { reportSummary } from './report-summary.js?v=6bc807d210c6';
-import { nameSilentError } from './error-naming.js?v=6bc807d210c6';
-import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=6bc807d210c6';
-import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=6bc807d210c6';
-import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=6bc807d210c6';
-import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=6bc807d210c6';
-import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=6bc807d210c6';
-import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=6bc807d210c6';
-import { noteConfigImport } from './config-import-note.js?v=6bc807d210c6';
-import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=6bc807d210c6';
-import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=6bc807d210c6';
-import { describeRedirects } from './host-map.js?v=6bc807d210c6';
-import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=6bc807d210c6';
-import { InflatePool } from './zip-inflate-pool.js?v=6bc807d210c6';
-import { warmCrc32 } from './zip-entry.js?v=6bc807d210c6';
-import { createAppStorage } from './app-storage.js?v=6bc807d210c6';
-import { listMethods, invokeAppMethod } from './app-invoke.js?v=6bc807d210c6';
-import { createMessageSink } from './audio-native.js?v=6bc807d210c6';
-import { loadAPK } from './apk-loader.js?v=6bc807d210c6';
-import { AndroidPlatform } from './android-platform.js?v=6bc807d210c6';
-import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=6bc807d210c6';
-import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=6bc807d210c6';
-import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=6bc807d210c6';
-import { createWebViewBackend } from './webview-backend.js?v=6bc807d210c6';
-import { FrameworkProvider } from './framework-provider.js?v=6bc807d210c6';
-import { createRasterSender } from './raster-cache.js?v=6bc807d210c6';
-import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=6bc807d210c6';
-import { dispatchPointer, pressView } from './pointer-input-host.js?v=6bc807d210c6';
-import { resolveDevice } from './device-profile.js?v=6bc807d210c6';
-import { FrameworkResourceProvider } from './framework-resource-provider.js?v=6bc807d210c6';
-import { ResourceConfigProvider } from './resource-config-provider.js?v=6bc807d210c6';
-import { SkiaProvider } from './skia-provider.js?v=6bc807d210c6';
-import { trimSkiaMemory } from './skia-canvas-host.js?v=6bc807d210c6';
-import { inspectCompose } from './compose-inspector.js?v=6bc807d210c6';
-import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=6bc807d210c6';
-import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=6bc807d210c6';
-import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=6bc807d210c6';
-import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=6bc807d210c6';
-import { readScrollInfo } from './scroll-info.js?v=6bc807d210c6';
-import { SemanticsPacer } from './semantics-pacing.js?v=6bc807d210c6';
-import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=6bc807d210c6';
-import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=6bc807d210c6';
-import { disposeGles } from './gles-native.js?v=6bc807d210c6';
-import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=6bc807d210c6';
-import { WarmupTracker, firstTimeWork } from './warmup.js?v=6bc807d210c6';
-import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=6bc807d210c6';
-import { holdDelay } from './frame-flow.js?v=6bc807d210c6';
-import { disposeTextLayout } from './text-layout-native.js?v=6bc807d210c6';
-import { IcuBreakProvider } from './icu-break-provider.js?v=6bc807d210c6';
-import { SqliteProvider } from './sqlite-native.js?v=6bc807d210c6';
-import { SqlcipherProvider } from './sqlcipher-native.js?v=6bc807d210c6';
-import { TzdataProvider } from './java-time-native.js?v=6bc807d210c6';
-import { ZlibProvider } from './zip-native.js?v=6bc807d210c6';
-import { SystemProgramsProvider } from './system-programs.js?v=6bc807d210c6';
-import { IcuConverterProvider } from './icu-converter-native.js?v=6bc807d210c6';
-import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=6bc807d210c6';
-import { JavacryptoProvider } from './javacrypto-native.js?v=6bc807d210c6';
-import { disposeColorFilters } from './color-filter-native.js?v=6bc807d210c6';
-import { disposeRegex } from './regex-native.js?v=6bc807d210c6';
-import { disposeRenderNodes } from './rendernode-native.js?v=6bc807d210c6';
-import { startDeepLink } from './deep-link-host.js?v=6bc807d210c6';
-import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=6bc807d210c6';
-import { renderVariant, RenderVariantError } from './render-variant.js?v=6bc807d210c6';
-import { probeWebCodecs } from './media-codec-backend.js?v=6bc807d210c6';
-import { APKError } from './apk-error.js?v=6bc807d210c6';
-import { MICROG_VERSION, microgFiles } from './microg-device.js?v=6bc807d210c6';
-import { FrameProbe } from './frame-meter.js?v=6bc807d210c6';
-import { encodeAddress } from './telephony-sms.js?v=6bc807d210c6';
-import { composeLayoutBounds } from './compose-layout-bounds.js?v=6bc807d210c6';
-import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=6bc807d210c6';
-import { opfsImageBackend, apkFingerprint } from './load-image.js?v=6bc807d210c6';
-import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=6bc807d210c6';
+import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=e273234601c5';
+import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=e273234601c5';
+import { launcherInfo } from './launcher-info.js?v=e273234601c5';
+import { buildScreenState } from './screen-state.js?v=e273234601c5';
+import { createLogcat } from './logcat.js?v=e273234601c5';
+import { createNetlog } from './netlog.js?v=e273234601c5';
+import { reportSummary } from './report-summary.js?v=e273234601c5';
+import { nameSilentError } from './error-naming.js?v=e273234601c5';
+import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=e273234601c5';
+import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=e273234601c5';
+import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=e273234601c5';
+import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=e273234601c5';
+import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=e273234601c5';
+import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=e273234601c5';
+import { noteConfigImport } from './config-import-note.js?v=e273234601c5';
+import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=e273234601c5';
+import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=e273234601c5';
+import { describeRedirects } from './host-map.js?v=e273234601c5';
+import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=e273234601c5';
+import { InflatePool } from './zip-inflate-pool.js?v=e273234601c5';
+import { warmCrc32 } from './zip-entry.js?v=e273234601c5';
+import { createAppStorage } from './app-storage.js?v=e273234601c5';
+import { listMethods, invokeAppMethod } from './app-invoke.js?v=e273234601c5';
+import { createMessageSink } from './audio-native.js?v=e273234601c5';
+import { loadAPK } from './apk-loader.js?v=e273234601c5';
+import { AndroidPlatform } from './android-platform.js?v=e273234601c5';
+import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=e273234601c5';
+import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=e273234601c5';
+import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=e273234601c5';
+import { createWebViewBackend } from './webview-backend.js?v=e273234601c5';
+import { FrameworkProvider } from './framework-provider.js?v=e273234601c5';
+import { createRasterSender } from './raster-cache.js?v=e273234601c5';
+import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=e273234601c5';
+import { dispatchPointer, pressView } from './pointer-input-host.js?v=e273234601c5';
+import { resolveDevice } from './device-profile.js?v=e273234601c5';
+import { FrameworkResourceProvider } from './framework-resource-provider.js?v=e273234601c5';
+import { ResourceConfigProvider } from './resource-config-provider.js?v=e273234601c5';
+import { SkiaProvider } from './skia-provider.js?v=e273234601c5';
+import { trimSkiaMemory } from './skia-canvas-host.js?v=e273234601c5';
+import { inspectCompose } from './compose-inspector.js?v=e273234601c5';
+import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=e273234601c5';
+import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=e273234601c5';
+import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=e273234601c5';
+import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=e273234601c5';
+import { readScrollInfo } from './scroll-info.js?v=e273234601c5';
+import { SemanticsPacer } from './semantics-pacing.js?v=e273234601c5';
+import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=e273234601c5';
+import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=e273234601c5';
+import { disposeGles } from './gles-native.js?v=e273234601c5';
+import { readinessProbe, ScreenReadyTracker } from './screen-ready.js?v=e273234601c5';
+import { WarmupTracker, firstTimeWork } from './warmup.js?v=e273234601c5';
+import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=e273234601c5';
+import { holdDelay } from './frame-flow.js?v=e273234601c5';
+import { disposeTextLayout } from './text-layout-native.js?v=e273234601c5';
+import { IcuBreakProvider } from './icu-break-provider.js?v=e273234601c5';
+import { SqliteProvider } from './sqlite-native.js?v=e273234601c5';
+import { SqlcipherProvider } from './sqlcipher-native.js?v=e273234601c5';
+import { TzdataProvider } from './java-time-native.js?v=e273234601c5';
+import { ZlibProvider } from './zip-native.js?v=e273234601c5';
+import { SystemProgramsProvider } from './system-programs.js?v=e273234601c5';
+import { IcuConverterProvider } from './icu-converter-native.js?v=e273234601c5';
+import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=e273234601c5';
+import { JavacryptoProvider } from './javacrypto-native.js?v=e273234601c5';
+import { disposeColorFilters } from './color-filter-native.js?v=e273234601c5';
+import { disposeRegex } from './regex-native.js?v=e273234601c5';
+import { disposeRenderNodes } from './rendernode-native.js?v=e273234601c5';
+import { startDeepLink } from './deep-link-host.js?v=e273234601c5';
+import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=e273234601c5';
+import { renderVariant, RenderVariantError } from './render-variant.js?v=e273234601c5';
+import { probeWebCodecs } from './media-codec-backend.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=e273234601c5';
+import { MICROG_VERSION, microgFiles } from './microg-device.js?v=e273234601c5';
+import { FrameProbe } from './frame-meter.js?v=e273234601c5';
+import { encodeAddress } from './telephony-sms.js?v=e273234601c5';
+import { composeLayoutBounds } from './compose-layout-bounds.js?v=e273234601c5';
+import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=e273234601c5';
+import { opfsImageBackend, apkFingerprint } from './load-image.js?v=e273234601c5';
+import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=e273234601c5';
 installWasmMemoryMeter();   // before anything is instantiated: every WebAssembly memory of this Worker is counted for the page's memory line (src/wasm-memory-meter.js)
 const hostCodecs = probeWebCodecs(self).catch(() => null);   // the device's video codecs are this Worker's WebCodecs (null: none); asked once, when the Worker starts
-const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=6bc807d210c6';
-const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=6bc807d210c6';
-const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=6bc807d210c6';
-const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=6bc807d210c6';
-const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=6bc807d210c6';
-const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=6bc807d210c6';
-const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=6bc807d210c6';
-const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=6bc807d210c6';
-const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=6bc807d210c6';
-const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=6bc807d210c6';
-const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=6bc807d210c6';
-const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=6bc807d210c6';
-const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=6bc807d210c6';
+const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=e273234601c5';
+const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=e273234601c5';
+const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=e273234601c5';
+const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=e273234601c5';
+const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=e273234601c5';
+const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=e273234601c5';
+const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=e273234601c5';
+const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=e273234601c5';
+const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=e273234601c5';
+const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=e273234601c5';
+const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=e273234601c5';
+const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=e273234601c5';
+const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=e273234601c5';
 const SKIA_ASSET_URL = '../vendor/canvaskit/0.42.0/';
-const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=6bc807d210c6';
-const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=6bc807d210c6';
-const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=6bc807d210c6';
-const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '6bc807d210c6';
-const LAB_REVISION = '6bc807d210c6'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
+const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=e273234601c5';
+const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=e273234601c5';
+const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=e273234601c5';
+const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = 'e273234601c5';
+const LAB_REVISION = 'e273234601c5'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
 
 let sharedSkiaProvider = null;
 let sharedSqlcipherProvider = null, sharedICUBreakProvider = null, sharedSqliteProvider = null, sharedTzdataProvider = null, sharedZlibProvider = null, sharedSystemProgramsProvider = null, sharedIcuConverterProvider = null;
@@ -237,30 +237,44 @@ function selectRenderer(mode) {
   }
   return runtime.gpuRaster.select(wanted, runtime);
 }
+let headlessRender = false, lastHeadlessEventAt = 0, lastHeadlessActivity = null;
+const HEADLESS_EVENT_INTERVAL_MS = 150;
 const motionSignal = (request = null) => ({ navigation: motionRaster.navigating(), pendingFrames: runtime.platform.viewWindowHost?.frameState?.().pendingFrames ?? 0, gestureActive: !!runtime.pointerGesture && performance.now() - lastPointerAt < GESTURE_STALE_MS, inputMotion: request === 'pointer-motion' || request === 'scrollby' });
 /** `paced`: a scheduled VM event may reuse the last semantics tree while the pacer says a fresh one is not due yet. Replies to page requests carry a fresh tree, except the
  * ones of input in flight (`pacedSemantics`: a pointer MOVE of a drag, a wheel step), which come at the rate of the pointer and are followed by the gesture's end or by the
- * refresh the pacer owes. `request`: the page request this snapshot answers, for the motion signal. */
-function currentSnapshot({ paced = false, pacedSemantics = paced, request = null } = {}) {
+ * refresh the pacer owes. `request`: the page request this snapshot answers, for the motion signal. `forceRaster`: on-demand full-density rasterization while headlessRender is on. */
+function currentSnapshot({ paced = false, pacedSemantics = paced, request = null, forceRaster = false } = {}) {
   lastSnapshotAt = performance.now();   // the page gets this one now (an event's or a reply's): src/frame-flow.js spaces the next event snapshot from it
   appData?.touch(); for (const persistence of deviceData) persistence.touch(); const snapshotStarted = performance.now();
+  const headless = headlessRender && !forceRaster;
   const rasterAtStart = frameProbe.enabled ? rasterMs(runtime) : 0;   // "Show frame rate": the raster time of this snapshot is what the runtime adds while it is built
   if (!paced) snapshotOwed = false;   // a reply to a page request carries the newest state: nothing is owed to the page anymore
   runtime.steps = 0; // A bounded inspection event, separate from the APK callback that just finished.
-  try { motionRaster.noteScreen(`${runtime.activity?.ref ?? 0}:${runtime.platform.viewRoots?.(runtime)?.length ?? 0}`); } catch { /* no screen yet */ }   // "new screen": a new Activity instance or window
-  const signal = motionSignal(request); runtime.displayRasterScale = motionRaster.scaleFor(signal); runtime.displayRasterSettledScale = motionRaster.settledScale(); runtime.displayRasterReducedServed = [];
+  if (!headless) {
+    try { motionRaster.noteScreen(`${runtime.activity?.ref ?? 0}:${runtime.platform.viewRoots?.(runtime)?.length ?? 0}`); } catch { /* no screen yet */ }   // "new screen": a new Activity instance or window
+  }
+  const signal = motionSignal(request);
+  runtime.displayRasterScale = forceRaster ? 1 : headless ? 1 : motionRaster.scaleFor(signal);
+  runtime.displayRasterSettledScale = forceRaster ? 1 : headless ? 1 : motionRaster.settledScale();
+  runtime.displayRasterReducedServed = [];
   const rasterizedBefore = runtime.rasterStats?.rasterized ?? 0;
   const fullMeta = !paced || (snapshotStarted - lastMetaAt >= 500) || lastExecSnapshot === null;
-  const viewsStarted = performance.now(); let snapshot; try { snapshot = runtime.snapshot({ includeExecution: false, includeTrace: fullMeta }); } finally { runtime.displayRasterScale = 1; workerTiming.viewsMs += performance.now() - viewsStarted; }   // only the page's snapshot is ever replayed reduced
-  motionRaster.noteContent((runtime.rasterStats?.rasterized ?? 0) > rasterizedBefore);   // new content (not a cache hit): the cadence of the motion signal
+  const viewsStarted = performance.now(); let snapshot;
+  const prevRuntimeHeadless = runtime.headlessRender;
+  if (forceRaster) runtime.headlessRender = false;
+  try { snapshot = runtime.snapshot({ includeExecution: false, includeTrace: fullMeta, includeRasters: !headless }); }
+  finally { runtime.displayRasterScale = 1; runtime.headlessRender = prevRuntimeHeadless; workerTiming.viewsMs += performance.now() - viewsStarted; }   // only the page's snapshot is ever replayed reduced
+  if (!headless) motionRaster.noteContent((runtime.rasterStats?.rasterized ?? 0) > rasterizedBefore);   // new content (not a cache hit): the cadence of the motion signal
   const reducedIds = runtime.displayRasterReducedServed; runtime.displayRasterReducedServed = null;
-  const rasterReduced = reducedIds.length > 0; motionRaster.noteSnapshot(reducedIds); snapshot.rasterReduced = rasterReduced;   // the page's idle rule waits for the full-density refinement
+  const rasterReduced = !headless && !forceRaster && reducedIds.length > 0;
+  if (!headless) motionRaster.noteSnapshot(reducedIds);
+  snapshot.rasterReduced = rasterReduced;   // the page's idle rule waits for the full-density refinement
   if (!snapshot.closed && composeSemantics) {
-    const reuse = pacedSemantics && lastComposeSemantics && !semanticsPacer.take(signal.pendingFrames > 0 || signal.gestureActive || signal.inputMotion, runtime.platform.nextEventDelay?.() ?? Infinity);   // room: a due walk does not run over the app's next main-thread event (its next frame)
+    const reuse = pacedSemantics && lastComposeSemantics && (headless || !semanticsPacer.take(signal.pendingFrames > 0 || signal.gestureActive || signal.inputMotion, runtime.platform.nextEventDelay?.() ?? Infinity));   // room: a due walk does not run over the app's next main-thread event (its next frame)
     if (!reuse) { const startedAt = performance.now(); try { lastComposeSemantics = composeSemantics.snapshot(); lastComposeSemantics.version = ++semanticsVersion; } finally { semanticsPacer.taken(startedAt); workerTiming.semanticsWalks++; workerTiming.semanticsMs += performance.now() - startedAt; taskLog.note('semantics', performance.now() - startedAt); } } else workerTiming.semanticsReused++;
     snapshot.composeSemantics = lastComposeSemantics; if (reuse) snapshot.composeSemanticsStale = true;   // an earlier walk's tree (src/semantics-pacing.js): a reader that aims at a node asks for a fresh one ('semantics-refresh')
   }
-  attachLayoutExport(snapshot);
+  if (!headless) attachLayoutExport(snapshot);
   if (!snapshot.closed) try { snapshot.ime = runtime.platform.inputMethodService?.imeState?.(runtime) ?? null; } catch { snapshot.ime = null; }   // where the page's keyboard types: the served view and whether it has an InputConnection
   if (fullMeta) {
     lastMetaAt = snapshotStarted;
@@ -290,6 +304,7 @@ function currentSnapshot({ paced = false, pacedSemantics = paced, request = null
   if (rasterReduced) snapshot.pendingEventDelay = Math.min(snapshot.pendingEventDelay ?? Infinity, motionRaster.quietMs);   // the refinement is due within the quiet period
   snapshot.vmHealth = { engine: runtime.engine, realThreads: runtime.wasm?.realThreads?.status?.() ?? runtime.realThreadsStatus ?? null, core: lastHeavyHealth.core, framesSkipped: runtime.platform.framesSkipped ?? 0, framesConsecutive: runtime.platform.framesConsecutive ?? 0, workerHeapBytes: self.performance?.memory?.usedJSHeapSize ?? null, workerWasm: lastHeavyHealth.workerWasm, coreMemoryBytes: runtime.wasm?.memory?.buffer?.byteLength ?? null, skiaHeapBytes: runtime.skia?.CanvasKit?.HEAPU8?.buffer?.byteLength ?? null, raster: runtime.rasterStats ? { ...runtime.rasterStats, keyMs: Math.round(runtime.rasterStats.keyMs), replayMs: Math.round(runtime.rasterStats.replayMs), encodeMs: Math.round(runtime.rasterStats.encodeMs), reducedMs: Math.round(runtime.rasterStats.reducedMs ?? 0), refinedMs: Math.round(runtime.rasterStats.refinedMs ?? 0) } : null, motionRaster: { enabled: motionRaster.enabled, scale: motionRaster.scale, ...motionRaster.stats }, renderer: rendererStatus(), framesProduced: runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 0, threads: lastHeavyHealth.threads, clientIdentity: lastHeavyHealth.clientIdentity, liveObjects: runtime.heap.size, limit: runtime.maxHeapObjects, bytesPerObject: BYTES_PER_OBJECT, lastEventMs, workerTiming: { ...workerTiming, snapshotMs: Math.round(workerTiming.snapshotMs), semanticsMs: Math.round(workerTiming.semanticsMs), scheduledMs: Math.round(workerTiming.scheduledMs) }, collections: runtime.gcStats?.collections ?? 0, freedObjects: runtime.gcStats?.freed ?? 0, gcMs: Math.round(runtime.gcStats?.totalMs ?? 0), oomCount: runtime.oomCount ?? 0, lastOom: runtime.lastOom ? { ...runtime.lastOom, census: undefined } : null, heapCensus: runtime.lastOom?.census && runtime.lastOom.count !== reportedCensus ? (reportedCensus = runtime.lastOom.count, runtime.lastOom.census) : undefined };
   workerTiming.snapshots++; workerTiming.snapshotMs += performance.now() - snapshotStarted; pace('snapshot', performance.now() - snapshotStarted);
+  if (headless) { if (frameProbe.enabled) snapshot.frameTiming = frameProbe.take(performance.now() - snapshotStarted, 0); return snapshot; }
   const internStarted = performance.now(); try { const sent = rasterSender.intern(snapshot); if (frameProbe.enabled) sent.frameTiming = frameProbe.take(performance.now() - snapshotStarted, rasterMs(runtime) - rasterAtStart); return sent; } finally { workerTiming.internMs += performance.now() - internStarted; } // repeated PNGs travel once; the page resolves rasterId to a cached Blob URL
 }
 // Host-time limit of one VM event in the Worker. The instruction fuse (100M per thread: a React Native startup needs ~3.4M-85M in one dispatch, see the comment at
@@ -430,13 +445,14 @@ const FRAME_ACK_WAIT_MS = 250;
 let eventSeq = 0, ackedSeq = 0, lastEventPostAt = 0, lastSnapshotAt = -Infinity, snapshotOwed = false, owedTimer = null;
 const frameStats = { sent: 0, held: 0, acks: 0, ackSent: 0, ackBusy: 0 };
 const frameHold = () => { const now = performance.now(); return holdDelay(eventSeq, ackedSeq, now - lastEventPostAt, now - lastSnapshotAt, FRAME_ACK_WAIT_MS); };   // src/frame-flow.js
-const pageBehind = () => frameHold() !== null;
+const pageBehind = () => (headlessRender ? false : frameHold() !== null);
 let lastFramePostedAt = 0;   // when the page was last sent a frame (the API-gap scan waits for a quiet moment: startApiGapScan)
 function postRuntimeEvent() {
   lastFramePostedAt = performance.now(); snapshotOwed = false; clearTimeout(owedTimer); owedTimer = null;
   // An APK that was opened but not started has no screen yet (no Activity called setContentView, none is queued, no task ended): a scheduled wake-up (warm-up or
   // screen-ready sampling, a timer of the Application) has nothing to show, and asking for a snapshot was reported to the page as an interrupted callback ("No content view").
   if (!runtime.root && !runtime.platform?.taskClosed && !runtime.platform?.launchPending?.()) { self.postMessage({ type: 'runtime-idle' }); return; }
+  if (headlessRender) { lastHeadlessEventAt = lastFramePostedAt; lastHeadlessActivity = runtime.activity?.ref ?? null; }
   taskLog.begin('snapshot', runtime);
   try {
     const snapshot = currentSnapshot({ paced: true }); snapshot.vmHealth.frames = { ...frameStats };
@@ -497,10 +513,10 @@ let debugSession = null;
 // The Code browser's service (src/code-service.js) and the debugger (src/debugger.js, src/debug-channel.js) are imported on their first message: a page that never opens the
 // Code tab nor attaches a debugger never loads them, and nothing of them runs per event, per load or per frame (the VM's own hooks test rt.debugger === null).
 let codeServiceModule = null, debuggerModules = null;
-const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=6bc807d210c6');
+const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=e273234601c5');
 async function loadDebugger() {   // with the code service: a stop held in place blocks this Worker's messages, so the Code browser's reads must be servable from the debugger's channel
   if (debuggerModules) return debuggerModules;
-  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=6bc807d210c6'), import('./debug-channel.js?v=6bc807d210c6'), loadCodeService()]);
+  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=e273234601c5'), import('./debug-channel.js?v=e273234601c5'), loadCodeService()]);
   return (debuggerModules ??= { JavaDebugger: debuggerModule.JavaDebugger, SharedDebugChannel: channelModule.SharedDebugChannel });
 }
 const DEBUG_REQUESTS = new Set(['debug-attach', 'debug-detach', 'debug-state', 'debug-set-breakpoint', 'debug-remove-breakpoint', 'debug-enable-breakpoint', 'debug-breakpoints', 'debug-pause', 'debug-resume',
@@ -585,7 +601,12 @@ function scheduleEvents() {
       if (readyFlip) runtime.platform.noteSettled?.();   // the last interaction's window can close (android-platform.js interactionWindow)
       const warmFlip = !drained.processed && warmTracker.flipDue(firstTimeWork(runtime), performance.now());   // the window passed with almost no first-time work: a fresh snapshot carries warmup.warming = false
       if (quietYield) { /* the page keeps the busy state of this pump until the next one ends */ }
-      else if (drained.processed || snapshotOwed || refining || readyFlip || warmFlip || semanticsRefreshDelay(runtime.platform.nextEventDelay()) === 0) { if (pageBehind()) holdSnapshot(); else postRuntimeEvent(); } else self.postMessage({ type: 'runtime-idle' });
+      else if (drained.processed || snapshotOwed || refining || readyFlip || warmFlip || semanticsRefreshDelay(runtime.platform.nextEventDelay()) === 0) {
+        const now = performance.now(), nextDelay = runtime.platform.nextEventDelay?.() ?? null;
+        const headlessSkip = headlessRender && !snapshotOwed && !readyFlip && !warmFlip && !runtime.platform?.taskClosed && (runtime.activity?.ref ?? null) === lastHeadlessActivity && nextDelay !== null && nextDelay < 32 && (now - lastHeadlessEventAt) < HEADLESS_EVENT_INTERVAL_MS;
+        if (headlessSkip) { /* headless: skip intermediate animation snapshots while main-thread frames are continuous */ }
+        else if (pageBehind()) holdSnapshot(); else postRuntimeEvent();
+      } else self.postMessage({ type: 'runtime-idle' });
       succeeded = true;
     } catch (error) { self.postMessage({ type: 'runtime-error', error: errorData(error) }); }
     finally { taskLog.end(runtime); busy = false; surfaceThreadFailure(); if (succeeded) { yieldRearm = ioRearm && cutForIo; afterPump = rearmNow; scheduleEvents(); } }
@@ -806,7 +827,7 @@ async function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } 
   const providers = await urlAssetProviders();
   for (const name of ['framework', 'skia', 'frameworkResources', 'resourceConfig']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
   providers.javacrypto?.prefetch(providers.nativeLibraries).catch(() => {});   // every launch links javacrypto (src/javacrypto-native.js prefetch): fetched, verified and compiled ahead, not inside the interpreter
-  import('../vmcore/js/attach.js?v=6bc807d210c6').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
+  import('../vmcore/js/attach.js?v=e273234601c5').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
   try { providers.skia?.prefetch?.(); } catch { /* the load reads them itself */ }   // image codec modules and the font fallback manifest: bytes only, checked where they are used
   sharedAppDataBackend()?.warm?.();   // the app-data database opened (attachAppData reads it before the launch)
   warmLoadCode();
@@ -893,7 +914,19 @@ async function handleMessage({ data }) {
   if (type === 'renderer') {   // "Rendering" (Controls) / player `renderer`: applied between two VM events; the next snapshot replays the screen with the new backend
     try {
       const status = selectRenderer(data.renderer); send({ type: 'result', renderer: status, loaded: !!runtime });
-      if (runtime?.activity) { if (busy) snapshotOwed = true; else { busy = true; try { postRuntimeEvent(); } catch { snapshotOwed = true; } finally { busy = false; scheduleEvents(); } } }
+      if (runtime?.activity && !headlessRender) { if (busy) snapshotOwed = true; else { busy = true; try { postRuntimeEvent(); } catch { snapshotOwed = true; } finally { busy = false; scheduleEvents(); } } }
+    } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    return;
+  }
+  if (type === 'set-headless') {   // "Headless rendering (on demand)": skips raster replay, transport and DOM painting until Photo / Record / screenshot / screencap
+    try {
+      headlessRender = data.enabled === true;
+      if (runtime) {
+        runtime.headlessRender = headlessRender;
+        runtime.record(`RENDER headless ${headlessRender ? 'on (on-demand)' : 'off (continuous)'}`);
+      }
+      send({ type: 'result', headlessRender, loaded: !!runtime });
+      if (!headlessRender && runtime?.activity) { if (busy) snapshotOwed = true; else { busy = true; try { postRuntimeEvent(); } catch { snapshotOwed = true; } finally { busy = false; scheduleEvents(); } } }
     } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
@@ -1132,7 +1165,7 @@ async function handleMessage({ data }) {
       if (appData) { await appData.close().catch(() => {}); } appData = null; appDataInfo = null; loadImage?.release(); loadImage = null;
       for (const persistence of deviceData) await persistence.close().catch(() => {}); deviceData = [];
       dropDebugSession();
-      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); disposeGles(runtime); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null;
+      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); disposeGles(runtime); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null; headlessRender = false; lastHeadlessEventAt = 0; lastHeadlessActivity = null;
       if (!(data.buffer instanceof ArrayBuffer)) throw new TypeError('The Worker needs to receive an APK ArrayBuffer.');
       // data.companionPackages: APK ArrayBuffers installed as further packages of the virtual device (src/package-registry.js, docs/MULTI-PACKAGE.md); absent = the app alone.
       if (data.companionPackages !== undefined && (!Array.isArray(data.companionPackages) || data.companionPackages.some(bytes => !(bytes instanceof ArrayBuffer)))) throw new TypeError('companionPackages must be a list of APK ArrayBuffers.');
@@ -1164,7 +1197,7 @@ async function handleMessage({ data }) {
       runtime.platform.glPresent = frame => self.postMessage({ type: 'gl-frame', frame }, frame.bitmap ? [frame.bitmap] : []);   // eglSwapBuffers of a window surface (src/gles-native.js): the picture goes to the page as it is, transferred
       loadTiming.mark('core'); runtime.platform.camera?.attachCodecs(await hostCodecs);
       if (runtime.engine === 'wasm') {   // the WebAssembly core (docs/WASM-CORE-PLANO.md), before anything runs. A core that cannot start fails the load naming the other engine; the JavaScript VM is never substituted silently
-        try { await (await import('../vmcore/js/attach.js?v=6bc807d210c6')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
+        try { await (await import('../vmcore/js/attach.js?v=e273234601c5')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
         catch (error) { error.message = `${coreStartMessage(error)}`; throw error; }
       } else if (data.realThreads === true) {
         runtime.realThreadsStatus = { requested: true, active: false, reason: 'real multithreading requires the WebAssembly core engine (not the JavaScript VM)', workers: 0, cpuCount: 1 };
@@ -1176,6 +1209,8 @@ async function handleMessage({ data }) {
       runtime.contentRasterOptions = { transport: 'rgba' }; runtime.layerPixels = true; runtime.layerRasterOptions = { transport: 'rgba' };   // View layers (Drawable background/foreground, a group's overlay) travel as raw pixels like the content: the page puts them on canvases, no PNG
       runtime.textRasterScale = [1, 2, 3, 4].includes(data.textScale) ? data.textScale : 1;   // text rasters at the page's device pixels (src/view-layout-host.js): the page draws them at their CSS size, sharp on a high-density screen   // Compose/Canvas content reaches the page as raw RGBA8 (src/raster-cache.js), not as a PNG
       if (sanitizeRenderer(data.renderer) === 'gpu') selectRenderer('gpu');   // opt-in experimental GPU replay (src/gpu-raster.js); CPU (the default) leaves everything as above
+      headlessRender = data.headlessRender === true; runtime.headlessRender = headlessRender;
+      if (headlessRender) runtime.record('RENDER headless on (on-demand): frames rasterize only when requested');
       motionRaster = new MotionRasterPolicy({ enabled: data.motionRaster !== false, scale: MOTION_SCALE_STEPS.includes(data.rasterScale) && data.rasterScale < 1 ? data.rasterScale : 1, navigation: data.rasterNavigation === true }); if (data.rasterScale === 1) motionRaster.configure({ scale: 1 }); if (SETTLED_SCALE_STEPS.includes(data.rasterSettled)) motionRaster.configure({ settled: data.rasterSettled }); lastPointerAt = 0; readyTracker = new ScreenReadyTracker(); warmTracker = new WarmupTracker(); warmTracker.observe(firstTimeWork(runtime), performance.now());   // the clock of "warming" starts at the load: the launch is part of it   // progressive raster while the screen moves (src/motion-raster.js); ?raster=full on the page turns it off
       runtime.monitor.configure({ sink: message => { logcat.flush(); self.postMessage({ ...message, requestId: activeRequestId }); snapshotScreenDuringOperation(message); }, budgetMs: OPERATION_WALL_LIMIT_MS });   // heartbeats to the page + the operation wall budget
       applyTimeLimits(runtime, data.eventSeconds);   // "Maximum time per event" (src/time-limits.js): the per-event watchdog, the operation budget and the main-event caps
@@ -1244,6 +1279,9 @@ async function handleMessage({ data }) {
       // A page that is about to aim at a node (a tap by test tag, a lab.find, a drag) found the tree it holds paced behind the screen (`composeSemanticsStale`): the answer is a fresh snapshot of
       // the screen as it is now, whose tree is walked afresh. Nothing is run in the VM besides the read-only walk.
       send({ type: 'result', snapshot: runtime?.activity ? currentSnapshot() : null });
+    } else if (type === 'render-frame') {
+      if (!runtime) throw new Error('Open an APK before rendering a frame.');
+      send({ type: 'result', snapshot: runtime.activity ? currentSnapshot({ paced: false, pacedSemantics: false, forceRaster: true }) : null });
     } else if (type === 'invoke-method') {
       // lab.invoke (src/app-invoke.js): one of the app's methods, called on the VM's main thread as an operation of the page (like a click). What it schedules and is due
       // (a Handler message, a coroutine resumed on the main dispatcher, a recomposition) runs before the answer, which carries a fresh snapshot.

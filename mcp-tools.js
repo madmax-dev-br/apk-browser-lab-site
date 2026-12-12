@@ -1,7 +1,7 @@
 // The MCP tools as the lab page answers them (scripts/lab-mcp.mjs lists them for the MCP client and forwards each call here). Every tool reads what the page already has:
 // the plugin host's read-only queries (src/plugin-host.js query: the same ones plugins use, same limits), the plugins' output, the Logcat and network stores. Results are MCP
 // content: text (JSON, compact) and images (base64). DOM-free except Blob reading; no process.*.
-import { blockValue, outputsOf } from './plugin-host.js?v=6bc807d210c6';
+import { blockValue, outputsOf } from './plugin-host.js?v=e273234601c5';
 
 export const MAX_TEXT_CHARS = 400_000;
 const LEVEL_ORDER = ['V', 'D', 'I', 'W', 'E', 'A'];
@@ -336,7 +336,7 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
     async record_screen(args, context) {
       const recorder = controls?.recordScreen; if (!recorder) throw fail('Screen recording is not available on this page.');
       const action = String(args.action ?? '');
-      if (action === 'start') return [text({ ...recorder.start({ fps: args.fps, maxWidth: args.max_width, maxSeconds: args.max_seconds, format: args.format ?? null }), note: 'Recording. Use the other tools, then record_screen with action "stop" (and path) to write the file.' })];
+      if (action === 'start') return [text({ ...(await recorder.start({ fps: args.fps, maxWidth: args.max_width, maxSeconds: args.max_seconds, format: args.format ?? null })), note: 'Recording. Use the other tools, then record_screen with action "stop" (and path) to write the file.' })];
       if (action === 'status') return [text(recorder.status())];
       if (action === 'discard') return [text({ discarded: recorder.discard() })];
       if (action !== 'stop') throw fail('action is start, stop, status or discard.');

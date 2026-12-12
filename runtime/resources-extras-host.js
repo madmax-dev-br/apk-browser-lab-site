@@ -1,4 +1,4 @@
-import { createHostRegistry } from './host-contract.js?v=6bc807d210c6';
+import { createHostRegistry } from './host-contract.js?v=e273234601c5';
 
 // More of android.content.res.Resources over the app's resource table (frameworks/base/core/java/android/content/res/Resources.java + ResourcesImpl.java, android-13.0.0_r1):
 //  getQuantityText / getQuantityString (plurals: the CLDR rule for the configuration's locale picks the item, "other" is the fallback, NotFoundException when neither exists),

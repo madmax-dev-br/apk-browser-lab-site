@@ -45,11 +45,8 @@ export function createDeviceMedia({ photoButton, recordButton, capture, recorder
     } catch (error) { status(`The photo could not be taken: ${error?.message ?? error}`, 'error'); }
     finally { photoButton.disabled = false; }
   });
-  recordButton.addEventListener('click', () => {
-    if (ours) { finish(); return; }
-    if (!isRunning()) { status('Open an app to record its screen.', 'error'); return; }
-    let started; try { started = recorder.start({ fps: RECORD_FPS, maxSeconds: RECORD_MAX_SECONDS }); }
-    catch (error) { status(error?.code === 'busy' ? 'A recording is already running (started by MCP): stop it there first.' : `The screen could not be recorded: ${error?.message ?? error}`, 'error'); return; }
+  let starting = false;
+  const beginRecording = started => {
     ours = true; startedAt = now(); setRecording(true); label.textContent = `Stop ${clockText(0)}`;
     trace(`Recording the screen: ${started.width}×${started.height} at ${started.fps} fps, ${started.container.toUpperCase()}`);
     tick = setTimer(() => {
@@ -57,6 +54,20 @@ export function createDeviceMedia({ photoButton, recordButton, capture, recorder
       if (state && !state.recording) { finish(); return; }   // it stopped by itself at the limit: saved like a stop
       label.textContent = `Stop ${clockText((now() - startedAt) / 1000)}`;
     }, 500);
+  };
+  const handleStartError = error => { status(error?.code === 'busy' ? 'A recording is already running (started by MCP): stop it there first.' : `The screen could not be recorded: ${error?.message ?? error}`, 'error'); };
+  recordButton.addEventListener('click', () => {
+    if (starting) return;
+    if (ours) { finish(); return; }
+    if (!isRunning()) { status('Open an app to record its screen.', 'error'); return; }
+    let started; try { started = recorder.start({ fps: RECORD_FPS, maxSeconds: RECORD_MAX_SECONDS }); }
+    catch (error) { handleStartError(error); return; }
+    if (started && typeof started.then === 'function') {
+      starting = true; recordButton.disabled = true;
+      started.then(resolved => { starting = false; recordButton.disabled = false; beginRecording(resolved); }, error => { starting = false; recordButton.disabled = false; handleStartError(error); });
+      return;
+    }
+    beginRecording(started);
   });
   setRecording(false);
   return { get recording() { return ours; }, stop: () => (ours ? finish() : Promise.resolve()) };

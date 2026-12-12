@@ -1,12 +1,12 @@
-import {prepareCpuAnimatedVector} from './animated-vector-native.js?v=6bc807d210c6';
-import { APKError } from './apk-runtime.js?v=6bc807d210c6';
-import { getVectorGraphics } from './vector-native.js?v=6bc807d210c6';
-import { deferRaster, layerReplay } from './deferred-raster.js?v=6bc807d210c6';
-import { createNinePatchDrawableHost } from './ninepatch-drawable-host.js?v=6bc807d210c6';
-import { createSwitchWidgetHost } from './switch-widget-host.js?v=6bc807d210c6';
-import { createForceDarkHost } from './force-dark-host.js?v=6bc807d210c6';
-import { renderNodeByHandle } from './rendernode-native.js?v=6bc807d210c6';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=6bc807d210c6';
+import {prepareCpuAnimatedVector} from './animated-vector-native.js?v=e273234601c5';
+import { APKError } from './apk-runtime.js?v=e273234601c5';
+import { getVectorGraphics } from './vector-native.js?v=e273234601c5';
+import { deferRaster, layerReplay } from './deferred-raster.js?v=e273234601c5';
+import { createNinePatchDrawableHost } from './ninepatch-drawable-host.js?v=e273234601c5';
+import { createSwitchWidgetHost } from './switch-widget-host.js?v=e273234601c5';
+import { createForceDarkHost } from './force-dark-host.js?v=e273234601c5';
+import { renderNodeByHandle } from './rendernode-native.js?v=e273234601c5';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=e273234601c5';
 const COMPOUND='Landroid/widget/CompoundButton;',TEXT='Landroid/widget/TextView;',TINT='Landroid/content/res/ColorStateList;',BLEND='Landroid/graphics/BlendMode;',MODE='Landroid/graphics/PorterDuff$Mode;';
 const IMAGE = 'Landroid/widget/ImageView;', VIEW = 'Landroid/view/View;', DRAWABLE = 'Landroid/graphics/drawable/Drawable;', CANVAS = 'Landroid/graphics/Canvas;';
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -112,7 +112,7 @@ export function createDrawableViewHost(platform) {
         recordLayer(runtime,receiver,'foregroundNode',view.foregroundCanvas,width,height,canvas=>dispatch(runtime,DRAWABLE,'draw',[CANVAS],'V',foreground,[canvas]));
         const foregroundCanvas=view.foregroundCanvas;deferRaster(runtime,view,'foregroundSVG',layerReplay(runtime,receiver,foregroundCanvas,width,height,'layer'));view.foregroundBoundsChanged=false;
       }else{view.foregroundSVG=null;view.foregroundBounds=null;}
-      if(view.buttonDrawable){if(!view.buttonCanvas){view.buttonCanvas=runtime.allocate(CANVAS);dispatch(runtime,CANVAS,'<init>',[],'V',view.buttonCanvas);}const bounds=buttonBounds(runtime,receiver,width,height),iw=bounds.right-bounds.left,ih=bounds.bottom-bounds.top;if(iw<=0||ih<=0||iw>4096||ih>4096)fail('CompoundButton indicator needs bounded positive intrinsic dimensions');const raw=n=>{const d=new DataView(new ArrayBuffer(4));d.setFloat32(0,n,true);return d.getInt32(0,true);};recordLayer(runtime,receiver,'buttonNode',view.buttonCanvas,iw,ih,canvas=>{dispatch(runtime,CANVAS,'translate',['F','F'],'V',canvas,[raw(-bounds.left),raw(-bounds.top)]);drawButton(runtime,receiver,canvas,width,height);});view.buttonSVG=graphics.snapshotCanvas(view.buttonCanvas,iw,ih,forceDark.layerOptions(runtime,receiver,undefined));view.compoundPadding=compoundPadding(runtime,receiver);}else{view.buttonSVG=null;view.buttonBounds=null;view.compoundPadding=null;}
+      if(view.buttonDrawable){if(!view.buttonCanvas){view.buttonCanvas=runtime.allocate(CANVAS);dispatch(runtime,CANVAS,'<init>',[],'V',view.buttonCanvas);}const bounds=buttonBounds(runtime,receiver,width,height),iw=bounds.right-bounds.left,ih=bounds.bottom-bounds.top;if(iw<=0||ih<=0||iw>4096||ih>4096)fail('CompoundButton indicator needs bounded positive intrinsic dimensions');const raw=n=>{const d=new DataView(new ArrayBuffer(4));d.setFloat32(0,n,true);return d.getInt32(0,true);};recordLayer(runtime,receiver,'buttonNode',view.buttonCanvas,iw,ih,canvas=>{dispatch(runtime,CANVAS,'translate',['F','F'],'V',canvas,[raw(-bounds.left),raw(-bounds.top)]);drawButton(runtime,receiver,canvas,width,height);});deferRaster(runtime,view,'buttonSVG',layerReplay(runtime,receiver,view.buttonCanvas,iw,ih,'png'));view.compoundPadding=compoundPadding(runtime,receiver);}else{view.buttonSVG=null;view.buttonBounds=null;view.compoundPadding=null;}
       if (runtime.isSubtype(view.type, TEXT) && !view.buttonDrawable && !view.switchState) view.compoundPadding = platform.textViewApi.compoundPadding(runtime, receiver);   // the text raster starts inside the drawables' space
       view.needsDrawableDraw = false;
       runtime.record('DRAWABLE View.draw -> original Drawable DEX -> web Canvas commands');

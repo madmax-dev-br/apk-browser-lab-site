@@ -7,9 +7,9 @@
 // is still). A reduced raster that is read again at full density is replayed again from the same recording (`rasterStats.refined/refinedMs`), so a settled screen
 // ends at full density; a full raster is kept whatever the scale asked later (it is never worse). `r.displayRasterReducedServed` (an array, only while the Worker
 // takes a snapshot) collects the identity of the reduced rasters that went into it (the settle rule compares them between snapshots).
-import { bitmapRasterUsable } from './gpu-raster.js?v=6bc807d210c6';
-import { getVectorGraphics } from './vector-native.js?v=6bc807d210c6';
-import { closure, defineClosureKind, defineCompanionPart, SNAPSHOT_KIND } from './snapshot-kinds.js?v=6bc807d210c6';
+import { bitmapRasterUsable } from './gpu-raster.js?v=e273234601c5';
+import { getVectorGraphics } from './vector-native.js?v=e273234601c5';
+import { closure, defineClosureKind, defineCompanionPart, SNAPSHOT_KIND } from './snapshot-kinds.js?v=e273234601c5';
 const reducedId = value => value.rasterId ?? value.rasterSerial ?? '?';
 // Only when the session ever selected the GPU renderer (r.gpuRaster exists): a content raster made by the other backend, or a GPU raster whose ImageBitmap left the
 // Worker and is no longer held by the page, is replayed again from the same recording. CPU-only sessions never reach this check.
@@ -26,7 +26,7 @@ const staleBackend = (r, value, prop) => (LAYER_PROPS.has(prop) ? value.kind ===
  * A closure of a declared kind (src/snapshot-kinds.js): a snapshot names it by these parameters and makes it again.
  */
 const replayLayer = (r, graphics, { view, canvas, width, height, options }) => scale => {
-  const base = options === 'content' ? r.contentRasterOptions : r.layerRasterOptions, chosen = scale < 1 ? { ...base, scale } : base, forceDark = r.platform?.forceDarkHost;
+  const base = options === 'content' ? r.contentRasterOptions : options === 'layer' ? r.layerRasterOptions : undefined, chosen = scale < 1 ? { ...base, scale } : base, forceDark = r.platform?.forceDarkHost;
   return graphics.snapshotCanvas(canvas, width, height, forceDark ? forceDark.layerOptions(r, view, chosen) : chosen);
 };
 defineClosureKind('view layer replay', (r, data) => replayLayer(r, getVectorGraphics(r), data));

@@ -1,11 +1,11 @@
-import { gcRoot } from './heap-gc.js?v=6bc807d210c6';
-import { APKError } from './apk-error.js?v=6bc807d210c6';
-import { createHostRegistry } from './host-contract.js?v=6bc807d210c6';
-import { getVectorGraphics } from './vector-native.js?v=6bc807d210c6';
-import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=6bc807d210c6';
-import { createBitmapOps } from './bitmap-ops-host.js?v=6bc807d210c6';
-import { encodeOpaqueStoredPng } from './png-store.js?v=6bc807d210c6';
-import { requireBitmapExtent } from './bitmap-extent.js?v=6bc807d210c6';
+import { gcRoot } from './heap-gc.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=e273234601c5';
+import { createHostRegistry } from './host-contract.js?v=e273234601c5';
+import { getVectorGraphics } from './vector-native.js?v=e273234601c5';
+import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=e273234601c5';
+import { createBitmapOps } from './bitmap-ops-host.js?v=e273234601c5';
+import { encodeOpaqueStoredPng } from './png-store.js?v=e273234601c5';
+import { requireBitmapExtent } from './bitmap-extent.js?v=e273234601c5';
 
 // android.graphics.BitmapFactory (+ Options), Bitmap.CompressFormat and the Bitmap operations on top of the recorded-canvas Bitmap of bitmap-host.js: decoding PNG/JPEG/GIF/WebP/BMP
 // with the official Skia codecs (CanvasKit), inSampleSize / density scaling / inJustDecodeBounds / inBitmap reuse as in frameworks/base BitmapFactory.cpp, pixel access

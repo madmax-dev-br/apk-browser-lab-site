@@ -14,7 +14,7 @@ export const containerOf = type => /^video\/mp4/i.test(String(type)) ? 'mp4' : '
  * paint(canvas, { limit, fit }) -> { width, height, domViews }: paints the screen (throws when there is nothing to paint). MediaRecorderImpl / createCanvas / timers: the
  * browser's, injectable for tests. Returns { start(options), stop(), status(), take(), discard() }.
  */
-export function createScreenRecorder({ paint, MediaRecorderImpl = globalThis.MediaRecorder, createCanvas = () => globalThis.document.createElement('canvas'), setTimer = (fn, ms) => setInterval(fn, ms), clearTimer = id => clearInterval(id), later = (fn, ms) => setTimeout(fn, ms), cancelLater = id => clearTimeout(id), now = () => Date.now() }) {
+export function createScreenRecorder({ paint, onEnd = null, MediaRecorderImpl = globalThis.MediaRecorder, createCanvas = () => globalThis.document.createElement('canvas'), setTimer = (fn, ms) => setInterval(fn, ms), clearTimer = id => clearInterval(id), later = (fn, ms) => setTimeout(fn, ms), cancelLater = id => clearTimeout(id), now = () => Date.now() }) {
   let active = null, finished = null;
   /** The first MIME type of the wanted container the browser records; with no preference, MP4 where it can (it plays everywhere), else WebM. */
   function pickType(format) {
@@ -37,7 +37,9 @@ export function createScreenRecorder({ paint, MediaRecorderImpl = globalThis.Med
         const blob = new Blob(recording.chunks, { type: recording.type.split(';')[0] });
         for (const track of recording.stream?.getTracks?.() ?? []) { try { track.stop(); } catch { /* already ended */ } }
         recording.canvas.width = 0; recording.canvas.height = 0;
-        finished = { blob, ...describe(recording), bytes: blob.size, endedBy: reason }; if (active === recording) active = null; resolve(finished);
+        finished = { blob, ...describe(recording), bytes: blob.size, endedBy: reason }; if (active === recording) active = null;
+        try { onEnd?.(finished); } catch { /* ignore hook errors */ }
+        resolve(finished);
       };
       recording.recorder.onstop = done; recording.recorder.onerror = event => { recording.notes.add(`the encoder stopped with an error: ${event?.error?.message ?? event?.error?.name ?? 'unknown'}`); done(); };
       try { recording.recorder.stop(); } catch { done(); }

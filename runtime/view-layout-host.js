@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=6bc807d210c6';
-import { breakParagraphs } from './text-layout-native.js?v=6bc807d210c6';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=6bc807d210c6';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=6bc807d210c6';
-import { getVectorGraphics } from './vector-native.js?v=6bc807d210c6';
+import { APKError } from './apk-runtime.js?v=e273234601c5';
+import { breakParagraphs } from './text-layout-native.js?v=e273234601c5';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=e273234601c5';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=e273234601c5';
+import { getVectorGraphics } from './vector-native.js?v=e273234601c5';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -357,6 +357,18 @@ export function createViewLayoutHost(platform) {
     // TextView.onDraw translates to (getCompoundPaddingLeft, getExtendedPaddingTop + getVerticalOffset): the page places the text there (a Layout drawn by itself below already
     // applies the vertical gravity inside its box)
     view.textPadding = { left: padding.left || 0, top: padding.top || 0, right: padding.right || 0, bottom: padding.bottom || 0 }; view.textOffsetY = textVerticalOffset(runtime, receiver);
+    const renderTextLayoutRaster = (runtime, receiver, view, { boxWidth, boxHeight, color, fd, key }) => {
+      if (view.textLayoutRasterKey === key && view.textLayoutRaster) { view.textLayoutPending = null; return view.textLayoutRaster; }
+      const BITMAP = 'Landroid/graphics/Bitmap;', CONFIG = 'Landroid/graphics/Bitmap$Config;', CANVAS = 'Landroid/graphics/Canvas;';
+      const bitmap = call(runtime, null, BITMAP, 'createBitmap', `(II${CONFIG})${BITMAP}`, [boxWidth, boxHeight, runtime.readStatic({ owner: CONFIG, name: 'ARGB_8888', type: CONFIG, key: `${CONFIG}->ARGB_8888:${CONFIG}` })], 'static');
+      try {
+        const canvas = runtime.allocate(CANVAS); call(runtime, canvas, CANVAS, '<init>', `(${BITMAP})V`, [bitmap], 'direct');
+        platform.composeCanvasHost.drawTextLayout(runtime, receiver, canvas, { left: 0, top: 0, innerWidth: boxWidth, innerHeight: boxHeight, color });
+        view.textLayoutRaster = getVectorGraphics(runtime).snapshotCanvas(canvas, boxWidth, boxHeight, fd ? { forceDark: fd } : undefined); view.textLayoutRasterKey = key; view.textLayoutPending = null;
+      } finally { call(runtime, bitmap, BITMAP, 'recycle', '()V'); }
+      return view.textLayoutRaster;
+    };
+    view.textLayoutPending = null;
     if (textLayout) {
       // The text raster the page shows for this view (the DOM has neither the font features nor the scale, the justification or the fonts of the Layout): the Layout drawn into
       // the box inside the padding, at the place the vertical gravity gives it. On a Canvas the Layout draws itself (compose-canvas-host.js drawNativeText).
@@ -365,14 +377,12 @@ export function createViewLayoutHost(platform) {
       if (boxWidth > 0 && boxHeight > 0 && boxWidth <= 4096 && boxHeight <= 4096 && platform.composeCanvasHost?.drawTextLayout) {
         // under force dark the Layout's text ops replay lightened (the node draws text: foreground), so its spans' colours are too
         const fd = platform.forceDarkHost?.textTransform(runtime, receiver) ?? null; view.textRasterForceDark = fd;
-        const CANVAS = 'Landroid/graphics/Canvas;', color = paragraphColor(runtime, receiver) | 0, layout = platform.textViewApi.layoutFor(runtime, receiver, textLayout.inner), key = `${layout.ref}|${color}|${boxWidth}|${boxHeight}|${textGravity(runtime, receiver)}|${fd}`;
-        if (view.textLayoutRasterKey !== key || !view.textLayoutRaster) {
-          const BITMAP = 'Landroid/graphics/Bitmap;', CONFIG = 'Landroid/graphics/Bitmap$Config;', bitmap = call(runtime, null, BITMAP, 'createBitmap', `(II${CONFIG})${BITMAP}`, [boxWidth, boxHeight, runtime.readStatic({ owner: CONFIG, name: 'ARGB_8888', type: CONFIG, key: `${CONFIG}->ARGB_8888:${CONFIG}` })], 'static');
-          try {
-            const canvas = runtime.allocate(CANVAS); call(runtime, canvas, CANVAS, '<init>', `(${BITMAP})V`, [bitmap], 'direct');
-            platform.composeCanvasHost.drawTextLayout(runtime, receiver, canvas, { left: 0, top: 0, innerWidth: boxWidth, innerHeight: boxHeight, color });
-            view.textLayoutRaster = getVectorGraphics(runtime).snapshotCanvas(canvas, boxWidth, boxHeight, fd ? { forceDark: fd } : undefined); view.textLayoutRasterKey = key;
-          } finally { call(runtime, bitmap, BITMAP, 'recycle', '()V'); }
+        const color = paragraphColor(runtime, receiver) | 0, layout = platform.textViewApi.layoutFor(runtime, receiver, textLayout.inner), key = `${layout.ref}|${color}|${boxWidth}|${boxHeight}|${textGravity(runtime, receiver)}|${fd}`;
+        if (runtime.headlessRender && (view.textLayoutRasterKey !== key || !view.textLayoutRaster)) {
+          view.textLayoutRaster = null; view.textLayoutRasterKey = null;
+          view.textLayoutPending = { boxWidth, boxHeight, color, fd, key };
+        } else {
+          renderTextLayoutRaster(runtime, receiver, view, { boxWidth, boxHeight, color, fd, key });
         }
         view.textRaster = view.textLayoutRaster; view.textParagraph = { layoutDrawn: true, padTop: 0, padBottom: 0, height: boxHeight, layoutWidth: boxWidth, lineCount: textLayout.lineCount }; view.textOffsetY = 0;
       }
@@ -420,6 +430,24 @@ export function createViewLayoutHost(platform) {
     isInLayout(runtime, receiver) { if (!layouts.size || !runtime.object(receiver).attached) return false; const root = rootFor(runtime, receiver); return !!(root && layouts.get(root.ref)?.inLayout); },
     detail: runtime => ({ pending, queued, roots: [...pendingRoots.values(), ...detachedRoots.values()].map(root => ({ ref: root.ref, type: runtime.object(root).type, attached: !!runtime.object(root).attached, queued: queuedRoots.has(root.ref) })) }),
     relayoutRoot(runtime, root) { request(runtime, root); },
+    /** Materializes a deferred text-layout raster on demand (when headless mode renders a frame). */
+    materializeTextRaster(runtime, receiver) {
+      const view = runtime.object(receiver), pending = view.textLayoutPending;
+      if (!pending || !platform.composeCanvasHost?.drawTextLayout) return view.textRaster ?? null;
+      const BITMAP = 'Landroid/graphics/Bitmap;', CONFIG = 'Landroid/graphics/Bitmap$Config;', CANVAS = 'Landroid/graphics/Canvas;';
+      if (view.textLayoutRasterKey !== pending.key || !view.textLayoutRaster) {
+        const bitmap = call(runtime, null, BITMAP, 'createBitmap', `(II${CONFIG})${BITMAP}`, [pending.boxWidth, pending.boxHeight, runtime.readStatic({ owner: CONFIG, name: 'ARGB_8888', type: CONFIG, key: `${CONFIG}->ARGB_8888:${CONFIG}` })], 'static');
+        try {
+          const canvas = runtime.allocate(CANVAS); call(runtime, canvas, CANVAS, '<init>', `(${BITMAP})V`, [bitmap], 'direct');
+          platform.composeCanvasHost.drawTextLayout(runtime, receiver, canvas, { left: 0, top: 0, innerWidth: pending.boxWidth, innerHeight: pending.boxHeight, color: pending.color });
+          view.textLayoutRaster = getVectorGraphics(runtime).snapshotCanvas(canvas, pending.boxWidth, pending.boxHeight, pending.fd ? { forceDark: pending.fd } : undefined);
+          view.textLayoutRasterKey = pending.key;
+        } finally { call(runtime, bitmap, BITMAP, 'recycle', '()V'); }
+      }
+      view.textLayoutPending = null;
+      view.textRaster = view.textLayoutRaster;
+      return view.textRaster;
+    },
     invoke(runtime, method, args) {
       const name = method.name;
       if (method.owner === 'Landroid/widget/ScrollView;' && ['onMeasure', 'onLayout'].includes(name)) fail(`Original ScrollView.${name} is required; FrameLayout inheritance cannot substitute scrolling semantics`);

@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=6bc807d210c6';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=6bc807d210c6';
-import { isTrustedRasterURL } from './raster-cache.js?v=6bc807d210c6';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=6bc807d210c6';
+import { updateWebViewSlot } from './webview-slot.js?v=e273234601c5';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=e273234601c5';
+import { isTrustedRasterURL } from './raster-cache.js?v=e273234601c5';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=e273234601c5';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -1182,11 +1182,24 @@ function renderSnapshot(snapshot) {
   if (!state.stickyError) state.lastAPKError = null;
   state.canGoBack = !!snapshot.canGoBack; hooks.navigationChanged?.(state.canGoBack);
   if (snapshot.closed) {
+    delete $('android-device').dataset.headless;
     $('android-action-mode-layer')?.replaceChildren();
     state.apkRunning = false; hideError();   // the device stays: its launcher shows the app (hooks.closed)
     updateTrace(snapshot); hooks.closed?.(snapshot); return;
   }
   if (!Array.isArray(snapshot?.views) || !snapshot.views.length) throw new Error('The Activity ran without producing a supported Android Views interface. See the execution log.');
+  if (snapshot.headless) {
+    $('android-device').dataset.headless = 'true';
+    state.apkRunning = true; $('android-device').hidden = state.mode !== 'apk'; $('android-device').inert = state.mode !== 'apk'; if (!state.stickyError) hideError();
+    const composeReady = snapshot.composeSemantics?.owners?.some(owner => owner.nodes?.length) ? true : undefined;
+    hooks.rendered?.(snapshot, composeReady);
+    updateTrace(snapshot);
+    if (snapshot.imeFallback) { const f = snapshot.imeFallback; state.imeFallbacks = (state.imeFallbacks ?? 0) + 1; appendTrace(`Keyboard: ${f.keys} key(s) without an InputConnection (${f.reason}); ${f.via === 'SetText' ? 'used the SetText action with the field text' : 'key discarded'}.`); }
+    notifyParent('apk-lab-snapshot', { activityName: snapshot.activityName, texts: snapshot.texts, counters: snapshot.counters });
+    if (meter) meter.frame(snapshot, { at: meterAt, drawMs: nowMs() - meterAt, putMs: runtimeFrames.putMs - putBefore });
+    return;
+  }
+  delete $('android-device').dataset.headless;
   renderSystemBars(snapshot.systemBars);
   // Roots registered through the real WindowManager (windowSurface) are layered above the Activity window; the DOM invents no dialog UI.
   const surfaces = snapshot.views.filter(view => view.windowSurface);

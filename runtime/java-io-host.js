@@ -1,9 +1,9 @@
-import { createHostRegistry } from './host-contract.js?v=6bc807d210c6';
-import { APKError } from './apk-error.js?v=6bc807d210c6';
-import { VirtualFileSystem, normalizePath } from './virtual-fs.js?v=6bc807d210c6';
-import { installProcfs } from './procfs.js?v=6bc807d210c6';
-import { installSystemImage, IMAGE_TIME_MS } from './system-image.js?v=6bc807d210c6';
-import { installSystemFonts } from './system-font-image.js?v=6bc807d210c6';
+import { createHostRegistry } from './host-contract.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=e273234601c5';
+import { VirtualFileSystem, normalizePath } from './virtual-fs.js?v=e273234601c5';
+import { installProcfs } from './procfs.js?v=e273234601c5';
+import { installSystemImage, IMAGE_TIME_MS } from './system-image.js?v=e273234601c5';
+import { installSystemFonts } from './system-font-image.js?v=e273234601c5';
 
 // The app's virtual filesystem owner and the little java.io glue the platform still needs. java.io itself (File, the byte/char streams, FileDescriptor, RandomAccessFile,
 // UnixFileSystem) is the original Android 13 libcore in framework.dex; its syscalls land in src/libcore-io-native.js over the VirtualFileSystem created here.
