@@ -5,20 +5,20 @@
 // device settings -> setDevice, "Tempo máximo por evento" -> setTimeLimits, "Retornos de métodos" -> setMethodOverrides, "Activities ignoradas" -> setIgnoredActivities,
 // "Mock de endpoints" -> setEndpointMocks, "Permissões" / location / dialog -> setPermissions + permissionResponse, "Abrir" -> startIntent, Logcat -> setLogcatStreaming,
 // Compose -> inspectCompose, plugins -> src/plugin-host.js. The host page is another origin: everything it sends is validated here before it reaches the VM.
-import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=e273234601c5';
-import { buildDiagnosticReport } from '../diagnostic-report.js?v=e273234601c5';
-import { formatApiGapReport } from '../api-gap-scan.js?v=e273234601c5';
-import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=e273234601c5';
-import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=e273234601c5';
-import { parseMethodSpec } from '../method-overrides.js?v=e273234601c5';
-import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=e273234601c5';
-import { normalizeIntentRequest } from '../intent-resolver.js?v=e273234601c5';
-import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=e273234601c5';
-import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=e273234601c5';
-import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=e273234601c5';
-import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=e273234601c5';
-import { rowToEntry } from '../logcat.js?v=e273234601c5';
-import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=e273234601c5';
+import { configToSettings, parseConfig, settingsToConfig, labConfigOf, describeError, envelope, stubListsFromSnapshot, MAX_APK_BYTES, DEVICE_KEYS, STREAMS, PERMISSION_DIALOG } from './protocol.js?v=81b226397763';
+import { buildDiagnosticReport } from '../diagnostic-report.js?v=81b226397763';
+import { formatApiGapReport } from '../api-gap-scan.js?v=81b226397763';
+import { sanitizeSettings, deviceForVM } from '../device-settings.js?v=81b226397763';
+import { normalizeMock, validateMock } from '../endpoint-mocks.js?v=81b226397763';
+import { parseMethodSpec } from '../method-overrides.js?v=81b226397763';
+import { sanitizeConfig as sanitizePermissionConfig, answerDialog, emptyConfig } from '../runtime-permissions.js?v=81b226397763';
+import { normalizeIntentRequest } from '../intent-resolver.js?v=81b226397763';
+import { buildDeepLinkRequest, describeDeepLink, DEFAULT_ACTION } from '../deep-link-panel.js?v=81b226397763';
+import { buildLayoutBoundsElements } from '../compose-inspector-panel.js?v=81b226397763';
+import { screenFromSnapshot, screenKey, layoutBoundsElementOut, outputsOf, MAX_LOG_BATCH } from '../plugin-host.js?v=81b226397763';
+import { normalizePlugin, validatePlugin, MAX_PLUGINS } from '../plugin-store.js?v=81b226397763';
+import { rowToEntry } from '../logcat.js?v=81b226397763';
+import { parseRule, describeRule, ruleKey, hitText } from '../host-map.js?v=81b226397763';
 
 export const SCREENSHOT_GAP_MS = 250, PLUGIN_OUTPUT_MS = 100, MAX_STREAM_BATCH = MAX_LOG_BATCH;
 const LAB_LIVE = ['methodOverrides', 'ignoredActivities', 'endpointMocks', 'permissions', 'location', 'permissionDialog'];
@@ -299,7 +299,7 @@ export function createFrameController({ vm, state, deviceState, post, fetchImpl 
     async layoutBounds(args) {
       if (args.names !== undefined && typeof args.names !== 'boolean') throw callError('bad-args', 'names must be a boolean');
       if (!lastSnapshot) return [];
-      if (lastSnapshot.composeSemanticsStale && performance.now() - lastFreshenAt >= 150) { lastFreshenAt = performance.now(); try { await freshenSemantics(); } catch { /* the paced tree stays */ } }   // a reader aiming at a node reads a tree walked now
+      if (lastSnapshot.composeSemanticsStale && (lastSnapshot.headless || !lastSnapshot.composeSemantics || performance.now() - lastFreshenAt >= 150)) { lastFreshenAt = performance.now(); try { await freshenSemantics(); } catch { /* the paced tree stays */ } }   // a reader aiming at a node reads a tree walked now
       if (!lastSnapshot) return [];
       let inspection = null; if (args.names !== false && vm.worker && typeof vm.inspectCompose === 'function') { try { inspection = await vm.inspectCompose({ maxNodes: 2000 }); } catch { inspection = null; } }
       return buildLayoutBoundsElements(inspection, lastSnapshot).map(layoutBoundsElementOut);

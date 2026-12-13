@@ -31,8 +31,9 @@ const encoderConfig = ({ width, height, bitrate, frameRate, profile, constantBit
 export async function probeWebCodecs(scope = globalThis) {
   if (typeof scope.VideoEncoder !== 'function' || typeof scope.VideoFrame !== 'function' || typeof scope.VideoEncoder.isConfigSupported !== 'function') return null;
   const supported = async config => { try { return (await scope.VideoEncoder.isConfigSupported(encoderConfig(config))).supported === true; } catch { return false; } };
-  const profiles = [];
-  for (const profile of [AVC_PROFILE.Baseline, AVC_PROFILE.ConstrainedBaseline, AVC_PROFILE.Main, AVC_PROFILE.High, AVC_PROFILE.ConstrainedHigh]) if (await supported({ width: 1280, height: 720, bitrate: 4000000, frameRate: 30, profile })) profiles.push(profile);
+  const candidateProfiles = [AVC_PROFILE.Baseline, AVC_PROFILE.ConstrainedBaseline, AVC_PROFILE.Main, AVC_PROFILE.High, AVC_PROFILE.ConstrainedHigh];
+  const flags = await Promise.all(candidateProfiles.map(profile => supported({ width: 1280, height: 720, bitrate: 4000000, frameRate: 30, profile })));
+  const profiles = candidateProfiles.filter((_, index) => flags[index]);
   if (!profiles.length) return null;
   const fullHd = await supported({ width: 1920, height: 1080, bitrate: 8000000, frameRate: 30, profile: profiles[0] });
   return createWebCodecsBackend(scope, { profiles, maxWidth: fullHd ? 1920 : 1280, maxHeight: fullHd ? 1088 : 720, level: fullHd ? AVC_LEVEL.L4 : AVC_LEVEL.L31 });

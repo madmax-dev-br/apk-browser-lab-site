@@ -35,7 +35,7 @@ export function backPull(dx) {
   return { offset: pull * 0.75, grow: Math.min(1, 0.55 + progress * 0.45), armed: dx >= BACK_COMMIT, edge: BACK_EDGE };
 }
 
-export function createTaskSwitcher({ document: doc = document, $, vm, render, back, relaunch, canGoBack, busy, opening = () => false, begin, finish, report, dismiss = () => {}, announce = () => {}, shelf: shelfActions = {}, onInfo = () => {}, onIcon = () => {} }) {
+export function createTaskSwitcher({ document: doc = document, $, vm, render, back, relaunch, canGoBack, busy, opening = () => false, headless = () => false, begin, finish, report, dismiss = () => {}, announce = () => {}, shelf: shelfActions = {}, onInfo = () => {}, onIcon = () => {} }) {
   const screen = $('android-screen');
   if (!screen || typeof screen.prepend !== 'function' || typeof screen.querySelector !== 'function') return { sync() {}, closed() {}, home() {}, restate() {}, reset() {}, setShelf() {}, infoSettled: async () => {}, icon: () => null, state: () => 'foreground', resume: async () => {}, navigate: async () => null };   // no device on this page (or a host without a full DOM): nothing to navigate
   const el = (tag, className, parent) => { const node = doc.createElement(tag); node.className = className; parent?.append(node); return node; };
@@ -290,7 +290,7 @@ export function createTaskSwitcher({ document: doc = document, $, vm, render, ba
     icon: () => iconURL ?? savedIconURL,
     /** Every rendered snapshot: the launcher data for this run, and the VM's own word on whether the task is in the background (an app can call moveTaskToBack itself). */
     sync(snapshot, key) {
-      loadInfo(key);
+      if (!snapshot?.headless && !headless()) loadInfo(key);
       const background = !!snapshot?.navigation?.taskInBackground;
       if (awayAfterOpen) return;   // the user left while it opened: the page sends it to the background once the open ends (opened())
       if (mode === 'closed' || mode === 'idle' || mode === 'installing' || mode === 'installed') { show('foreground'); return; }
@@ -310,9 +310,9 @@ export function createTaskSwitcher({ document: doc = document, $, vm, render, ba
     /** The launcher before an app runs: 'idle' (nothing installed), 'installing' (the package is being read: its name under a spinner) or 'installed' (tap the icon to start; `key` loads its real label and icon). */
     home(next, { label: text = '', key = null } = {}) {
       if (next !== 'idle' && next !== 'installing' && next !== 'installed') return;
-      if (next === 'installed' && opening()) { paintIcon(); if (key) loadInfo(key); return; }   // read during an open: its label and icon, and the starting window stays
+      if (next === 'installed' && opening()) { paintIcon(); if (key && !headless()) loadInfo(key); return; }   // read during an open: its label and icon, and the starting window stays
       if (next === 'installing') { info = null; infoFor = null; if (iconURL) { URL.revokeObjectURL(iconURL); iconURL = null; } pendingLabel = String(text ?? '').replace(/\.apk$/i, ''); }
-      show(next); if (next !== 'idle') paintIcon(); if (next === 'installed' && key) loadInfo(key);
+      show(next); if (next !== 'idle') paintIcon(); if (next === 'installed' && key && !headless()) loadInfo(key);
     },
     /** The saved apps to show on the launcher (src/apk-shelf.js list()), and which of them is the app of this run (its icon is the live one: running, closed, installing). */
     setShelf(items, currentId = null) {

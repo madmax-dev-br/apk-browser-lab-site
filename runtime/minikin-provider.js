@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=e273234601c5';
-import { DIGESTS } from './crypto-host.js?v=e273234601c5';
-import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=81b226397763';
+import { DIGESTS } from './crypto-host.js?v=81b226397763';
+import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=81b226397763';
 
 // AOSP Minikin (android-13.0.0_r1 frameworks/minikin) with HarfBuzz 3.1.1 and ICU 70.1 in one wasm32 module (vendor/minikin/android-13.0.0_r1/minikin.wasm,
 // scripts/wasm/build-minikin.sh). The module is loaded synchronously the first time a text native needs it (a Worker's synchronous read, Node's fs), so an app
@@ -21,14 +21,14 @@ function checked(bytes, record, name) {
  * Loads the module: `readSync(url, limit)` returns the bytes of a URL synchronously. `baseURL` is vendor/minikin/android-13.0.0_r1/, `icuBaseURL` vendor/icu/70.1/
  * (the ICU common data shared with the boundary and converter modules). Returns the raw exports plus small memory helpers.
  */
-export function loadMinikin({ readSync, baseURL, icuBaseURL, sharedIcuData = null }) {
+export function loadMinikin({ readSync, baseURL, icuBaseURL, sharedIcuData = null, compiledModule = null }) {
   if (typeof readSync !== 'function') fail('needs a synchronous reader (Worker XMLHttpRequest or Node fs)');
   const metadata = JSON.parse(new TextDecoder().decode(readSync(new URL('provenance.json', baseURL), MAX_META)));
   if (metadata.schemaVersion !== 1 || metadata.sourceTag !== 'android-13.0.0_r1' || metadata.artifact !== 'minikin.wasm') fail('unsupported provenance');
   const wasm = checked(readSync(new URL(metadata.artifact, baseURL), MAX_WASM), metadata, 'minikin.wasm');
   const shared = checked(sharedIcuData ?? readSync(new URL('icudt70l.dat', icuBaseURL), MAX_DATA), metadata.icuData?.shared, 'ICU common data');
   const extra = checked(readSync(new URL(metadata.icuData.extra.file, baseURL), MAX_DATA), metadata.icuData.extra, 'Minikin ICU data');
-  const module = new WebAssembly.Module(wasm);
+  const module = compiledModule?.bytes === wasm && compiledModule.module instanceof WebAssembly.Module ? compiledModule.module : new WebAssembly.Module(wasm);
   for (const entry of WebAssembly.Module.imports(module)) if (!IMPORTS.has(entry.module + '.' + entry.name)) fail('unexpected import ' + entry.module + '.' + entry.name);
   let api = null;
   // An explicit empty environment and no file descriptors: nothing the module could print reaches anything.

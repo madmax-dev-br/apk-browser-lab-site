@@ -24,9 +24,9 @@
 // instance size, reference map, flags, display, vtable, itable, statics' address, method kinds, flags, slots, registers, code and pool addresses) or computed from the DEX
 // model by the linker's own pure functions (instance fields, statics' offsets, a method's definition and starting kind, a linked method's pool, computed on first read). What
 // the host linking hangs on a record is read back by host-linking.js (materializeHost). A normal run never drops its tables: nothing here runs unless a caller asks.
-import { CLASS, METHOD } from './linker.js?v=e273234601c5';
-import { methodReference } from './host-linking.js?v=e273234601c5';
-import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=e273234601c5';
+import { CLASS, METHOD } from './linker.js?v=81b226397763';
+import { methodReference } from './host-linking.js?v=81b226397763';
+import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=81b226397763';
 
 const CLASS_ARRAY = 1, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_MISSING = 64, M_INTERFACE = 32, ACC_STATIC = 0x8, ACC_PRIVATE = 0x2;
 const TAG_METHODS = 0, TAG_DISPATCH = 1, TAG_CALL = 2, TAG_POLYMORPHIC = 3, TAG_RAW = 4;
@@ -97,8 +97,9 @@ export function dropEngineTables(engine, { poison = false } = {}) {
   const handles = engine.handles; handles.idByAddress.clear(); handles.handleByAddress.clear(); handles.addressById.chunks = []; handles.addressById.live = []; handles.addressById.size = 0;
   engine.space.strings.cache = new Map(); engine.space.strings.byText = new Map();
   const layouts = engine.space.layouts; layouts.clear(); layouts.byAddress = new Map(); layouts.infoAt = () => { throw new Error('vmcore: the engine\'s tables were dropped and not rebuilt'); };
-  for (const record of new Set(records)) {
-    const name = record.key ?? record.type;
+  const unique = [...new Set(records)], names = unique.map(record => record.key ?? record.type);
+  for (let i = 0; i < unique.length; i++) {
+    const record = unique[i], name = names[i];
     for (const key of Object.keys(record)) Object.defineProperty(record, key, { configurable: true, enumerable: true, get() { throw new Error(`vmcore: a dropped linker record (${name}) was read (.${key}) after the rebuild`); } });
   }
 }

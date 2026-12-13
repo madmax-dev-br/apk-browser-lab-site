@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=e273234601c5';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=e273234601c5';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=e273234601c5';
-import { HandleTable } from './handles.js?v=e273234601c5';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=e273234601c5';
-import { coreImports } from './boundary-imports.js?v=e273234601c5';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW } from './host-linking.js?v=e273234601c5';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=e273234601c5';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=e273234601c5';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=e273234601c5';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=e273234601c5';
-import { timedExports, timedBridge } from './core-timing.js?v=e273234601c5';
-import { HostFreeStretches } from './host-free-stretches.js?v=e273234601c5';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=e273234601c5';
-import { Blocked } from '../../runtime/scheduler.js?v=e273234601c5';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=e273234601c5';
-import { RealThreadPool } from './real-threads.js?v=e273234601c5';
-import { CoreDebugAdapter } from './core-debug.js?v=e273234601c5';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=e273234601c5';
-import { PaintRecords } from './paint-record.js?v=e273234601c5';
-import { CanvasRecords } from './canvas-record.js?v=e273234601c5';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=81b226397763';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=81b226397763';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=81b226397763';
+import { HandleTable } from './handles.js?v=81b226397763';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=81b226397763';
+import { coreImports } from './boundary-imports.js?v=81b226397763';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW } from './host-linking.js?v=81b226397763';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=81b226397763';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=81b226397763';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=81b226397763';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=81b226397763';
+import { timedExports, timedBridge } from './core-timing.js?v=81b226397763';
+import { HostFreeStretches } from './host-free-stretches.js?v=81b226397763';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=81b226397763';
+import { Blocked } from '../../runtime/scheduler.js?v=81b226397763';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=81b226397763';
+import { RealThreadPool } from './real-threads.js?v=81b226397763';
+import { CoreDebugAdapter } from './core-debug.js?v=81b226397763';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=81b226397763';
+import { PaintRecords } from './paint-record.js?v=81b226397763';
+import { CanvasRecords } from './canvas-record.js?v=81b226397763';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -173,10 +173,11 @@ export class WasmEngine {
   // address and vtable slots. Unhooked again, the record gets its kind back. Nothing is routed while no hook exists: the cost is one size test per laid-out class.
   installRouting() {
     const engine = this, linker = this.linker, rt = this.runtime, dexClass = linker.dexClass.bind(linker);
-    this.routedKeys = new Set(); this.routedRecords = new Map();
+    this.routedKeys = new Set(); this.routedRecords = new Map(); this.routedByOwner = new Map();
     linker.dexClass = (type, cls) => {
       const info = dexClass(type, cls);
-      if (engine.routedKeys.size !== 0) for (const mi of info.methods.values()) if (engine.routedKeys.has(mi.key)) engine.route(mi);
+      const subs = engine.routedByOwner.get(type);
+      if (subs !== undefined) for (const sub of subs) { const mi = info.methods.get(sub); if (mi !== undefined) engine.route(mi); }
       return info;
     };
     rt.onMethodHooksChanged = () => engine.syncRouting();
@@ -187,12 +188,20 @@ export class WasmEngine {
     const wanted = hookedMethodKeys(this.runtime);
     for (const [key, mi] of this.routedRecords) if (!wanted.has(key)) this.unroute(mi);
     this.routedKeys = wanted;
+    const byOwner = new Map();
     for (const key of wanted) {
-      if (this.routedRecords.has(key)) continue;
-      const arrow = key.indexOf('->'), info = this.linker.classes.get(key.slice(0, arrow));
-      const mi = info?.methods?.get(key.slice(arrow + 2));
-      if (mi !== undefined) this.route(mi);
+      const arrow = key.indexOf('->');
+      if (arrow >= 0) {
+        const owner = key.slice(0, arrow), sub = key.slice(arrow + 2);
+        let subs = byOwner.get(owner); if (subs === undefined) byOwner.set(owner, subs = new Set());
+        subs.add(sub);
+        if (!this.routedRecords.has(key)) {
+          const info = this.linker.classes.get(owner), mi = info?.methods?.get(sub);
+          if (mi !== undefined) this.route(mi);
+        }
+      }
     }
+    this.routedByOwner = byOwner;
   }
   route(mi) {
     if (mi.routed === true || !mi.def?.code) return;   // only a method with DEX code has a body to hand back (a native or abstract one keeps its own path)

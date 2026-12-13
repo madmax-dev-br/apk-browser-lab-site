@@ -1,7 +1,7 @@
 // The MCP tools as the lab page answers them (scripts/lab-mcp.mjs lists them for the MCP client and forwards each call here). Every tool reads what the page already has:
 // the plugin host's read-only queries (src/plugin-host.js query: the same ones plugins use, same limits), the plugins' output, the Logcat and network stores. Results are MCP
 // content: text (JSON, compact) and images (base64). DOM-free except Blob reading; no process.*.
-import { blockValue, outputsOf } from './plugin-host.js?v=e273234601c5';
+import { blockValue, outputsOf } from './plugin-host.js?v=81b226397763';
 
 export const MAX_TEXT_CHARS = 400_000;
 const LEVEL_ORDER = ['V', 'D', 'I', 'W', 'E', 'A'];
@@ -28,7 +28,7 @@ export const NETWORK_WAIT_MS = 5000;
  * the wait gives the requests `networkMs` more and then returns, saying which requests are still open. -> { ready, screen, networkPending: [{ method, url, seconds }] | undefined }
  * screen(): the page's screen (src/plugin-host.js screenFromSnapshot); requests(): the network log's entries; sleep(ms); now().
  */
-export async function waitScreenReady({ screen, requests = () => [], sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }, timeoutMs = 15000, networkMs = NETWORK_WAIT_MS) {
+export async function waitScreenReady({ screen, requests = () => [], sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), waitNext = null, now = () => Date.now() }, timeoutMs = 15000, networkMs = NETWORK_WAIT_MS) {
   const until = now() + timeoutMs; let onlyNetworkSince = null, current;
   const open = () => { const at = Date.now(); return requests().filter(entry => entry && entry.complete === false).slice(-8).map(entry => ({ method: entry.method ?? null, url: String(entry.url ?? '').slice(0, 300), seconds: Number.isFinite(entry.wall) ? Math.max(0, Math.round((at - entry.wall) / 100) / 10) : null })); };
   for (;;) {
@@ -37,7 +37,8 @@ export async function waitScreenReady({ screen, requests = () => [], sleep = ms 
     if (current?.ready?.onlyNetwork) { onlyNetworkSince ??= now(); if (now() - onlyNetworkSince >= networkMs) return { ready: false, screen: current, networkPending: open() }; }
     else onlyNetworkSince = null;
     if (now() >= until) return { ready: false, screen: current };
-    await sleep(150);
+    if (waitNext) await waitNext(Math.max(1, Math.min(150, until - now())));
+    else await sleep(150);
   }
 }
 /** What a wait reports to the MCP client: ready, the Activity and, when not ready, why; a wait that ended on open requests names them. */
@@ -55,8 +56,8 @@ export function readyReport(result) {
  * debug: { controller() (src/debugger-controller.js), actions (src/debugger-plugin-actions.js), owner } for the code_* and debug_* tools; hook(spec): a method change by MCP (App modified).
  * frameStats(): the summary of "Show frame rate" (current / average / minimum FPS, janky frames, idle) while that option is on, else null; lab_status adds it as `frameRate`. status(): what the page knows about the loaded APK. clickButton(pluginId, buttonId): a click on a plugin's button (lab.button), resolved when its handler finished. sleep(ms).
  */
-export function createMcpTools({ debug = null, hook = null, controls = null, query, plugins = () => [], pluginStore = null, clickButton = null, logcat = () => [], network = () => [], status = () => ({}), frameStats = () => null, actions = null, input = null, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
-  const waitReady = (timeoutMs = 15000, networkMs = NETWORK_WAIT_MS) => waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, now }, bounded(timeoutMs, 15000, 100, 120000), bounded(networkMs, NETWORK_WAIT_MS, 0, 120000));
+export function createMcpTools({ debug = null, hook = null, controls = null, query, plugins = () => [], pluginStore = null, clickButton = null, logcat = () => [], network = () => [], status = () => ({}), frameStats = () => null, actions = null, input = null, waitNext = null, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+  const waitReady = (timeoutMs = 15000, networkMs = NETWORK_WAIT_MS) => waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, waitNext, now }, bounded(timeoutMs, 15000, 100, 120000), bounded(networkMs, NETWORK_WAIT_MS, 0, 120000));
   /** instances / referrers: the runtime's short pages, walked until `limit` items or the end (as lab.instances does). */
   async function paged(method, args, limit) {
     const items = []; let after = 0, scanned = 0, done = false;
@@ -88,7 +89,7 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
   }
   /** After an input: wait for the screen to settle (up to wait_ms), then the screen and, when asked, its image. */
   async function afterInput(result, args) {
-    const wait = bounded(args.wait_ms, 2000, 0, 20000), settledNow = wait > 0 ? await waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, now }, wait, Math.min(wait, NETWORK_WAIT_MS)) : { ready: false, screen: await query('screen', {}) };
+    const wait = bounded(args.wait_ms, 2000, 0, 20000), settledNow = wait > 0 ? await waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, waitNext, now }, wait, Math.min(wait, NETWORK_WAIT_MS)) : { ready: false, screen: await query('screen', {}) };
     if (wait === 0 && settledNow.screen?.ready?.ready) settledNow.ready = true;
     const { note, ...report } = readyReport(settledNow), content = [text({ ...result, ...report })];
     if (args.screenshot) { const shot = await query('screenshot', { maxWidth: args.max_width }); content.unshift(await image(shot)); }

@@ -1,24 +1,25 @@
-import { usesProcesses } from './system-programs.js?v=e273234601c5';
-import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=e273234601c5';
-import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=e273234601c5';
-import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=e273234601c5';
-import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=e273234601c5';
-import { inspectELF } from './native-inspector.js?v=e273234601c5';
-import { elfBuildId } from './elf-build-id.js?v=e273234601c5';
-import { crc32 } from './zip-entry.js?v=e273234601c5';
-import { resolveDevice } from './device-profile.js?v=e273234601c5';
-import { resourceProfileFor } from './device-configuration.js?v=e273234601c5';
-import { JniBridge } from './jni-host.js?v=e273234601c5';
-import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=e273234601c5';
-import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=e273234601c5';
-import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=e273234601c5';
-import { AndroidResources } from './android-resources.js?v=e273234601c5';
-import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=e273234601c5';
-import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=e273234601c5';
-import { FrameworkProvider } from './framework-provider.js?v=e273234601c5';
-import { APKArchive } from './apk-archive.js?v=e273234601c5';
-import { beginLoadImage, routeImageReads } from './load-image.js?v=e273234601c5';
-import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=e273234601c5';
+import { usesProcesses } from './system-programs.js?v=81b226397763';
+import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=81b226397763';
+import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=81b226397763';
+import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=81b226397763';
+import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=81b226397763';
+import { inspectELF } from './native-inspector.js?v=81b226397763';
+import { elfBuildId } from './elf-build-id.js?v=81b226397763';
+import { crc32 } from './zip-entry.js?v=81b226397763';
+import { resolveDevice } from './device-profile.js?v=81b226397763';
+import { resourceProfileFor } from './device-configuration.js?v=81b226397763';
+import { JniBridge } from './jni-host.js?v=81b226397763';
+import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=81b226397763';
+import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=81b226397763';
+import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=81b226397763';
+import { AndroidResources } from './android-resources.js?v=81b226397763';
+import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=81b226397763';
+import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=81b226397763';
+import { FrameworkProvider } from './framework-provider.js?v=81b226397763';
+import { APKArchive } from './apk-archive.js?v=81b226397763';
+import { beginLoadImage, routeImageReads } from './load-image.js?v=81b226397763';
+import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=81b226397763';
+import { knownDigest } from './shared-asset-bytes.js?v=81b226397763';
 export { APKArchive };
 
 const fail = message => { throw new APKError(message); };
@@ -36,6 +37,14 @@ async function frameworkBytesHash(files) {
   if (!globalThis.crypto?.subtle) fail('Source profile framework compatibility verification requires Web Crypto');
   const chunks = files.map(file => (file.dex ?? file).reader?.bytes);
   if (chunks.some(bytes => !(bytes instanceof Uint8Array))) fail('Source profile base framework has no verifiable DEX bytes');
+  if (chunks.length === 1) {
+    const single = chunks[0];
+    if (single.length > 128 * 1024 * 1024) fail('Source profile base framework exceeds 128 MiB');
+    const cached = knownDigest(single);
+    if (cached) return cached;
+    const input = typeof SharedArrayBuffer === 'function' && single.buffer instanceof SharedArrayBuffer ? single.slice() : single;
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', input))].map(value => value.toString(16).padStart(2, '0')).join('');
+  }
   const size = chunks.reduce((total, bytes) => total + bytes.length, 0);
   if (size > 128 * 1024 * 1024) fail('Source profile base framework exceeds 128 MiB');
   const bytes = new Uint8Array(size); let offset = 0;
@@ -638,11 +647,11 @@ export async function loadAPK(arrayBuffer, options = {}) {
   } finally { layoutFilesKnown(null); colorFilesKnown(null); } }, { onProgress: options.onProgress, warnings });
   if (archive.imageReady) await archive.imageReady;
   if (options.loadImage) await report('image', 1, 1, undefined, loadImage.active ? 'Load image verified' : 'No load image used');
-  const files = [], dexSummaries = [];
+  const files = [], dexSummaries = [], internTable = new Map();
   for (let i = 0; i < dexFiles.length; i++) {
     const filename = dexFiles[i];
     await report('dex', i, dexFiles.length, filename, `Reading ${filename}`);
-    const data = await archive.extract(filename, MAX_DEX), dex = new DexFile(data, { filename, maxBytes: MAX_DEX });
+    const data = await archive.extract(filename, MAX_DEX), dex = new DexFile(data, { filename, maxBytes: MAX_DEX, internTable });
     files.push({ filename, dex });
     dexSummaries.push({ filename, bytes: data.length, classes: dex.classes.size, methods: dex.methods.length,
       fields: dex.fields.length, strings: dex.strings.length });
@@ -842,23 +851,9 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // (no android.graphics type in its own code) needs the text backend like any other.
   const needsSkia=program.someType(['Landroid/graphics/','Landroid/view/View$MeasureSpec;'],type=>/^Landroid\/graphics\//.test(type)||type==='Landroid/view/View$MeasureSpec;')||(framework?.metadata?.profiles??[]).some(profile=>profile.name==='layouts')||
     usesViewTransforms || program.files.some(({ dex }) => dex.methodsNamed('onMeasure').some(method => method.signature === '(II)V'))&&['Landroid/widget/TextView;','Landroid/widget/Button;'].some(name=>program.hasType(name));
-  // the system programs (below), started now so their download and compile overlap the backends and resources this load still waits for
+  // the system programs and lazy native/data backends (below), started now so their download and compile overlap Skia, codecs, and resources
   const systemProgramsLoading=!options.systemPrograms&&options.systemProgramsProvider&&usesProcesses(program)?(typeof options.systemProgramsProvider==='function'?options.systemProgramsProvider():options.systemProgramsProvider.load()):null;
   systemProgramsLoading?.catch?.(()=>{});   // its failure is reported where it is awaited
-  let skia=options.skiaBackend??null;
-  if(!skia&&options.skiaProvider&&(needsSkia||options.forceSkia===true)){const source=options.skiaProvider;skia=typeof source==='function'?await source({onProgress:options.onProgress}):await source.load({onProgress:options.onProgress});}
-  // JPEG/WebP/AVIF codecs (vendor/lab-codecs) load only for an APK that can decode or encode images: it references BitmapFactory / ImageDecoder / Bitmap.CompressFormat, or ships image files.
-  const usesImageCodecs=program.someType(['Landroid/graphics/BitmapFactory','Landroid/graphics/ImageDecoder','Landroid/graphics/Bitmap$CompressFormat;','Landroid/media/ImageReader;'],type=>/^Landroid\/graphics\/(BitmapFactory|ImageDecoder)(\$|;)/.test(type)||type==='Landroid/graphics/Bitmap$CompressFormat;'||type==='Landroid/media/ImageReader;')||[...archive.entries.keys()].some(name=>/\.(jpe?g|webp|avif)$/i.test(name));
-  const usesAvifCodecs=[...archive.entries.keys()].some(name=>/\.avif$/i.test(name))||(manifest.usesPermissions??[]).includes('android.permission.INTERNET')||(options.companionPackages?.length??0)>0||!!options.microg;
-  if(skia&&usesImageCodecs&&typeof skia.prepareCodecs==='function')await skia.prepareCodecs({avif:usesAvifCodecs});
-  // A native text engine reads the system fonts itself (the path of fonts.xml is in its library): they are fetched now, all at once, instead of one synchronous read after another in the launch.
-  if(skia&&options.arm64Native&&typeof skia.prepareSystemFonts==='function'&&[...archive.entries.keys()].some(name=>/^lib\/arm64-v8a\/[^/]+\.so$/.test(name)&&libraryContains(archive,name,'/system/etc/fonts.xml'))){
-    await options.onProgress?.({phase:'skia',completed:3,total:3,message:'Loading the system fonts'}); await skia.prepareSystemFonts();
-  }
-  if(skia&&(typeof skia.createHost!=='function'||typeof skia.rasterizeCanvas!=='function'))fail('Invalid official Skia provider result');
-  // the resources prepared since the manifest was read (above): their progress reports and warnings take their place here, in their order, and so do their errors
-  const { frameworkResources, resourceConfiguration, resources } = await resourcesReady.release();
-  if (typeof resources?.environment?.resolve === 'function') resolveManifestReferences(manifest, id => resources.environment.resolve(id), warnings);   // android:scheme / host / path written as @string/...
   let icuBreakBackend=options.icuBreakBackend??null;
   // A companion package's code (options.companionPackages, the microG option) is not scanned at load: it may need any of the lazily chosen backends below, so with one installed
   // every one of them is prepared (a device with the app alone decides by the app's types, as before).
@@ -876,6 +871,20 @@ export async function loadAPK(arrayBuffer, options = {}) {
   const zlibLoading=needZlib?loadOpt(options.zlibProvider):null;
   const icuConvLoading=needIcuConv?loadOpt(options.icuConverterProvider):null;
   for(const p of [icuBreakLoading,sqliteLoading,sqlcipherLoading,tzdataLoading,zlibLoading,icuConvLoading])p?.catch?.(()=>{});
+  let skia=options.skiaBackend??null;
+  if(!skia&&options.skiaProvider&&(needsSkia||options.forceSkia===true)){const source=options.skiaProvider;skia=typeof source==='function'?await source({onProgress:options.onProgress}):await source.load({onProgress:options.onProgress});}
+  // JPEG/WebP/AVIF codecs (vendor/lab-codecs) load only for an APK that can decode or encode images: it references BitmapFactory / ImageDecoder / Bitmap.CompressFormat, or ships image files.
+  const usesImageCodecs=program.someType(['Landroid/graphics/BitmapFactory','Landroid/graphics/ImageDecoder','Landroid/graphics/Bitmap$CompressFormat;','Landroid/media/ImageReader;'],type=>/^Landroid\/graphics\/(BitmapFactory|ImageDecoder)(\$|;)/.test(type)||type==='Landroid/graphics/Bitmap$CompressFormat;'||type==='Landroid/media/ImageReader;')||[...archive.entries.keys()].some(name=>/\.(jpe?g|webp|avif)$/i.test(name));
+  const usesAvifCodecs=[...archive.entries.keys()].some(name=>/\.avif$/i.test(name))||(manifest.usesPermissions??[]).includes('android.permission.INTERNET')||(options.companionPackages?.length??0)>0||!!options.microg;
+  if(skia&&usesImageCodecs&&typeof skia.prepareCodecs==='function')await skia.prepareCodecs({avif:usesAvifCodecs});
+  // A native text engine reads the system fonts itself (the path of fonts.xml is in its library): they are fetched now, all at once, instead of one synchronous read after another in the launch.
+  if(skia&&options.arm64Native&&typeof skia.prepareSystemFonts==='function'&&[...archive.entries.keys()].some(name=>/^lib\/arm64-v8a\/[^/]+\.so$/.test(name)&&libraryContains(archive,name,'/system/etc/fonts.xml'))){
+    await options.onProgress?.({phase:'skia',completed:3,total:3,message:'Loading the system fonts'}); await skia.prepareSystemFonts();
+  }
+  if(skia&&(typeof skia.createHost!=='function'||typeof skia.rasterizeCanvas!=='function'))fail('Invalid official Skia provider result');
+  // the resources prepared since the manifest was read (above): their progress reports and warnings take their place here, in their order, and so do their errors
+  const { frameworkResources, resourceConfiguration, resources } = await resourcesReady.release();
+  if (typeof resources?.environment?.resolve === 'function') resolveManifestReferences(manifest, id => resources.environment.resolve(id), warnings);   // android:scheme / host / path written as @string/...
   if(icuBreakLoading){
     icuBreakBackend=await icuBreakLoading;
     if(typeof icuBreakBackend?.breaks!=='function')fail('Invalid original ICU break-analysis provider');

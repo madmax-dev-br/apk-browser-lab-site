@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=e273234601c5';
-import { CHARSET_DATA } from './charset-data.js?v=e273234601c5';
-import { closeConverterHandle } from './icu-converter-native.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=81b226397763';
+import { CHARSET_DATA } from './charset-data.js?v=81b226397763';
+import { closeConverterHandle } from './icu-converter-native.js?v=81b226397763';
 
 const CONVERTER = 'Lcom/android/icu/charset/NativeConverter;';
 const CHARSET = 'Ljava/nio/charset/Charset;';

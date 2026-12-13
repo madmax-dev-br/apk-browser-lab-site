@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=e273234601c5';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=e273234601c5';
-import { isTrustedRasterURL } from './raster-cache.js?v=e273234601c5';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=e273234601c5';
+import { updateWebViewSlot } from './webview-slot.js?v=81b226397763';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=81b226397763';
+import { isTrustedRasterURL } from './raster-cache.js?v=81b226397763';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=81b226397763';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -144,7 +144,12 @@ function bindVM(vm) {
     if (runtimeFrames.log.length < 50000) runtimeFrames.log.push([Date.now(), snapshot?.vmHealth?.framesProduced ?? null]);
     if (runtimeFrames.pending) runtimeFrames.coalesced++;
     if (Number.isSafeInteger(seq)) runtimeFrames.seq = seq;
-    runtimeFrames.pending = snapshot; if (!runtimeFrames.requested) { runtimeFrames.requested = true; nextFrame(() => flushRuntimeSnapshot(vm)); }
+    runtimeFrames.pending = snapshot;
+    if (!runtimeFrames.requested) {
+      runtimeFrames.requested = true;
+      if (snapshot?.headless) queueMicrotask(() => flushRuntimeSnapshot(vm));
+      else nextFrame(() => flushRuntimeSnapshot(vm));
+    }
   };
   vm.onRuntimeError = error => { if (state.runtime === vm) reportAPKError(error, 'Asynchronous callback interrupted'); };
   // A lab error that ended a background thread of the app. The reply that carried the JavaScript exception (if any did) may already be on screen; either way the panel stays until the

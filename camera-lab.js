@@ -5,10 +5,10 @@
 // message per frame (no pixels) and answers with an ack; a new frame is only sent after the previous one was acknowledged. Pixels cross to the Worker only for ImageReader targets:
 // one RGBA buffer per frame at the reader's size (read back from a small 2D canvas, transferred, not copied), and one buffer once for a still capture. A stream that only an encoder
 // consumes (a recording) crosses as a VideoFrame of that canvas: no readback, and the Worker's encoder takes it as it is.
-import { createCameraSource } from './camera-source.js?v=e273234601c5';
-import { CAMERAS, cameraById, LENS_FACING_FRONT, inlineThumbnailSize } from './camera-frames.js?v=e273234601c5';
-import { probeWebCodecs } from './media-codec-backend.js?v=e273234601c5';
-import { createMp4Writer, splitAnnexB } from './media-mp4.js?v=e273234601c5';
+import { createCameraSource } from './camera-source.js?v=81b226397763';
+import { CAMERAS, cameraById, LENS_FACING_FRONT, inlineThumbnailSize } from './camera-frames.js?v=81b226397763';
+import { probeWebCodecs } from './media-codec-backend.js?v=81b226397763';
+import { createMp4Writer, splitAnnexB } from './media-mp4.js?v=81b226397763';
 
 const FRAME_MS = 1000 / 30, MONITOR_MS = 200, ACK_TIMEOUT_MS = 1500;
 const CAPTURE_SIZE = { width: 960, height: 1280 };   // the upright picture the system camera screen takes (3:4)
@@ -21,8 +21,9 @@ export function createCameraLab({ $, vm, documentRef = globalThis.document }) {
     stats: { frames: 0, pixelFrames: 0, pixelBytes: 0, videoFrames: 0, readbackMs: 0, drawMs: 0, windowStart: 0, windowFrames: 0, fps: 0 } };
   const source = createCameraSource({ onChange: () => { renderPanel(); wake(); } });
   const post = (message, transfer) => vm.cameraMessage?.(message, transfer);
-  // The camera screen records with this page's own encoder (WebCodecs). Until the browser has answered, and when it has none, the device has no camera app that records video.
-  probeWebCodecs(globalThis).then(codecs => { S.codecs = codecs; if (codecs && S.attached) post({ op: 'capabilities', captureVideo: true }); }, () => {});
+  // The camera screen records with this page's own encoder (WebCodecs). Probed after load / on attach so page startup and APK load do not block on WebCodecs.
+  let codecsProbe = null;
+  const ensureCodecs = () => (codecsProbe ??= probeWebCodecs(globalThis).then(codecs => { S.codecs = codecs; if (codecs && S.attached) post({ op: 'capabilities', captureVideo: true }); return codecs; }, () => null));
 
   // ---- the panel -------------------------------------------------------------------------------------------------------------------------------------------------------------
   const sectionOpen = () => !!$('cp-sec-app')?.open;
@@ -272,7 +273,7 @@ export function createCameraLab({ $, vm, documentRef = globalThis.document }) {
     source, bindSurface,
     get stats() { return { ...S.stats }; },
     /** A new VM was loaded: this page is its camera hardware and its camera app. Sent before any app code runs. */
-    attach() { S.attached = true; S.opened.clear(); S.streams.clear(); S.surfaces.clear(); closeCapture(); post({ op: 'attach', captureUi: true, captureVideo: !!S.codecs }); installPanel(); renderPanel(); },
+    attach() { S.attached = true; S.opened.clear(); S.streams.clear(); S.surfaces.clear(); closeCapture(); post({ op: 'attach', captureUi: true, captureVideo: !!S.codecs }); if (!codecsProbe) setTimeout(() => { ensureCodecs(); }, 0); installPanel(); renderPanel(); },
     detach() { S.attached = false; S.opened.clear(); S.streams.clear(); S.surfaces.clear(); closeCapture(); renderPanel(); },
     refresh: renderPanel,
   };

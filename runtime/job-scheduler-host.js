@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=e273234601c5';
-import { createHostRegistry } from './host-contract.js?v=e273234601c5';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=e273234601c5';
+import { APKError } from './apk-error.js?v=81b226397763';
+import { createHostRegistry } from './host-contract.js?v=81b226397763';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=81b226397763';
 
 // android.app.job: JobScheduler, JobInfo (+ Builder), JobParameters and the JobService base class, with the scheduling rules of Android 13's JobSchedulerService for the
 // constraints a virtual device can answer. AOSP references: frameworks/base/apex/jobscheduler (JobSchedulerService.validateJob, JobStatus.isReady / wouldBeReadyWithConstraint,
