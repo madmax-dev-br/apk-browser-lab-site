@@ -1,4 +1,4 @@
-import { APKError } from './apk-runtime.js?v=ca1a8bc35bf8';
+import { APKError } from './apk-runtime.js?v=9c2cf6793bb4';
 
 const TEXT = 'Landroid/widget/TextView;', EDIT = 'Landroid/widget/EditText;', CHECK = 'Landroid/widget/CompoundButton;', PROGRESS = 'Landroid/widget/ProgressBar;';
 const PARCELABLE = 'Landroid/os/Parcelable;', CHAR = 'Ljava/lang/CharSequence;', ABS = 'Landroid/view/AbsSavedState;';

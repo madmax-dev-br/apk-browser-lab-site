@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=ca1a8bc35bf8';
-import { breakParagraphs } from './text-layout-native.js?v=ca1a8bc35bf8';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=ca1a8bc35bf8';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=ca1a8bc35bf8';
-import { getVectorGraphics } from './vector-native.js?v=ca1a8bc35bf8';
+import { APKError } from './apk-runtime.js?v=9c2cf6793bb4';
+import { breakParagraphs } from './text-layout-native.js?v=9c2cf6793bb4';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=9c2cf6793bb4';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=9c2cf6793bb4';
+import { getVectorGraphics } from './vector-native.js?v=9c2cf6793bb4';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -102,7 +102,9 @@ export function createViewLayoutHost(platform) {
   };
   /** The Activity window's own frames (PhoneWindow's DecorView and its mContentParent, android.R.id.content). On Android ViewRootImpl measures and lays out the DecorView at
    * the window size, so View.getRootView().getWidth()/getHeight() is the window size (Compose's AndroidComposeView passes it to its RectManager as the window bounds). The lab
-   * lays out from the content root, whose window is the content frame; the two window-level frames take that same rectangle at the window origin, so every offset stays 0. */
+   * lays out from the content root, whose window is the content frame; the two window-level frames take that same rectangle at the window origin, so every offset stays 0.
+   * Called after the measure and before the root's layout: DecorView.layout sets its own frame (setFrame) before its onLayout lays out the children, so a View's onLayout
+   * (AndroidComposeView.onLayout -> updatePositionCacheAndDispatch) already reads the window size from getRootView(). */
   const windowFrames = (runtime, root, width, height) => {
     if (platform.dialogWindowHost?.recordFor(runtime, root)) return;
     const frame = platform.allFrames().find(frame => frame.root?.ref === root.ref); if (!frame?.window) return;
@@ -144,7 +146,7 @@ export function createViewLayoutHost(platform) {
         }
         return goodMeasure ? runtime.object(root) : performMeasure(rootSpec(desiredWidth, layoutWidth), heightSpec);
       };
-      measureHierarchy(); performLayout(runtime, root, measureHierarchy); windowFrames(runtime, root, desiredWidth, desiredHeight); platform.requestDraw(runtime,root);
+      measureHierarchy(); windowFrames(runtime, root, desiredWidth, desiredHeight); performLayout(runtime, root, measureHierarchy); platform.requestDraw(runtime,root);
     }, delay, [root], { ui: true });
   };
   /** View.resolveRtlPropertiesIfNeeded (android-13.0.0_r1), the first thing a measure pass does. */
