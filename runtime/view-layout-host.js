@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=81b226397763';
-import { breakParagraphs } from './text-layout-native.js?v=81b226397763';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=81b226397763';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=81b226397763';
-import { getVectorGraphics } from './vector-native.js?v=81b226397763';
+import { APKError } from './apk-runtime.js?v=ca1a8bc35bf8';
+import { breakParagraphs } from './text-layout-native.js?v=ca1a8bc35bf8';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=ca1a8bc35bf8';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=ca1a8bc35bf8';
+import { getVectorGraphics } from './vector-native.js?v=ca1a8bc35bf8';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -100,6 +100,20 @@ export function createViewLayoutHost(platform) {
       if (again.length) platform.queueTask(() => { for (const ref of again) { runtime.record(`LOG W View: requestLayout() improperly called by ${describe(runtime, ref)} during second layout pass: posting in next frame`); if (runtime.object(ref).attached) call(runtime, ref, VIEW, 'requestLayout', '()V'); } }, 1000 / 60, again, { ui: true });
     } finally { layouts.delete(root.ref); }
   };
+  /** The Activity window's own frames (PhoneWindow's DecorView and its mContentParent, android.R.id.content). On Android ViewRootImpl measures and lays out the DecorView at
+   * the window size, so View.getRootView().getWidth()/getHeight() is the window size (Compose's AndroidComposeView passes it to its RectManager as the window bounds). The lab
+   * lays out from the content root, whose window is the content frame; the two window-level frames take that same rectangle at the window origin, so every offset stays 0. */
+  const windowFrames = (runtime, root, width, height) => {
+    if (platform.dialogWindowHost?.recordFor(runtime, root)) return;
+    const frame = platform.allFrames().find(frame => frame.root?.ref === root.ref); if (!frame?.window) return;
+    const window = runtime.object(frame.window), next = { left: 0, top: 0, right: width | 0, bottom: height | 0 };
+    for (const ref of [window.decor, window.content]) {
+      if (!ref) continue; const view = runtime.object(ref);
+      measured(runtime, ref, next.right, next.bottom); view.bounds = { ...next };
+      for (const [name, value] of Object.entries(next)) store(runtime, ref, 'm' + name[0].toUpperCase() + name.slice(1), value);
+      view.layoutRequested = false; view.laidOut = true;
+    }
+  };
   const schedule = (runtime, root) => {
     if (queuedRoots.has(root.ref)) return; queuedRoots.add(root.ref); queued = true;
     const delay = platform.traversalDelay?.(runtime, root) ?? 0;
@@ -130,7 +144,7 @@ export function createViewLayoutHost(platform) {
         }
         return goodMeasure ? runtime.object(root) : performMeasure(rootSpec(desiredWidth, layoutWidth), heightSpec);
       };
-      measureHierarchy(); performLayout(runtime, root, measureHierarchy); platform.requestDraw(runtime,root);
+      measureHierarchy(); performLayout(runtime, root, measureHierarchy); windowFrames(runtime, root, desiredWidth, desiredHeight); platform.requestDraw(runtime,root);
     }, delay, [root], { ui: true });
   };
   /** View.resolveRtlPropertiesIfNeeded (android-13.0.0_r1), the first thing a measure pass does. */

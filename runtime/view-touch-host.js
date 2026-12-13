@@ -1,4 +1,4 @@
-import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=81b226397763';
+import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=ca1a8bc35bf8';
 
 // The classic View touch pipeline: View.dispatchTouchEvent / onTouchEvent, ViewGroup.dispatchTouchEvent / onInterceptTouchEvent / requestDisallowInterceptTouchEvent and
 // View.setOnTouchListener, following android-13.0.0_r1 View.java and ViewGroup.java for a single pointer (the browser delivers one pointer per gesture). A real MotionEvent
@@ -19,7 +19,7 @@ export function createViewTouchHost(platform) {
 
   /** View.pointInView through the child's transform: the point in the child's coordinates, or null when it misses (ViewGroup.isTransformedTouchPointInView). */
   const childPoint = (r, parent, child, x, y) => {
-    const view = r.object(child), bounds = view.bounds ?? { left: 0, top: 0, right: Infinity, bottom: Infinity };   // window-level frames (decor, content parent) carry no bounds: they fill their parent
+    const view = r.object(child), bounds = view.bounds ?? { left: 0, top: 0, right: Infinity, bottom: Infinity };   // a frame not laid out yet has no bounds: it fills its parent
     const scrollX = r.object(parent).fields.get(`${VIEW}->mScrollX:I`) ?? 0, scrollY = r.object(parent).fields.get(`${VIEW}->mScrollY:I`) ?? 0;
     let px = x + scrollX - bounds.left, py = y + scrollY - bounds.top;
     const tx = num(r, child, 'getTranslationX'), ty = num(r, child, 'getTranslationY'), sx = num(r, child, 'getScaleX'), sy = num(r, child, 'getScaleY'), rotation = num(r, child, 'getRotation');

@@ -14,10 +14,10 @@
 // What it does not do: remove methods or fields of a kept class, shrink the identifier tables, or touch resources. Classes the run did not reach may still be needed by a path the
 // run did not take (another screen, a push, an error path, reflection on a name built at run time): the copy is a test of how small the app gets, not a release build.
 // Imported by src/code-service.js on its first 'usage-*' operation only. Worker and Node tests: no DOM, no process.*.
-import { APKError } from './apk-error.js?v=81b226397763';
-import { crc32 } from './zip-entry.js?v=81b226397763';
-import { parseManifest } from './apk-loader.js?v=81b226397763';
-import { sha1 } from './websocket-bridge.js?v=81b226397763';
+import { APKError } from './apk-error.js?v=ca1a8bc35bf8';
+import { crc32 } from './zip-entry.js?v=ca1a8bc35bf8';
+import { parseManifest } from './apk-loader.js?v=ca1a8bc35bf8';
+import { sha1 } from './websocket-bridge.js?v=ca1a8bc35bf8';
 
 const fail = (code, message) => Object.assign(new APKError(message), { code });
 const dotted = descriptor => descriptor.slice(1, -1).replaceAll('/', '.');

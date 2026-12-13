@@ -1,11 +1,11 @@
-import { APKError } from './apk-error.js?v=81b226397763';
-import { Blocked } from './scheduler.js?v=81b226397763';
-import { bitsDouble, doubleBits } from './host-contract.js?v=81b226397763';
-import { ByteCells } from './java-arrays.js?v=81b226397763';
-import { state as ioState } from './libcore-io-native.js?v=81b226397763';
-import { FORMAT, supportsSize } from './camera-frames.js?v=81b226397763';
-import { splitAnnexB, joinAnnexB, nalType, NAL, createMp4Writer } from './media-mp4.js?v=81b226397763';
-import { AVC_PROFILE } from './media-codec-backend.js?v=81b226397763';
+import { APKError } from './apk-error.js?v=ca1a8bc35bf8';
+import { Blocked } from './scheduler.js?v=ca1a8bc35bf8';
+import { bitsDouble, doubleBits } from './host-contract.js?v=ca1a8bc35bf8';
+import { ByteCells } from './java-arrays.js?v=ca1a8bc35bf8';
+import { state as ioState } from './libcore-io-native.js?v=ca1a8bc35bf8';
+import { FORMAT, supportsSize } from './camera-frames.js?v=ca1a8bc35bf8';
+import { splitAnnexB, joinAnnexB, nalType, NAL, createMp4Writer } from './media-mp4.js?v=ca1a8bc35bf8';
+import { AVC_PROFILE } from './media-codec-backend.js?v=ca1a8bc35bf8';
 
 // android.media for recording video (android-13.0.0_r1: MediaFormat.java, MediaCodecList.java, MediaCodecInfo.java, MediaCodec.java, MediaMuxer.java, MediaRecorder.java,
 // CamcorderProfile.java, EncoderProfiles.java, AudioRecord.java), over the codec backend of the host (src/media-codec-backend.js: the browser's WebCodecs) and the MP4 writer of

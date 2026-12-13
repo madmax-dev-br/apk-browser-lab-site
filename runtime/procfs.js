@@ -25,11 +25,11 @@
 // - /proc/meminfo: MemTotal, MemFree, MemAvailable (the device's memory and what the app's process does not hold of it, as ActivityManager.getMemoryInfo reports them);
 //   Buffers, Cached, SwapCached, SwapTotal and SwapFree are 0 (the virtual device has no page cache and no swap); the kernel's other counters are left out
 // Anything else under the app's process directory is ENOENT, and the trace says the lab does not model it (once per path).
-import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=81b226397763';
-import { ART_BLOCKED } from './arm64/signals.js?v=81b226397763';
-import { DEVICE_CPUS, deviceCpus, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=81b226397763';
-import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=81b226397763';
-import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=81b226397763';
+import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=ca1a8bc35bf8';
+import { ART_BLOCKED } from './arm64/signals.js?v=ca1a8bc35bf8';
+import { DEVICE_CPUS, deviceCpus, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=ca1a8bc35bf8';
+import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=ca1a8bc35bf8';
+import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=ca1a8bc35bf8';
 
 const encoder = new TextEncoder();
 const text = value => encoder.encode(value);

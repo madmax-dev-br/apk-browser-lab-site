@@ -1,5 +1,5 @@
-import { openExchange, serialiseError } from './network-transport.js?v=81b226397763';
-import { RelayMux, unavailableChannel } from './relay-mux.js?v=81b226397763';
+import { openExchange, serialiseError } from './network-transport.js?v=ca1a8bc35bf8';
+import { RelayMux, unavailableChannel } from './relay-mux.js?v=ca1a8bc35bf8';
 
 // The network worker: runs one fetch per exchange for the web device (see network-worker-executor.js for the protocol). Works as a Node worker_thread and as a browser Worker.
 const HEAD_CAPACITY = 64 * 1024;
