@@ -6,8 +6,8 @@
   <title>APK Player · Integration</title>
   <meta name="description" content="Documentation of the APK Player component: embed it, load an APK, configure the device and every lab feature, plugins, events and security, with a live demo.">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('apkweb-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
-  <link rel="stylesheet" href="../site-pages.css?v=9c2cf6793bb4">
-  <link rel="stylesheet" href="../lab-tokens.css?v=9c2cf6793bb4">
+  <link rel="stylesheet" href="../site-pages.css?v=93ddccf23caf">
+  <link rel="stylesheet" href="../lab-tokens.css?v=93ddccf23caf">
   <style>
     /* The live demo: the player's slot and its controls. Everything else comes from site-pages.css. */
     .demo{display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);gap:20px;margin-top:16px}
@@ -548,7 +548,7 @@ await player.configure({ network: { allowedHosts: ['*'], proxyUrl: 'http://127.0
       <tbody>
         <tr><td><code>--port 8787</code></td><td class="wrap">Port (on 127.0.0.1 only: no other machine reaches the relay).</td></tr>
         <tr><td><code>--origin &lt;origin&gt;</code></td><td class="wrap">Accepted page origin (repeatable). The default is the public site and a local copy on port 8765. In the player, the origin that counts is the <b>runtime's</b> (where <code>player/frame.html</code> is): if you host the runtime, pass <code>--origin https://your-runtime.example.com</code>.</td></tr>
-        <tr><td><code>--token &lt;token&gt;</code></td><td class="wrap">Secret in the URL path (by default, a random one at each start): another site open in the same browser cannot use the relay.</td></tr>
+        <tr><td><code>--token</code>, <code>--new-token</code></td><td class="wrap">From older versions: accepted and ignored. There is no token; another site open in the same browser cannot use the relay because every request must come from an accepted origin (<code>--origin</code>). An older address with a token in the path keeps working.</td></tr>
       </tbody></table></div>
     <p>The relay reaches any destination the page asks for, including servers on this computer or on the local network. It follows redirects, returns <code>Set-Cookie</code> (which the browser hides) as <code>x-apkweb-set-cookie</code>, sends the app's <code>Cookie</code>/<code>User-Agent</code>, answers the preflight (including with <code>Access-Control-Allow-Private-Network</code>) and turns “unknown host”, “refused”, “timed out” and certificate errors into the exception Android would throw. It stores nothing. It does not solve blocking by browser extensions, nor services the virtual device does not have.</p>
     <h3 id="cors-mock-de-endpoints">2. Endpoint mocks</h3>
@@ -817,7 +817,7 @@ await player.plugins.stop('components');</code></pre></div>
     </nav>
   </main>
 </div>
-<script type="module" src="../site-pages.js?v=9c2cf6793bb4"></script>
+<script type="module" src="../site-pages.js?v=93ddccf23caf"></script>
 <script type="module">
   import { ApkPlayer } from './apk-player.js';
   const $ = id => document.getElementById(id);

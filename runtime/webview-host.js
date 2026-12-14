@@ -1,10 +1,10 @@
-import { gcRoot } from './heap-gc.js?v=9c2cf6793bb4';
-import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=9c2cf6793bb4';
-import { isInterfaceName } from './webview-bridge.js?v=9c2cf6793bb4';
-import { APKError } from './apk-error.js?v=9c2cf6793bb4';
-import { Invoke } from './interpreter.js?v=9c2cf6793bb4';
-import { deviceProperty } from './device-identity.js?v=9c2cf6793bb4';
-import { unsharedBytes } from './java-arrays.js?v=9c2cf6793bb4';
+import { gcRoot } from './heap-gc.js?v=93ddccf23caf';
+import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=93ddccf23caf';
+import { isInterfaceName } from './webview-bridge.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { Invoke } from './interpreter.js?v=93ddccf23caf';
+import { deviceProperty } from './device-identity.js?v=93ddccf23caf';
+import { unsharedBytes } from './java-arrays.js?v=93ddccf23caf';
 
 // android.webkit.WebView and its public companions for the browser VM (design: docs/APK-REAL-TASKS.md, task 33).
 //

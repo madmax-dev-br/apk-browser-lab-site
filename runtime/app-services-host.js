@@ -1,13 +1,13 @@
-import { runtimeStateMap } from './runtime-state.js?v=9c2cf6793bb4';
-import { resolveIntentFields } from './intent-resolver.js?v=9c2cf6793bb4';
-import { APKError } from './apk-error.js?v=9c2cf6793bb4';
-import { registerPackageValueFields } from './package-value-fields.js?v=9c2cf6793bb4';
-import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=9c2cf6793bb4';
-import { nativeHeap } from './vm-debug-host.js?v=9c2cf6793bb4';
-import { debugHeapStats, processMappings, deviceMemory, MEMORY_INFO_FIELDS, NUM_CORE_HEAP, NUM_HEAP, HEAP } from './process-memory.js?v=9c2cf6793bb4';
-import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=9c2cf6793bb4';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=9c2cf6793bb4';
-import { PLATFORM_CERTIFICATE_BASE64 } from './platform-certificate-data.js?v=9c2cf6793bb4';
+import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
+import { resolveIntentFields } from './intent-resolver.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { registerPackageValueFields } from './package-value-fields.js?v=93ddccf23caf';
+import { FRAMEWORK_PERMISSIONS } from './permission-data.js?v=93ddccf23caf';
+import { nativeHeap } from './vm-debug-host.js?v=93ddccf23caf';
+import { debugHeapStats, processMappings, deviceMemory, MEMORY_INFO_FIELDS, NUM_CORE_HEAP, NUM_HEAP, HEAP } from './process-memory.js?v=93ddccf23caf';
+import { createHostRegistry, bitsFloat, floatBits } from './host-contract.js?v=93ddccf23caf';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=93ddccf23caf';
+import { PLATFORM_CERTIFICATE_BASE64 } from './platform-certificate-data.js?v=93ddccf23caf';
 
 // Application-process services between ActivityThread and the app: Context file/preference APIs, SharedPreferences (SharedPreferencesImpl
 // semantics, XML files on the virtual filesystem), ContentProvider base class + ProviderInfo + installContentProviders, and the PackageManager

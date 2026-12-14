@@ -1,15 +1,15 @@
-import {APKError} from './apk-runtime.js?v=9c2cf6793bb4';
-import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=9c2cf6793bb4';
-import {PathApproxProvider} from './path-approx-provider.js?v=9c2cf6793bb4';
-import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=9c2cf6793bb4';
-import {createFontFallback} from './font-fallback.js?v=9c2cf6793bb4';
-import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=9c2cf6793bb4';
-import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=9c2cf6793bb4';
-import {FontShelf,digestAhead} from './font-shelf.js?v=9c2cf6793bb4';
-import {loadMinikin} from './minikin-provider.js?v=9c2cf6793bb4';
-import {createMinikinText} from './minikin-text.js?v=9c2cf6793bb4';
-import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=9c2cf6793bb4';
-import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=9c2cf6793bb4';
+import {APKError} from './apk-runtime.js?v=93ddccf23caf';
+import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=93ddccf23caf';
+import {PathApproxProvider} from './path-approx-provider.js?v=93ddccf23caf';
+import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=93ddccf23caf';
+import {createFontFallback} from './font-fallback.js?v=93ddccf23caf';
+import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=93ddccf23caf';
+import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=93ddccf23caf';
+import {FontShelf,digestAhead} from './font-shelf.js?v=93ddccf23caf';
+import {loadMinikin} from './minikin-provider.js?v=93ddccf23caf';
+import {createMinikinText} from './minikin-text.js?v=93ddccf23caf';
+import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=93ddccf23caf';
+import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=93ddccf23caf';
 // A Roboto face of the backend is named by its weight and slant (snapshot restore asks the backend for the same face again; src/snapshot-kinds.js).
 defineSkiaKind('Roboto face',(runtime,{weight,italic})=>runtime.skia.selectTypeface(weight,italic));
 const MAX_WASM=16*1024*1024,MAX_FONT=4*1024*1024,MAX_MODULE=1024*1024;

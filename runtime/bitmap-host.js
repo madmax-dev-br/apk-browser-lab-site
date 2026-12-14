@@ -1,8 +1,8 @@
-import {APKError} from './apk-error.js?v=9c2cf6793bb4';
-import {getVectorGraphics} from './vector-native.js?v=9c2cf6793bb4';
-import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=9c2cf6793bb4';
-import { gcRoot } from './heap-gc.js?v=9c2cf6793bb4';
-import { requireBitmapExtent } from './bitmap-extent.js?v=9c2cf6793bb4';
+import {APKError} from './apk-error.js?v=93ddccf23caf';
+import {getVectorGraphics} from './vector-native.js?v=93ddccf23caf';
+import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=93ddccf23caf';
+import { gcRoot } from './heap-gc.js?v=93ddccf23caf';
+import { requireBitmapExtent } from './bitmap-extent.js?v=93ddccf23caf';
 const BITMAP='Landroid/graphics/Bitmap;',CONFIG='Landroid/graphics/Bitmap$Config;',SPACE='Landroid/graphics/ColorSpace;',NAMED='Landroid/graphics/ColorSpace$Named;',CANVAS='Landroid/graphics/Canvas;';
 // android.graphics.Bitmap.Config declaration order (android-13.0.0_r1: RGBA_1010102 is API 33 and last) / ColorSpace.Named order (API 34 HLG/PQ appended).
 const CONFIGS=['ALPHA_8','RGB_565','ARGB_4444','ARGB_8888','RGBA_F16','HARDWARE','RGBA_1010102'];

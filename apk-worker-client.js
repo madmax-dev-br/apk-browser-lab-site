@@ -1,10 +1,10 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=9c2cf6793bb4';
-import { createRasterReceiver } from './raster-cache.js?v=9c2cf6793bb4';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=9c2cf6793bb4';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=9c2cf6793bb4';
+import { createWebAudioPlayer } from './web-audio-player.js?v=93ddccf23caf';
+import { createRasterReceiver } from './raster-cache.js?v=93ddccf23caf';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=93ddccf23caf';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=93ddccf23caf';
 const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker.js?v=9c2cf6793bb4', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker.js?v=93ddccf23caf', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
     this.workerFactory = workerFactory || ((url) => {
       if (typeof Worker === 'undefined') throw new Error('Web Workers are not available in this browser. Use a browser that supports module Workers; the APK will not be processed on the main thread.');

@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=9c2cf6793bb4';
-import { createHostRegistry } from './host-contract.js?v=9c2cf6793bb4';
-import { Blocked, VMThread, defineWaitKind, waitFromData, deadlineData, javaId, javaRef } from './scheduler.js?v=9c2cf6793bb4';
-import { Invoke } from './interpreter.js?v=9c2cf6793bb4';
-import { GC_ROOTS } from './heap-gc.js?v=9c2cf6793bb4';
+import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { createHostRegistry } from './host-contract.js?v=93ddccf23caf';
+import { Blocked, VMThread, defineWaitKind, waitFromData, deadlineData, javaId, javaRef } from './scheduler.js?v=93ddccf23caf';
+import { Invoke } from './interpreter.js?v=93ddccf23caf';
+import { GC_ROOTS } from './heap-gc.js?v=93ddccf23caf';
 
 // Cooperative threads for the single-threaded VM.
 //
