@@ -1,15 +1,15 @@
 // Entry of dist/player/frame.html: device frame + system bars + rendering, driven by postMessage from the embedding page.
-import { APKWorkerClient } from '../apk-worker-client.js?v=93ddccf23caf';
-import { createDeviceView, createViewState } from '../device-view.js?v=93ddccf23caf';
-import { createGlSurfaces } from '../gl-surfaces.js?v=93ddccf23caf';
-import { sanitizeSettings } from '../device-settings.js?v=93ddccf23caf';
-import { createFrameController } from './frame-controller.js?v=93ddccf23caf';
-import { validateHostMessage, envelope, REVISION, CAPABILITIES } from './protocol.js?v=93ddccf23caf';
-import { createPluginHost } from '../plugin-host.js?v=93ddccf23caf';
-import { captureImage } from '../screen-capture.js?v=93ddccf23caf';
-import { layoutBoundsRects, drawLayoutBounds } from '../layout-bounds.js?v=93ddccf23caf';
-import { PERMISSION_ICONS } from '../permissions-panel.js?v=93ddccf23caf';
-import { createSandboxedWorkerFactory } from './plugin-sandbox.js?v=93ddccf23caf';
+import { APKWorkerClient } from '../apk-worker-client.js?v=832d855f5560';
+import { createDeviceView, createViewState } from '../device-view.js?v=832d855f5560';
+import { createGlSurfaces } from '../gl-surfaces.js?v=832d855f5560';
+import { sanitizeSettings } from '../device-settings.js?v=832d855f5560';
+import { createFrameController } from './frame-controller.js?v=832d855f5560';
+import { validateHostMessage, envelope, REVISION, CAPABILITIES } from './protocol.js?v=832d855f5560';
+import { createPluginHost } from '../plugin-host.js?v=832d855f5560';
+import { captureImage } from '../screen-capture.js?v=832d855f5560';
+import { layoutBoundsRects, drawLayoutBounds } from '../layout-bounds.js?v=832d855f5560';
+import { PERMISSION_ICONS } from '../permissions-panel.js?v=832d855f5560';
+import { createSandboxedWorkerFactory } from './plugin-sandbox.js?v=832d855f5560';
 
 const parentOrigin = new URLSearchParams(location.search).get('parent');
 const $ = id => document.getElementById(id) ?? (frameStub[id] ??= Object.assign(document.createElement('div'), { id }));
@@ -23,7 +23,7 @@ const deviceState = { settings: sanitizeSettings({}), clockTimer: null, pointerC
 const vm = new APKWorkerClient();
 const glSurfaces = createGlSurfaces();   // OpenGL ES window surfaces of the app (src/gles-native.js): their frames drawn in the SurfaceView's box
 vm.onGlFrame = frame => glSurfaces.frame(frame);
-setTimeout(() => vm.prewarm?.(), 0);   // the VM Worker fetches and compiles the lab's assets while the page sends (and the frame downloads) the APK (src/apk-worker-client.js prewarm)
+vm.prewarm?.();   // the VM Worker fetches and compiles the lab's assets while the page sends (and the frame downloads) the APK (src/apk-worker-client.js prewarm)
 let lastReport = '';
 // Copy the shared plain-text report. Clipboard API first (needs permission in some embeds), then execCommand, then the report is shown selected for Cmd/Ctrl+C.
 document.getElementById('player-error-copy')?.addEventListener('click', async event => {

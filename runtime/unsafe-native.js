@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
 
 // The VM's raw-memory model and the natives that expose it to the original libcore classes:
 //   sun.misc.Unsafe / jdk.internal.misc.Unsafe     (get/put/compareAndSwap on (Object, offset) and on native addresses)
@@ -177,7 +177,7 @@ export function freeNativeBlock(runtime, address, options) { freeNative(runtime,
 export function fieldOffset(runtime, key) {
   const memory = state(runtime);
   let offset = memory.offsets.get(key);
-  if (offset === undefined) { offset = memory.nextOffset; memory.nextOffset += 8; memory.offsets.set(key, offset); memory.fieldAt.set(offset, key); }
+  if (offset === undefined) { offset = memory.nextOffset; memory.nextOffset += 8; memory.offsets.set(key, offset); memory.fieldAt.set(offset, key); runtime.wasm?.registerUnsafeField?.(offset, key); }
   return offset;
 }
 function fieldKey(runtime, offset) {

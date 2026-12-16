@@ -1,11 +1,12 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=93ddccf23caf';
-import { createRasterReceiver } from './raster-cache.js?v=93ddccf23caf';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=93ddccf23caf';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=93ddccf23caf';
+import { createWebAudioPlayer } from './web-audio-player.js?v=832d855f5560';
+import { createRasterReceiver } from './raster-cache.js?v=832d855f5560';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=832d855f5560';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=832d855f5560';
 const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker.js?v=93ddccf23caf', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=832d855f5560', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
+    this.customFactory = typeof workerFactory === 'function';
     this.workerFactory = workerFactory || ((url) => {
       if (typeof Worker === 'undefined') throw new Error('Web Workers are not available in this browser. Use a browser that supports module Workers; the APK will not be processed on the main thread.');
       return new Worker(url, { type: 'module', name: 'apk-dex-vm' });
@@ -17,12 +18,20 @@ export class APKWorkerClient {
    *  load() uses this Worker instead of starting another. Does nothing when a Worker already exists. Errors are left to the load, which reports them. */
   prewarm() {
     if (this.worker) return false;
-    try { this.ensureWorker(); this.worker.postMessage({ type: 'prewarm' }); this.fresh = true; return true; } catch { return false; }
+    try { this.ensureWorker(); if (!this.fresh) this.worker.postMessage({ type: 'prewarm' }); this.fresh = true; return true; } catch { return false; }
   }
   ensureWorker() {
     if (this.worker) return;
-    this.rasters.reset(); const worker = this.workerFactory(this.workerURL);
-    this.worker = worker; this.fresh = false; this.inputSignal = null;
+    this.rasters.reset();
+    let worker = null, prewarmed = false;
+    const early = !this.customFactory ? globalThis.__apkEarlyWorker : null;
+    if (early?.worker) {
+      let expected = null;
+      try { expected = new URL(this.workerURL, globalThis.location?.href).href; } catch { expected = null; }
+      if (expected && early.url === expected) { worker = early.worker; prewarmed = !!early.prewarmed; globalThis.__apkEarlyWorker = null; }
+    }
+    if (!worker) worker = this.workerFactory(this.workerURL);
+    this.worker = worker; this.fresh = prewarmed; this.inputSignal = null;
     if (typeof SharedArrayBuffer === 'function' && (globalThis.crossOriginIsolated === true || typeof globalThis.window === 'undefined')) {
       try {
         const sab = new SharedArrayBuffer(4);

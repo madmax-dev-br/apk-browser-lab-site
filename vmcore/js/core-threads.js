@@ -29,14 +29,14 @@
 //   - One flag and one set of monitors: Thread.interrupted of a VMThread is the record's word (thr_interrupt also takes the thread out of Object.wait); the runtime's monitor
 //     entry points used by host code (monitorTryEnter, monitorExit, monitorFree, monitorEnter, ownsMonitor) are the core's lock words; a thread that ends wakes whoever waits on
 //     its Thread object (ART's notifyAll at thread exit).
-import { Blocked, defineWaitKind, waitFromData, deadlineData } from '../../runtime/scheduler.js?v=93ddccf23caf';
+import { Blocked, defineWaitKind, waitFromData, deadlineData } from '../../runtime/scheduler.js?v=832d855f5560';
 // A wait in the core as data (docs/SNAPSHOT-RESTORE.md stage 3): parkCore describes it, CoreThreads.coreWait makes its closures (the same path at park time and from data).
 defineWaitKind('core', (runtime, _thread, data) => runtime.wasm.threads.coreWait(data));
 const MAX_LIVE_THREADS = 1000;   // threads.h: tids 1..1022, the collector's thread table holds 1024 (host-bridge.js)
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=93ddccf23caf';
-import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=93ddccf23caf';
-import { CLASS } from './linker.js?v=93ddccf23caf';
-import { REMOTE_CMD } from './real-threads.js?v=93ddccf23caf';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=832d855f5560';
+import { APKError, JavaException } from '../../runtime/apk-runtime.js?v=832d855f5560';
+import { CLASS } from './linker.js?v=832d855f5560';
+import { REMOTE_CMD } from './real-threads.js?v=832d855f5560';
 const CLASS_INIT_STATE = CLASS.initState, CLASS_INITIALIZING = 1;   // vmcore/abi.h CLASS_INITIALIZING
 
 export const CORE_STATUS = Object.freeze({ OK: 0, OUT_OF_MEMORY: 5, INTERRUPTED: 7, UNCAUGHT: 48, HOST_STOPPED: 64, HOST_FAILED: 65, HOST_BLOCKED: 66, THREAD_BLOCKED: 80, YIELDED: 81, BREAKPOINT: 96, STEPPED: 97, EXCEPTION_EVENT: 98, HOST_THROW: 0x7fff0110 });
@@ -215,11 +215,11 @@ export class CoreThreads {
   ensureOwnerFlags(thread) {
     if (this.engine.realThreads !== null && thread !== this.sched.main && thread.core !== undefined) this.u32[(thread.core.t + T.flags) >> 2] = FLAG_NO_BLOCK | FLAG_GREEN;
   }
-  runEntry(thread, id, words, init, stackTop, depth, allowRemote = false) {
+  runEntry(thread, id, words, init, stackTop, depth, allowRemote = false, argc = words.length) {
     const t = thread.core.t, u32 = this.u32, args = (t + this.engine.argsOffset) >> 2;
-    for (let i = 0; i < words.length; i++) u32[args + i] = words[i] >>> 0;
-    const entry = thread.core.entry ??= { method: 0, words: null, init: 0, stackTop: 0, depth: 0 };   // one per thread, reused (a few thousand nested runs a frame); parkEntry takes it. No key the host root walk reads as an object id (heap-gc.js ID_KEY): `method`, not `id`
-    entry.method = id; entry.words = words; entry.init = init; entry.stackTop = stackTop; entry.depth = depth;
+    for (let i = 0; i < argc; i++) u32[args + i] = words[i] >>> 0;
+    const entry = thread.core.entry ??= { method: 0, words: null, argc: 0, init: 0, stackTop: 0, depth: 0 };   // one per thread, reused (a few thousand nested runs a frame); parkEntry takes it. No key the host root walk reads as an object id (heap-gc.js ID_KEY): `method`, not `id`
+    entry.method = id; entry.words = words; entry.argc = argc; entry.init = init; entry.stackTop = stackTop; entry.depth = depth;
     if (allowRemote && this.canDispatchRemote(thread) && this.engine.realThreads.dispatch(thread, REMOTE_CMD.RUN_NESTED, id, init)) return REMOTE;
     this.ensureOwnerFlags(thread);
     const status = this.x.run_nested(t, id, t + this.engine.argsOffset, init) >>> 0;
@@ -234,6 +234,7 @@ export class CoreThreads {
    */
   parkEntry(thread) {
     const entry = thread.core.entry, t = thread.core.t, u32 = this.u32; thread.core.entry = null;
+    if (entry.words) entry.words = Array.from(entry.words.slice(0, entry.argc));
     const base = entry.stackTop !== 0 && entry.stackTop !== u32[(t + 4) >> 2] ? entry.stackTop : u32[(t + 4) >> 2];   // abi.h Thread.stackBase (+4); run_nested's base frame
     const registers = this.engine.linker.methodList[entry.method]?.registers ?? 0;
     u32[(t + T.stackTop) >> 2] = Math.min(base + 4 * (3 + registers), u32[(t + 8) >> 2]); u32[(t + T.depth) >> 2] = entry.depth;   // FRAME_WORDS = 3; Thread.stackEnd (+8)

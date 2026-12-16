@@ -1,7 +1,7 @@
-import { FrameworkXmlProvider } from './framework-xml-provider.js?v=93ddccf23caf';
-import { AndroidResources } from './android-resources.js?v=93ddccf23caf';
-import { inflateRaw } from './inflate.js?v=93ddccf23caf';
-import { crc32 } from './zip-entry.js?v=93ddccf23caf';
+import { FrameworkXmlProvider } from './framework-xml-provider.js?v=832d855f5560';
+import { AndroidResources } from './android-resources.js?v=832d855f5560';
+import { inflateRaw } from './inflate.js?v=832d855f5560';
+import { crc32 } from './zip-entry.js?v=832d855f5560';
 
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -40,25 +40,57 @@ async function digest(bytes) { if (!globalThis.crypto?.subtle) throw new Error('
 
 /** A licensed, partial resource data profile. It contains no SDK class stubs or image assets. */
 export class FrameworkResourceProvider {
-  constructor({ data = null, metadata = null, url = null, provenanceURL = null, xmlIndexURL = null, xmlDataURL = null, xmlProvider = null, ninePatchURL = undefined, fetchImpl = globalThis.fetch?.bind(globalThis) } = {}) {
-    this.data = data; this.metadata = metadata; this.url = url; this.provenanceURL = provenanceURL; this.fetch = typeof fetchImpl === 'function' ? fetchImpl.bind(globalThis) : fetchImpl; this.pending = null; this.ninePatchURL = ninePatchURL !== undefined ? ninePatchURL : url ? (() => { try { return new URL('framework-ninepatch.json.gz', url instanceof URL ? url : new URL(String(url), globalThis.location?.href)); } catch { return null; } })() : null; this.xmlIndexURL = xmlIndexURL; this.xmlDataURL = xmlDataURL; this.xmlProvider = xmlProvider;
+  constructor({ data = null, metadata = null, url = null, provenanceURL = null, xmlIndexURL = null, xmlDataURL = null, xmlProvider = null, ninePatchURL = undefined, inflatePool = null, fetchImpl = globalThis.fetch?.bind(globalThis) } = {}) {
+    this.data = data; this.metadata = metadata; this.url = url; this.provenanceURL = provenanceURL; this.inflatePool = inflatePool; this.fetch = typeof fetchImpl === 'function' ? fetchImpl.bind(globalThis) : fetchImpl; this.pending = null; this.ninePatchURL = ninePatchURL !== undefined ? ninePatchURL : url ? (() => { try { return new URL('framework-ninepatch.json.gz', url instanceof URL ? url : new URL(String(url), globalThis.location?.href)); } catch { return null; } })() : null; this.xmlIndexURL = xmlIndexURL; this.xmlDataURL = xmlDataURL; this.xmlProvider = xmlProvider;
   }
   load({ onProgress } = {}) { return this.pending ??= this.loadOnce(onProgress); }
   async loadOnce(onProgress) {
     onProgress?.({ phase: 'framework-resources', completed: 0, total: 1, message: 'Reading original framework resource data' });
     let data = this.data, metadata = this.metadata || {}, sha256 = null;
-    // the 9-patch data is requested now and read at the end: its download overlaps the parse of the resource table (failures stay where they were reported, below)
-    const ninePatchResponse = this.ninePatchURL && typeof this.fetch === 'function' ? Promise.resolve().then(() => this.fetch(this.ninePatchURL)).then(response => ({ response }), error => ({ error })) : null;
+    // the 9-patch and framework XML data are requested now so their downloads overlap the resource table fetch and parse (failures stay where they were reported, below)
+    const fetchSafe = url => url && typeof this.fetch === 'function' ? Promise.resolve().then(() => this.fetch(url)).then(response => ({ response }), error => ({ error })) : null;
+    const getPool = () => (typeof this.inflatePool === 'function' ? this.inflatePool() : this.inflatePool);
+    const ninePatchResponse = fetchSafe(this.ninePatchURL);
+    const xmlIndexResponse = !this.xmlProvider && this.xmlIndexURL && this.xmlDataURL ? fetchSafe(this.xmlIndexURL) : null;
+    const xmlDataResponse = !this.xmlProvider && this.xmlIndexURL && this.xmlDataURL ? fetchSafe(this.xmlDataURL) : null;
+    // Kick off helper-Worker gunzip of 9-patch and framework XML right after their fetches resolve so they overlap framework-resources JSON.parse and AndroidResources.fromJSON.
+    const ninePatchReady = ninePatchResponse ? ninePatchResponse.then(async fetched => {
+      if (fetched.error) throw fetched.error;
+      const compressed = await boundedBytes(fetched.response, 4 * 1024 * 1024, 'Framework 9-patch data');
+      const pool = getPool();
+      if (compressed[0] === 0x1f && compressed[1] === 0x8b && pool?.available) {
+        try { return (await pool.gunzip(compressed, { limit: 16 * 1024 * 1024, label: 'Expanded framework 9-patch data' })).bytes; } catch { /* fall through */ }
+      }
+      return compressed[0] === 0x1f && compressed[1] === 0x8b ? gunzipBounded(compressed, 16 * 1024 * 1024, 'Expanded framework 9-patch data') : compressed;
+    }).then(bytes => ({ bytes }), error => ({ error })) : null;
+    const xmlDataReady = xmlDataResponse ? xmlDataResponse.then(async fetched => {
+      if (fetched.error) throw fetched.error;
+      const compressed = await boundedBytes(fetched.response, 4 * 1024 * 1024, 'Framework XML data');
+      const pool = getPool();
+      if (compressed[0] === 0x1f && compressed[1] === 0x8b && pool?.available) {
+        try {
+          const res = await pool.gunzip(compressed, { limit: 16 * 1024 * 1024, label: 'Framework XML expanded data', digest: true, compressedDigest: true });
+          return { compressed, bytes: res.bytes, sha256: res.sha256, compressedSha256: res.compressedSha256 };
+        } catch { /* fall through to xmlProvider fallback */ }
+      }
+      return { compressed, bytes: null, sha256: null, compressedSha256: null };
+    }).then(value => ({ value }), error => ({ error })) : null;
     if (!data) {
       if (!this.url || !this.provenanceURL || typeof this.fetch !== 'function') throw new Error('Framework resources need injected data or local asset and provenance URLs');
       const [provenanceResponse, dataResponse] = await Promise.all([this.fetch(this.provenanceURL), this.fetch(this.url)]);   // together: one round trip
       metadata = JSON.parse(utf8.decode(await boundedBytes(provenanceResponse, 1024 * 1024, 'Framework resource provenance')));
       const compressed = await boundedBytes(dataResponse, 16 * 1024 * 1024, 'Framework resource data');
+      const pool = getPool();
       let bytes = compressed;
       if (String(this.url).split('?')[0].endsWith('.gz') && compressed[0] === 0x1f && compressed[1] === 0x8b) {
-        bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data');
+        if (pool?.available) {
+          try { const res = await pool.gunzip(compressed, { limit: MAX_DATA_BYTES, label: 'Expanded framework resource data', digest: true }); bytes = res.bytes; sha256 = res.sha256; }
+          catch { bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data'); }
+        } else {
+          bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data');
+        }
       }
-      sha256 = await digest(bytes);
+      sha256 ??= await digest(bytes);
       if (sha256 !== metadata.sha256) throw new Error('Original framework resource JSON SHA-256 mismatch');
       data = JSON.parse(utf8.decode(bytes));
     }
@@ -66,15 +98,13 @@ export class FrameworkResourceProvider {
     data = null;
     const result = { table, metadata: { ...metadata, enabled: true, selectedUniqueResourceIds: table.entries.size, sha256: sha256 || null, integrity: sha256 ? 'verified-SHA-256' : 'injected-object', executable: false, selectedProfile: 'unqualified-original-variants-only' } };
     let xmlProvider = typeof this.xmlProvider === 'function' ? this.xmlProvider(table) : this.xmlProvider;
-    if (!xmlProvider && this.xmlIndexURL && this.xmlDataURL) xmlProvider = new FrameworkXmlProvider({ table, indexURL: this.xmlIndexURL, dataURL: this.xmlDataURL, sourceArscSha256: metadata.sourceArscSha256 || null, fetchImpl: this.fetch });
+    if (!xmlProvider && this.xmlIndexURL && this.xmlDataURL) xmlProvider = new FrameworkXmlProvider({ table, indexURL: this.xmlIndexURL, dataURL: this.xmlDataURL, sourceArscSha256: metadata.sourceArscSha256 || null, fetchImpl: this.fetch, indexResponse: xmlIndexResponse, dataResponse: xmlDataResponse, preExpandedData: xmlDataReady, inflatePool: this.inflatePool });
     if (xmlProvider) { if (!xmlProvider.table) xmlProvider.table = table; const xml = await xmlProvider.load(); result.getXml = xml.getXml; result.metadata.xml = xml.metadata; }
     // Optional compiled framework 9-patch PNGs (mdpi); absence is explicit: a 9-patch resource that needs them fails with its resource id.
-    if (ninePatchResponse) {
+    if (ninePatchReady) {
       try {
-        const fetched = await ninePatchResponse; if (fetched.error) throw fetched.error;
-        const compressed = await boundedBytes(fetched.response, 4 * 1024 * 1024, 'Framework 9-patch data');
-        const bytes = compressed[0] === 0x1f && compressed[1] === 0x8b ? await gunzipBounded(compressed, 16 * 1024 * 1024, 'Expanded framework 9-patch data') : compressed;
-        const parsed = JSON.parse(utf8.decode(bytes)); if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.entries) || parsed.density !== 160) throw new Error('Invalid framework 9-patch data');
+        const fetched = await ninePatchReady; if (fetched.error) throw fetched.error;
+        const parsed = JSON.parse(utf8.decode(fetched.bytes)); if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.entries) || parsed.density !== 160) throw new Error('Invalid framework 9-patch data');
         table.ninePatch = new Map(parsed.entries.map(entry => {
           let raw = entry.data, decoded = null;
           return [entry.id >>> 0, {

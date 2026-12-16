@@ -1,6 +1,6 @@
 // Parallel worker of the WebAssembly core (vmcore/js/real-threads.js): runs Java background threads on their own OS thread over the shared WebAssembly.Memory (SharedArrayBuffer).
 // Works identically as a browser DedicatedWorker (requires COOP/COEP cross-origin isolation) and as a Node worker_thread. Pure DOM-free, no direct process.* globals.
-import { coreImports } from './boundary-imports.js?v=93ddccf23caf';
+import { coreImports } from './boundary-imports.js?v=832d855f5560';
 
 const nodeThreads = globalThis.process?.versions?.node ? await import('node:worker_threads') : null;
 const channel = nodeThreads?.parentPort

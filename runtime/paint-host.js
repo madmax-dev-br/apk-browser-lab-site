@@ -1,8 +1,8 @@
-import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
-import { addCleaner, defineCleanerKind } from './snapshot-kinds.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { snapshotPaintColorFilter } from './color-filter-native.js?v=93ddccf23caf';
-import { colorLongToArgb } from './color-long.js?v=93ddccf23caf';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import { addCleaner, defineCleanerKind, snapshotSymbol } from './snapshot-kinds.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { snapshotPaintColorFilter } from './color-filter-native.js?v=832d855f5560';
+import { colorLongToArgb } from './color-long.js?v=832d855f5560';
 
 const PAINT = 'Landroid/graphics/Paint;';
 const METRICS = 'Landroid/graphics/Paint$FontMetrics;', METRICS_INT = 'Landroid/graphics/Paint$FontMetricsInt;';
@@ -508,10 +508,12 @@ export function createPaintHost() {
  * (colorFilterSnapshot, blendMode, the resolved face, textLocaleTag), and every reader of a recorded paint uses that data. A recording keeps no reference to them: the collector
  * does not trace a recording, so a reference kept there would outlive its object (docs/SNAPSHOT-RESTORE.md 5.4).
  */
+const RECORDED_PAINT_TAG = snapshotSymbol('recorded-paint', Symbol('recorded paint'));
 export function recordedPaint(paint) {
-  if (!paint) return paint;
+  if (!paint || paint[RECORDED_PAINT_TAG] === true) return paint;
   const out = {};
-  for (const key of Object.keys(paint)) { const value = paint[key]; if (value !== null && typeof value === 'object' && typeof value.ref === 'number') continue; out[key] = value; }
+  for (const key in paint) { const value = paint[key]; if (value !== null && typeof value === 'object' && typeof value.ref === 'number') continue; out[key] = value; }
+  Object.defineProperty(out, RECORDED_PAINT_TAG, { value: true });
   return out;
 }
 

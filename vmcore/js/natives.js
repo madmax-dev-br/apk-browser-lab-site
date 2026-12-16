@@ -80,6 +80,34 @@ export const NATIVE_KEYS = [
   null,   // BRIDGE_NATIVES: Binder.clearCallingIdentity()J
   null,   // BRIDGE_NATIVES: Binder.restoreCallingIdentity(J)V
   null,   // Framework native: Trace.nativeGetEnabledTags()J
+  null, null,   // BRIDGE_NATIVES: StringBuilder.append(CharSequence[, int, int])
+  // Batch L1 high-volume natives
+  null,   // BRIDGE_NATIVES: Enum.name() / Enum.toString()
+  null, null, null,   // BRIDGE_NATIVES: ThreadLocal.get / set / remove
+  null,   // BRIDGE_NATIVES: Class.getName()
+  'Ljava/lang/Math;->round(D)J',
+  null,   // BRIDGE_NATIVES: Character.isWhitespace(C/I)Z
+  `${STRING}->indexOf(Ljava/lang/String;)I`,
+  `${STRING}->indexOf(Ljava/lang/String;I)I`,
+  null, null,   // BRIDGE_NATIVES: Box.<init>(prim)V (narrow, wide)
+  'Ljdk/internal/misc/Unsafe;->compareAndSetInt(Ljava/lang/Object;JII)Z',
+  'Ljdk/internal/misc/Unsafe;->compareAndSetLong(Ljava/lang/Object;JJJ)Z',
+  'Ljdk/internal/misc/Unsafe;->getIntVolatile(Ljava/lang/Object;J)I',
+  'Ljdk/internal/misc/Unsafe;->putIntVolatile(Ljava/lang/Object;JI)V',
+  'Ljdk/internal/misc/Unsafe;->getLongVolatile(Ljava/lang/Object;J)J',
+  'Ljdk/internal/misc/Unsafe;->putLongVolatile(Ljava/lang/Object;JJ)V',
+  null,   // BRIDGE_NATIVES: System.currentTimeMillis()J
+  // Batch L4-4 natives
+  null,   // BRIDGE_NATIVES: Arrays.copyOf(prim[], int)
+  `${STRING}->lastIndexOf(I)I`,
+  `${STRING}->lastIndexOf(II)I`,
+  'Ljava/lang/Integer;->signum(I)I',
+  'Ljava/lang/Long;->signum(J)I',
+  'Ljava/lang/Integer;->compare(II)I',
+  'Ljava/lang/Long;->compare(JJ)I',
+  null,   // BRIDGE_NATIVES: Integer.compareTo(Integer/Object)
+  null,   // BRIDGE_NATIVES: Character.isSpaceChar(C/I)Z
+  null,   // BRIDGE_NATIVES: Object.toString() (vtableOnly)
 ];
 const BRIDGE_FIRST = NATIVE_KEYS.indexOf(`${STRING}-><init>([CII)V`) + 1;   // natives.h NATIVE_BOX_VALUE_OF_B
 const IDENTITY_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Integer;->hashCode(I)I') + 1;   // natives.h NATIVE_THREAD_CURRENT
@@ -138,7 +166,10 @@ const EXTRA_FIRST = CANVAS_FIRST + CANVAS_NATIVES.length;   // natives.h NATIVE_
 const PHASE2_FIRST = EXTRA_FIRST + 24;   // natives.h NATIVE_MATH_SIN_D
 const PHASE3_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/System;->identityHashCode(Ljava/lang/Object;)I') + 1;
 export const NATIVE_TRACE_GET_ENABLED_TAGS = PHASE3_FIRST + 8;
+const L1_FIRST = NATIVE_TRACE_GET_ENABLED_TAGS + 3;
+const L4_FIRST = L1_FIRST + 18;   // natives.h NATIVE_ENUM_NAME
 export const ENUM = 'Ljava/lang/Enum;', ENUM_ORDINAL_METHOD = 'ordinal()I';
+export const THREAD_LOCAL = 'Ljava/lang/ThreadLocal;';
 export const THREAD = 'Ljava/lang/Thread;', CURRENT_THREAD_KEY = `${THREAD}->currentThread()${THREAD}`, THREAD_GET_ID_KEY = `${THREAD}->getId()J`;
 /** The java.lang box classes by kind (natives.h BOX_*: Z B S C I J F D). */
 export const BOX_CLASSES = ['Ljava/lang/Boolean;', 'Ljava/lang/Byte;', 'Ljava/lang/Short;', 'Ljava/lang/Character;', 'Ljava/lang/Integer;', 'Ljava/lang/Long;', 'Ljava/lang/Float;', 'Ljava/lang/Double;'];
@@ -240,11 +271,49 @@ export const BRIDGE_NATIVES = new Map([
   ['Ljava/lang/Integer;->highestOneBit(I)I', { id: PHASE3_FIRST + 1 }],
   ['Ljava/lang/Long;->lowestOneBit(J)J', { id: PHASE3_FIRST + 2 }],
   ['Ljava/lang/Long;->highestOneBit(J)J', { id: PHASE3_FIRST + 3 }],
-  ['Ljava/lang/System;->nanoTime()J', { id: PHASE3_FIRST + 4 }],
-  ['Landroid/os/SystemClock;->uptimeMillis()J', { id: PHASE3_FIRST + 5 }],
+  ['Ljava/lang/System;->nanoTime()J', { id: PHASE3_FIRST + 4, clock: true }],
+  ['Landroid/os/SystemClock;->uptimeNanos()J', { id: PHASE3_FIRST + 4, clock: true }],
+  ['Landroid/os/SystemClock;->elapsedRealtimeNanos()J', { id: PHASE3_FIRST + 4, clock: true }],
+  ['Landroid/os/SystemClock;->uptimeMillis()J', { id: PHASE3_FIRST + 5, clock: true }],
+  ['Landroid/os/SystemClock;->elapsedRealtime()J', { id: PHASE3_FIRST + 5, clock: true }],
+  ['Ljava/lang/System;->currentTimeMillis()J', { id: L1_FIRST + 17, clock: true }],
   ['Landroid/os/Binder;->clearCallingIdentity()J', { id: PHASE3_FIRST + 6 }],
   ['Landroid/os/Binder;->restoreCallingIdentity(J)V', { id: PHASE3_FIRST + 7 }],
   ['Landroid/os/Trace;->nativeGetEnabledTags()J', { id: NATIVE_TRACE_GET_ENABLED_TAGS }],
+  [`${STRING_BUILDER}->append(Ljava/lang/CharSequence;)${STRING_BUILDER}`, { id: NATIVE_TRACE_GET_ENABLED_TAGS + 1, anyReceiver: true }],
+  [`${STRING_BUILDER}->append(Ljava/lang/CharSequence;II)${STRING_BUILDER}`, { id: NATIVE_TRACE_GET_ENABLED_TAGS + 2, anyReceiver: true }],
+  // Batch L1: Object.equals/hashCode on host classes, Enum.name/toString, ThreadLocal, Class.getName, Character.isWhitespace, Box.<init>, Unsafe DEX fields
+  [`${OBJECT}->equals(Ljava/lang/Object;)Z`, { id: NATIVE_KEYS.indexOf(`${OBJECT}->equals(Ljava/lang/Object;)Z`), anyReceiver: true, vtableOnly: true }],
+  [`${OBJECT}->hashCode()I`, { id: NATIVE_KEYS.indexOf(`${OBJECT}->hashCode()I`), anyReceiver: true, vtableOnly: true }],
+  [`${ENUM}->name()Ljava/lang/String;`, { id: L1_FIRST, anyReceiver: true }],
+  [`${ENUM}->toString()Ljava/lang/String;`, { id: L1_FIRST, anyReceiver: true, vtableOnly: true, superCalls: true }],
+  [`${THREAD_LOCAL}->get()Ljava/lang/Object;`, { id: L1_FIRST + 1, anyReceiver: true }],
+  [`${THREAD_LOCAL}->set(Ljava/lang/Object;)V`, { id: L1_FIRST + 2, anyReceiver: true }],
+  [`${THREAD_LOCAL}->remove()V`, { id: L1_FIRST + 3, anyReceiver: true }],
+  ['Ljava/lang/Class;->getName()Ljava/lang/String;', { id: L1_FIRST + 4, anyReceiver: true }],
+  ['Ljava/lang/Character;->isWhitespace(C)Z', { id: L1_FIRST + 6 }],
+  ['Ljava/lang/Character;->isWhitespace(I)Z', { id: L1_FIRST + 6 }],
+  ...['Z', 'B', 'S', 'C', 'I', 'F'].map(type => [`${BOX_CLASSES[BOX_LETTERS.indexOf(type)]}-><init>(${type})V`, { id: L1_FIRST + 9, anyReceiver: true, directCalls: true }]),
+  ...['J', 'D'].map(type => [`${BOX_CLASSES[BOX_LETTERS.indexOf(type)]}-><init>(${type})V`, { id: L1_FIRST + 10, anyReceiver: true, directCalls: true }]),
+  ...['Lsun/misc/Unsafe;', 'Ljdk/internal/misc/Unsafe;'].flatMap(owner => [
+    [`${owner}->compareAndSetInt(Ljava/lang/Object;JII)Z`, { id: L1_FIRST + 11, anyReceiver: true }],
+    [`${owner}->compareAndSwapInt(Ljava/lang/Object;JII)Z`, { id: L1_FIRST + 11, anyReceiver: true }],
+    [`${owner}->compareAndSetLong(Ljava/lang/Object;JJJ)Z`, { id: L1_FIRST + 12, anyReceiver: true }],
+    [`${owner}->compareAndSwapLong(Ljava/lang/Object;JJJ)Z`, { id: L1_FIRST + 12, anyReceiver: true }],
+    [`${owner}->getIntVolatile(Ljava/lang/Object;J)I`, { id: L1_FIRST + 13, anyReceiver: true }],
+    [`${owner}->putIntVolatile(Ljava/lang/Object;JI)V`, { id: L1_FIRST + 14, anyReceiver: true }],
+    [`${owner}->putOrderedInt(Ljava/lang/Object;JI)V`, { id: L1_FIRST + 14, anyReceiver: true }],
+    [`${owner}->getLongVolatile(Ljava/lang/Object;J)J`, { id: L1_FIRST + 15, anyReceiver: true }],
+    [`${owner}->putLongVolatile(Ljava/lang/Object;JJ)V`, { id: L1_FIRST + 16, anyReceiver: true }],
+    [`${owner}->putOrderedLong(Ljava/lang/Object;JJ)V`, { id: L1_FIRST + 16, anyReceiver: true }],
+  ]),
+  // Batch L4-4: primitive Arrays.copyOf, Integer.compareTo, Character.isSpaceChar, Object.toString
+  ...['[Z', '[B', '[S', '[C', '[I', '[J', '[F', '[D'].map(t => [`Ljava/util/Arrays;->copyOf(${t}I)${t}`, { id: L4_FIRST }]),
+  ['Ljava/lang/Integer;->compareTo(Ljava/lang/Integer;)I', { id: L4_FIRST + 7, anyReceiver: true }],
+  ['Ljava/lang/Integer;->compareTo(Ljava/lang/Object;)I', { id: L4_FIRST + 7, anyReceiver: true }],
+  ['Ljava/lang/Character;->isSpaceChar(C)Z', { id: L4_FIRST + 8 }],
+  ['Ljava/lang/Character;->isSpaceChar(I)Z', { id: L4_FIRST + 8 }],
+  [`${OBJECT}->toString()Ljava/lang/String;`, { id: L4_FIRST + 9, anyReceiver: true, vtableOnly: true }],
 ]);
 /** The String constructors the core serves (the linker rewrites calls of them to INVOKE_STRING_INIT, classes.h). */
 export const STRING_CONSTRUCTORS = new Set(NATIVE_KEYS.filter(key => key?.startsWith(`${STRING}-><init>`)));

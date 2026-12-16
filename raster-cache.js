@@ -15,15 +15,15 @@ export function hashRaster(text) {
   return `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}-${text.length.toString(36)}`;
 }
 // Top-level parts of a snapshot that hold no raster (the semantics tree is the largest of them, and the Worker sends the same one for many frames): neither side walks them.
-const RASTER_FREE = [
-  'composeSemantics', 'vmHealth', 'trace', 'framework',
+const RASTER_FREE = new Set([
+  'composeSemantics', 'composeSemanticsRef', 'vmHealth', 'trace', 'framework',
   'missingVoid', 'missingReturns', 'missingClasses', 'missingLibraries',
   'navigation', 'deviceOptions', 'counters', 'texts', 'screenReady',
   'warmup', 'ime', 'composeLayout', 'methodOverrides', 'methodHooks',
   'endpointMocks', 'netRoutes', 'blockedCalls', 'hostMap', 'ignoredActivities',
-];
+]);
 const rasterObjects = (root, visit) => {
-  const stack = []; if (root && typeof root === 'object' && !Array.isArray(root)) { const keys = Object.keys(root); for (let i = keys.length - 1; i >= 0; i--) if (!RASTER_FREE.includes(keys[i])) { const child = root[keys[i]]; if (child && typeof child === 'object') stack.push(child); } if (typeof root.dataURL === 'string' || typeof root.rasterId === 'string' || root.kind === 'rgba-raster' || root.kind === 'bitmap-raster') visit(root); } else stack.push(root);
+  const stack = []; if (root && typeof root === 'object' && !Array.isArray(root)) { const keys = Object.keys(root); for (let i = keys.length - 1; i >= 0; i--) if (!RASTER_FREE.has(keys[i])) { const child = root[keys[i]]; if (child && typeof child === 'object') stack.push(child); } if (typeof root.dataURL === 'string' || typeof root.rasterId === 'string' || root.kind === 'rgba-raster' || root.kind === 'bitmap-raster') visit(root); } else stack.push(root);
   while (stack.length) {
     const value = stack.pop(); if (!value || typeof value !== 'object' || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) continue;   // typed data (pixel buffers, Java array storage) holds no rasters
     if (Array.isArray(value)) { for (let i = value.length - 1; i >= 0; i--) stack.push(value[i]); continue; }
@@ -45,13 +45,23 @@ class BoundedLRU {
 }
 /** Worker side. intern() mutates a fresh snapshot in place: every raster gets rasterId/rasterSize, repeats lose their dataURL. */
 export function createRasterSender() {
-  const lru = new BoundedLRU(); const stats = { sent: 0, deduped: 0, bytesSent: 0, bytesSaved: 0, pixelsSent: 0, pixelsDeduped: 0 }; let transfers = [];
-  return { stats, reset() { lru.clear(); transfers = []; },
+  const lru = new BoundedLRU(); const stats = { sent: 0, deduped: 0, bytesSent: 0, bytesSaved: 0, pixelsSent: 0, pixelsDeduped: 0 }; let transfers = [], lastSemanticsVersion = 0;
+  return { stats, reset() { lru.clear(); transfers = []; lastSemanticsVersion = 0; },
   /** The page holds this raster id (the sender and the receiver evict in step): a GPU raster whose ImageBitmap already left the Worker is still drawable by id. */
   holds(id) { return lru.has(id); },
   /** ArrayBuffers (raw pixel rasters first seen by the page) that the message carrying the last interned snapshot must transfer. */
   takeTransfers() { const list = transfers; transfers = []; return list; },
   intern(snapshot) {
+    if (snapshot && typeof snapshot === 'object' && snapshot.composeSemantics && typeof snapshot.composeSemantics.version === 'number') {
+      const version = snapshot.composeSemantics.version;
+      if (version === lastSemanticsVersion) {
+        snapshot.composeSemanticsRef = version;
+        delete snapshot.composeSemantics;
+        stats.semanticsDeduped = (stats.semanticsDeduped ?? 0) + 1;
+      } else {
+        lastSemanticsVersion = version;
+      }
+    }
     rasterObjects(snapshot, value => {
       if (value.kind === 'rgba-raster') {   // raw RGBA8 pixels, named by the VM's rasterization id (a cache hit keeps the id): first sight travels as a transferred copy, repeats as the id only
         const id = value.rasterId, bytes = value.pixels?.byteLength ?? value.rasterSize;
@@ -83,8 +93,18 @@ const defaultToImage = (buffer, width, height) => new ImageData(new Uint8Clamped
 const isBitmap = value => (typeof ImageBitmap !== 'undefined' ? value instanceof ImageBitmap : !!value && typeof value === 'object' && typeof value.close === 'function' && Number.isInteger(value.width) && Number.isInteger(value.height));
 export function createRasterReceiver({ toURL = defaultToURL, toImage = defaultToImage } = {}) {
   // Evicted: a PNG's Blob URL is revoked, a GPU raster's ImageBitmap is closed (an ImageData needs nothing).
-  const lru = new BoundedLRU(url => { if (typeof url === 'string') { trusted.delete(url); try { URL.revokeObjectURL?.(url); } catch { /* ignore */ } } else if (typeof url?.close === 'function') { try { url.close(); } catch { /* closed */ } } }); const stats = { decoded: 0, reused: 0 };
-  return { stats, reset() { lru.clear(); }, resolve(snapshot) {
+  const lru = new BoundedLRU(url => { if (typeof url === 'string') { trusted.delete(url); try { URL.revokeObjectURL?.(url); } catch { /* ignore */ } } else if (typeof url?.close === 'function') { try { url.close(); } catch { /* closed */ } } }); const stats = { decoded: 0, reused: 0 }; let lastSemantics = null;
+  return { stats, reset() { lru.clear(); lastSemantics = null; }, resolve(snapshot) {
+    if (snapshot && typeof snapshot === 'object') {
+      if (snapshot.composeSemanticsRef !== undefined) {
+        const ref = snapshot.composeSemanticsRef;
+        delete snapshot.composeSemanticsRef;
+        if (!lastSemantics || lastSemantics.version !== ref) throw new Error('Raster cache out of sync with the VM; reopen the APK.');
+        snapshot.composeSemantics = lastSemantics;
+      } else if (snapshot.composeSemantics && typeof snapshot.composeSemantics.version === 'number') {
+        lastSemantics = snapshot.composeSemantics;
+      }
+    }
     rasterObjects(snapshot, value => {
       const id = value.rasterId;
       if (value.kind === 'rgba-raster') {   // `image` is an ImageData the page puts on a canvas; built once per distinct rasterization

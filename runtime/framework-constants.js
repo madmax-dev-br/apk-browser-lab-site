@@ -1,11 +1,12 @@
-import data from './framework-constants-data.js?v=93ddccf23caf';
+import data from './framework-constants-data.js?v=832d855f5560';
 
 // Compile-time constants of the SDK classes (public static final primitives and Strings), as the platform's own class files carry them: the values reflection reads on Android
 // (Class.getFields / getField / Field.get over android.Manifest$permission, android.os.Build$VERSION_CODES, Context.*_SERVICE, Settings.*, the framework R classes, ...). The table is
 // generated from the SDK jar (scripts/build-framework-constants.py), constants only and limited to what exists at API 33. Classes with a body in the VM never come here.
 const FLOAT = new DataView(new ArrayBuffer(8));
-const table = data.classes, index = new Map();
-const entryOf = type => table[type.slice(1, -1)], rowsOf = type => entryOf(type)?.[0];
+let table = null;
+const index = new Map();
+const entryOf = type => (table ??= data.classes)[type.slice(1, -1)], rowsOf = type => entryOf(type)?.[0];
 /** The constant fields of `type` (a class descriptor), in declaration order: [{ name, type, flags }], or null when the SDK class has none. */
 export function constantFields(type) {
   if (typeof type !== 'string' || type[0] !== 'L') return null;

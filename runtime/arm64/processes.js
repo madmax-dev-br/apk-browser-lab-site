@@ -10,11 +10,11 @@
 // EACCES, ENOEXEC for an ELF the device cannot run here, named in the trace).
 // What a forked child cannot do in the lab fails by name: JNI and ART calls (the child has no Java runtime: on a device it has a copy of ART but no other thread), returning
 // from the native frames into the managed caller; ptrace, which a device's seccomp filter for apps and SELinux deny an untrusted_app's processes, fails with EPERM.
-import { APKError } from '../apk-error.js?v=93ddccf23caf';
-import { Arm64Cpu, BLOCKED, RETURN_SENTINEL } from './cpu.js?v=93ddccf23caf';
-import { Arm64Memory } from './memory.js?v=93ddccf23caf';
-import { NativeThreads } from './threads.js?v=93ddccf23caf';
-import { processKernel, SIG } from '../process-kernel.js?v=93ddccf23caf';
+import { APKError } from '../apk-error.js?v=832d855f5560';
+import { Arm64Cpu, BLOCKED, RETURN_SENTINEL } from './cpu.js?v=832d855f5560';
+import { Arm64Memory } from './memory.js?v=832d855f5560';
+import { NativeThreads } from './threads.js?v=832d855f5560';
+import { processKernel, SIG } from '../process-kernel.js?v=832d855f5560';
 
 const CLONE_VM = 0x100, CLONE_VFORK = 0x4000, CLONE_THREAD = 0x10000, CLONE_PARENT_SETTID = 0x100000, CLONE_CHILD_CLEARTID = 0x200000, CLONE_CHILD_SETTID = 0x1000000;
 const WNOHANG = 1, ECHILD = 10, EINVAL = 22, EPERM = 1, ENOSYS = 38, EAGAIN = 11;
@@ -38,7 +38,7 @@ export function addProcesses(lib, { runtime, childLibc }) {
     if (k.processes.size >= 256) return fail(p, EAGAIN);
     const parentRecord = child(p) ?? k.app;
     const proc = k.newProcess(parentRecord, { argv: parentRecord.argv ?? [runtime.platform?.packageName ?? 'app_process'], env: parentRecord.env ?? Object.entries(runtime.platform?.environment ?? {}).map(([a, b]) => `${a}=${b}`), cwd: parentRecord.cwd ?? '/', comm: parentRecord.comm });
-    proc.kind = 'arm64'; proc.exe = parentRecord.exe ?? '/system/bin/app_process64';
+    proc.kind = 'arm64'; proc.exe = parentRecord.exe ?? '/system/bin/app_process64'; proc.runArm64 = runForkedChild;
     const copy = copyProcess(p, cpu, proc.pid, { resume, childLibc });
     copy.forkedChild = proc; proc.native = copy;
     if ((flags & CLONE_CHILD_SETTID) && ctid) copy.memory.writeU32(ctid, proc.pid);

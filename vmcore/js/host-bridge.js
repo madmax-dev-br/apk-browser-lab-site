@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=93ddccf23caf';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=93ddccf23caf';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=93ddccf23caf';
-import { HandleTable } from './handles.js?v=93ddccf23caf';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=93ddccf23caf';
-import { coreImports } from './boundary-imports.js?v=93ddccf23caf';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW } from './host-linking.js?v=93ddccf23caf';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=93ddccf23caf';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=93ddccf23caf';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=93ddccf23caf';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=93ddccf23caf';
-import { timedExports, timedBridge } from './core-timing.js?v=93ddccf23caf';
-import { HostFreeStretches } from './host-free-stretches.js?v=93ddccf23caf';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=93ddccf23caf';
-import { Blocked } from '../../runtime/scheduler.js?v=93ddccf23caf';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=93ddccf23caf';
-import { RealThreadPool } from './real-threads.js?v=93ddccf23caf';
-import { CoreDebugAdapter } from './core-debug.js?v=93ddccf23caf';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=93ddccf23caf';
-import { PaintRecords } from './paint-record.js?v=93ddccf23caf';
-import { CanvasRecords } from './canvas-record.js?v=93ddccf23caf';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=832d855f5560';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=832d855f5560';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=832d855f5560';
+import { HandleTable } from './handles.js?v=832d855f5560';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=832d855f5560';
+import { coreImports } from './boundary-imports.js?v=832d855f5560';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT } from './host-linking.js?v=832d855f5560';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=832d855f5560';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=832d855f5560';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=832d855f5560';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=832d855f5560';
+import { timedExports, timedBridge } from './core-timing.js?v=832d855f5560';
+import { HostFreeStretches } from './host-free-stretches.js?v=832d855f5560';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=832d855f5560';
+import { Blocked } from '../../runtime/scheduler.js?v=832d855f5560';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=832d855f5560';
+import { RealThreadPool } from './real-threads.js?v=832d855f5560';
+import { CoreDebugAdapter } from './core-debug.js?v=832d855f5560';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=832d855f5560';
+import { PaintRecords } from './paint-record.js?v=832d855f5560';
+import { CanvasRecords } from './canvas-record.js?v=832d855f5560';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -241,8 +241,18 @@ export class WasmEngine {
 
   async instantiate(module) {
     const { linker, exceptions, memory } = this;
-    // the linker's work (a method's code copied and its constants resolved the first time they are used) is first-time work: timed as the JavaScript VM times its method decoding
-    const tbLink = this.runtime.tb, resolve = (t, method, what) => { const previous = tbLink.enter(BUCKET.DECODE); try { return linker.imports.resolve(t, method, what); } finally { tbLink.leave(previous); } };
+    // the linker's work (a method's code copied and its constants resolved the first time they are used) is first-time work: sampled 1-in-8 (every call in precise mode) like host crossings
+    const tbLink = this.runtime.tb, resolveCore = linker.imports.resolve;
+    const resolve = (t, method, what) => {
+      if (tbLink.precise !== true && (++tbLink.resolveCount & 7) !== 0) {
+        tbLink.counts[BUCKET.DECODE]++;
+        tbLink.resolveUntimed++;
+        return resolveCore(t, method, what);
+      }
+      const previous = tbLink.enter(BUCKET.DECODE), at = tbLink.depth & 63;
+      tbLink.exclAt[at] = tbLink.excl[at];
+      try { return resolveCore(t, method, what); } finally { tbLink.resolveLeave(previous); }
+    };
     this.resolveImport = resolve;
     this.runtime.tb.setBase(BUCKET.OTHER);   // outside the core's runs the Worker runs host code and scheduler JavaScript (src/time-breakdown.js)
     const hostImports = { resolve, exception: (...a) => this.exceptionEvent(...a), bridge: timedBridge(this.runtime.tb, (m, c, t) => this.bridge(m >>> 0, c >>> 0, t >>> 0)),
@@ -315,6 +325,7 @@ export class WasmEngine {
     this.space?.dispose?.();
     this.linker?.dispose?.();
     this.paints = null; this.canvases = null;
+    if (this.runtime?.clock) { this.runtime.clock.onChange = null; this.runtime.clock.onRead = null; this.runtime.clock.onPeek = null; }
     this.u32view = this.i32view = this.dv = undefined;
     this.memory = null; this.x = null;
     if (this.runtime?.wasm === this) { try { delete this.runtime.wasm; } catch { /* non-configurable */ } }
@@ -481,15 +492,43 @@ export class WasmEngine {
   }
   syncClockState() {
     const base = this.linker?.hostState, clock = this.runtime.clock; if (!base || !clock) return;
-    const fast = clock.base === undefined && clock.frozenAt === null ? 1 : 0;
+    const custom = Object.hasOwn(clock, 'now') || Object.hasOwn(clock, 'nanos') || Object.hasOwn(clock, 'wall');
+    const fast = custom || clock.base !== undefined ? 0 : (clock.frozenAt === null ? 1 : 2);
     Atomics.store(this.i32, (base + HOST_STATE_CLOCK_FAST) >> 2, 0);
     this.view.setFloat64(base + HOST_STATE_CLOCK_SKEW, clock.skew, true);
-    if (fast) Atomics.store(this.i32, (base + HOST_STATE_CLOCK_FAST) >> 2, 1);
+    this.view.setFloat64(base + HOST_STATE_CLOCK_ORIGIN, performance.timeOrigin, true);
+    if (fast === 2) {
+      this.view.setFloat64(base + HOST_STATE_CLOCK_FROZEN_AT, clock.frozenAt, true);
+      Atomics.store(this.i32, (base + HOST_STATE_CLOCK_READS) >> 2, clock.reads | 0);
+    }
+    if (fast) Atomics.store(this.i32, (base + HOST_STATE_CLOCK_FAST) >> 2, fast);
   }
   syncBinderTxState() {
     const base = this.linker?.hostState; if (!base) return;
     const active = this.runtime.platform?.packages?.hasActiveTransactions?.() ? 1 : 0;
     Atomics.store(this.i32, (base + HOST_STATE_BINDER_TX) >> 2, active);
+  }
+  registerUnsafeField(offset, key) {
+    const base = this.linker?.hostState; if (!base) return;
+    const slot = (offset - 16) >> 3;
+    if (slot < 0 || slot >= 256 || ((offset - 16) & 7) !== 0) return;
+    const arrow = key.indexOf('->'); if (arrow < 0) return;
+    const ownerType = key.slice(0, arrow), nameType = key.slice(arrow + 2);
+    let owner;
+    try { owner = this.linker.classes.get(ownerType) ?? (this.runtime.classes.has(ownerType) ? this.linker.classOf(ownerType) : null); } catch { return; }
+    const entry = owner?.cls ? owner.fields.get(nameType) : undefined;
+    if (entry === undefined || entry.static) return;
+    const kind = entry.type === 'I' ? 1 : entry.type === 'J' ? 2 : (entry.type[0] === 'L' || entry.type[0] === '[') ? 3 : 0;
+    if (kind === 0) return;
+    let table = this.r32(base + HOST_STATE_UNSAFE_FIELDS);
+    if (!table) { table = this.linker.alloc(256 * 16); this.w32(base + HOST_STATE_UNSAFE_FIELDS, table); }
+    const at = (table + slot * 16) >>> 2;
+    this.u32[at] = owner.address >>> 0;
+    this.u32[at + 1] = entry.offset >>> 0;
+    this.u32[at + 2] = kind;
+    this.u32[at + 3] = 0;
+    const prev = this.r32(base + HOST_STATE_UNSAFE_FIELD_COUNT);
+    if (slot + 1 > prev) Atomics.store(this.i32, (base + HOST_STATE_UNSAFE_FIELD_COUNT) >> 2, slot + 1);
   }
 
   // ---- the runtime's entry points (see the header)
@@ -563,7 +602,12 @@ export class WasmEngine {
       }
     };
     rt.onThreadIdentity(false);
-    if (rt.clock) rt.clock.onChange = () => engine.syncClockState();
+    if (rt.clock) {
+      const readsIdx = (this.linker.hostState + HOST_STATE_CLOCK_READS) >> 2;
+      rt.clock.onChange = () => engine.syncClockState();
+      rt.clock.onRead = () => (rt.clock.reads = (Atomics.add(engine.i32, readsIdx, 1) + 1) >>> 0);
+      rt.clock.onPeek = () => (rt.clock.reads = Atomics.load(engine.i32, readsIdx) >>> 0);
+    }
     engine.syncClockState();
     if (rt.platform?.packages) rt.platform.packages.onIdentityStateChange = () => engine.syncBinderTxState();
     engine.syncBinderTxState();
@@ -655,14 +699,102 @@ export class WasmEngine {
   execute(method, args) {
     const mi = this.bodyInfo(method);
     if (!mi) throw new APKError(`vmcore: ${method.owner}->${method.name}${method.signature} is not a method the core's linker knows`);
+    const rt = this.runtime;
+    // Fast inline leaf execution for already-linked Method.fast getters/constants/voids (mirrors vmcore/interp.c start()): skips wordsIntoU32, runNested, runOn, and the Wasm boundary crossing while keeping Thread.steps exact.
+    if (this.suspendToken === null && this.stretches === null && this.contextThread === null && rt.debugger === null && !rt.profile?.active && (mi.flags & 1) === 0) {
+      const owner = rt.thread;
+      if (owner !== null && owner.blocked === null && !owner.coreWait && owner.core !== undefined && owner.core.t === this.t) {
+        const u32 = this.u32, mBase = mi.address >>> 2;
+        if (u32[mBase + (METHOD.kind >> 2)] === 0) {
+          const fast = u32[mBase + (METHOD.fast >> 2)];
+          if (fast !== 0) {
+            const t = this.t, stepIdx = (t + THREAD.steps) >>> 2, maxIdx = (t + THREAD.maxSteps) >>> 2;
+            const maxLo = u32[maxIdx], maxHi = u32[maxIdx + 1], curLo = u32[stepIdx], curHi = u32[stepIdx + 1];
+            const underBudget = maxHi > curHi || (maxHi === curHi && curLo + 2 <= maxLo);
+            if (underBudget) {
+              const fk = fast & 31;
+              let done = false, nsteps = 0, out = undefined;
+              const resType = method.result ?? method.signature.slice(method.signature.indexOf(')') + 1);
+              const rc = resType.charCodeAt(0);
+              const isRef = rc === 76 || rc === 91;
+              if (fk === 1) { done = true; nsteps = 1; }
+              else if (fk === 4) { const v = fast >> 16; out = isRef ? (v === 0 ? null : this.refValue(v >>> 0)) : v; done = true; nsteps = 2; }
+              else if (fk === 16) { out = ((fast >>> 16) << 16) | 0; done = true; nsteps = 2; }
+              else if (fk >= 5 && fk <= 10 && fk !== 6 && ((fast >>> 8) & 15) === 0) {
+                const recv = args[0];
+                if (recv !== null && recv !== undefined && recv !== 0 && (typeof recv === 'object' || typeof recv === 'string')) {
+                  const objAddr = this.refWord(recv);
+                  const off = u32[(mi.poolAddress + 16 * (fast >>> 16)) >>> 2];
+                  if (objAddr !== 0 && off !== 0 && off < 0x7fff0000) {
+                    const at = objAddr + off;
+                    if (fk === 5) { const raw = u32[at >>> 2]; out = isRef ? (raw === 0 ? null : this.refValue(raw)) : (raw | 0); }
+                    else if (fk === 7) out = (u32[at >>> 2] >>> ((at & 3) << 3)) & 1;
+                    else if (fk === 8) out = ((u32[at >>> 2] >>> ((at & 3) << 3)) << 24) >> 24;
+                    else if (fk === 9) out = (u32[at >>> 2] >>> ((at & 2) << 3)) & 0xffff;
+                    else out = ((u32[at >>> 2] >>> ((at & 2) << 3)) << 16) >> 16;
+                    done = true; nsteps = 2;
+                  }
+                }
+              } else if (fk === 14) {
+                const slotBase = (mi.poolAddress + 16 * (fast >>> 16)) >>> 2;
+                const slot = u32[slotBase];
+                if (slot !== 0 && u32[slotBase + 1] === 0) {
+                  const raw = u32[slot >>> 2];
+                  out = isRef ? (raw === 0 ? null : this.refValue(raw)) : (raw | 0);
+                  done = true; nsteps = 2;
+                }
+              }
+              if (done) {
+                const nextLo = (curLo + nsteps) >>> 0;
+                u32[stepIdx] = nextLo;
+                if (nextLo < curLo) u32[stepIdx + 1] = (curHi + 1) >>> 0;
+                this.stats.nested++;
+                if (rt.nestedRuns === 0 && owner === rt.scheduler.main) rt.platform?.looperHost?.hostEventRan(rt);
+                return out;
+              }
+            }
+          }
+        }
+      }
+    }
     const token = this.suspendToken !== null && this.suspendToken.key === method.key ? this.suspendToken : null;   // the call a suspendable host call named (suspendable)
-    return this.runNested(mi.id, this.wordsOf(args), method.result ?? method.signature.slice(method.signature.indexOf(')') + 1), 0, 0, token);
+    const pool = this._u32Pool ??= [];
+    const buf = pool.length ? pool.pop() : new Uint32Array(32);
+    const argc = this.wordsIntoU32(args, buf);
+    const words = argc >= 0 ? buf : this.wordsOf(args), n = argc >= 0 ? argc : words.length;
+    try {
+      return this.runNested(mi.id, words, method.result ?? method.signature.slice(method.signature.indexOf(')') + 1), 0, 0, token, n);
+    } finally {
+      if (pool.length < 32) pool.push(buf);
+    }
   }
-  /** The argument words of the JavaScript VM's argument registers (WIDE_HIGH after each long/double). */
-  wordsOf(args) {
-    const words = [];
-    for (const value of args) {
-      if (value === this.WIDE_HIGH) continue;
+  /** Writes the argument words of `args` into a preallocated Uint32Array `out`, returning word count (or -1 if overflow). */
+  wordsIntoU32(args, out) {
+    const wideHigh = this.WIDE_HIGH, n = args.length, cap = out.length;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const value = args[i];
+      if (value === wideHigh) continue;
+      if (typeof value === 'bigint') {
+        if (k + 2 > cap) return -1;
+        const bits = BigInt.asUintN(64, value);
+        out[k++] = Number(bits & 0xffffffffn);
+        out[k++] = Number(bits >> 32n);
+      } else {
+        if (k >= cap) return -1;
+        if (value === null || value === undefined) out[k++] = 0;
+        else if (typeof value === 'object' || typeof value === 'string') out[k++] = this.refWord(value);
+        else out[k++] = value === true ? 1 : value === false ? 0 : Number(value) >>> 0;
+      }
+    }
+    return k;
+  }
+  /** Appends the argument words of `args` into `words` without allocating a temporary array. */
+  wordsInto(args, words) {
+    const wideHigh = this.WIDE_HIGH, n = args.length;
+    for (let i = 0; i < n; i++) {
+      const value = args[i];
+      if (value === wideHigh) continue;
       if (typeof value === 'bigint') { const bits = BigInt.asUintN(64, value); words.push(Number(bits & 0xffffffffn), Number(bits >> 32n)); }
       else if (value === null || value === undefined) words.push(0);
       else if (typeof value === 'object' || typeof value === 'string') words.push(this.refWord(value));
@@ -670,12 +802,14 @@ export class WasmEngine {
     }
     return words;
   }
+  /** The argument words of the JavaScript VM's argument registers (WIDE_HIGH after each long/double). */
+  wordsOf(args) { return this.wordsInto(args, []); }
 
   /**
    * Runs method `id` (VM.methods) with argument words `words` in a nested run (or a first run, when no frame is live), collecting and resuming while it stops with OUT_OF_MEMORY,
    * and gives the JavaScript VM's value of `result`. A Java exception that leaves it is thrown as a JavaException; any other stop as a CoreStop (or the host's own error).
    */
-  runNested(id, words, result, initClass = 0, uncount = 0, token = null) {
+  runNested(id, words, result, initClass = 0, uncount = 0, token = null, argc = words.length) {
     // the JavaScript VM's runNested (interpreter.js): the main thread runs host events; the process's main Looper exists before the first Java code; the running thread's own
     // wait, if it is parked below this run (main-Looper messages served while it waits), is kept aside, and the run gets a record of its own meanwhile (CoreThreads.borrow)
     const rt = this.runtime, sched = rt.scheduler;
@@ -696,7 +830,7 @@ export class WasmEngine {
     sites.push(initClass !== 0 ? { toString: () => `class initialization (${this.threads.className(initClass)}) in ${host ?? 'host code'}` } : host ?? null);
     const cut = rt.coreCut; rt.coreCut = false;   // a nested run has an owner: it never yields to the slice deadline (CoreThreads.mustYield), so its quantum is not cut for it either
     let suspended = false, failure = null;
-    try { return suspendable ? this.runSuspendable(owner, id, words, result, uncount, token) : this.runOn(owner, id, words, result, initClass, uncount, parked); }
+    try { return suspendable ? this.runSuspendable(owner, id, words, result, uncount, token, argc) : this.runOn(owner, id, words, result, initClass, uncount, parked, argc); }
     catch (error) { if (error === MAIN_SUSPEND && suspendable && this.suspended === token.run) suspended = true; else if (error !== MAIN_SUSPEND) failure = error; throw error; }
     finally {
       rt.coreCut = cut; owner.nestedDepth--; sites.pop(); rt.nestedRuns--; rt.thread = owner;
@@ -710,8 +844,8 @@ export class WasmEngine {
    * runOn for the suspendable run of a main-thread event: the same run, with what its end needs kept in an object (the record's state to put back, the result type), since
    * the JavaScript frames that started it are gone when it ends after a suspension (resumeSuspended).
    */
-  runSuspendable(owner, id, words, result, uncount, token) {
-    const x = this.x, t = this.t, u32 = this.u32, n = words.length, at = t >> 2;
+  runSuspendable(owner, id, words, result, uncount, token, argc = words.length) {
+    const x = this.x, t = this.t, u32 = this.u32, n = argc, at = t >> 2;
     if (n > 440) throw new APKError(`vmcore: ${n} argument words`);
     const saved = [THREAD.frame, THREAD.pc, THREAD.depth, THREAD.stackTop, THREAD.throwing, THREAD.status, THREAD.detail, THREAD.result, THREAD.result + 4].map(offset => u32[at + (offset >> 2)]);
     for (let i = 0, args = at + (THREAD.args >> 2); i < n; i++) u32[args + i] = words[i] >>> 0;
@@ -720,7 +854,7 @@ export class WasmEngine {
     const run = { owner, t, base, result, uncount, token, saved, since: 0, suspensions: 0, waitedMs: 0 }, outer = this.suspendableRun;
     token.run = run; this.suspendableRun = run;
     let status;
-    try { status = this.threads.finish(owner, this.threads.runEntry(owner, id, words, 0, saved[3], saved[2])); }   // saved: [frame, pc, depth, stackTop, ...]
+    try { status = this.threads.finish(owner, this.threads.runEntry(owner, id, words, 0, saved[3], saved[2], false, n)); }   // saved: [frame, pc, depth, stackTop, ...]
     catch (error) { if (error !== MAIN_SUSPEND || this.suspended !== run) this.restoreRecord(run); throw error; }   // suspended: the frames and the base step stay for resumeSuspended
     finally { this.suspendableRun = outer; }
     return this.endRun(run, status);
@@ -813,21 +947,20 @@ export class WasmEngine {
     }
     return run.token.then(outcome);
   }
-  runOn(owner, id, words, result, initClass, uncount, parked) {
+  runOn(owner, id, words, result, initClass, uncount, parked, argc = words.length) {
     // a few thousand nested runs a frame on a large Compose screen: the thread's state is kept in locals (no record, no BigInt) and the base step is shared when nothing is parked
-    const x = this.x, t = this.t, u32 = this.u32, n = words.length;
+    const t = this.t, u32 = this.u32, n = argc;
     if (n > 440) throw new APKError(`vmcore: ${n} argument words`);
     const at = t >> 2;
     const sFrame = u32[at + (THREAD.frame >> 2)], sPc = u32[at + (THREAD.pc >> 2)], sDepth = u32[at + (THREAD.depth >> 2)], sStackTop = u32[at + (THREAD.stackTop >> 2)];
     const sThrowing = u32[at + (THREAD.throwing >> 2)], sStatus = u32[at + (THREAD.status >> 2)], sDetail = u32[at + (THREAD.detail >> 2)];
     const sResultLo = u32[at + (THREAD.result >> 2)], sResultHi = u32[at + (THREAD.result >> 2) + 1];
-    for (let i = 0, args = at + (THREAD.args >> 2); i < n; i++) u32[args + i] = words[i] >>> 0;
     this.stats.nested++;
     let status, detail, value, thrown = 0;
     const steps = owner.core.steps, base = steps.length; steps.push(parked === null ? OWN_STEP : { kind: 'own', parked });   // the base of this run among the thread's host steps (CoreThreads.pump)
     const outer = this.runtime.debugger !== null ? (owner.debugOuter ??= []) : null; if (outer !== null) outer.push(sFrame, sPc, sDepth);   // the frames this run is nested above (src/debugger.js shows them)
     try {
-      status = this.threads.finish(owner, this.threads.runEntry(owner, id, words, initClass, sStackTop, sDepth));   // collections, waits and other threads until the run is over
+      status = this.threads.finish(owner, this.threads.runEntry(owner, id, words, initClass, sStackTop, sDepth, false, n));   // collections, waits and other threads until the run is over
       detail = this.r32(t + THREAD.detail);
       if (status === Status.OK) value = result === 'V' ? undefined : this.valueAt(result, t + THREAD.result);
       else if (status === Status.UNCAUGHT) thrown = this.r32(t + THREAD.result);
@@ -869,27 +1002,50 @@ export class WasmEngine {
   // ---- env.bridge (vmcore/host.h)
   /** The call site: the caller's resolved constant names the DEX method reference the JavaScript interpreter's site.target is. */
   siteOf(caller, constant, op) {
-    const key = caller * 65536 + constant; let site = this.sites.get(key);
+    let table = this.sites.get(caller), site = table !== undefined ? table[constant] : undefined;
     if (site === undefined) {
+      if (caller !== 0 && caller === this.linker.sbAppendObjHelper) {
+        const reference = constant === 0
+          ? { owner: 'Ljava/lang/Object;', name: 'toString', parameters: [], result: STRING, signature: `()${STRING}`, key: `Ljava/lang/Object;->toString()${STRING}` }
+          : { owner: 'Ljava/lang/StringBuilder;', name: 'append', parameters: [STRING], result: 'Ljava/lang/StringBuilder;', signature: `(${STRING})Ljava/lang/StringBuilder;`, key: `Ljava/lang/StringBuilder;->append(${STRING})Ljava/lang/StringBuilder;` };
+        site = { reference, mode: 'virtual', callerOwner: 'Ljava/lang/StringBuilder;', kinds: reference.parameters.map(kindOf), result: reference.result, resultKind: kindOf(reference.result), isStatic: false, key: reference.key,
+          bridge: null, bridgeEpoch: -1, bridgeType: null, bridgePoly: null, native: null, nativeEpoch: -1, nativeType: null, stringInit: false, plumbing: false, identity: false };
+        if (table === undefined) this.sites.set(caller, table = []);
+        table[constant] = site;
+        return site;
+      }
       const mi = this.linker.methodsAt.get(caller), entry = mi?.pool?.[constant];
-      if (!entry) throw new APKError(`vmcore: no call site at method ${mi?.key ?? caller} constant ${constant}`);
-      const dex = mi.def.method.dex, declared = dex.method(entry.index), mode = MODE(op);
+      if (entry === undefined) throw new APKError(`vmcore: no call site at method ${mi?.key ?? caller} constant ${constant}`);
+      const isNum = typeof entry === 'number';
+      const dex = mi.def.method.dex, declared = dex.method(isNum ? Math.trunc(entry / 16) : entry.index), mode = MODE(op);
       // invoke-polymorphic: the call site's proto is the signature of the call (the JavaScript interpreter's site.target, src/interpreter.js)
-      const proto = entry.proto === undefined ? null : dex.proto(entry.proto);
+      const proto = isNum || entry.proto === undefined ? null : dex.proto(entry.proto);
       const reference = proto === null ? declared : { owner: declared.owner, name: declared.name, parameters: proto.parameters, result: proto.result, signature: proto.signature, key: `${declared.owner}->${declared.name}${proto.signature}`, declared };
       site = { reference, mode, callerOwner: mi.owner.type, kinds: reference.parameters.map(kindOf), result: reference.result, resultKind: kindOf(reference.result), isStatic: mode === 'static', key: `${reference.owner}->${reference.name}${reference.signature}`,
         bridge: null, bridgeEpoch: -1, bridgeType: null, bridgePoly: null, native: null, nativeEpoch: -1, nativeType: null, stringInit: reference.owner === STRING && reference.name === '<init>',
         plumbing: LOOPER_PLUMBING.test(mi.owner.type),   // the caller is Looper/MessageQueue/Handler plumbing: its bridged calls leave no trace entry (APKRuntime.record)
         identity: reference.owner === 'Ljava/lang/Thread;' && (reference.name === 'currentThread' || reference.name === 'getId') };   // its bridge's answer fills the thread identity
-      this.sites.set(key, site);
+      if (table === undefined) { table = []; this.sites.set(caller, table); }
+      table[constant] = site;
     }
     return site;
   }
   /** The JavaScript interpreter's argument registers of a call: the receiver, then each parameter (a long or double followed by WIDE_HIGH). */
   decodeArguments(site, at, count) {
-    const u32 = this.u32, out = []; let w = at >>> 2;
+    const u32 = this.u32, kinds = site.kinds, klen = kinds.length;
+    let w = at >>> 2;
+    if (klen === 0) {
+      if (site.isStatic) {
+        if (count !== 0) throw new APKError(`vmcore: the call of ${site.key} has ${count} argument words, its reference 0`);
+        return [];
+      }
+      if (count !== 1) throw new APKError(`vmcore: the call of ${site.key} has ${count} argument words, its reference 1`);
+      return [this.refValue(u32[w])];
+    }
+    const out = [];
     if (!site.isStatic) out.push(this.refValue(u32[w++]));
-    for (const kind of site.kinds) {
+    for (let i = 0; i < klen; i++) {
+      const kind = kinds[i];
       if (kind === 'W') { out.push(BigInt.asIntN(64, (BigInt(u32[w + 1]) << 32n) | BigInt(u32[w]))); out.push(this.WIDE_HIGH); w += 2; }
       else if (kind === 'L') out.push(this.refValue(u32[w++]));
       else out.push(u32[w++] | 0);
@@ -909,7 +1065,13 @@ export class WasmEngine {
       this.usedBridge = null;
       let outcome = this.call(site, args);
       if (spin) this.runtime.monitor.nativeSpin = false;   // a call that reached no bridge
-      if (this.usedBridge !== null) { const used = this.usedBridge; this.usedBridge = null; if (used.vmNative !== 0) this.bindNative(methodId, site, args, used); if (site.identity) this.noteIdentity(used, args, outcome, t); }
+      if (this.usedBridge !== null) {
+        const used = this.usedBridge; this.usedBridge = null;
+        if (used.vmNative !== 0) this.bindNative(methodId, site, args, used);
+        let post = used.vmPost;
+        if (post === undefined) post = used.vmPost = (used.key === CURRENT_THREAD_KEY || used.key === THREAD_GET_ID_KEY) ? 1 : used.key === 'Ljava/lang/Class;->getName()Ljava/lang/String;' ? 2 : (used.key === 'Ljava/lang/ThreadLocal;->get()Ljava/lang/Object;' || used.key === 'Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V' || used.key === 'Ljava/lang/ThreadLocal;->remove()V') ? 3 : 0;
+        if (post !== 0 && !(outcome instanceof PendingCall || outcome instanceof Invoke || outcome instanceof Blocked)) this.noteIdentity(used, args, outcome, t, post);
+      }
       else if (site.native !== null && site.native.definition?.method?.key === 'Landroid/os/Trace;->nativeGetEnabledTags()J' && this.runtime.methodOverrides === null) {
         const binding = this.runtime.nativeBindings.get('Landroid/os/Trace;->nativeGetEnabledTags()J');
         if (binding?.isDefaultTraceEnabledTags === true) {
@@ -1056,6 +1218,10 @@ export class WasmEngine {
   bindNative(methodId, site, args, bridge) {
     let entry = bridge.vmNative; if (entry === undefined) entry = bridge.vmNative = BRIDGE_NATIVES.get(bridge.key) ?? 0;
     if (entry === 0) return;
+    if (entry.clock === true) {
+      const clock = this.runtime.clock;
+      if (clock && (Object.hasOwn(clock, 'now') || Object.hasOwn(clock, 'nanos') || Object.hasOwn(clock, 'wall'))) { this.syncClockState(); return; }
+    }
     if (this.runtime.atomicNatives === false && bridge.key.includes('java/util/concurrent/atomic/')) return;   // "Scheduling of 25/11" (src/apk-worker.js): the atomics stay host calls
     const mi = this.linker.methodList[methodId]; if (mi === undefined || mi.kind !== METHOD_KIND_UNBOUND || mi.def) return;
     if (site.isStatic) { if (mi.hostDispatch || !(mi.flags & 1)) return; }
@@ -1066,6 +1232,7 @@ export class WasmEngine {
       const directCall = site.mode === 'direct' && entry.directCalls === true && !mi.hostDispatch && !(mi.flags & 1);
       const stringCall = site.mode === 'virtual' && entry.stringReceiver === true && typeof args[0] === 'string' && mi.owner.type === 'Ljava/lang/String;' && !(mi.flags & 1);
       if (!superCall && !directCall && !stringCall && (site.mode !== 'virtual' || !mi.hostDispatch || mi.flags & 32)) return;   // no interface record: its receivers are of any class
+      if (entry.vtableOnly === true && !superCall && (mi.vtableIndex === 0xffffffff || mi.owner.isInterface || mi.owner.type === 'Ljava/lang/Object;')) return;
       const receiver = args[0]; if (receiver === null) return;
       if (!stringCall) {
         if (typeof receiver !== 'object') return;
@@ -1081,8 +1248,29 @@ export class WasmEngine {
    * The thread identity (natives.h HostState) from what a Thread bridge just answered: Thread.currentThread()'s Thread record, valid until the runtime clears it
    * (APKRuntime.onThreadIdentity); then getId() of that same record. Only the bridges the natives stand for fill it (a subclass's own getId, a DEX body, is not one of them).
    */
-  noteIdentity(used, args, outcome, t) {
+  noteIdentity(used, args, outcome, t, post = 1) {
     const base = this.linker.hostState;
+    if (post === 2) {
+      if (typeof outcome === 'string' && args[0] !== null && typeof args[0] === 'object') {
+        const clsAddr = this.handles.addressById.get(args[0].ref);
+        if (clsAddr) {
+          const nameAddr = this.refWord(outcome);
+          if (nameAddr) { Atomics.store(this.i32, (clsAddr + 12) >> 2, nameAddr | 0); this.dirty(clsAddr, 16); }
+        }
+      }
+      return;
+    }
+    if (post === 3) {
+      const conc = this.runtime.platform?.concurrency; if (!conc) return;
+      const needT = t && Atomics.load(this.i32, (t + THREAD.javaThread) >> 2) === 0;
+      const needH = this.realThreads === null && this.r32(base + HOST_STATE_THREAD.valid) === 0;
+      if (!needT && !needH) return;
+      const th = conc.currentThread(this.runtime);
+      const address = th !== null && typeof th === 'object' ? this.refWord(th) : 0; if (!address) return;
+      if (needT) { Atomics.store(this.i32, (t + THREAD.javaThreadIdValid) >> 2, 0); Atomics.store(this.i32, (t + THREAD.javaThread) >> 2, address | 0); }
+      if (needH) { this.w32(base + HOST_STATE_THREAD.object, address); this.w32(base + HOST_STATE_THREAD.idValid, 0); this.w32(base + HOST_STATE_THREAD.valid, 1); }
+      return;
+    }
     if (used.key === CURRENT_THREAD_KEY) {
       const address = outcome !== null && typeof outcome === 'object' ? this.refWord(outcome) : 0; if (!address) return;
       if (t) { Atomics.store(this.i32, (t + THREAD.javaThreadIdValid) >> 2, 0); Atomics.store(this.i32, (t + THREAD.javaThread) >> 2, address | 0); }
@@ -1120,8 +1308,8 @@ export class WasmEngine {
     try {
       const key = caller * 65536 + constant; let site = this.fieldSites.get(key);
       if (site === undefined) {
-        const mi = this.linker.methodsAt.get(caller), entry = mi?.pool?.[constant]; if (!entry) throw new APKError(`vmcore: no field site at method ${mi?.key ?? caller} constant ${constant}`);
-        const reference = mi.def.method.dex.field(entry.index), field = this.runtime.resolveField(reference);
+        const mi = this.linker.methodsAt.get(caller), entry = mi?.pool?.[constant]; if (entry === undefined) throw new APKError(`vmcore: no field site at method ${mi?.key ?? caller} constant ${constant}`);
+        const reference = mi.def.method.dex.field(typeof entry === 'number' ? Math.trunc(entry / 16) : entry.index), field = this.runtime.resolveField(reference);
         site = { key: field.key, type: reference.type };
         this.fieldSites.set(key, site);
       }
@@ -1525,7 +1713,164 @@ function stringBuilderFacade(engine) {
   };
 }
 
-const VALUE_PAYLOADS = new Set(['atomicValue', 'atomicLong', 'atomicBoolean', 'atomicReference', 'enumOrdinal']);
+let enumFacadeClass = null;
+function enumFacade() {
+  if (enumFacadeClass !== null) return enumFacadeClass;
+  enumFacadeClass = class EnumFacade extends ObjectFacade {};
+  Object.defineProperty(enumFacadeClass.prototype, 'enumOrdinal', {
+    get() {
+      const space = this.space, at = this.address, state = space.u32[(at + 12) >> 2];
+      return state === 1 ? space.i32[(at + 8) >> 2] : state === 2 ? this._enumOrdFallback : undefined;
+    },
+    set(value) {
+      const space = this.space, at = this.address;
+      if (value === undefined) { space.u32[(at + 12) >> 2] = 0; delete this._enumOrdFallback; return; }
+      if (typeof value === 'number' && (value | 0) === value && !Object.is(value, -0)) {
+        space.i32[(at + 8) >> 2] = value; space.u32[(at + 12) >> 2] = 1; delete this._enumOrdFallback;
+      } else { this._enumOrdFallback = value; space.u32[(at + 12) >> 2] = 2; }
+    },
+    configurable: true,
+  });
+  Object.defineProperty(enumFacadeClass.prototype, 'enumName', {
+    get() {
+      const space = this.space, at = this.address, state = space.u32[(at + 20) >> 2];
+      return state === 1 ? space.refValue(space.u32[(at + 16) >> 2]) : state === 2 ? this._enumNameFallback : undefined;
+    },
+    set(value) {
+      const space = this.space, at = this.address;
+      if (value === undefined) { space.u32[(at + 16) >> 2] = 0; space.u32[(at + 20) >> 2] = 0; delete this._enumNameFallback; return; }
+      if (value === null || typeof value === 'string') {
+        const target = value === null ? 0 : space.refWord(value);
+        space.u32[(at + 16) >> 2] = target; space.u32[(at + 20) >> 2] = 1; delete this._enumNameFallback;
+        if (target !== 0) { space.markCard?.(at); space.markCard?.(at + 16); if (space.onReferenceStore !== null) space.onReferenceStore(at, target); }
+      } else { space.u32[(at + 16) >> 2] = 0; space.u32[(at + 20) >> 2] = 2; this._enumNameFallback = value; }
+    },
+    configurable: true,
+  });
+  return enumFacadeClass;
+}
+
+let threadLocalFacadeClass = null;
+function threadLocalFacade() {
+  if (threadLocalFacadeClass !== null) return threadLocalFacadeClass;
+  const setMru = (space, at, curAddr, val) => {
+    if (curAddr !== 0 && (val === null || typeof val === 'string' || (typeof val === 'object' && typeof val.ref === 'number'))) {
+      const vAddr = val === null ? 0 : space.refWord(val);
+      space.u32[(at + 8) >> 2] = curAddr;
+      space.u32[(at + 12) >> 2] = vAddr;
+      space.markCard?.(at); space.markCard?.(at + 8); if (vAddr !== 0) space.markCard?.(at + 12);
+      if (space.onReferenceStore !== null) { space.onReferenceStore(at, curAddr); if (vAddr !== 0) space.onReferenceStore(at, vAddr); }
+      return true;
+    }
+    space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+    return false;
+  };
+  const flushMru = (self, space, at, state) => {
+    if (state !== 4) return state;
+    const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
+    if (tAddr !== 0 && self._tlMap) {
+      const th = space.refValue(tAddr);
+      self._tlMap.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr));
+    }
+    Atomics.store(space.i32, (at + 16) >> 2, 2);
+    return 2;
+  };
+  threadLocalFacadeClass = class ThreadLocalFacade extends ObjectFacade {
+    tlGet(thread) {
+      const space = this.space, at = this.address;
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      if (state === 0) return undefined;
+      const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
+      if (state === 1) {
+        if (curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
+          const vAddr = space.u32[(at + 12) >> 2];
+          return vAddr === 0 ? null : space.refValue(vAddr);
+        }
+        return undefined;
+      }
+      const map = this._tlMap; if (!map) return undefined;
+      const key = thread?.ref ?? thread;
+      if (!map.has(key)) return undefined;
+      const val = map.get(key) ?? null;
+      if (state === 2 && curAddr !== 0) setMru(space, at, curAddr, val);
+      return val;
+    }
+    tlSet(thread, value) {
+      const space = this.space, at = this.address;
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      const val = value === 0 || value == null ? null : value;
+      const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
+      if (state === 0 || (state === 1 && curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr)) {
+        if (setMru(space, at, curAddr, val)) { Atomics.store(space.i32, (at + 16) >> 2, 1); return; }
+      }
+      let map = this._tlMap;
+      if (map === undefined) {
+        map = new Map();
+        if (state === 1) {
+          const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
+          if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+        }
+        this._tlMap = map;
+      }
+      map.set(thread?.ref ?? thread, val);
+      if (state !== 3) {
+        setMru(space, at, curAddr, val);
+        Atomics.store(space.i32, (at + 16) >> 2, 2);
+      }
+    }
+    tlRemove(thread) {
+      const space = this.space, at = this.address;
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      if (state === 0) return;
+      const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
+      if (state === 1) {
+        if (curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
+          Atomics.store(space.i32, (at + 16) >> 2, 0);
+          space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+        }
+        return;
+      }
+      if (state === 2 && curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
+        space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      }
+      this._tlMap?.delete(thread?.ref ?? thread);
+    }
+  };
+  Object.defineProperty(threadLocalFacadeClass.prototype, 'threadLocalValues', {
+    get() {
+      const space = this.space, at = this.address;
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      if (state === 3) return this._tlMap;
+      if (state === 0) return undefined;
+      let map = this._tlMap;
+      if (map === undefined) {
+        map = new Map();
+        const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
+        if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+        this._tlMap = map;
+      }
+      Atomics.store(space.i32, (at + 16) >> 2, 3);
+      space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      return map;
+    },
+    set(map) {
+      const space = this.space, at = this.address;
+      if (map === undefined) {
+        Atomics.store(space.i32, (at + 16) >> 2, 0);
+        space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+        delete this._tlMap;
+        return;
+      }
+      Atomics.store(space.i32, (at + 16) >> 2, 3);
+      space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      this._tlMap = map;
+    },
+    configurable: true,
+  });
+  return threadLocalFacadeClass;
+}
+
+const VALUE_PAYLOADS = new Set(['atomicValue', 'atomicLong', 'atomicBoolean', 'atomicReference', 'enumOrdinal', 'threadLocal']);
 
 /** Class layouts for the record facades, made from the linker's records on first use (a Map whose get() lays the layout out). */
 export class LazyLayouts extends Map {
@@ -1545,7 +1890,8 @@ export class LazyLayouts extends Map {
     else if (payload === 'atomicLong') layout.facadeClass = boxFacade('J', 'atomicValue');
     else if (payload === 'atomicBoolean') layout.facadeClass = boxFacade('I', 'atomicValue');
     else if (payload === 'atomicReference') layout.facadeClass = referenceFacade('atomicValue');
-    else if (payload === 'enumOrdinal') layout.facadeClass = boxFacade('I', 'enumOrdinal');   // every enum class: the ordinal its constructor bridge (or the host that made the constant) stores is in memory, where the ordinal native reads it
+    else if (payload === 'enumOrdinal') layout.facadeClass = enumFacade();   // every enum class: ordinal (+8/+12) and name (+16/+20) live in memory
+    else if (payload === 'threadLocal') layout.facadeClass = threadLocalFacade();   // ThreadLocal and subclasses: single-thread (thread, value) cache in memory
     else if (info.memoryProperty === 'atomicArray') layout.facadeClass = referenceFacade('atomicArray');
     else if (info.memoryProperty === 'updater') layout.facadeClass = updaterFacade(this.engine);
     else if (info.memoryProperty === 'stringBuilder') layout.facadeClass = stringBuilderFacade(this.engine);

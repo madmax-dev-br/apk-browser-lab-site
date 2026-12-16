@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
 
 // Green-thread scheduler for the VM.
 //
@@ -90,7 +90,7 @@ export class Scheduler {
    * a startup that runs many threads, none of them spinning, does not pool their work into one thread's budget. The sum over all threads for one host event is capped separately
    * (maxEventInstructions) so threads that keep waking each other cannot run forever.
    */
-  beginEvent(rt) { if (rt.steps === 0) { rt.profile.reset(); rt.eventWallStart = performance.now(); this.eventTotal = 0; this.lastSteps = 0; for (const thread of this.threads) thread.budget = 0; } }
+  beginEvent(rt) { if (rt.steps === 0 && !this._batchDepth) { rt.profile.reset(); rt.eventWallStart = performance.now(); this.eventTotal = 0; this.lastSteps = 0; for (let i = 0; i < this.threads.length; i++) this.threads[i].budget = 0; } }
   switching(rt, previous, next) {
     rt.tb?.thread(next?.name ?? 'main');
     const steps = rt.steps; if (steps > (rt.peakThreadSteps ?? 0)) rt.peakThreadSteps = steps;

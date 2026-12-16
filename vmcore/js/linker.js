@@ -31,13 +31,13 @@
 // Threads (vmcore/threads.h, vmcore/js/threads.js): the linker lives in one thread, its owner; Workers send their env.resolve requests to it through a slot in ThreadsState.
 // Whatever a reader tests to see a record as published (a constant's `a`, Method.kind, the class and string counts) is written last, with Atomics.store.
 
-import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=93ddccf23caf';
-import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=93ddccf23caf';
-import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=93ddccf23caf';
+import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=832d855f5560';
+import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=832d855f5560';
+import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=832d855f5560';
 
 export const CLASS = { super: 0, instanceSize: 4, refMap: 8, flags: 12, depth: 16, display: 20, vtable: 24, vtableLength: 28, itable: 32, itableLength: 36, statics: 40, staticRefMap: 44,
-  initState: 48, initThread: 52, initList: 56, clinit: 60, component: 64, accessFlags: 68, id: 72, SIZE: 76 };
-export const METHOD = { code: 0, registers: 4, ins: 8, kind: 12, owner: 16, flags: 20, vtableIndex: 24, pool: 28, id: 32, accessFlags: 36, tries: 40, SIZE: 44 };
+  initState: 48, initThread: 52, initList: 56, clinit: 60, component: 64, accessFlags: 68, id: 72, nameAscii: 76, SIZE: 80 };
+export const METHOD = { code: 0, registers: 4, ins: 8, kind: 12, owner: 16, flags: 20, vtableIndex: 24, pool: 28, id: 32, accessFlags: 36, tries: 40, fast: 44, SIZE: 48 };
 export const VM_RECORD = { methods: 0, strings: 4, classes: 8, heapTop: 12, heapEnd: 16, oldBound: 20, gc: 24, exceptionClasses: 28, stringClass: 32, classClass: 36, classObjects: 40, hostState: 44, classCount: 48, stringCount: 52, threads: 56, SIZE: 60 };
 export const STATUS = { 0: 'ok', 1: 'instruction budget', 2: 'stack overflow', 3: 'null pointer', 4: 'index out of bounds', 5: 'out of memory', 6: 'unsupported opcode', 7: 'interrupted',
   8: 'negative array size', 9: 'arithmetic', 32: 'class cast', 33: 'abstract method', 34: 'unresolved', 35: 'unbound native', 36: 'incompatible class', 37: 'class initialization blocked', 48: 'uncaught exception', 64: 'host step not supported', 65: 'host failed', 80: 'thread blocked', 81: 'yielded' };
@@ -46,7 +46,8 @@ export const NATIVE = { FLOAT_BITS: 1, DOUBLE_BITS: 2, NOTHING: 3 };
 export const DEFAULT_NATIVES = CORE_NATIVES;
 const METHOD_UNLINKED = 0x7fff0001, METHOD_ABSTRACT = 0x7fff0002, METHOD_UNBOUND = 0x7fff0003, METHOD_THROWABLE_INIT = 0x7fff0004;
 const M_STATIC = 1, M_CONSTRUCTOR = 2, M_CLINIT = 4, M_NATIVE = 8, M_ABSTRACT = 16, M_INTERFACE = 32;
-const CLASS_ARRAY = 1, CLASS_REF_ELEMENTS = 2, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_ARRAY_SUPERTYPE = 16, CLASS_MISSING = 64, INITIALIZED = 2;
+const CLASS_ARRAY = 1, CLASS_REF_ELEMENTS = 2, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_ARRAY_SUPERTYPE = 16, CLASS_MISSING = 64, CLASS_DEX = 1 << 20, INITIALIZED = 2;
+const PRIMITIVE_BINARY = { I: 'int', J: 'long', D: 'double', F: 'float', Z: 'boolean', B: 'byte', S: 'short', C: 'char', V: 'void' };
 const CLASS_TYPE = 'Ljava/lang/Class;', CLASS_OBJECT_BYTES = 16;   // classes.h
 const STRING = 'Ljava/lang/String;';
 const RESOLVE_CODE = 0xffffffff, UNRESOLVED = 34, OBJECT_HEADER = 8, NO_SLOT = 0xffffffff;
@@ -99,16 +100,36 @@ const isReference = type => type[0] === 'L' || type[0] === '[';
 const wordCount = parameters => parameters.reduce((n, type) => n + (type === 'J' || type === 'D' ? 2 : 1), 0);
 const align = (n, a) => (n + a - 1) & -a;
 
-class MethodInfo {
+const ORIGINAL_OVERRIDES = new WeakMap();
+export class MethodInfo {
   constructor(id, address, owner, name, nameSig, def, accessFlags, kind, flags, registers, ins, parameters) {
     this.id = id; this.address = address; this.owner = owner; this.name = name; this.nameSig = nameSig;
-    this._key = undefined;
     this.def = def; this.accessFlags = accessFlags; this.vtableIndex = NO_SLOT; this.pool = null; this.poolAddress = 0;
     this.kind = kind; this.flags = flags; this.registers = registers; this.ins = ins;
     if (parameters !== undefined) this.parameters = parameters;
   }
-  get key() { return this._key ??= `${this.owner.type}->${this.nameSig}`; }
+  get key() { return this.def !== null ? this.def.method.key : `${this.owner.type}->${this.nameSig}`; }
+  get original() { return ORIGINAL_OVERRIDES.get(this) ?? readOriginalUnits(this); }
+  set original(value) { ORIGINAL_OVERRIDES.set(this, value); }
 }
+function readOriginalUnits(mi) {
+  const code = mi.def?.code; if (!code) return undefined;
+  const bytes = mi.def.method.dex.reader.bytes, n = code.units, at = bytes.byteOffset + code.offset;
+  if (LITTLE_ENDIAN && (at & 1) === 0) return new Uint16Array(bytes.buffer, at, n).slice();
+  const units = new Uint16Array(n);
+  for (let i = 0; i < n; i++) units[i] = bytes[code.offset + 2 * i] | (bytes[code.offset + 2 * i + 1] << 8);
+  return units;
+}
+function defineLazyOriginal(mi) {
+  Object.defineProperty(mi, 'original', {
+    configurable: true, enumerable: true,
+    get() { const u = readOriginalUnits(this); Object.defineProperty(this, 'original', { value: u, writable: true, configurable: true, enumerable: true }); return u; },
+    set(value) { Object.defineProperty(this, 'original', { value, writable: true, configurable: true, enumerable: true }); },
+  });
+}
+
+const nameSigOf = ref => ref.nameSig ?? (ref.name + ref.signature);
+const nameTypeOf = ref => ref.nameType ?? (ref.name + ':' + ref.type);
 
 export class Linker {
   /**
@@ -118,7 +139,19 @@ export class Linker {
   constructor(runtime, { memory, metaStart, metaEnd, natives = DEFAULT_NATIVES, maxMethods = 1 << 16, maxClasses = 1 << 16, maxStrings = 1 << 16 }) {
     this.r = runtime; this.memory = memory; this.unsharedMemory = !(typeof SharedArrayBuffer === 'function' && memory.buffer instanceof SharedArrayBuffer); this.top = metaStart; this.end = metaEnd; this.natives = natives;
     this.maxMethods = maxMethods; this.maxClasses = maxClasses; this.maxStrings = maxStrings;
-    this.onLinked = null; this.classes = new Map(); this.classList = []; this.methodList = []; this.methodsAt = new Map(); this.strings = new Map(); this.error = null;
+    this.onLinked = null; this.classes = new Map(); this.classList = []; this.methodList = [];
+    this.methodsAt = {
+      get: addr => {
+        if (!addr || (addr & 3) || addr >= this.top) return undefined;
+        const id = this.u32[(addr + METHOD.id) >>> 2];
+        const mi = this.methodList[id];
+        return mi !== undefined && mi.address === addr ? mi : undefined;
+      },
+      has: addr => this.methodsAt.get(addr) !== undefined,
+      set() {},
+      clear() {},
+    };
+    this.strings = new Map(); this.error = null;
     this.core = null; this.thread = 0; this.defaultThread = 0;   // bindCore: the exports that make interned String records for static initial values, and a thread to allocate as
     this.staticRoots = [];   // addresses of every reference static slot laid out so far (collector roots: static storage is metaspace, never heap)
     this.extraRoots = [];    // [address, words] ranges of metaspace that hold heap references for others (the host state's box caches, vmcore/js/host-linking.js)
@@ -202,7 +235,22 @@ export class Linker {
     return !(this.r.constructor.isPlatformSpace(component) || this.r.classResolvable(component));
   }
   /** Throws the link error NoClassDefFoundError when `type` is unresolvable (APKRuntime.throwNoClassDef's message). */
-  requireClass(type) { if (this.unresolvable(type)) throw new LinkError(KIND_NO_CLASS_DEF, `Failed resolution of: ${type.replace(/^\[+/, '')}`); }
+  requireClass(type) {
+    const known = this.classes.get(type);
+    if (known !== undefined && !known.missing) return;
+    if (this.unresolvable(type)) throw new LinkError(KIND_NO_CLASS_DEF, `Failed resolution of: ${type.replace(/^\[+/, '')}`);
+  }
+  /** Fast combined requireClass + classOf for resolved constant lookups. */
+  requireClassOf(type) {
+    const known = this.classes.get(type);
+    if (known !== undefined) {
+      if (known.failed !== null) throw known.failed;
+      if (known.missing && this.unresolvable(type)) throw new LinkError(KIND_NO_CLASS_DEF, `Failed resolution of: ${type.replace(/^\[+/, '')}`);
+      return known;
+    }
+    if (this.unresolvable(type)) throw new LinkError(KIND_NO_CLASS_DEF, `Failed resolution of: ${type.replace(/^\[+/, '')}`);
+    return this.classOf(type);
+  }
   /** Is every class from `info` up to (not including) java.lang.Object code of the app or its libraries (APKRuntime.resolveInvoke's test before NoSuchMethodError): no platform ancestor. */
   appCode(info) {
     if (this.r.constructor.isPlatformSpace(info.type)) return false;
@@ -219,7 +267,28 @@ export class Linker {
     const info = { id: this.classList.length, address: this.alloc(CLASS.SIZE), type, failed: null, cls: null, superInfo: null, interfaces: [], isInterface: false, instanceSize: OBJECT_HEADER, refs: [],
       fields: new Map(), statics: new Map(), methods: new Map(), interfaceMethods: [], vtable: [], vmap: new Map(), allInterfaces: [], display: [], hasDefaults: false, ...fields };
     this.classList.push(info); this.w32(this.classTable + 4 * info.id, info.address); this.classes.set(type, info);
-    Atomics.store(this.u32, (this.vm + VM_RECORD.classCount) >>> 2, this.classList.length);   // a collection run by any thread walks VM.classes (vmcore/threads.h)
+    const desc = this.interfaceRecords?.get(type) ?? type;
+    let binName = null;
+    if (desc.length === 1) binName = PRIMITIVE_BINARY[desc] ?? null;
+    else if (desc.charCodeAt(0) === 91) binName = desc.replaceAll('/', '.');
+    else if (desc.charCodeAt(0) === 76 && desc.charCodeAt(desc.length - 1) === 59) {
+      const stripped = desc.includes('$$ldr') ? desc.replace(/\$\$ldr\d+;$/, ';') : desc;
+      binName = stripped.slice(1, -1).replaceAll('/', '.');
+    }
+    if (binName !== null) {
+      let ascii = true;
+      const len = binName.length;
+      for (let i = 0; i < len; i++) if (binName.charCodeAt(i) >= 128) { ascii = false; break; }
+      if (ascii) {
+        const nameAddr = this.alloc(4 + len);
+        this.w32(nameAddr, len);
+        const bytes = this.u8;
+        for (let i = 0; i < len; i++) bytes[nameAddr + 4 + i] = binName.charCodeAt(i);
+        this.w32(info.address + CLASS.nameAscii, nameAddr);
+      }
+    }
+    if (this.unsharedMemory) this.u32[(this.vm + VM_RECORD.classCount) >>> 2] = this.classList.length;
+    else Atomics.store(this.u32, (this.vm + VM_RECORD.classCount) >>> 2, this.classList.length);   // a collection run by any thread walks VM.classes (vmcore/threads.h)
     return info;
   }
   primitiveClass(type) {
@@ -254,7 +323,7 @@ export class Linker {
       vtable: isInterface ? [] : (superInfo?.vtable.slice() ?? []), vmap: new Map(isInterface ? [] : superInfo?.vmap ?? []) });
     info.display = [...(superInfo?.display ?? []), info.address];
     const shape = this.hostShape(info), missing = info.missing = this.unresolvable(type);
-    if (type === CLASS_TYPE) info.instanceSize = CLASS_OBJECT_BYTES;   // classes.h: the Class record's address at +8
+    if (type === CLASS_TYPE) { info.instanceSize = CLASS_OBJECT_BYTES; info.refs = [12]; }   // classes.h: Class* at +8, cached getName() String ref at +12
     if (isInterface) {
       info.interfaceMethods = (HOST_INTERFACE_METHODS.get(type) ?? []).map((nameSig, i) => {
         const mi = this.hostMethod(info, hostReference(nameSig), false); mi.vtableIndex = i; this.w32(mi.address + METHOD.vtableIndex, i);
@@ -309,11 +378,13 @@ export class Linker {
   }
   hostInterfaceNames() {
     if (this.hostInterfaces !== undefined) return this.hostInterfaces;
-    const names = new Set();
-    for (const host of this.r.platform?.contractHosts ?? []) {
-      const declared = host?.parents, listOf = host?.interfacesOf ?? (typeof host?.interfaces === 'function' ? host.interfaces : null);
-      if (!(declared instanceof Map) || listOf === null) continue;
-      for (const owner of declared.keys()) for (const it of listOf(owner) ?? []) names.add(it);
+    const names = this.r.platform?.allHostInterfaces?.() ?? new Set();
+    if (!this.r.platform?.allHostInterfaces) {
+      for (const host of this.r.platform?.contractHosts ?? []) {
+        const declared = host?.parents, listOf = host?.interfacesOf ?? (typeof host?.interfaces === 'function' ? host.interfaces : null);
+        if (!(declared instanceof Map) || listOf === null) continue;
+        for (const owner of declared.keys()) for (const it of listOf(owner) ?? []) names.add(it);
+      }
     }
     for (const name of [...names]) if (this.r.classes?.has?.(name)) names.delete(name);   // DEX types are what their DEX says
     return (this.hostInterfaces = names);
@@ -323,16 +394,20 @@ export class Linker {
     const info = this.newClass(type, { cls, dex: cls.dex, superInfo, interfaces, isInterface });
     this.layInstanceFields(info, cls);
     // statics, with the DEX initial values
-    const { staticFields, offsets, staticBytes } = this.staticLayout(cls);
-    const statics = staticBytes ? this.alloc(staticBytes) : 0, staticRefs = [];
-    if (staticFields.length) {
+    let statics = 0, staticRefs = [];
+    if (cls.staticFields.length > 0) {
+      const { staticFields, offsets, staticBytes } = this.staticLayout(cls);
+      if (staticBytes) statics = this.alloc(staticBytes);
       this.layStatics(info, staticFields, offsets, statics);
       for (let i = 0; i < staticFields.length; i++) if (isReference(staticFields[i].type)) { staticRefs.push(offsets[i]); this.staticRoots.push(statics + offsets[i]); }
-    }
-    if (cls.staticValuesOffset) {
+      if (cls.staticValuesOffset) {
+        const cursor = { p: cls.staticValuesOffset }, count = cls.dex.reader.uleb(cursor);
+        if (count > staticFields.length) throw new Error(`invalid encoded static values in ${type}`);
+        for (let i = 0; i < count; i++) this.writeStaticValue(statics + offsets[i], staticFields[i], cls.dex.encodedValue(cursor));
+      }
+    } else if (cls.staticValuesOffset) {
       const cursor = { p: cls.staticValuesOffset }, count = cls.dex.reader.uleb(cursor);
-      if (count > staticFields.length) throw new Error(`invalid encoded static values in ${type}`);
-      for (let i = 0; i < count; i++) this.writeStaticValue(statics + offsets[i], staticFields[i], cls.dex.encodedValue(cursor));
+      if (count > 0) throw new Error(`invalid encoded static values in ${type}`);
     }
     // methods (records now; code when first called)
     const methodCount = cls.methods.size;
@@ -349,7 +424,7 @@ export class Linker {
         const regs = code?.registers ?? 0, ins = code?.incoming ?? wordCount(method.parameters) + (isStatic ? 0 : 1);
         const id = this.methodList.length;
         const mi = new MethodInfo(id, at, info, method.name, nameSig, definition, aflags, kind, mflags, regs, ins, undefined);
-        this.methodList.push(mi); this.methodsAt.set(at, mi); info.methods.set(nameSig, mi);
+        this.methodList.push(mi); info.methods.set(nameSig, mi);
         const base = at >>> 2;
         u32[mtBase + id] = at >>> 0;
         u32[base + (METHOD.registers >> 2)] = regs >>> 0;
@@ -376,9 +451,13 @@ export class Linker {
       info.allInterfaces = this.superinterfaces(info);
     } else this.buildVtable(info);
     info.display = [...(superInfo?.display ?? []), info.address];
-    const order = this.initOrder(info), clinit = info.methods.get('<clinit>()V');
-    this.writeClass(info, { flags: isInterface ? CLASS_INTERFACE : 0, initState: 0, accessFlags: cls.flags, statics, staticRefMap: staticRefs, initList: order.map(c => c.address),
-      clinit: clinit?.address ?? 0, itable: isInterface ? info.allInterfaces.map(it => [it, 0]) : info.allInterfaces.map(it => [it, this.writeItableColumn(info, it)]) });
+    const initList = this.initOrderAddresses(info), clinit = info.methods.get('<clinit>()V');
+    const reuseItable = !isInterface && superInfo && info.interfaces.length === 0 && info.vtable === superInfo.vtable;
+    this.writeClass(info, { flags: (isInterface ? CLASS_INTERFACE : 0) | CLASS_DEX, initState: 0, accessFlags: cls.flags, statics, staticRefMap: staticRefs, initList,
+      clinit: clinit?.address ?? 0,
+      itable: reuseItable ? null : (isInterface ? info.allInterfaces.map(it => [it, 0]) : info.allInterfaces.map(it => [it, this.writeItableColumn(info, it)])),
+      sharedItablePtr: reuseItable ? this.r32(superInfo.address + CLASS.itable) : 0,
+      sharedItableLength: reuseItable ? info.allInterfaces.length : 0 });
     return info;
   }
   /**
@@ -386,20 +465,43 @@ export class Linker {
    * Sets info.fields, info.instanceSize and info.refs; reads the DEX model and the superclass, writes nothing in memory (the rebuild of vmcore/js/linker-index.js uses it too).
    */
   layInstanceFields(info, cls) {
-    const superInfo = info.superInfo, isInterface = info.isInterface;
-    if (cls.fields.length === 0) {
+    const superInfo = info.superInfo, isInterface = info.isInterface, fieldEntries = cls.fields, n = fieldEntries.length;
+    if (n === 0) {
       info.instanceSize = superInfo && !isInterface ? superInfo.instanceSize : OBJECT_HEADER;
       info.refs = superInfo && !isInterface ? superInfo.refs : [];
       return;
     }
-    let size = superInfo && !isInterface ? superInfo.instanceSize : OBJECT_HEADER; const refs = [...(superInfo && !isInterface ? superInfo.refs : [])];
-    const own = cls.fields.map((entry, order) => ({ field: cls.dex.field(entry.index), order })).sort((x, y) => width(y.field.type) - width(x.field.type) || x.order - y.order);
-    for (const { field } of own) {
-      const w = width(field.type); size = align(size, w);
-      info.fields.set(field.name + ':' + field.type, { owner: info, static: false, offset: size, type: field.type, key: field.key });
+    let size = superInfo && !isInterface ? superInfo.instanceSize : OBJECT_HEADER;
+    const superRefs = superInfo && !isInterface ? superInfo.refs : null;
+    const refs = superRefs && superRefs.length ? superRefs.slice() : [];
+    const dex = cls.dex, fields = info.fields;
+    if (n === 1) {
+      const field = dex.field(fieldEntries[0].index), w = width(field.type);
+      size = align(size, w);
+      fields.set(nameTypeOf(field), { owner: info, static: false, offset: size, type: field.type, key: field.key });
       if (isReference(field.type)) refs.push(size);
-      size += w;
+      info.instanceSize = size + w; info.refs = refs;
+      return;
     }
+    let b8 = null, b4 = null, b2 = null, b1 = null;
+    for (let i = 0; i < n; i++) {
+      const field = dex.field(fieldEntries[i].index), w = width(field.type);
+      if (w === 8) (b8 ??= []).push(field);
+      else if (w === 4) (b4 ??= []).push(field);
+      else if (w === 2) (b2 ??= []).push(field);
+      else (b1 ??= []).push(field);
+    }
+    const place = (bucket, w) => {
+      if (!bucket) return;
+      for (let i = 0; i < bucket.length; i++) {
+        const field = bucket[i];
+        size = align(size, w);
+        fields.set(nameTypeOf(field), { owner: info, static: false, offset: size, type: field.type, key: field.key });
+        if (isReference(field.type)) refs.push(size);
+        size += w;
+      }
+    };
+    place(b8, 8); place(b4, 4); place(b2, 2); place(b1, 1);
     info.instanceSize = size; info.refs = refs;
   }
   /** The static fields of DEX class `cls` with their offsets in its static storage (4 bytes, 8 for long/double, 8-aligned) and the storage's size. Pure. */
@@ -411,7 +513,7 @@ export class Linker {
   }
   /** info.statics of the static fields at `statics` (their storage's address). Writes nothing in memory. */
   layStatics(info, staticFields, offsets, statics) {
-    staticFields.forEach((field, i) => info.statics.set(field.name + ':' + field.type, { owner: info, static: true, address: statics + offsets[i], type: field.type, key: field.key }));
+    for (let i = 0; i < staticFields.length; i++) { const field = staticFields[i]; info.statics.set(nameTypeOf(field), { owner: info, static: true, address: statics + offsets[i], type: field.type, key: field.key }); }
   }
   /** The kind a DEX method's record starts with: METHOD_UNLINKED with code, else a native id by key, METHOD_ABSTRACT or METHOD_UNBOUND. */
   dexMethodKind(def) {
@@ -436,29 +538,87 @@ export class Linker {
         return;
       }
     }
-    const vtable = info.vtable = superInfo ? superInfo.vtable.slice() : [], vmap = info.vmap = new Map(superInfo?.vmap ?? []), u32 = this.u32;
+    const vtable = info.vtable = superInfo ? superInfo.vtable.slice() : [], u32 = this.u32;
+    let vmap = superInfo ? superInfo.vmap : new Map(), vmapShared = !!superInfo;
+    const ensureOwnVmap = () => { if (vmapShared) { vmap = new Map(vmap); vmapShared = false; } };
     for (const mi of info.methods.values()) {
       if (mi.accessFlags & (ACC_STATIC | ACC_PRIVATE) || mi.name === '<init>' || mi.name === '<clinit>') continue;
-      let slot = vmap.get(mi.nameSig); if (slot === undefined) { slot = vtable.length; vmap.set(mi.nameSig, slot); vtable.push(mi); } else vtable[slot] = mi;
+      let slot = vmap.get(mi.nameSig);
+      if (slot === undefined) { ensureOwnVmap(); slot = vtable.length; vmap.set(mi.nameSig, slot); vtable.push(mi); }
+      else vtable[slot] = mi;
       mi.vtableIndex = slot; u32[(mi.address + METHOD.vtableIndex) >>> 2] = slot >>> 0;
     }
-    const order = info.allInterfaces = this.interfaceSearchOrder(info);
-    const firstDefault = nameSig => { for (const it of order) { const mi = it.methods.get(nameSig); if (mi && mi.def?.code && !(mi.accessFlags & (ACC_STATIC | ACC_ABSTRACT))) return mi; } return null; };
-    for (const it of order) for (const im of it.interfaceMethods) {
-      const slot = vmap.get(im.nameSig);
-      if (slot === undefined) { vmap.set(im.nameSig, vtable.length); vtable.push(firstDefault(im.nameSig) ?? im); }
-      else if (vtable[slot].owner.isInterface) vtable[slot] = firstDefault(im.nameSig) ?? vtable[slot];
+    if (superInfo && info.interfaces.length === 0) {
+      info.allInterfaces = superInfo.allInterfaces;
+      info.vmap = vmap;
+      return;
     }
+    const order = info.allInterfaces = this.interfaceSearchOrder(info);
+    if (order.length === 0) { info.vmap = vmap; return; }
+    let anyDefault = false;
+    for (let i = 0; i < order.length; i++) if (order[i].hasDefaults) { anyDefault = true; break; }
+    for (let i = 0; i < order.length; i++) {
+      const ims = order[i].interfaceMethods;
+      for (let j = 0; j < ims.length; j++) {
+        const im = ims[j], nameSig = im.nameSig;
+        const slot = vmap.get(nameSig);
+        if (slot === undefined) {
+          let impl = im;
+          if (anyDefault) {
+            for (let k = 0; k < order.length; k++) {
+              const cand = order[k].methods.get(nameSig);
+              if (cand && cand.def?.code && !(cand.accessFlags & (ACC_STATIC | ACC_ABSTRACT))) { impl = cand; break; }
+            }
+          }
+          ensureOwnVmap();
+          vmap.set(nameSig, vtable.length);
+          vtable.push(impl);
+        } else if (anyDefault && vtable[slot].owner.isInterface) {
+          for (let k = 0; k < order.length; k++) {
+            const cand = order[k].methods.get(nameSig);
+            if (cand && cand.def?.code && !(cand.accessFlags & (ACC_STATIC | ACC_ABSTRACT))) { vtable[slot] = cand; break; }
+          }
+        }
+      }
+    }
+    info.vmap = vmap;
   }
   /** APKRuntime.findInterfaceDefault's search order: the interfaces of the class and of each superclass, then breadth-first through superinterfaces. */
   interfaceSearchOrder(info) {
     const queue = [], seen = new Set(), out = [];
-    for (let c = info; c; c = c.superInfo) queue.push(...c.interfaces);
-    while (queue.length) { const it = queue.shift(); if (seen.has(it)) continue; seen.add(it); out.push(it); queue.push(...it.interfaces); }
+    for (let c = info; c; c = c.superInfo) for (let i = 0; i < c.interfaces.length; i++) queue.push(c.interfaces[i]);
+    for (let head = 0; head < queue.length; head++) {
+      const it = queue[head]; if (seen.has(it)) continue; seen.add(it); out.push(it);
+      for (let i = 0; i < it.interfaces.length; i++) queue.push(it.interfaces[i]);
+    }
     return out;
   }
-  superinterfaces(info) { const seen = new Set(), queue = [...info.interfaces]; while (queue.length) { const it = queue.shift(); if (!seen.has(it)) { seen.add(it); queue.push(...it.interfaces); } } return [...seen]; }
+  superinterfaces(info) {
+    const seen = new Set(), queue = info.interfaces.slice();
+    for (let head = 0; head < queue.length; head++) {
+      const it = queue[head];
+      if (!seen.has(it)) { seen.add(it); for (let i = 0; i < it.interfaces.length; i++) queue.push(it.interfaces[i]); }
+    }
+    return [...seen];
+  }
   /** APKRuntime.initStep's order for `info` with no class initialized yet (the core skips the ones that are): superclasses first, superinterfaces that declare default methods, the class. */
+  initOrderAddresses(info) {
+    if (!info.cls) return [];
+    const cache = this._initAddrs ??= new WeakMap();
+    const hit = cache.get(info);
+    if (hit !== undefined) return hit;
+    if (info.isInterface) { const out = [info.address]; cache.set(info, out); return out; }
+    if (info.interfaces.length === 0) {
+      const s = info.superInfo;
+      if (!s || !s.cls) { const out = [info.address]; cache.set(info, out); return out; }
+      const sAddrs = cache.get(s);
+      if (sAddrs !== undefined) { const out = sAddrs.slice(); out.push(info.address); cache.set(info, out); return out; }
+    }
+    const order = this.initOrder(info), out = new Array(order.length);
+    for (let i = 0; i < order.length; i++) out[i] = order[i].address;
+    cache.set(info, out);
+    return out;
+  }
   initOrder(info) {
     const order = [], visiting = new Set();
     const visit = c => {
@@ -473,7 +633,7 @@ export class Linker {
     };
     visit(info); return order;
   }
-  writeClass(info, { flags = 0, initState = 0, accessFlags = 0, statics = 0, staticRefMap = [], initList = [], clinit = 0, component = 0, itable = [] }) {
+  writeClass(info, { flags = 0, initState = 0, accessFlags = 0, statics = 0, staticRefMap = [], initList = [], clinit = 0, component = 0, itable = [], sharedItablePtr = 0, sharedItableLength = 0 }) {
     const at = info.address, superAddress = info.superInfo?.address ?? 0;
     const refMap = info.refs.length ? (info.superInfo && info.superInfo.refs === info.refs ? this.r32(info.superInfo.address + CLASS.refMap) : this.countedList(info.refs)) : 0;
     const displayPtr = this.words(info.display);
@@ -487,9 +647,10 @@ export class Linker {
         for (let i = 0; i < n; i++) u32w[vb + i] = vt[i].address >>> 0;
       }
     }
-    let itablePtr = 0;
-    if (itable.length) {
+    let itablePtr = sharedItablePtr, itableLength = sharedItableLength;
+    if (itable !== null && itable.length) {
       const n = itable.length;
+      itableLength = n;
       itablePtr = this.alloc(8 * n, 4);
       const u32w = this.u32, ib = itablePtr >>> 2;
       for (let i = 0; i < n; i++) {
@@ -509,7 +670,7 @@ export class Linker {
     u32[base + (CLASS.vtable >> 2)] = vtablePtr >>> 0;
     u32[base + (CLASS.vtableLength >> 2)] = info.vtable.length >>> 0;
     u32[base + (CLASS.itable >> 2)] = itablePtr >>> 0;
-    u32[base + (CLASS.itableLength >> 2)] = itable.length >>> 0;
+    u32[base + (CLASS.itableLength >> 2)] = itableLength >>> 0;
     u32[base + (CLASS.statics >> 2)] = statics >>> 0;
     u32[base + (CLASS.staticRefMap >> 2)] = staticRefMapPtr >>> 0;
     u32[base + (CLASS.initList >> 2)] = initListPtr >>> 0;
@@ -549,7 +710,7 @@ export class Linker {
   newMethod(owner, name, signature, fields) {
     if (this.methodList.length >= this.maxMethods) throw new Error('vmcore linker: method table full');
     const mi = { id: this.methodList.length, address: this.alloc(METHOD.SIZE), owner, name, nameSig: name + signature, key: `${owner.type}->${name}${signature}`, def: null, accessFlags: 0, vtableIndex: NO_SLOT, pool: null, poolAddress: 0, ...fields };
-    this.methodList.push(mi); this.methodsAt.set(mi.address, mi);
+    this.methodList.push(mi);
     const u32 = this.u32, at = mi.address, base = at >>> 2;
     u32[(this.methodTable >>> 2) + mi.id] = at >>> 0;
     u32[base + (METHOD.registers >> 2)] = mi.registers >>> 0;
@@ -597,20 +758,151 @@ export class Linker {
     if (!mi) throw new Error(`vmcore linker: no method ${owner}->${name}${signature}`);
     return mi.id;
   }
-  /** Copies the method's code units into metaspace and rewrites every pool operand to an index in its resolved-constant table (`mi.original` keeps the DEX units). */
+  /** Copies the method's code units into metaspace and rewrites every pool operand to an index in its resolved-constant table (`mi.original` is computed lazily from DEX bytes). */
   linkCode(mi) {
     if (this.r32(mi.address + METHOD.kind) !== METHOD_UNLINKED) return;
-    const { units, original, pool, constant } = this.rewriteCode(mi), n = units.length;
-    mi.original = original;
-    const tries = this.linkTries(mi, constant);
-    const codeAt = this.alloc(2 * n), poolAt = this.alloc(16 * Math.max(1, pool.length));
-    this.u16.set(units, codeAt >>> 1);
+    const code = mi.def.code, dex = mi.def.method.dex, reader = dex.reader, bytes = reader.bytes, n = code.units;
+    const codeAt = this.alloc(2 * n), base16 = codeAt >>> 1, u16 = this.u16;
+    const at = bytes.byteOffset + code.offset;
+    if (LITTLE_ENDIAN && (at & 1) === 0) {
+      let srcU16 = dex._u16;
+      if (srcU16 === undefined) srcU16 = dex._u16 = (bytes.byteOffset & 1) === 0 ? new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >>> 1) : null;
+      if (srcU16 !== null) {
+        const srcBase = code.offset >>> 1;
+        if (n <= 64) { for (let i = 0; i < n; i++) u16[base16 + i] = srcU16[srcBase + i]; }
+        else u16.set(srcU16.subarray(srcBase, srcBase + n), base16);
+      } else {
+        u16.set(new Uint16Array(bytes.buffer, at, n), base16);
+      }
+    } else {
+      const off = code.offset;
+      for (let i = 0; i < n; i++) u16[base16 + i] = bytes[off + 2 * i] | (bytes[off + 2 * i + 1] << 8);
+    }
+    let strType = dex._stringTypeIdx;
+    if (strType === undefined) strType = dex._stringTypeIdx = dex.typeIndex(STRING);
+    const dexView = reader.view, methodIdsOff = dex.methodIdsOffset, methodCount = dex.methods.length;
+    const pool = [], smallKeys = this._poolKeys ??= new Float64Array(24);
+    let entries = null, smallLen = 0;
+    const addConstant = (kind, index, proto = -1) => {
+      const key = (proto + 1) * 0x100000 + index * 16 + kind;
+      if (entries === null) {
+        for (let i = 0; i < smallLen; i++) if (smallKeys[i] === key) return i;
+        if (smallLen < 24) {
+          smallKeys[smallLen] = key;
+          pool.push(proto < 0 ? index * 16 + kind : { kind, index, proto });
+          return smallLen++;
+        }
+        entries = this._rewriteEntries ??= new Map();
+        entries.clear();
+        for (let i = 0; i < smallLen; i++) entries.set(smallKeys[i], i);
+      }
+      let slot = entries.get(key);
+      if (slot === undefined) { slot = pool.length; if (slot > 0xffff) throw new Error(`${mi.key}: more than 65536 constants`); pool.push(proto < 0 ? index * 16 + kind : { kind, index, proto }); entries.set(key, slot); }
+      return slot;
+    };
+    const end16 = base16 + n;
+    for (let pc = base16; pc < end16;) {
+      const unit = u16[pc], op = unit & 255;
+      if (op === 0 && unit !== 0) { pc += payloadUnits(u16, pc); continue; }
+      const kind = OPERAND_KIND[op];
+      if (kind !== 0) {
+        if (op === 0x1b) { u16[pc + 1] = addConstant(K_STRING, u16[pc + 1] | (u16[pc + 2] << 16)); u16[pc + 2] = 0; }
+        else if ((op === 0x70 || op === 0x76) && strType >= 0 && (u16[pc + 1] < methodCount ? dexView.getUint16(methodIdsOff + u16[pc + 1] * 8, true) === strType : dex.methodOwner(u16[pc + 1]) === STRING) && this.stringConstructor(dex.method(u16[pc + 1]))) {
+          u16[pc] = (unit & 0xff00) | (INVOKE_STRING_INIT + (op === 0x76 ? 1 : 0)); u16[pc + 1] = addConstant(K_DIRECT, u16[pc + 1]);
+        }
+        else if (kind === K_POLY) u16[pc + 1] = addConstant(K_POLY, u16[pc + 1], u16[pc + 3]);
+        else u16[pc + 1] = addConstant(kind, u16[pc + 1]);
+      }
+      pc += UNITS[op];
+    }
+    const tries = code.tries ? this.linkTries(mi, addConstant) : 0;
+    if (entries !== null) entries.clear();
+    let fast = 0;
+    if (tries === 0 && (mi.flags & M_CLINIT) === 0 && n >= 1) {
+      const regs = code.registers, ins = code.incoming, p0 = regs - ins;
+      const u0 = u16[base16], op0 = u0 & 255;
+      if (n === 1) {
+        if (op0 === 0x0e) {
+          fast = 1; // FAST_RETURN_VOID
+        } else if (op0 === 0x0f || op0 === 0x11) {
+          const argIdx = (u0 >>> 8) - p0;
+          if (argIdx >= 0 && argIdx < ins && argIdx < 5) fast = 2 | (argIdx << 8); // FAST_RETURN_PARAM32
+        } else if (op0 === 0x10) {
+          const argIdx = (u0 >>> 8) - p0;
+          if (argIdx >= 0 && argIdx + 1 < ins && argIdx + 1 < 5) fast = 3 | (argIdx << 8); // FAST_RETURN_PARAM64
+        }
+      } else if (n === 2) {
+        if (op0 === 0x12) {
+          const dst = (u0 >>> 8) & 15, u1 = u16[base16 + 1], op1 = u1 & 255;
+          if ((op1 === 0x0f || op1 === 0x11) && (u1 >>> 8) === dst) {
+            const lit = ((u0 >>> 12) << 28) >> 28;
+            fast = 4 | ((lit & 0xffff) << 16); // FAST_RETURN_CONST32
+          }
+        }
+      } else if (n === 3) {
+        const u2 = u16[base16 + 2], op2 = u2 & 255;
+        if (op0 === 0x13) {
+          const dst = u0 >>> 8;
+          if ((op2 === 0x0f || op2 === 0x11) && (u2 >>> 8) === dst) {
+            fast = 4 | (u16[base16 + 1] << 16); // FAST_RETURN_CONST32
+          }
+        } else if (op0 === 0x15) {
+          const dst = u0 >>> 8;
+          if ((op2 === 0x0f || op2 === 0x11) && (u2 >>> 8) === dst) {
+            fast = 16 | (u16[base16 + 1] << 16); // FAST_RETURN_CONST_HIGH16
+          }
+        } else if (op0 >= 0x52 && op0 <= 0x58) {
+          const dst = (u0 >>> 8) & 15, objArg = ((u0 >>> 12) & 15) - p0, poolIdx = u16[base16 + 1];
+          const okRet = op0 === 0x53 ? op2 === 0x10 : (op2 === 0x0f || op2 === 0x11);
+          if (okRet && (u2 >>> 8) === dst && objArg >= 0 && objArg < ins && objArg < 5) {
+            const kind = op0 === 0x52 || op0 === 0x54 ? 5 : op0 === 0x53 ? 6 : op0 === 0x55 ? 7 : op0 === 0x56 ? 8 : op0 === 0x57 ? 9 : 10;
+            fast = kind | (objArg << 8) | (poolIdx << 16);
+          }
+        } else if (op0 >= 0x59 && op0 <= 0x5f && op2 === 0x0e) {
+          const valArg = ((u0 >>> 8) & 15) - p0, objArg = ((u0 >>> 12) & 15) - p0, poolIdx = u16[base16 + 1];
+          const valEnd = op0 === 0x5a ? valArg + 1 : valArg;
+          if (objArg >= 0 && objArg < ins && objArg < 5 && valArg >= 0 && valEnd < ins && valEnd < 5) {
+            const kind = op0 === 0x5b ? 12 : op0 === 0x5a ? 13 : 11;
+            const sub = op0 - 0x59;
+            fast = kind | (sub << 5) | (valArg << 8) | (objArg << 12) | (poolIdx << 16);
+          }
+        } else if (op0 >= 0x60 && op0 <= 0x66) {
+          const dst = u0 >>> 8, poolIdx = u16[base16 + 1];
+          const okRet = op0 === 0x61 ? op2 === 0x10 : (op2 === 0x0f || op2 === 0x11);
+          if (okRet && (u2 >>> 8) === dst) {
+            fast = (op0 === 0x61 ? 15 : 14) | (poolIdx << 16);
+          }
+        }
+      } else if (n === 4 && u0 === 0x1070 && u16[base16 + 2] === p0 && p0 < 16 && ins >= 1 && u16[base16 + 3] === 0x000e) {
+        // invoke-direct {this}, super.<init>; return-void
+        fast = 18 | (u16[base16 + 1] << 16); // FAST_SUPER_INIT_VOID
+      }
+      if (fast === 0 && n >= 3) {
+        if (op0 === 0x39) {
+          // if-nez pK, +off -> return-void (e.g. Kotlin Intrinsics.checkNotNullParameter / checkNotNull)
+          const paramIdx = (u0 >>> 8) - p0, off = (u16[base16 + 1] << 16) >> 16;
+          if (paramIdx >= 0 && paramIdx < ins && paramIdx < 5 && off > 0 && off < n && u16[base16 + off] === 0x000e) {
+            fast = 17 | (paramIdx << 8); // FAST_IF_NEZ_RETURN_VOID
+          }
+        } else if (op0 === 0x38 && u16[base16 + 2] === 0x000e) {
+          // if-eqz pK, +throw; return-void (e.g. Kotlin Intrinsics.checkNotNullExpressionValue / checkFieldIsNotNull)
+          const paramIdx = (u0 >>> 8) - p0;
+          if (paramIdx >= 0 && paramIdx < ins && paramIdx < 5) {
+            fast = 17 | (paramIdx << 8); // FAST_IF_NEZ_RETURN_VOID
+          }
+        }
+      }
+    }
+    const poolAt = this.alloc(16 * Math.max(1, pool.length));
+    if (!(mi instanceof MethodInfo)) defineLazyOriginal(mi);
     mi.pool = pool; mi.poolAddress = poolAt;
     const u32 = this.u32, base = mi.address >>> 2;
     u32[base + (METHOD.code >> 2)] = codeAt >>> 0;
     u32[base + (METHOD.pool >> 2)] = poolAt >>> 0;
     u32[base + (METHOD.tries >> 2)] = tries >>> 0;
-    Atomics.store(u32, base + (METHOD.kind >> 2), 0);
+    u32[base + (METHOD.fast >> 2)] = fast >>> 0;
+    if (this.unsharedMemory) u32[base + (METHOD.kind >> 2)] = 0;
+    else Atomics.store(u32, base + (METHOD.kind >> 2), 0);
     if (this.onLinked !== null) this.onLinked(mi);   // the debugger arms its pending breakpoints in the new code (vmcore/js/core-debug.js)
   }
   /**
@@ -626,7 +918,7 @@ export class Linker {
     const original = units.slice(), pool = [], entries = new Map();
     const constant = (kind, index, proto = -1) => {
       const key = (proto + 1) * 0x100000 + index * 16 + kind; let at = entries.get(key);   // kind < 16: one key per (kind, index[, proto]), an integer for every 16-bit index
-      if (at === undefined) { at = pool.length; if (at > 0xffff) throw new Error(`${mi.key}: more than 65536 constants`); pool.push(proto < 0 ? { kind, index } : { kind, index, proto }); entries.set(key, at); }
+      if (at === undefined) { at = pool.length; if (at > 0xffff) throw new Error(`${mi.key}: more than 65536 constants`); pool.push(proto < 0 ? index * 16 + kind : { kind, index, proto }); entries.set(key, at); }
       return at;
     };
     for (let pc = 0; pc < n;) {
@@ -702,43 +994,50 @@ export class Linker {
   resolve(thread, method, what) {
     this.thread = thread;
     if (what >= RESOLVE_WELL_KNOWN && what !== RESOLVE_CODE) return this.resolveWellKnown(what - RESOLVE_WELL_KNOWN);
-    const mi = this.methodsAt.get(method);
+    const u32 = this.u32;
+    const mi = method && !(method & 3) && method < this.top ? this.methodList[u32[(method + METHOD.id) >>> 2]] : undefined;
     try {
-      if (!mi) throw new Error(`no method record at ${method}`);
+      if (!mi || mi.address !== method) throw new Error(`no method record at ${method}`);
       if (what === RESOLVE_CODE) { this.linkCode(mi); return 0; }
-      const entry = mi.pool?.[what]; if (!entry) throw new Error(`no constant ${what}`);
+      const entry = mi.pool?.[what]; if (entry === undefined) throw new Error(`no constant ${what}`);
+      const isNum = typeof entry === 'number';
+      const eKind = isNum ? (entry & 15) : entry.kind, eIndex = isNum ? Math.trunc(entry / 16) : entry.index;
       const at = mi.poolAddress + 16 * what, dex = mi.def.method.dex;
       let a = 0, b = 0;
-      switch (entry.kind) {
-        case K_STRING: { const literal = this.literal(dex.string(entry.index)); a = literal.slot; b = literal.address; break; }
-        case K_TYPE: a = this.classOf(dex.typeAt(entry.index)).address; break;
-        case K_CLASS: { const info = this.classOf(dex.typeAt(entry.index)); a = info.address; b = this.r32(this.vm + VM_RECORD.classClass); break; }   // const-class: the class and java.lang.Class
-        case K_ARRAY: { const type = dex.typeAt(entry.index); if (type[0] !== '[') throw new Error(`new-array of ${type}, not an array type`); a = this.classOf(type).address; break; }
+      switch (eKind) {
+        case K_STRING: { const literal = this.literal(dex.string(eIndex)); a = literal.slot; b = literal.address; break; }
+        case K_TYPE: a = this.classOf(dex.typeAt(eIndex)).address; break;
+        case K_CLASS: { const info = this.classOf(dex.typeAt(eIndex)); a = info.address; b = this.r32(this.vm + VM_RECORD.classClass); break; }   // const-class: the class and java.lang.Class
+        case K_ARRAY: { const type = dex.typeAt(eIndex); if (type[0] !== '[') throw new Error(`new-array of ${type}, not an array type`); a = this.classOf(type).address; break; }
         case K_NEW: {
-          this.requireClass(dex.typeAt(entry.index));
-          const info = this.classOf(dex.typeAt(entry.index));
-          if (info.isInterface || info.cls?.flags & ACC_ABSTRACT || info.type[0] === '[' || !info.cls && info.type !== OBJECT && info.type !== STRING) throw new Error(`new-instance of ${info.type} (abstract, an interface, an array or a host class)`);
+          const info = this.requireClassOf(dex.typeAt(eIndex));
+          if (info.isInterface || info.cls?.flags & ACC_ABSTRACT || info.type[0] === '[' || !info.cls && info.type !== OBJECT && info.type !== STRING) {
+            if (this.hostFallback && !info.cls && !info.isInterface && info.type[0] !== '[') { this.error = null; return UNRESOLVED; }
+            throw new Error(`new-instance of ${info.type} (abstract, an interface, an array or a host class)`);
+          }
           a = info.address; break;
         }
-        case K_IFIELD: { const field = this.resolveField(dex.field(entry.index), false); if (field.static) throw new LinkError(KIND_INCOMPATIBLE_CLASS, `Expected field ${field.key} to be an instance field`); a = field.offset; break; }
-        case K_SFIELD: { const field = this.resolveField(dex.field(entry.index), true); if (!field.static) throw new LinkError(KIND_INCOMPATIBLE_CLASS, `Expected field ${field.key} to be a static field`); a = field.address; b = this.pendingInit(field.owner); break; }
-        case K_STATIC: { const target = this.resolveStatic(dex.method(entry.index)); a = target.address; b = this.pendingInit(target.owner); break; }
-        case K_DIRECT: a = this.resolveDirect(dex.method(entry.index)).address; break;
-        case K_SUPER: a = this.resolveSuper(dex.method(entry.index), mi.owner).address; break;
+        case K_IFIELD: { const field = this.resolveField(dex.field(eIndex), false); if (field === null) { this.error = null; return UNRESOLVED; } if (field.static) throw new LinkError(KIND_INCOMPATIBLE_CLASS, `Expected field ${field.key} to be an instance field`); a = field.offset; break; }
+        case K_SFIELD: { const field = this.resolveField(dex.field(eIndex), true); if (field === null) { this.error = null; return UNRESOLVED; } if (!field.static) throw new LinkError(KIND_INCOMPATIBLE_CLASS, `Expected field ${field.key} to be a static field`); a = field.address; b = this.pendingInit(field.owner); break; }
+        case K_STATIC: { const target = this.resolveStatic(dex.method(eIndex)); if (target === null) { this.error = null; return UNRESOLVED; } a = target.address; b = this.pendingInit(target.owner); break; }
+        case K_DIRECT: { const target = this.resolveDirect(dex.method(eIndex)); if (target === null) { this.error = null; return UNRESOLVED; } a = target.address; break; }
+        case K_SUPER: { const target = this.resolveSuper(dex.method(eIndex), mi.owner); if (target === null) { this.error = null; return UNRESOLVED; } a = target.address; break; }
         case K_VIRTUAL: {
-          const reference = dex.method(entry.index); this.requireClass(reference.owner);
-          const info = this.classOf(reference.owner), slot = info.vmap.get(reference.name + reference.signature);
-          if (slot === undefined) this.noMethod(reference, info, 'virtual', `no virtual method ${reference.key} (receiver class ${info.type}${info.cls ? '' : ', a host class'})`);
+          const reference = dex.method(eIndex);
+          const info = this.requireClassOf(reference.owner), slot = info.vmap.get(nameSigOf(reference));
+          if (slot === undefined) {
+            if (this.noMethod(reference, info, 'virtual', `no virtual method ${reference.key} (receiver class ${info.type}${info.cls ? '' : ', a host class'})`) === null) { this.error = null; return UNRESOLVED; }
+          }
           a = info.vtable[slot].address; b = slot; break;
         }
-        case K_INTERFACE: a = this.resolveInterfaceMethod(dex.method(entry.index)).address; break;
-        case K_POLY: a = this.polymorphicMethod(dex.method(entry.index), dex.proto(entry.proto)).address; break;
-        default: throw new Error(`constant kind ${entry.kind}`);
+        case K_INTERFACE: { const target = this.resolveInterfaceMethod(dex.method(eIndex)); if (target === null) { this.error = null; return UNRESOLVED; } a = target.address; break; }
+        case K_POLY: a = this.polymorphicMethod(dex.method(eIndex), dex.proto(entry.proto)).address; break;
+        default: throw new Error(`constant kind ${eKind}`);
       }
-      const u32 = this.u32;
-      u32[(at + 4) >>> 2] = b >>> 0;
-      if (this.unsharedMemory) u32[at >>> 2] = a >>> 0;
-      else Atomics.store(u32, at >>> 2, a >>> 0);
+      const u32w = this.u32;
+      u32w[(at + 4) >>> 2] = b >>> 0;
+      if (this.unsharedMemory) u32w[at >>> 2] = a >>> 0;
+      else Atomics.store(u32w, at >>> 2, a >>> 0);
       return 0;
     } catch (error) {
       if (error instanceof LinkError) { this.linkErrors.set(thread, error.message); return RESOLVE_THROW + error.kind; }
@@ -747,16 +1046,35 @@ export class Linker {
     }
   }
   pendingInit(info) { return this.r32(info.address + CLASS.initState) === INITIALIZED ? 0 : info.address; }
+  findFieldInInterfaces(c, nt, depth) {
+    if (depth > 32) return undefined;
+    const ifaces = c.interfaces;
+    for (let i = 0; i < ifaces.length; i++) {
+      const it = ifaces[i];
+      const found = it.fields.get(nt) ?? it.statics.get(nt) ?? (it.interfaces.length ? this.findFieldInInterfaces(it, nt, depth + 1) : undefined);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
   /** APKRuntime.resolveFieldUncached: the class, its superinterfaces, then the superclass chain, by name and type. */
   resolveField(reference, wantStatic = null) {
-    this.requireClass(reference.owner);
-    const nt = reference.name + ':' + reference.type, declaredIn = c => c.fields.get(nt) ?? c.statics.get(nt);
-    const inInterfaces = (c, depth = 0) => { if (depth > 32) return undefined; for (const it of c.interfaces) { const found = declaredIn(it) ?? inInterfaces(it, depth + 1); if (found) return found; } return undefined; };
-    for (let c = this.classOf(reference.owner); c; c = c.superInfo) { const found = declaredIn(c) ?? (c.cls ? inInterfaces(c) : undefined); if (found) return found; }
-    const owner = this.classOf(reference.owner), text = `no field ${reference.owner}->${reference.name}:${reference.type}`;
+    const owner = this.requireClassOf(reference.owner);
+    const nt = nameTypeOf(reference);
+    if (wantStatic === true) {
+      for (let c = owner; c; c = c.superInfo) {
+        const found = c.statics.get(nt) ?? c.fields.get(nt) ?? (c.cls && c.interfaces.length ? this.findFieldInInterfaces(c, nt, 0) : undefined);
+        if (found !== undefined) return found;
+      }
+    } else {
+      for (let c = owner; c; c = c.superInfo) {
+        const found = c.fields.get(nt) ?? c.statics.get(nt) ?? (c.cls && c.interfaces.length ? this.findFieldInInterfaces(c, nt, 0) : undefined);
+        if (found !== undefined) return found;
+      }
+    }
     // a field the code of the app or its libraries lacks does not exist (ART: NoSuchFieldError); a platform class's is the host boundary's to say
     if (wantStatic !== null && this.appCode(owner)) throw new LinkError(KIND_NO_SUCH_FIELD, `No ${wantStatic ? 'static' : 'instance'} field ${reference.name} of type ${reference.type} in class ${reference.owner} or its superclasses`);
-    throw new Error(text);
+    if (this.hostFallback && wantStatic !== null) return null;
+    throw new Error(`no field ${reference.owner}->${reference.name}:${reference.type}`);
   }
   /**
    * A method the reference names is not there. APKRuntime.resolveInvoke: a class that exists nowhere is NoClassDefFoundError; a method missing from a class whose whole chain is the
@@ -767,6 +1085,7 @@ export class Linker {
     // A virtual or interface method may also come from an interface without DEX code above the class (a JDK interface such as java.util.concurrent.Executor, whose methods
     // the core does not list: natives.js HOST_INTERFACE_METHODS): the receiver's class implements it, and the JavaScript VM finds it there at run time. Not a link error.
     if (this.appCode(info) && !(mode === 'virtual' && this.hostInterfaceAbove(info))) throw new LinkError(KIND_NO_SUCH_METHOD, `No ${mode} method ${reference.name}${reference.signature} in class ${reference.owner} or its super classes`);
+    if (this.hostFallback) return null;
     throw new Error(text);
   }
   /** Static and direct calls: up the class chain from the referenced class (a constructor only in that class); a class without DEX code answers with a host method. */
@@ -777,8 +1096,7 @@ export class Linker {
    * its methods (the declared ([Object)Object stays the method reflection sees). The host trampoline serves it (src/method-handles.js) with the proto's argument words.
    */
   polymorphicMethod(reference, proto) {
-    this.requireClass(reference.owner);
-    const owner = this.classOf(reference.owner), key = `${reference.owner}->${reference.name}${proto.signature}#polymorphic`, cache = this.polymorphic ??= new Map();
+    const owner = this.requireClassOf(reference.owner), key = `${reference.owner}->${reference.name}${proto.signature}#polymorphic`, cache = this.polymorphic ??= new Map();
     let mi = cache.get(key);
     if (mi === undefined) {
       mi = this.newMethod(owner, reference.name, proto.signature, { kind: METHOD_UNBOUND, parameters: proto.parameters, flags: M_NATIVE, accessFlags: ACC_NATIVE | 1, registers: 0, ins: wordCount(proto.parameters) + 1 });
@@ -787,44 +1105,46 @@ export class Linker {
     return mi;
   }
   resolveUp(reference, isStatic) {
-    const nameSig = reference.name + reference.signature; this.requireClass(reference.owner);
-    const start = this.classOf(reference.owner), mode = isStatic ? 'static' : 'direct';
+    const nameSig = nameSigOf(reference);
+    const start = this.requireClassOf(reference.owner), mode = isStatic ? 'static' : 'direct';
     for (let c = start; c; c = c.superInfo) {
       if (!c.cls) {
-        if (c.type === OBJECT && c !== start && !(HOST_VIRTUALS.get(OBJECT) ?? []).includes(nameSig)) this.noMethod(reference, start, mode, `no ${mode} method ${reference.key}`);   // app code all the way up: Object has no such method
+        if (c.type === OBJECT && c !== start && !(HOST_VIRTUALS.get(OBJECT) ?? []).includes(nameSig)) return this.noMethod(reference, start, mode, `no ${mode} method ${reference.key}`);   // app code all the way up: Object has no such method
         return this.hostMethod(c, reference, isStatic, reference.key);
       }
       const mi = c.methods.get(nameSig);
       if (mi) { if (!!(mi.accessFlags & ACC_STATIC) !== isStatic) throw new LinkError(KIND_INCOMPATIBLE_CLASS, `The method ${mi.key} was expected to be of type ${mode} but instead was found to be of type ${isStatic ? 'direct' : 'static'}`); return mi; }
       if (reference.name === '<init>') break;
     }
-    this.noMethod(reference, start, mode, `no ${mode} method ${reference.key}`);
+    return this.noMethod(reference, start, mode, `no ${mode} method ${reference.key}`);
   }
   /** invoke-super: in the named interface (Interface.super.m()), otherwise from the caller's superclass (its vtable holds what the chain and the interface defaults give). */
   resolveSuper(reference, caller) {
-    const nameSig = reference.name + reference.signature; this.requireClass(reference.owner);
-    const named = this.classOf(reference.owner);
+    const nameSig = nameSigOf(reference);
+    const named = this.requireClassOf(reference.owner);
     if (named.isInterface) {   // Interface.super.method(): the interface's own method, or the default it inherits (the first concrete one in findInterfaceDefault's order, as the JavaScript VM resolves it)
       let mi = named.methods.get(nameSig);
       if (!mi) for (const it of this.interfaceSearchOrder(named)) { const inherited = it.methods.get(nameSig); if (inherited && !(inherited.flags & 16)) { mi = inherited; break; } }
-      if (!mi) this.noMethod(reference, named, 'virtual', `no method ${reference.key}`);
+      if (!mi) return this.noMethod(reference, named, 'virtual', `no method ${reference.key}`);
       return mi;
     }
     const superInfo = caller.superInfo; if (!superInfo) throw new Error(`invoke-super in ${caller.type}, which has no superclass`);
     const slot = superInfo.vmap.get(nameSig); if (slot !== undefined) return superInfo.vtable[slot];
     for (let c = superInfo; c; c = c.superInfo) if (!c.cls) { if (c.type === OBJECT && c !== superInfo) break; return this.hostMethod(c, reference, false, reference.key); }
-    this.noMethod(reference, named, 'virtual', `no super method ${reference.key} above ${caller.type}`);
+    return this.noMethod(reference, named, 'virtual', `no super method ${reference.key} above ${caller.type}`);
   }
   /** invoke-interface: the interface method, declared in the named interface or (breadth-first) a superinterface. */
   resolveInterfaceMethod(reference) {
-    const nameSig = reference.name + reference.signature; this.requireClass(reference.owner);
-    const queue = [this.classOf(reference.owner)], seen = new Set();
-    while (queue.length) {
-      const it = queue.shift(); if (seen.has(it)) continue; seen.add(it);
-      const mi = it.interfaceMethods.find(m => m.nameSig === nameSig); if (mi) return mi;
-      queue.push(...it.interfaces);
+    const nameSig = nameSigOf(reference);
+    const root = this.requireClassOf(reference.owner);
+    const queue = [root], seen = new Set();
+    for (let head = 0; head < queue.length; head++) {
+      const it = queue[head]; if (seen.has(it)) continue; seen.add(it);
+      const ims = it.interfaceMethods;
+      for (let i = 0; i < ims.length; i++) if (ims[i].nameSig === nameSig) return ims[i];
+      for (let i = 0; i < it.interfaces.length; i++) queue.push(it.interfaces[i]);
     }
-    this.noMethod(reference, this.classOf(reference.owner), 'virtual', `no interface method ${reference.key}`);
+    return this.noMethod(reference, root, 'virtual', `no interface method ${reference.key}`);
   }
 
   // ---- strings (vmcore/strings.h)
@@ -836,9 +1156,10 @@ export class Linker {
     let literal = this.strings.get(text); if (literal !== undefined) return literal;
     if (this.strings.size >= this.maxStrings) throw new Error('vmcore linker: string table full');
     this.classOf(STRING);   // the String class exists (VM.stringClass) before any String record
-    const address = this.alloc(literalBytes(text)); writeLiteral(this.u32, new Uint16Array(this.memory.buffer), address, text);
+    const address = this.alloc(literalBytes(text)); writeLiteral(this.u32, this.u16, address, text);
     literal = { slot: this.stringTable + 4 * this.strings.size, address }; this.strings.set(text, literal);
-    Atomics.store(this.u32, (this.vm + VM_RECORD.stringCount) >>> 2, this.strings.size);
+    if (this.unsharedMemory) this.u32[(this.vm + VM_RECORD.stringCount) >>> 2] = this.strings.size;
+    else Atomics.store(this.u32, (this.vm + VM_RECORD.stringCount) >>> 2, this.strings.size);
     return literal;
   }
   /** The interned String record of `text` (the one const-string of that text gives), made now on the heap if no const-string did yet: static initial values. Needs bindCore. */

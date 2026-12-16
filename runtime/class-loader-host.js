@@ -1,10 +1,10 @@
-import { unsignedBytes } from './java-arrays.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { APKArchive } from './apk-loader.js?v=93ddccf23caf';
-import { readNativeBytes } from './unsafe-native.js?v=93ddccf23caf';
-import { DexFile, LOADER_ALIAS } from './apk-runtime.js?v=93ddccf23caf';
-import { createHostRegistry } from './host-contract.js?v=93ddccf23caf';
-import { normalizePath } from './virtual-fs.js?v=93ddccf23caf';
+import { unsignedBytes } from './java-arrays.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { APKArchive } from './apk-loader.js?v=832d855f5560';
+import { readNativeBytes } from './unsafe-native.js?v=832d855f5560';
+import { DexFile, LOADER_ALIAS } from './apk-runtime.js?v=832d855f5560';
+import { createHostRegistry } from './host-contract.js?v=832d855f5560';
+import { normalizePath } from './virtual-fs.js?v=832d855f5560';
 
 // dalvik.system.{BaseDexClassLoader, InMemoryDexClassLoader, DexClassLoader, PathClassLoader, DexFile}: code that is only available at run time
 // (decrypted payloads, downloaded plugins). The DEX bytes are parsed by the same DexFile reader as APK classes and joined to the single VM class

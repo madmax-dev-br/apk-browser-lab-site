@@ -1,23 +1,23 @@
-import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=93ddccf23caf';
-import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
-import {APKError} from './apk-runtime.js?v=93ddccf23caf';
-import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=93ddccf23caf';
-import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=93ddccf23caf';
-import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=93ddccf23caf';
-import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=93ddccf23caf';
-import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=93ddccf23caf';
-import {getRenderNodeSnapshot,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=93ddccf23caf';
-import {makeSkiaColorFilter} from './color-filter-native.js?v=93ddccf23caf';
-import {createBitmapHost} from './bitmap-host.js?v=93ddccf23caf';
-import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=93ddccf23caf';
-import {sha256Hex} from './sha256-sync.js?v=93ddccf23caf';
-import {colorLongToArgb} from './color-long.js?v=93ddccf23caf';
-import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=93ddccf23caf';
-import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=93ddccf23caf';
-import {renderNodeByHandle} from './rendernode-native.js?v=93ddccf23caf';
-import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=93ddccf23caf';
-import {BUCKET} from './time-breakdown.js?v=93ddccf23caf';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=93ddccf23caf';
+import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=832d855f5560';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import {APKError} from './apk-runtime.js?v=832d855f5560';
+import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=832d855f5560';
+import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=832d855f5560';
+import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=832d855f5560';
+import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=832d855f5560';
+import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=832d855f5560';
+import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=832d855f5560';
+import {makeSkiaColorFilter} from './color-filter-native.js?v=832d855f5560';
+import {createBitmapHost} from './bitmap-host.js?v=832d855f5560';
+import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=832d855f5560';
+import {sha256Hex} from './sha256-sync.js?v=832d855f5560';
+import {colorLongToArgb} from './color-long.js?v=832d855f5560';
+import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=832d855f5560';
+import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=832d855f5560';
+import {renderNodeByHandle} from './rendernode-native.js?v=832d855f5560';
+import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=832d855f5560';
+import {BUCKET} from './time-breakdown.js?v=832d855f5560';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=832d855f5560';
 const PATH='Landroid/graphics/Path;',CANVAS='Landroid/graphics/Canvas;';
 const isIdentityCommandMatrix=m=>!m||(m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&m[4]===0&&m[5]===0&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1)));
 const isTranslationCommandMatrix=m=>!!m&&m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1));
@@ -35,8 +35,19 @@ const NON_FINITE_PATH_OPS=new Set(['moveTo','lineTo','quadTo','cubicTo','rMoveTo
 const argb=(CK,color,alpha=1)=>{const c=color>>>0;return CK.Color((c>>>16)&255,(c>>>8)&255,c&255,(c>>>24)/255*alpha);};
 /** Android BitmapShader over a snapshot raster. ALPHA_8 bitmaps are coverage only: Skia exposes them as (0,0,0,a), later tinted by the Paint's color filter. */
 function buildBitmapShader(CK,shader){
- if(!shader.raster?.dataURL?.startsWith('data:image/png;base64,'))fail('Unsupported Paint shader description');
- const bytes=Uint8Array.from(atob(shader.raster.dataURL.slice(22)),c=>c.charCodeAt(0)),image=CK.MakeImageFromEncoded(bytes);if(!image)fail('Skia rejected the BitmapShader raster');
+ const raster=shader.raster;
+ if(raster?.kind!=='raster')fail('Unsupported Paint shader description');
+ let image;
+ if(raster.rawPixels instanceof Uint8Array){
+  image=CK.MakeImage({width:raster.width,height:raster.height,colorType:CK.ColorType.RGBA_8888,alphaType:raster.rawAlpha?CK.AlphaType.Premul:CK.AlphaType.Opaque,colorSpace:CK.ColorSpace.SRGB},raster.rawPixels,raster.width*4);
+ }else if(raster.pngBytes instanceof Uint8Array){
+  image=CK.MakeImageFromEncoded(raster.pngBytes);
+ }else{
+  if(!raster.dataURL?.startsWith('data:image/png;base64,'))fail('Unsupported Paint shader description');
+  const bytes=Uint8Array.from(atob(raster.dataURL.slice(22)),c=>c.charCodeAt(0));
+  image=CK.MakeImageFromEncoded(bytes);
+ }
+ if(!image)fail('Skia rejected the BitmapShader raster');
  let source=image,coverage=null;
  try{
   if(shader.alpha8){
@@ -83,16 +94,80 @@ function buildGradientShader(CK,shader,overrides){
 }
 /** Android BitmapShader over a snapshot raster. ALPHA_8 bitmaps are coverage only: Skia exposes them as (0,0,0,a), later tinted by the Paint's color filter. */
 function attachShader(CK,paint,shader,overrides){const built=buildShader(CK,shader,overrides);paint.setShader(built);built.delete();}
-function makePaint(CK,state){const paint=new CK.Paint();paint.setAntiAlias(!!(state.flags&1));paint.setColor(argb(CK,state.argb));paint.setBlendMode({value:state.blendMode??3});paint.setStyle([CK.PaintStyle.Fill,CK.PaintStyle.Stroke,CK.PaintStyle.StrokeAndFill][state.style]);paint.setStrokeWidth(state.strokeWidth);paint.setStrokeMiter(state.strokeMiter);paint.setStrokeCap([CK.StrokeCap.Butt,CK.StrokeCap.Round,CK.StrokeCap.Square][state.strokeCap]);paint.setStrokeJoin([CK.StrokeJoin.Miter,CK.StrokeJoin.Round,CK.StrokeJoin.Bevel][state.strokeJoin]);if(state.colorFilterSnapshot){const filter=makeSkiaColorFilter(CK,state.colorFilterSnapshot);paint.setColorFilter(filter);filter?.delete();}if(state.pathEffect){
+const EMPTY_CLIPS=Object.freeze([]),IDENTITY_CMD_MATRIX=Object.freeze([1,0,0,1,0,0]);
+const SCRATCH_RECT4=new Float32Array(4),SCRATCH_RECT4B=new Float32Array(4),SCRATCH_RRECT12=new Float32Array(12),SCRATCH_MAT9=new Float32Array(9);
+const SCRATCH_Z3=new Float32Array(3),SCRATCH_LIGHT3=new Float32Array(3),SCRATCH_AMB4=new Float32Array(4),SCRATCH_SPOT4=new Float32Array(4);
+const scratchBuffers=runtimeStateMap('src/skia-canvas-host.js wasm scratch');
+function wasmScratchFor(CK){
+ let s=scratchBuffers.get(CK);
+ if(s!==undefined)return s;
+ if(typeof CK.Malloc==='function'&&typeof CK.Free==='function'){
+  s={owned:true,rect4:CK.Malloc(Float32Array,4),rrect12:CK.Malloc(Float32Array,12),z3:CK.Malloc(Float32Array,3),light3:CK.Malloc(Float32Array,3),amb4:CK.Malloc(Float32Array,4),spot4:CK.Malloc(Float32Array,4)};
+ }else{
+  s={owned:false,rect4:{toTypedArray:()=>SCRATCH_RECT4},rrect12:{toTypedArray:()=>SCRATCH_RRECT12},z3:{toTypedArray:()=>SCRATCH_Z3},light3:{toTypedArray:()=>SCRATCH_LIGHT3},amb4:{toTypedArray:()=>SCRATCH_AMB4},spot4:{toTypedArray:()=>SCRATCH_SPOT4}};
+ }
+ scratchBuffers.set(CK,s);return s;
+}
+function disposeWasmScratch(CK){const s=scratchBuffers.get(CK);if(!s)return;if(s.owned){CK.Free(s.rect4);CK.Free(s.rrect12);CK.Free(s.z3);CK.Free(s.light3);CK.Free(s.amb4);CK.Free(s.spot4);}scratchBuffers.delete(CK);}
+const setColor4f=(out,value,alpha)=>{const c=value>>>0;out[0]=((c>>>16)&255)/255;out[1]=((c>>>8)&255)/255;out[2]=(c&255)/255;out[3]=Math.max(0,Math.min(1,(c>>>24)/255*alpha));return out;};
+const setRect4=(out,l,t,r,b)=>{out[0]=l;out[1]=t;out[2]=r;out[3]=b;return out;};
+const setRRectXY=(out,l,t,r,b,rx,ry)=>{out[0]=l;out[1]=t;out[2]=r;out[3]=b;out[4]=rx;out[5]=ry;out[6]=rx;out[7]=ry;out[8]=rx;out[9]=ry;out[10]=rx;out[11]=ry;return out;};
+const setMat9=(out,m)=>{out[0]=m[0];out[1]=m[2];out[2]=m[4];out[3]=m[1];out[4]=m[3];out[5]=m[5];out[6]=m[6]??0;out[7]=m[7]??0;out[8]=m[8]??1;return out;};
+const ckEnumMap=runtimeStateMap('src/skia-canvas-host.js ck enums');
+function ckEnums(CK){
+ let e=ckEnumMap.get(CK);
+ if(e===undefined){
+  const blendModes=new Array(32);for(let i=0;i<32;i++)blendModes[i]={value:i};
+  const fillTypes=[CK.FillType.Winding,CK.FillType.EvenOdd,CK.FillType.InverseWinding,CK.FillType.InverseEvenOdd];
+  e={paintStyles:[CK.PaintStyle.Fill,CK.PaintStyle.Stroke,CK.PaintStyle.StrokeAndFill],strokeCaps:[CK.StrokeCap.Butt,CK.StrokeCap.Round,CK.StrokeCap.Square],strokeJoins:[CK.StrokeJoin.Miter,CK.StrokeJoin.Round,CK.StrokeJoin.Bevel],fillTypes,blendModes,blurStyles:[CK.BlurStyle.Normal,CK.BlurStyle.Solid,CK.BlurStyle.Outer,CK.BlurStyle.Inner],path1d:[CK.Path1DEffect.Translate,CK.Path1DEffect.Rotate,CK.Path1DEffect.Morph]};
+  ckEnumMap.set(CK,e);
+ }
+ return e;
+}
+const setPaintColor=(paint,c)=>{const u=c>>>0;paint.setColorComponents(((u>>>16)&255)/255,((u>>>8)&255)/255,(u&255)/255,(u>>>24)/255);};
+const PAINT_CACHE_MAX=512,paintCaches=runtimeStateMap('src/skia-canvas-host.js paint cache');
+function cachedPaintFor(CK,state){
+ let cache=paintCaches.get(CK);if(cache===undefined)paintCaches.set(CK,cache={byState:new WeakMap(),lru:new Map()});
+ let paint=cache.byState.get(state);
+ if(paint!==undefined){cache.lru.delete(state);cache.lru.set(state,paint);return paint;}
+ paint=makePaint(CK,state);paint._cached=true;
+ cache.byState.set(state,paint);cache.lru.set(state,paint);
+ if(cache.lru.size>PAINT_CACHE_MAX){const [oldKey,oldPaint]=cache.lru.entries().next().value;cache.lru.delete(oldKey);cache.byState.delete(oldKey);oldPaint.delete();}
+ return paint;
+}
+function disposePaintCache(CK){const cache=paintCaches.get(CK);if(!cache)return;for(const p of cache.lru.values())p.delete();paintCaches.delete(CK);}
+const PATH_CACHE_MAX=512,pathCaches=runtimeStateMap('src/skia-canvas-host.js path cache');
+function cachedPathFor(CK,owner,commands,fillType){
+ let cache=pathCaches.get(CK);if(cache===undefined)pathCaches.set(CK,cache={byOwner:new WeakMap(),lru:new Map()});
+ let path=cache.byOwner.get(owner);
+ if(path!==undefined){cache.lru.delete(owner);cache.lru.set(owner,path);return path;}
+ path=CK.Path.MakeFromCmds(commands);path.setFillType(ckEnums(CK).fillTypes[fillType]??{value:fillType});
+ cache.byOwner.set(owner,path);cache.lru.set(owner,path);
+ if(cache.lru.size>PATH_CACHE_MAX){const [oldKey,oldPath]=cache.lru.entries().next().value;cache.lru.delete(oldKey);cache.byOwner.delete(oldKey);oldPath.delete();}
+ return path;
+}
+function disposePathCache(CK){const cache=pathCaches.get(CK);if(cache){for(const p of cache.lru.values())p.delete();pathCaches.delete(CK);}const rrc=rrectPathCaches.get(CK);if(rrc){for(const p of rrc.values())p.delete();rrectPathCaches.delete(CK);}}
+const RRECT_PATH_CACHE_MAX=256,rrectPathCaches=runtimeStateMap('src/skia-canvas-host.js rrect path cache');
+function cachedRRectPath(CK,rect,radius){
+ let cache=rrectPathCaches.get(CK);if(cache===undefined)rrectPathCaches.set(CK,cache=new Map());
+ const key=`${rect[0]},${rect[1]},${rect[2]},${rect[3]},${radius}`;
+ let path=cache.get(key);
+ if(path!==undefined){cache.delete(key);cache.set(key,path);return path;}
+ const builder=new CK.PathBuilder();builder.addRRect(setRRectXY(SCRATCH_RRECT12,rect[0],rect[1],rect[2],rect[3],radius,radius));path=builder.snapshot();builder.delete();
+ cache.set(key,path);
+ if(cache.size>RRECT_PATH_CACHE_MAX){const [oldKey,oldPath]=cache.entries().next().value;cache.delete(oldKey);oldPath.delete();}
+ return path;
+}
+function makePaint(CK,state){const e=ckEnums(CK),paint=new CK.Paint();paint.setAntiAlias(!!(state.flags&1));setPaintColor(paint,state.argb);paint.setBlendMode(e.blendModes[state.blendMode??3]??{value:state.blendMode??3});paint.setStyle(e.paintStyles[state.style]);paint.setStrokeWidth(state.strokeWidth);paint.setStrokeMiter(state.strokeMiter);paint.setStrokeCap(e.strokeCaps[state.strokeCap]);paint.setStrokeJoin(e.strokeJoins[state.strokeJoin]);if(state.colorFilterSnapshot){const filter=makeSkiaColorFilter(CK,state.colorFilterSnapshot);paint.setColorFilter(filter);filter?.delete();}if(state.pathEffect){
   let effect;
   if(state.pathEffect.dash)effect=CK.PathEffect.MakeDash(state.pathEffect.dash.intervals,state.pathEffect.dash.phase);
   else if(state.pathEffect.path1d){   // PathDashPathEffect: SkPath1DPathEffect::Make(shape, advance, phase, style); no effect when Skia makes none (an advance that is not positive, an empty shape)
-   const e=state.pathEffect.path1d,shape=CK.Path.MakeFromCmds(e.commands);
-   if(shape){try{shape.setFillType({value:e.fillType});effect=CK.PathEffect.MakePath1D(shape,e.advance,e.phase,[CK.Path1DEffect.Translate,CK.Path1DEffect.Rotate,CK.Path1DEffect.Morph][e.style]);}finally{shape.delete();}}
+   const pe=state.pathEffect.path1d,shape=CK.Path.MakeFromCmds(pe.commands);
+   if(shape){try{shape.setFillType(e.fillTypes[pe.fillType]??{value:pe.fillType});effect=CK.PathEffect.MakePath1D(shape,pe.advance,pe.phase,e.path1d[pe.style]);}finally{shape.delete();}}
   }
   else effect=CK.PathEffect.MakeCorner(state.pathEffect.corner);
   if(effect){paint.setPathEffect(effect);effect.delete();}
- }if(state.maskFilter?.blur){const blur=CK.MaskFilter.MakeBlur([CK.BlurStyle.Normal,CK.BlurStyle.Solid,CK.BlurStyle.Outer,CK.BlurStyle.Inner][state.maskFilter.blur.style]??CK.BlurStyle.Normal,state.maskFilter.blur.sigma,true);if(!blur)fail('Skia made no blur mask filter for this Paint');paint.setMaskFilter(blur);blur.delete();}if(state.shadowLayer)setShadowLayer(CK,paint,state);if(state.shader)attachShader(CK,paint,state.shader);return paint;}
+ }if(state.maskFilter?.blur){const blur=CK.MaskFilter.MakeBlur(e.blurStyles[state.maskFilter.blur.style]??CK.BlurStyle.Normal,state.maskFilter.blur.sigma,true);if(!blur)fail('Skia made no blur mask filter for this Paint');paint.setMaskFilter(blur);blur.delete();}if(state.shadowLayer)setShadowLayer(CK,paint,state);if(state.shader)attachShader(CK,paint,state.shader);return paint;}
 /**
  * Paint.setShadowLayer(radius, dx, dy, color): what hwui's BlurDrawLooper does, a copy of the draw in the shadow color, blurred and offset by (dx, dy), below the draw itself, as one
  * drop-shadow image filter. Sigma is SkBlurMask::ConvertRadiusToSigma (0.57735 × radius + 0.5, as BlurMaskFilter). The shadow takes the shape's coverage; its alpha follows
@@ -157,7 +232,24 @@ export function measureSkiaText(backend,text,state={}){const made=makeFont(backe
    const run=measureSkiaShapedText(backend,text,{...state,weight:state.weight??400,italic:!!state.italic});
    return {width:run.width,metrics:mergeMetrics(cachedFontMetrics(backend,entry,state),run.fontMetrics),glyphCount:run.glyphCount,source:'official-Skia-SkParagraph/Roboto+Android-fallback-chain'};}
  const {font,entry,glyphs}=made;return {width:font.getGlyphWidths(glyphs).reduce((a,b)=>a+b,0),metrics:cachedFontMetrics(backend,entry,state),glyphCount:glyphs.length,source:'official-Skia-Font/Roboto/simple-glyph-run'};}
-function applyClips(CK,canvas,clips){if(!clips?.length)return;for(const clip of clips)canvas.clipPath(clipShape(CK,clip),clip.difference?CK.ClipOp.Difference:CK.ClipOp.Intersect,!!clip.antiAlias);}
+function applyClips(CK,canvas,clips,s=null){
+ if(!clips?.length)return;
+ const r4=s?s.rect4:null;
+ for(let i=0;i<clips.length;i++){
+  const clip=clips[i],op=clip.difference?CK.ClipOp.Difference:CK.ClipOp.Intersect,aa=!!clip.antiAlias;
+  if(!clip.commands){
+   const m=clip.matrix;
+   if(!m||(m.length<=6&&m[1]===0&&m[2]===0)){
+    const r=clip.rect,out=r4?r4.toTypedArray():SCRATCH_RECT4;
+    if(!m){canvas.clipRect(setRect4(out,r[0],r[1],r[2],r[3]),op,aa);continue;}
+    const x0=m[0]*r[0]+m[4],x1=m[0]*r[2]+m[4],y0=m[3]*r[1]+m[5],y1=m[3]*r[3]+m[5];
+    canvas.clipRect(setRect4(out,x0<x1?x0:x1,y0<y1?y0:y1,x0<x1?x1:x0,y0<y1?y1:y0),op,aa);
+    continue;
+   }
+  }
+  canvas.clipPath(clipShape(CK,clip),op,aa);
+ }
+}
 /**
  * The device-space path of a recorded clip (its rect or path under the matrix it was recorded with), made once per clip object: a clip object is immutable once recorded
  * (Canvas.clip* pushes a new one; save copies the list, not the clips), and every draw recorded under it carries it again, so a replay applied the same clip once per draw
@@ -207,7 +299,7 @@ const NO_KEY=Symbol('uncacheable'),OBJECT_IDS=new WeakMap();let nextObjectId=1; 
 // nothing live (no RenderNode reference, no CanvasProperty) is computed once and named by a small integer: an unchanged RenderNode display list costs one WeakMap
 // lookup per command per frame instead of a JSON.stringify of every path, paint and (large) bitmap raster. Commands that read live state (renderNode, *Props, ripple) are
 // re-serialized at every call. The integer table is bounded; after a reset the same text just gets a new id (a miss, never a wrong hit).
-const LIST_KEYS=new WeakMap(),COMMAND_IDS=new WeakMap(),COMMAND_TEXTS=new Map();let nextCommandId=1,commandTextChars=0;
+const LIST_KEYS=new WeakMap(),COMMAND_IDS=new WeakMap(),COMMAND_TEXTS=new Map(),NODE_PROPS_KEYS=new WeakMap();let nextCommandId=1,commandTextChars=0;
 // Large data strings of recorded draws (a Bitmap's PNG data URL or pixel rows) get a short id for the raster keys: the key of a draw of a photo used to carry the whole
 // encoding, copied by JSON.stringify and hashed again on every frame. Equal strings get the same id (Map keys compare by value; V8 keeps a string's hash, so the same Bitmap's
 // string is hashed once). Cleared with the command texts when it grows large, like them.
@@ -236,6 +328,7 @@ function commandsKeyBody(runtime,graphics,commands,width){
   if(typeof value==='string'&&value.length>1024&&(name==='dataURL'||name==='base64'))return '\u0000d'+dataId(value);   // a Bitmap's encoded pixels: named by an id, not copied into every key
   if(typeof value==='bigint')return 'n'+value;
   if(value===null||typeof value!=='object')return value;
+  if(value.kind==='raster'&&typeof value.rawKey==='string')return {kind:'raster',rawKey:value.rawKey,width:value.width,height:value.height,...(value.scale!==undefined?{scale:value.scale}:{})};
   if(ArrayBuffer.isView(value))return {t:value.constructor.name,d:Array.from(value)};
   if(!Array.isArray(value)&&Object.getPrototypeOf(value)!==Object.prototype){
    if(value instanceof Map||value instanceof Set)throw NO_KEY;
@@ -244,7 +337,16 @@ function commandsKeyBody(runtime,graphics,commands,width){
   if(value.vectorTree!==undefined)throw NO_KEY;
   if(value.op==='renderNode'&&value.node!==undefined){
    if(++depth>128)throw NO_KEY;nodes=true;dynamic=true;
-   try{const snapshot=getRenderNodeSnapshot(runtime,value.node),{displayList,...rest}=snapshot;return {...value,node:JSON.stringify(rest,replacer)+'|'+(Array.isArray(displayList)?listKey(displayList):String(displayList))};}finally{depth--;}
+   try{
+    const n=getRenderNodeReadOnly(runtime,value.node),dl=n.displayList;
+    let cached=NODE_PROPS_KEYS.get(n);
+    if(cached===undefined||cached.ver!==n.propVersion){
+     const snapshot=getRenderNodeSnapshot(runtime,value.node),{displayList:_dl,...rest}=snapshot;
+     cached={ver:n.propVersion,key:JSON.stringify(rest,replacer)};
+     NODE_PROPS_KEYS.set(n,cached);
+    }
+    return {...value,node:cached.key+'|'+(Array.isArray(dl)?listKey(dl):String(dl))};
+   }finally{depth--;}
   }
   if((value.op==='circleProps'||value.op==='roundRectProps'||value.op==='ripple')&&value.props){dynamic=true;return {...value,props:resolve(value.props)};}
   return value;
@@ -285,7 +387,18 @@ function cacheRaster(runtime,key,result){
 const base64Bytes=text=>{const binary=atob(text),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;};
 /** A recorded 'raster' command's image: an encoded PNG (data URL) or exact pixel data (command.pixelData: base64 of rows in colorType/alphaType, written by Bitmap pixel setters). */
 function decodeRasterImage(CK,raster){
- if(raster?.kind!=='raster'||!raster.dataURL?.startsWith('data:image/png;base64,')||raster.dataURL.length>12*1024*1024)fail('Canvas raster requires a bounded actual PNG');
+ if(raster?.kind!=='raster')fail('Canvas raster requires a bounded actual PNG');
+ if(raster.rawPixels instanceof Uint8Array){
+  if(raster.rawPixels.byteLength>16*1024*1024)fail('Canvas raster requires a bounded actual PNG');
+  const image=CK.MakeImage({width:raster.width,height:raster.height,colorType:CK.ColorType.RGBA_8888,alphaType:raster.rawAlpha?CK.AlphaType.Premul:CK.AlphaType.Opaque,colorSpace:CK.ColorSpace.SRGB},raster.rawPixels,raster.width*4);
+  if(!image)fail('Skia rejected a recorded widget raster');return image;
+ }
+ if(raster.pngBytes instanceof Uint8Array){
+  if(raster.pngBytes.byteLength>12*1024*1024)fail('Canvas raster requires a bounded actual PNG');
+  const image=CK.MakeImageFromEncoded(raster.pngBytes);
+  if(!image)fail('Skia rejected a recorded widget raster');return image;
+ }
+ if(!raster.dataURL?.startsWith('data:image/png;base64,')||raster.dataURL.length>12*1024*1024)fail('Canvas raster requires a bounded actual PNG');
  const image=CK.MakeImageFromEncoded(base64Bytes(raster.dataURL.slice(22)));if(!image)fail('Skia rejected a recorded widget raster');return image;
 }
 /**
@@ -296,6 +409,10 @@ function decodeRasterImage(CK,raster){
  * Per CanvasKit instance.
  */
 const REPLAYED_LISTS=new WeakSet();
+// Retained SkPicture cache per CanvasKit instance for unchanged RenderNode display-list subtrees: promotes a displayList on its 2nd replay (skipping dynamic CanvasProperty / live vectorTree
+// / force-dark / translucent-inherited / stretched nodes and containers whose child versions keep changing). 100% bit-exact: Skia replays the same vector/glyph commands at the live CTM.
+const NODE_PICTURE_MAX=512,NODE_PICTURE_RASTER_BYTES=16*1024*1024,nodePictures=runtimeStateMap('src/skia-canvas-host.js node pictures');
+function disposeNodePictures(CK){const cache=nodePictures.get(CK);if(!cache)return;for(const entry of cache.values())entry.picture?.delete();cache.clear();cache.rasterBytes=0;nodePictures.delete(CK);}
 // Stretch layers (rasterizeSkiaCanvasUncached drawStretchLayer): per runtime and backend (the CanvasKit instance for CPU replays, the GPU engine for GPU ones), RenderNode
 // handle -> { key, seen, image, bytes }, least recently used first; bounded by count and bytes, an evicted image is deleted at once (a replay never holds one across the
 // eviction). The layers of a GPU engine that is no longer the session's (a renderer switch, a fallback) are dropped at the next stretched replay; all of them with the Skia host.
@@ -309,9 +426,9 @@ function dropStretchLayer(layers,entry){if(!entry.image)return;try{entry.image.d
 function trimStretchLayers(layers,keep){for(const [handle,entry] of layers){if(layers.size<=STRETCH_LAYERS_MAX&&(layers.bytes??0)<=STRETCH_LAYER_BYTES)break;if(handle===keep)continue;dropStretchLayer(layers,entry);layers.delete(handle);}}
 /** Drops every stretch layer a runtime keeps (its Skia host is being disposed). */
 function disposeStretchLayers(runtime){const all=STRETCH_LAYERS.get(runtime);if(!all)return;for(const layers of all.values())for(const entry of layers.values())dropStretchLayer(layers,entry);STRETCH_LAYERS.delete(runtime);}
-const DECODED_IMAGE_BYTES=24*1024*1024,decodedImages=runtimeStateMap('src/skia-canvas-host.js decoded images');
+const DECODED_IMAGE_BYTES=48*1024*1024,decodedImages=runtimeStateMap('src/skia-canvas-host.js decoded images');
 export function recordedImage(CK,command){
- const pixels=command.pixelData,data=pixels?pixels.base64:command.raster?.dataURL;
+ const pixels=command.pixelData,data=pixels?pixels.base64:(command.raster?.rawKey??command.raster?.dataURL);
  const key=typeof data!=='string'?null:pixels?`${pixels.colorType}/${pixels.alphaType}/${pixels.width}x${pixels.height}:${data}`:data;
  let cache=decodedImages.get(CK);if(!cache)decodedImages.set(CK,cache={entries:new Map(),bytes:0});
  const known=key===null?undefined:cache.entries.get(key);
@@ -325,6 +442,16 @@ export function recordedImage(CK,command){
 }
 const imageEntries=new WeakMap();
 function evictDecoded(cache,key,entry){cache.entries.delete(key);cache.bytes-=entry.bytes;entry.evicted=true;if(entry.users===0)entry.image.delete();}
+/** Primes the decoded-image LRU with an already-decoded SkImage whose pixels are bit-identical to decoding `dataURL` (transfers ownership of `image` when accepted and returns true). */
+export function primeDecodedImage(CK,dataURL,image){
+ if(typeof dataURL!=='string'||!image)return false;
+ const bytes=image.width()*image.height()*4;if(bytes>DECODED_IMAGE_BYTES/4)return false;
+ let cache=decodedImages.get(CK);if(!cache)decodedImages.set(CK,cache={entries:new Map(),bytes:0});
+ if(cache.entries.has(dataURL))return false;
+ const entry={image,bytes,users:0,evicted:false};cache.entries.set(dataURL,entry);cache.bytes+=bytes;imageEntries.set(image,entry);
+ for(const [oldKey,old] of cache.entries){if(cache.bytes<=DECODED_IMAGE_BYTES)break;if(old!==entry)evictDecoded(cache,oldKey,old);}
+ return true;
+}
 /** The replay is done with an image from recordedImage: an uncached one is deleted, a cached one stays (or goes now, if it was evicted while in use). */
 export function releaseRecordedImage(image){const entry=imageEntries.get(image);if(entry===undefined){image.delete();return;}entry.users--;if(entry.evicted&&entry.users===0)entry.image.delete();}
 /** Drops every decoded image of a CanvasKit instance (the Skia host is being disposed). */
@@ -336,19 +463,19 @@ export function trimSkiaMemory(runtime,backend,{aggressive=false}={}){
   disposeCpuSurfaces(CK);
   const imgs=decodedImages.get(CK),maxBytes=aggressive?0:8*1024*1024;
   if(imgs){for(const [key,entry] of [...imgs.entries]){if(imgs.bytes<=maxBytes)break;if(entry.users===0)evictDecoded(imgs,key,entry);}}
-  if(aggressive)disposeClipShapes(CK);
+  if(aggressive){disposeClipShapes(CK);disposePaintCache(CK);disposePathCache(CK);disposeNodePictures(CK);}
  }
  if(runtime){
   disposeStretchLayers(runtime);
   if(aggressive&&runtime.rasterCache){runtime.rasterCache.clear();runtime.rasterCacheBytes=0;}
-  runtime.gpuRaster?.trim?.();
+  if(aggressive)runtime.gpuRaster?.trim?.();
  }
 }
 // ---- force dark (src/force-dark.js): what RecordingCanvas.cpp's colorTransformForOp does to the ops of a node, at replay -------------------------------------------------------------
 // A bitmap's palette (Bitmap::palette, computed from its pixels once per content): named by the recorded data, as recordedImage names the decoded image. Bounded.
 const PALETTES=new Map();
 function imagePalette(CK,command,image){
- const pixels=command.pixelData,data=pixels?pixels.base64:command.raster?.dataURL,key=typeof data==='string'?(pixels?`${pixels.colorType}/${pixels.alphaType}/${pixels.width}x${pixels.height}:`:'')+dataId(data):null;
+ const pixels=command.pixelData,data=pixels?pixels.base64:(command.raster?.rawKey??command.raster?.dataURL),key=typeof data==='string'?(pixels?`${pixels.colorType}/${pixels.alphaType}/${pixels.width}x${pixels.height}:`:'')+dataId(data):null;
  if(key!==null&&PALETTES.has(key))return PALETTES.get(key);
  const w=image.width(),h=image.height(),px=image.readPixels(0,0,{width:w,height:h,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Unpremul,colorSpace:CK.ColorSpace.SRGB});
  const opaque=pixels?pixels.alphaType==='Opaque'||pixels.colorType==='RGB_565':image.getImageInfo?.().alphaType?.value===CK.AlphaType.Opaque.value;
@@ -509,13 +636,14 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
  if(!surface){if(memory)CK.Free(memory);fail('Skia CPU surface allocation failed');}
  let canvas=surface.getCanvas();const baseSave=canvas.save();
  let scratchPaint=null;const spState={aa:null,argb:null,blend:null,style:null,width:null,miter:null,cap:null,join:null};
+ const enums=ckEnums(CK),ws=wasmScratchFor(CK);
  const plainPaint=s=>!s.colorFilterSnapshot&&!s.pathEffect&&!s.maskFilter?.blur&&!s.shadowLayer&&!s.shader;
  const obtainScratchPaint=(s,argbOverride)=>{
   const p=scratchPaint??=new CK.Paint(),aa=!!(s.flags&1),c=(argbOverride!==undefined?argbOverride:s.argb)>>>0,blend=s.blendMode??3;
-  if(spState.aa!==aa){p.setAntiAlias(aa);spState.aa=aa;}if(spState.argb!==c){p.setColor(argb(CK,c));spState.argb=c;}if(spState.blend!==blend){p.setBlendMode({value:blend});spState.blend=blend;}
-  if(spState.style!==s.style){p.setStyle([CK.PaintStyle.Fill,CK.PaintStyle.Stroke,CK.PaintStyle.StrokeAndFill][s.style]);spState.style=s.style;}if(spState.width!==s.strokeWidth){p.setStrokeWidth(s.strokeWidth);spState.width=s.strokeWidth;}
-  if(spState.miter!==s.strokeMiter){p.setStrokeMiter(s.strokeMiter);spState.miter=s.strokeMiter;}if(spState.cap!==s.strokeCap){p.setStrokeCap([CK.StrokeCap.Butt,CK.StrokeCap.Round,CK.StrokeCap.Square][s.strokeCap]);spState.cap=s.strokeCap;}
-  if(spState.join!==s.strokeJoin){p.setStrokeJoin([CK.StrokeJoin.Miter,CK.StrokeJoin.Round,CK.StrokeJoin.Bevel][s.strokeJoin]);spState.join=s.strokeJoin;}
+  if(spState.aa!==aa){p.setAntiAlias(aa);spState.aa=aa;}if(spState.argb!==c){setPaintColor(p,c);spState.argb=c;}if(spState.blend!==blend){p.setBlendMode(enums.blendModes[blend]??{value:blend});spState.blend=blend;}
+  if(spState.style!==s.style){p.setStyle(enums.paintStyles[s.style]);spState.style=s.style;}if(spState.width!==s.strokeWidth){p.setStrokeWidth(s.strokeWidth);spState.width=s.strokeWidth;}
+  if(spState.miter!==s.strokeMiter){p.setStrokeMiter(s.strokeMiter);spState.miter=s.strokeMiter;}if(spState.cap!==s.strokeCap){p.setStrokeCap(enums.strokeCaps[s.strokeCap]);spState.cap=s.strokeCap;}
+  if(spState.join!==s.strokeJoin){p.setStrokeJoin(enums.strokeJoins[s.strokeJoin]);spState.join=s.strokeJoin;}
   return p;
  };
  try{
@@ -534,13 +662,52 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
    return nodeTransform({hint:renderNodeByHandle(runtime,handle).usageHint??0,hasText,children},child=>{child.n.usageHint=1;});   // RenderNode::setUsageHint(Background) stays set
  };
  const withForceDark=(transform,body)=>{const saved=fd;fd=transform;try{body();}finally{fd=saved;}};
- let lightDx=0,lightDy=0,inheritedAlpha=1;   // inside a stretch layer the device origin is the layer's: the light (device pixels of the whole surface) is moved by it
+ let lightDx=0,lightDy=0,inheritedAlpha=1,activePic=null;   // inside a stretch layer the device origin is the layer's: the light (device pixels of the whole surface) is moved by it
+ const canUsePictures=typeof CK.PictureRecorder==='function'&&!typed;
+ let picCache=null;
+ const getPicCache=()=>{if(picCache)return picCache;picCache=nodePictures.get(CK);if(!picCache){picCache=new Map();picCache.rasterBytes=0;nodePictures.set(CK,picCache);}return picCache;};
+ const picDepsMatch=deps=>{for(let i=0;i<deps.length;i+=3){const cn=renderNodeByHandle(runtime,deps[i]);if(cn.propVersion!==deps[i+1]||cn.displayList!==deps[i+2])return false;}return true;};
+ // Pre-check before starting a PictureRecorder so ops whose SkPicture recording can differ from direct draw (SkRecordSaveLayerElimination on saveLayer, device-space drawShadow) or read live state never record or draw through a Picture.
+ // Returns aggregate raster byte weight (>=0) when eligible, or -1 when ineligible.
+ const picEligible=(list,depth=0)=>{
+  if(depth>32||!Array.isArray(list)||list.length===0)return -1;
+  let inReorder=false,rBytes=0;
+  for(let i=0;i<list.length;i++){
+   const c=list[i],op=c.op;
+   if(op==='reorderBegin'){inReorder=true;continue;}
+   if(op==='reorderEnd'){inReorder=false;continue;}
+   if(op==='layerBegin'||op==='layerEnd'||op==='circleProps'||op==='roundRectProps'||op==='ripple'||op==='usageBegin'||op==='usageEnd'||op==='picture'||c.vectorTree)return -1;
+   if(op==='raster'){
+    if(c.alpha8&&c.paint&&!plainPaint(c.paint))return -1;
+    const len=(c.raster?.byteSize??c.raster?.dataURL?.length??0)+(c.pixelData?.base64?.length??0);
+    if(len>2*1024*1024)return -1;
+    rBytes+=len;
+    continue;
+   }
+   if(op==='renderNode'){
+    if(activeNodes.has(c.node))return -1;
+    const cn=getRenderNodeReadOnly(runtime,c.node);
+    if(cn.layerPaint||cn.layerType!==0||cn.stretch)return -1;
+    if(cn.alpha<1&&!(cn.overlap===false&&canPropagateAlpha(cn.displayList)))return -1;
+    if(inReorder&&renderNodeShadowCaster(cn)>0)return -1;
+    if(cn.displayList){const sub=picEligible(cn.displayList,depth+1);if(sub<0)return -1;rBytes+=sub;}
+   }
+  }
+  return rBytes;
+ };
+ let cachedLight=null;
  const drawNodeShadow=node=>{
-   const z=renderNodeShadowCaster(node);if(!z)return;const outline=node.outline,casterAlpha=node.alpha*inheritedAlpha*outline.alpha;let path;
-   if(outline.commands){path=CK.Path.MakeFromCmds(outline.commands);path.setFillType({value:outline.fillType});}else{const builder=new CK.PathBuilder();builder.addRRect(CK.RRectXY(outline.rect,outline.radius,outline.radius));path=builder.snapshot();builder.delete();}
-   const light=renderLightInfo(runtime,width),color=(value,alpha)=>{const c=value>>>0;return CK.Color4f(((c>>>16)&255)/255,((c>>>8)&255)/255,(c&255)/255,Math.max(0,Math.min(1,(c>>>24)/255*alpha)));};
-   canvas.save();if(node.left!==0||node.top!==0)canvas.translate(node.left,node.top);if(node.staticMatrix)canvas.concat(node.staticMatrix);if(node.animationMatrix)canvas.concat(node.animationMatrix);if(!isIdentitySkiaMatrix(node.matrix))canvas.concat(node.matrix);
-   try{canvas.drawShadow(path,[0,0,z*scale],[light.x*scale-lightDx,light.y*scale-lightDy,light.z*scale],light.radius*scale,color(node.ambientShadowColor,light.ambientShadowAlpha*casterAlpha),color(node.spotShadowColor,light.spotShadowAlpha*casterAlpha),casterAlpha<1?1:0);}finally{canvas.restore();path.delete();}
+   const z=renderNodeShadowCaster(node);if(!z)return;if(activePic)activePic.hasDynamic=true;const outline=node.outline,casterAlpha=node.alpha*inheritedAlpha*outline.alpha;
+   const path=outline.commands?cachedPathFor(CK,outline,outline.commands,outline.fillType):cachedRRectPath(CK,outline.rect,outline.radius);
+   const light=cachedLight??(cachedLight=renderLightInfo(runtime,width));
+   const z3=ws.z3.toTypedArray(),l3=ws.light3.toTypedArray(),amb4=ws.amb4.toTypedArray(),spot4=ws.spot4.toTypedArray();
+   z3[0]=0;z3[1]=0;z3[2]=z*scale;
+   l3[0]=light.x*scale-lightDx;l3[1]=light.y*scale-lightDy;l3[2]=light.z*scale;
+   setColor4f(amb4,node.ambientShadowColor,light.ambientShadowAlpha*casterAlpha);
+   setColor4f(spot4,node.spotShadowColor,light.spotShadowAlpha*casterAlpha);
+   const nm=node._matrix;
+   canvas.save();if(node.left!==0||node.top!==0)canvas.translate(node.left,node.top);if(node.staticMatrix)canvas.concat(node.staticMatrix);if(node.animationMatrix)canvas.concat(node.animationMatrix);if(!isIdentitySkiaMatrix(nm))canvas.concat(nm);
+   try{canvas.drawShadow(path,z3,l3,light.radius*scale,amb4,spot4,casterAlpha<1?1:0);}finally{canvas.restore();}
  };
  // A stretched RenderNode drawn from a layer, as hwui draws it (RenderProperties::promotedToLayer: a non-empty StretchEffect requires a layer; RenderNodeDrawable draws
  // the layer's image through the stretch, sampled linearly). OFF by default (runtime.stretchLayer: 'gpu' = GPU replays, true = every replay): measured, it does not pay
@@ -584,6 +751,7 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
    return true;
  };
  const run=(command,shadow=false)=>{
+   if(activePic)activePic.commandCount++;
    if(command.op==='layerBegin'){
     const paint=command.paint?(command.paint.isLayerAlpha?(()=>{const p=new CK.Paint();p.setAlphaf(command.paint.alpha);return p;})():makePaint(CK,fd?transformPaint(fd,command.paint):command.paint)):null;   // SaveLayer has a paint: transformed
     // The bounds are in the coordinates of the matrix current at saveLayer; the replay keeps the canvas at the node's base matrix and gives each command its own, so the
@@ -595,17 +763,21 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
    const mutatesCanvas=command.op==='renderNode'||command.op==='picture'||!!command.vectorTree||(command.kind==='skia'&&command.op==='raster'&&(!!command.imageMatrix||(command.imageScale&&command.imageScale!==1)));
    const needSave=hasClips||hasMat||mutatesCanvas;
    if(needSave)canvas.save();
-   if(hasClips)applyClips(CK,canvas,command.clips);
-   if(hasMat){if(isTranslationCommandMatrix(command.matrix))canvas.translate(command.matrix[4],command.matrix[5]);else canvas.concat(matrix(command.matrix));}
+   if(hasClips)applyClips(CK,canvas,command.clips,ws);
+   if(hasMat){if(isTranslationCommandMatrix(command.matrix))canvas.translate(command.matrix[4],command.matrix[5]);else canvas.concat(setMat9(SCRATCH_MAT9,command.matrix));}
    if(command.op==='picture'){withForceDark(null,()=>replay(command.draws));}   // DrawPicture: only its paint would be transformed, never the picture's own ops
    else if(command.op==='renderNode'){
     if(activeNodes.has(command.node)||activeNodes.size>=128)fail('Cyclic/excessive RenderNode display-list graph');
-    const node=getRenderNodeSnapshot(runtime,command.node),rawAlpha=Math.max(0,Math.min(1,node.alpha)),effectiveAlpha=rawAlpha*inheritedAlpha,alphaByte=Math.round(effectiveAlpha*255),hasLayerProp=!!node.layerPaint||node.layerType!==0;
+    const node=getRenderNodeReadOnly(runtime,command.node),nm=node._matrix,rawAlpha=Math.max(0,Math.min(1,node.alpha)),effectiveAlpha=rawAlpha*inheritedAlpha,alphaByte=Math.round(effectiveAlpha*255),hasLayerProp=!!node.layerPaint||node.layerType!==0;
+    if(activePic){activePic.deps.push(command.node,node.propVersion,node.displayList);if(node.stretch)activePic.hasDynamic=true;}
     if(node.displayList&&(hasLayerProp||alphaByte>0)){
-     if(shadow)drawNodeShadow(node);activeNodes.add(command.node);if(node.left!==0||node.top!==0)canvas.translate(node.left,node.top);if(node.staticMatrix)canvas.concat(node.staticMatrix);if(node.animationMatrix)canvas.concat(node.animationMatrix);if(!isIdentitySkiaMatrix(node.matrix))canvas.concat(node.matrix);
-     if(node.clipToBounds)canvas.clipRect(CK.LTRBRect(0,0,node.right-node.left,node.bottom-node.top),CK.ClipOp.Intersect,false);
-     if(node.clipBounds)canvas.clipRect(CK.LTRBRect(...node.clipBounds),CK.ClipOp.Intersect,false);
-     if(node.clipToOutline&&node.outline){if(node.outline.commands){const path=CK.Path.MakeFromCmds(node.outline.commands);path.setFillType({value:node.outline.fillType});canvas.clipPath(path,CK.ClipOp.Intersect,true);path.delete();}else if(node.outline.empty)canvas.clipRect(CK.LTRBRect(0,0,0,0),CK.ClipOp.Intersect,false);else canvas.clipRRect(CK.RRectXY(node.outline.rect,node.outline.radius,node.outline.radius),CK.ClipOp.Intersect,true);}
+     if(shadow)drawNodeShadow(node);activeNodes.add(command.node);
+     const pureTrans=!node.staticMatrix&&!node.animationMatrix&&nm.length===9&&nm[0]===1&&nm[1]===0&&nm[3]===0&&nm[4]===1&&nm[6]===0&&nm[7]===0&&nm[8]===1;
+     if(pureTrans){const tx=node.left+nm[2],ty=node.top+nm[5];if(tx!==0||ty!==0)canvas.translate(tx,ty);}
+     else{if(node.left!==0||node.top!==0)canvas.translate(node.left,node.top);if(node.staticMatrix)canvas.concat(node.staticMatrix);if(node.animationMatrix)canvas.concat(node.animationMatrix);if(!isIdentitySkiaMatrix(nm))canvas.concat(nm);}
+     if(node.clipToBounds)canvas.clipRect(setRect4(ws.rect4.toTypedArray(),0,0,node.right-node.left,node.bottom-node.top),CK.ClipOp.Intersect,false);
+     if(node.clipBounds)canvas.clipRect(setRect4(ws.rect4.toTypedArray(),node.clipBounds[0],node.clipBounds[1],node.clipBounds[2],node.clipBounds[3]),CK.ClipOp.Intersect,false);
+     if(node.clipToOutline&&node.outline){if(node.outline.commands){canvas.clipPath(cachedPathFor(CK,node.outline,node.outline.commands,node.outline.fillType),CK.ClipOp.Intersect,true);}else if(node.outline.empty)canvas.clipRect(setRect4(ws.rect4.toTypedArray(),0,0,0,0),CK.ClipOp.Intersect,false);else if(node.outline.radius===0){const or=node.outline.rect;canvas.clipRect(setRect4(ws.rect4.toTypedArray(),or[0],or[1],or[2],or[3]),CK.ClipOp.Intersect,true);}else{const or=node.outline.rect;canvas.clipRRect(setRRectXY(ws.rrect12.toTypedArray(),or[0],or[1],or[2],or[3],node.outline.radius,node.outline.radius),CK.ClipOp.Intersect,true);}}
      const stretch=renderNodeStretchMatrix(node);   // hwui StretchEffect (approximation documented at renderNodeStretchMatrix); after the clips so the bounds stay fixed
      const needsAlpha=alphaByte<255,singleChildNode=!hasLayerProp&&!stretch&&Array.isArray(node.displayList)&&node.displayList.length===1&&node.displayList[0].op==='renderNode';
      const propagate=!hasLayerProp&&!stretch&&needsAlpha&&(singleChildNode||(node.overlap===false&&canPropagateAlpha(node.displayList)));
@@ -616,21 +788,68 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
       if(node.clipToBounds){bL=Math.max(bL,0);bT=Math.max(bT,0);bR=Math.min(bR,Math.max(0,node.right-node.left));bB=Math.min(bB,Math.max(0,node.bottom-node.top));}
       if(node.clipBounds){bL=Math.max(bL,node.clipBounds[0]);bT=Math.max(bT,node.clipBounds[1]);bR=Math.min(bR,node.clipBounds[2]);bB=Math.min(bB,node.clipBounds[3]);}
       if(node.clipToOutline&&node.outline&&!node.outline.commands&&!node.outline.empty&&node.outline.rect){bL=Math.max(bL,node.outline.rect[0]);bT=Math.max(bT,node.outline.rect[1]);bR=Math.min(bR,node.outline.rect[2]);bB=Math.min(bB,node.outline.rect[3]);}
-      if(Number.isFinite(bL)&&Number.isFinite(bT)&&Number.isFinite(bR)&&Number.isFinite(bB))canvas.saveLayer(layer,CK.LTRBRect(bL,bT,Math.max(bL,bR),Math.max(bT,bB)));else canvas.saveLayer(layer);
+      if(Number.isFinite(bL)&&Number.isFinite(bT)&&Number.isFinite(bR)&&Number.isFinite(bB))canvas.saveLayer(layer,setRect4(ws.rect4.toTypedArray(),bL,bT,Math.max(bL,bR),Math.max(bT,bB)));else canvas.saveLayer(layer);
       layer.delete();
      }
-     {const stats=runtime.rasterStats,list=node.displayList;if(stats&&Array.isArray(list)){stats.nodeReplays=(stats.nodeReplays??0)+1;stats.nodeCommands=(stats.nodeCommands??0)+list.length;if(REPLAYED_LISTS.has(list)){stats.nodeReplaysSame=(stats.nodeReplaysSame??0)+1;stats.nodeCommandsSame=(stats.nodeCommandsSame??0)+list.length;}else REPLAYED_LISTS.add(list);}}   // how often a node replays the display list it replayed before (what retained layers could reuse)
+     let wasReplayed=false;
+     {const stats=runtime.rasterStats,list=node.displayList;if(Array.isArray(list)){wasReplayed=REPLAYED_LISTS.has(list);if(!wasReplayed)REPLAYED_LISTS.add(list);if(stats){stats.nodeReplays=(stats.nodeReplays??0)+1;stats.nodeCommands=(stats.nodeCommands??0)+list.length;if(wasReplayed){stats.nodeReplaysSame=(stats.nodeReplaysSame??0)+1;stats.nodeCommandsSame=(stats.nodeCommandsSame??0)+list.length;}}}}   // how often a node replays the display list it replayed before (what retained layers could reuse)
      // RenderNode::prepareTreeImpl: a node that disallows force dark disables it for its subtree; a View layer node of this VM (drawable-view-host recordLayer) is the View's own
      // node, whose transform the View tree decided (options.forceDark); any other node takes its own (handleForceDark)
      const nodeFd=fd===null||node.allowForceDark===false?null:node.viewLayer?fd:nodeForceDark(command.node,node);
-     const savedAlpha=inheritedAlpha;inheritedAlpha=isolate?1:(propagate?effectiveAlpha:1);
-     try{withForceDark(nodeFd,()=>{
-     if(!stretch)replay(node.displayList);
+     const savedAlpha=inheritedAlpha,savedFd=fd;inheritedAlpha=isolate?1:(propagate?effectiveAlpha:1);fd=nodeFd;
+     try{
+     if(!stretch){
+      const list=node.displayList;
+      let drewPic=false;
+      if(canUsePictures&&activePic===null&&nodeFd===null&&inheritedAlpha===1&&Array.isArray(list)&&list.length>0){
+       const cache=getPicCache();
+       let entry=cache.get(list);
+       const fontGen=backend.fallback?.generation??0;
+       if(entry&&entry.picture){
+        const valid=(!entry.hasText||entry.fontGen===fontGen)&&picDepsMatch(entry.deps);
+        if(valid){
+         replayCount+=entry.commandCount;if(replayCount>65536)fail('RenderNode replay command limit exceeded');
+         cache.delete(list);cache.set(list,entry);
+         canvas.drawPicture(entry.picture);
+         drewPic=true;
+        }else{
+         entry.picture.delete();entry.picture=null;entry.deps=null;cache.rasterBytes=Math.max(0,(cache.rasterBytes??0)-(entry.rBytes??0));entry.rBytes=0;entry.misses=(entry.misses??0)+1;
+        }
+       }
+       if(!drewPic&&wasReplayed&&(entry?.misses??0)<2){
+        const rBytes=picEligible(list);
+        if(rBytes<0){if(entry)entry.misses=99;else if(cache.size<NODE_PICTURE_MAX)cache.set(list,{picture:null,misses:99,rBytes:0});}
+        else{
+         const recorder=new CK.PictureRecorder(),cull=setRect4(ws.rect4.toTypedArray(),-1e6,-1e6,1e6,1e6);
+         const outerCanvas=canvas,info={deps:[],hasDynamic:false,hasText:false,commandCount:0};
+         let pic=null,stored=false;
+         try{
+          canvas=recorder.beginRecording(cull);activePic=info;
+          replay(list);
+          pic=recorder.finishRecordingAsPicture();
+         }finally{canvas=outerCanvas;activePic=null;recorder.delete();}
+         try{
+          canvas.drawPicture(pic);drewPic=true;
+          if(!info.hasDynamic&&info.commandCount>0){
+           const nextEntry={picture:pic,deps:info.deps,hasText:info.hasText,fontGen,commandCount:info.commandCount,misses:entry?.misses??0,rBytes};
+           cache.delete(list);cache.set(list,nextEntry);cache.rasterBytes=(cache.rasterBytes??0)+rBytes;stored=true;
+           while(cache.size>NODE_PICTURE_MAX||(cache.rasterBytes>NODE_PICTURE_RASTER_BYTES&&cache.size>1)){
+            const [oldKey,old]=cache.entries().next().value;
+            if(oldKey===list)break;
+            cache.delete(oldKey);cache.rasterBytes=Math.max(0,cache.rasterBytes-(old.rBytes??0));old.picture?.delete();
+           }
+          }else{cache.set(list,{picture:null,misses:99,rBytes:0});}
+         }finally{if(!stored)pic?.delete();}
+        }
+       }
+      }
+      if(!drewPic)replay(list);
+     }
      else{const stats=runtime.rasterStats;if(stats)stats.stretchReplays=(stats.stretchReplays??0)+1;if(!drawStretchLayer(command.node,node,stretch)){if(stats)stats.stretchDirect=(stats.stretchDirect??0)+1;canvas.concat(stretch);replay(node.displayList);}}
-     });}finally{inheritedAlpha=savedAlpha;}
+     }finally{fd=savedFd;inheritedAlpha=savedAlpha;}
      if(isolate)canvas.restore();activeNodes.delete(command.node);
     }
-   }else if(command.vectorTree){const baseTree=command.vectorState??graphics.get(command.vectorTree,'tree'),tree=inheritedAlpha<254.5/255?{...baseTree,alpha:baseTree.alpha*inheritedAlpha}:baseTree;canvas.translate(command.x,command.y);canvas.scale(command.width/tree.viewportWidth,command.height/tree.viewportHeight);if(command.mirrored){canvas.translate(tree.viewportWidth,0);canvas.scale(-1,1);}canvas.clipRect(CK.LTRBRect(0,0,tree.viewportWidth,tree.viewportHeight),CK.ClipOp.Intersect,true);
+   }else if(command.vectorTree){if(activePic&&!command.vectorState)activePic.hasDynamic=true;const baseTree=command.vectorState??graphics.get(command.vectorTree,'tree'),tree=inheritedAlpha<254.5/255?{...baseTree,alpha:baseTree.alpha*inheritedAlpha}:baseTree;canvas.translate(command.x,command.y);canvas.scale(command.width/tree.viewportWidth,command.height/tree.viewportHeight);if(command.mirrored){canvas.translate(tree.viewportWidth,0);canvas.scale(-1,1);}canvas.clipRect(CK.LTRBRect(0,0,tree.viewportWidth,tree.viewportHeight),CK.ClipOp.Intersect,true);
     // DrawVectorDrawable has a palette (Tree::computePalette of the fill colours) and the tree's paint (its tint as colour filter, its root alpha): a bitmap op. Inverted, the tree is
     // drawn at device resolution into a scratch layer through its colour filter, inverted, and drawn back at the root alpha.
     if(fd&&bitmapShouldInvert(fd,fillColorsPalette(vectorFillColors(graphics,tree)),command.colorFilter?color=>filterColorThrough(CK,command.colorFilter,color):null)){
@@ -638,23 +857,28 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
      const image=invertedOffscreen(CK,w,h,c=>{c.scale(w/tree.viewportWidth,h/tree.viewportHeight);sourceVector(CK,c,graphics,{...tree,alpha:1},command.colorFilter);});
      const p=new CK.Paint();p.setAlphaf(tree.alpha);try{canvas.drawImageRectOptions(image,CK.LTRBRect(0,0,w,h),CK.LTRBRect(0,0,tree.viewportWidth,tree.viewportHeight),CK.FilterMode.Linear,CK.MipmapMode.None,p);}finally{p.delete();image.delete();}
     }else sourceVector(CK,canvas,graphics,tree,command.colorFilter);
-   }else if(command.argb!==undefined&&command.kind!=='skia'){const recorded=scalePaintAlpha(command.paint??{argb:command.argb,flags:1,style:0,strokeWidth:0,strokeMiter:4,strokeCap:0,strokeJoin:0},inheritedAlpha),paint=plainPaint(recorded)?obtainScratchPaint(recorded):makePaint(CK,recorded);try{canvas.drawRect(CK.XYWHRect(command.x,command.y,command.width,command.height),paint);}finally{if(paint!==scratchPaint)paint.delete();}
+   }else if(command.argb!==undefined&&command.kind!=='skia'){const rawPaint=command.paint??{argb:command.argb,flags:1,style:0,strokeWidth:0,strokeMiter:4,strokeCap:0,strokeJoin:0},recorded=scalePaintAlpha(fd?transformPaint(fd,rawPaint):rawPaint,inheritedAlpha),paint=plainPaint(recorded)?obtainScratchPaint(recorded):makePaint(CK,recorded);try{canvas.drawRect4f(command.x,command.y,command.x+command.width,command.y+command.height,paint);}finally{if(paint!==scratchPaint)paint.delete();}
    }else if(command.kind==='skia'){
     // force dark: a paint is transformed (applyColorTransform), a bitmap by its palette, a ripple by the inverse; the RenderThread-animated circle / round rect are drawables, untouched
     const fdRaster=fd&&command.op==='raster'&&command.text!==true?rasterForceDark(CK,command,fd):null,untouched=fd===null||command.op==='raster'||command.op==='circleProps'||command.op==='roundRectProps'||command.op==='ripple';
     const basePaint=fdRaster?fdRaster.paint:untouched?command.paint:transformPaint(fd,command.paint),scaledAlpha=inheritedAlpha<254.5/255?inheritedAlpha:1;
-    const isPlain=basePaint?plainPaint(basePaint):true,opPaint=basePaint?(scaledAlpha<1&&!isPlain?scalePaintAlpha(basePaint,scaledAlpha):basePaint):null;
-    const paint=opPaint?(isPlain?obtainScratchPaint(opPaint,scaledAlpha<1?scaleArgbAlpha(opPaint.argb,scaledAlpha):undefined):makePaint(CK,opPaint)):(scaledAlpha<1&&command.op==='raster'&&!command.alpha8?obtainScratchPaint(ALPHA_RASTER_PAINT,scaleArgbAlpha(0xff000000,scaledAlpha)):null);
-    if(command.op==='path'){const path=CK.Path.MakeFromCmds(command.commands);path.setFillType([CK.FillType.Winding,CK.FillType.EvenOdd,CK.FillType.InverseWinding,CK.FillType.InverseEvenOdd][command.fillType]);canvas.drawPath(path,paint);path.delete();}
-    else if(command.op==='line')canvas.drawLine(...command.args,paint);
+    let paint;
+    if(basePaint){
+     if(scaledAlpha===1&&basePaint===command.paint&&basePaint.shader?.kind!=='runtime')paint=cachedPaintFor(CK,basePaint);
+     else{const isPlain=plainPaint(basePaint);paint=isPlain?obtainScratchPaint(basePaint,scaledAlpha<1?scaleArgbAlpha(basePaint.argb,scaledAlpha):undefined):makePaint(CK,scaledAlpha<1?scalePaintAlpha(basePaint,scaledAlpha):basePaint);}
+    }else paint=scaledAlpha<1&&command.op==='raster'&&!command.alpha8?obtainScratchPaint(ALPHA_RASTER_PAINT,scaleArgbAlpha(0xff000000,scaledAlpha)):null;
+    const opPaint=basePaint?(scaledAlpha<1&&!plainPaint(basePaint)?scalePaintAlpha(basePaint,scaledAlpha):basePaint):null;
+    if(command.op==='path'){canvas.drawPath(cachedPathFor(CK,command,command.commands,command.fillType),paint);}
+    else if(command.op==='line'){const a=command.args;canvas.drawLine(a[0],a[1],a[2],a[3],paint);}
     else if(command.op==='point')canvas.drawPoints(CK.PointMode.Points,command.args,paint);
-    else if(command.op==='arc')canvas.drawArc(command.args.slice(0,4),command.args[4],command.args[5],command.useCenter,paint);
-    else if(command.op==='circle')canvas.drawCircle(...command.args,paint);
-    else if(command.op==='oval')canvas.drawOval(command.args,paint);
-    else if(command.op==='roundRect')canvas.drawRRect(CK.RRectXY(command.args.slice(0,4),command.args[4],command.args[5]),paint);
+    else if(command.op==='arc'){const a=command.args;canvas.drawArc(setRect4(ws.rect4.toTypedArray(),a[0],a[1],a[2],a[3]),a[4],a[5],command.useCenter,paint);}
+    else if(command.op==='circle'){const a=command.args;canvas.drawCircle(a[0],a[1],a[2],paint);}
+    else if(command.op==='oval'){const a=command.args;canvas.drawOval(setRect4(ws.rect4.toTypedArray(),a[0],a[1],a[2],a[3]),paint);}
+    else if(command.op==='roundRect'){const a=command.args;canvas.drawRRect(setRRectXY(ws.rrect12.toTypedArray(),a[0],a[1],a[2],a[3],a[4],a[5]),paint);}
     else if(command.op==='doubleRoundRect'){const rr=v=>command.pair?CK.RRectXY(v.slice(0,4),v[4],v[5]):new Float32Array(v);canvas.drawDRRect(rr(command.outer),rr(command.inner),paint);}
-    else if(command.op==='rect')canvas.drawRect(command.args,paint);
+    else if(command.op==='rect'){const a=command.args;canvas.drawRect4f(a[0],a[1],a[2],a[3],paint);}
     else if(command.op==='circleProps'||command.op==='roundRectProps'||command.op==='ripple'){
+     if(activePic)activePic.hasDynamic=true;
      // RecordingCanvas draws whose geometry/paint are CanvasProperty tokens: the values are read NOW, so RenderThread animators (RenderNodeAnimator) move them between frames.
      const value=h=>graphics.get(h),number=h=>{const v=value(h);if(v.kind!=='float')fail('CanvasProperty<Float> expected');return v.value;},paintOf=h=>{const v=value(h);if(v.kind!=='paint')fail('CanvasProperty<Paint> expected');return v.paint;};
      const props=command.props;let drawPaint;
@@ -679,14 +903,14 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
     }
     else if(command.op==='color')canvas.drawColor(argb(CK,fd?transformColor(fd,command.color):command.color,scaledAlpha),{value:command.blendMode??3});   // SkCanvas::drawColor records a DrawPaint
     else if(command.op==='paint')canvas.drawPaint(paint);
-    else if(command.op==='raster'){if(command.paint?.maskFilter)fail('Drawing a bitmap with a Paint that carries a BlurMaskFilter is not implemented');const image=fdRaster?.image??recordedImage(CK,command);try{if(image.width()>4096||image.height()>4096||image.width()*image.height()>4*1024*1024)fail('Recorded widget raster exceeds Skia bounds');const drawImage=p=>{if(command.mesh){drawBitmapMesh(CK,canvas,image,command.mesh,p);return;}if(command.imageMatrix)canvas.concat(command.imageMatrix);if(command.src&&command.dst){if(command.filter)canvas.drawImageRectOptions(image,CK.LTRBRect(...command.src),CK.LTRBRect(...command.dst),CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImageRect(image,CK.LTRBRect(...command.src),CK.LTRBRect(...command.dst),p);}else{if(command.imageScale&&command.imageScale!==1){canvas.translate(command.args[0],command.args[1]);canvas.scale(command.imageScale,command.imageScale);if(command.filter)canvas.drawImageOptions(image,0,0,CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,0,0,p);}else if(command.filter)canvas.drawImageOptions(image,command.args[0],command.args[1],CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,command.args[0],command.args[1],p);}};
+    else if(command.op==='raster'){if(command.paint?.maskFilter)fail('Drawing a bitmap with a Paint that carries a BlurMaskFilter is not implemented');const image=fdRaster?.image??recordedImage(CK,command);try{if(image.width()>4096||image.height()>4096||image.width()*image.height()>4*1024*1024)fail('Recorded widget raster exceeds Skia bounds');const drawImage=p=>{if(command.mesh){drawBitmapMesh(CK,canvas,image,command.mesh,p);return;}if(command.imageMatrix)canvas.concat(command.imageMatrix);if(command.src&&command.dst){const sr=command.src,dr=command.dst;if(command.filter)canvas.drawImageRectOptions(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImageRect(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),p);}else{if(command.imageScale&&command.imageScale!==1){canvas.translate(command.args[0],command.args[1]);canvas.scale(command.imageScale,command.imageScale);if(command.filter)canvas.drawImageOptions(image,0,0,CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,0,0,p);}else if(command.filter)canvas.drawImageOptions(image,command.args[0],command.args[1],CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,command.args[0],command.args[1],p);}};
      if(command.alpha8){
       // ALPHA_8 is coverage only: Skia tints it with the Paint color, then applies the Paint's alpha/filter/blend to the result.
       const c=scaledAlpha<1?scaleArgbAlpha(opPaint?.argb??0xff000000,scaledAlpha):(opPaint?.argb??0xff000000)>>>0,mask=new CK.Paint();
       if(!opPaint||plainPaint(opPaint)){
        const filter=CK.ColorFilter.MakeMatrix([0,0,0,0,((c>>>16)&255)/255,0,0,0,0,((c>>>8)&255)/255,0,0,0,0,(c&255)/255,0,0,0,((c>>>24)&255)/255,0]);
        if(opPaint)mask.setAntiAlias(!!(opPaint.flags&1));
-       mask.setBlendMode({value:opPaint?.blendMode??3});mask.setColorFilter(filter);
+       mask.setBlendMode(enums.blendModes[opPaint?.blendMode??3]??{value:opPaint?.blendMode??3});mask.setColorFilter(filter);
        try{drawImage(mask);}finally{mask.delete();filter.delete();}
       }else{
        const filter=CK.ColorFilter.MakeMatrix([0,0,0,0,((c>>>16)&255)/255,0,0,0,0,((c>>>8)&255)/255,0,0,0,0,(c&255)/255,0,0,0,1,0]);
@@ -696,22 +920,36 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
        try{drawImage(mask);}finally{canvas.restore();mask.delete();filter.delete();}
       }
      }else drawImage(paint);}finally{releaseRecordedImage(image);}}
-    else if(command.op==='paragraphRun')drawSkiaTextRun(backend,canvas,command.text,command.args[0],command.args[1],command.paint,command.isRtl,paint,{start:command.runStart??0,end:command.runEnd??command.text.length});
+    else if(command.op==='paragraphRun'){if(activePic)activePic.hasText=true;drawSkiaTextRunCommand(backend,canvas,command,paint);}
     else if(command.op==='text'){
+     if(activePic)activePic.hasText=true;
      const made=makeFont(backend,command.paint,command.text);
      if(made.shaped)drawSkiaTextRun(backend,canvas,command.text,command.args[0],command.args[1],{...command.paint,weight:command.paint.weight??400,italic:!!command.paint.italic},firstStrongRtl(command.text),paint);
      else{const {font,glyphs}=made;canvas.drawText(command.text,command.args[0],command.args[1],paint,font);
       if(command.paint.flags&0x18){const metrics=font.getMetrics(),width=font.getGlyphWidths(glyphs).reduce((a,b)=>a+b,0),decoration=paint.copy();decoration.setStyle(CK.PaintStyle.Fill);
-       if(command.paint.flags&8)canvas.drawRect(CK.XYWHRect(command.args[0],command.args[1]+metrics.underlinePosition,width,metrics.underlineThickness),decoration);
-       if(command.paint.flags&16)canvas.drawRect(CK.XYWHRect(command.args[0],command.args[1]+metrics.strikeoutPosition,width,metrics.strikeoutThickness),decoration);decoration.delete();}
+       if(command.paint.flags&8)canvas.drawRect4f(command.args[0],command.args[1]+metrics.underlinePosition,command.args[0]+width,command.args[1]+metrics.underlinePosition+metrics.underlineThickness,decoration);
+       if(command.paint.flags&16)canvas.drawRect4f(command.args[0],command.args[1]+metrics.strikeoutPosition,command.args[0]+width,command.args[1]+metrics.strikeoutPosition+metrics.strikeoutThickness,decoration);decoration.delete();}
      }
-    }else fail('Unsupported recorded Skia command '+command.op);if(paint&&paint!==scratchPaint)paint.delete();
+    }else fail('Unsupported recorded Skia command '+command.op);if(paint&&!paint._cached&&paint!==scratchPaint)paint.delete();
    }else fail('A legacy graphics command has no Skia representation');if(needSave)canvas.restore();
  };
  const replay=commands=>{let group=null;
-  const flush=()=>{if(!group)return;const items=group.map((command,index)=>({command,index,z:(n=>n.elevation+n.translationZ)(getRenderNodeSnapshot(runtime,command.node))})).sort((x,y)=>x.z-y.z||x.index-y.index);group=null;for(const item of items)run(item.command,item.z>0);};
+  const flush=()=>{
+   if(!group)return;
+   const g=group;group=null;
+   const len=g.length;
+   if(len===0)return;
+   if(len===1){const n=getRenderNodeReadOnly(runtime,g[0].node);run(g[0],(n.elevation+n.translationZ)>0);return;}
+   let anyZ=false;
+   for(let i=0;i<len;i++){const n=getRenderNodeReadOnly(runtime,g[i].node);if(n.elevation!==0||n.translationZ!==0){anyZ=true;break;}}
+   if(!anyZ){for(let i=0;i<len;i++)run(g[i],false);return;}
+   const items=new Array(len);
+   for(let i=0;i<len;i++){const n=getRenderNodeReadOnly(runtime,g[i].node);items[i]={command:g[i],index:i,z:n.elevation+n.translationZ};}
+   items.sort((x,y)=>x.z-y.z||x.index-y.index);
+   for(let i=0;i<len;i++)run(items[i].command,items[i].z>0);
+  };
   for(const command of commands){if(++replayCount>65536)fail('RenderNode replay command limit exceeded');
-   if(command.op==='usageBegin'){fdScopes.push(fd);if(fd!==null)fd=command.usage===1?'dark':'light';continue;}if(command.op==='usageEnd'){if(fdScopes.length)fd=fdScopes.pop();continue;}
+   if(command.op==='usageBegin'){if(activePic)activePic.hasDynamic=true;fdScopes.push(fd);if(fd!==null)fd=command.usage===1?'dark':'light';continue;}if(command.op==='usageEnd'){if(activePic)activePic.hasDynamic=true;if(fdScopes.length)fd=fdScopes.pop();continue;}
    if(command.op==='reorderBegin'){flush();group=[];continue;}if(command.op==='reorderEnd'){flush();continue;}
    if(group&&command.op==='renderNode'){group.push(command);continue;}run(command);}
   flush();
@@ -870,7 +1108,7 @@ export function createSkiaCanvasHost(runtime,backend){
  // The clip storage the live canvases still hold (their clip stacks, saved states and recorded draws), each clip once. clipCells only grows between recounts,
  // so this runs when it passes the limit: the guard bounds what is held now, not every clip an app has made (a scrolling list clips thousands of times a second).
  const liveClipCells=()=>{const seen=new Set();let cells=0;const count=list=>{for(const clip of list??[])if(!seen.has(clip)){seen.add(clip);cells+=clip.commands?.length??8;}};const graphics=getVectorGraphics(runtime);for(const object of graphics.handles.values())if(object.kind==='canvas'){graphics.pullCanvasStack(object);count(object.clips);for(const saved of object.stack??[])count(saved.clips);for(const draw of object.draws??[])count(draw.clips);}return cells;};
- const record=(receiver,command)=>{const state=canvasState(receiver),graphics=getVectorGraphics(runtime);bitmaps.flattenFullCanvas(runtime.object(receiver).nativeCanvasHandle);const totals=graphics.canvasTotals(),cmdBytes=(command.commands?.length??0)*4+(command.text?.length??0);graphics.checkDrawStorage(cmdBytes+totals.bytes);if(state.draws.length>=1024)fail('Skia command limit exceeded');const cells=(command.commands?.length??command.text?.length??0)+totals.cells;if(cells>1000000)fail('Aggregate recorded Skia geometry/text limit exceeded');state.draws.push({kind:'skia',...command,...(command.paint?{paint:recordedPaint(command.paint)}:{}),matrix:state.matrix.slice(),clips:(state.clips??[]).slice()});};
+ const record=(receiver,command)=>{const state=canvasState(receiver),graphics=getVectorGraphics(runtime);bitmaps.flattenFullCanvas(runtime.object(receiver).nativeCanvasHandle);graphics.syncTotals();const cmdBytes=(command.commands?.length??0)*4+(command.text?.length??0);graphics.checkDrawStorage(cmdBytes+graphics._totalBytes);if(state.draws.length>=1024)fail('Skia command limit exceeded');const cells=(command.commands?.length??command.text?.length??0)+graphics._totalCells;if(cells>1000000)fail('Aggregate recorded Skia geometry/text limit exceeded');const entry={kind:'skia',...command,...(command.paint?{paint:recordedPaint(command.paint)}:{}),matrix:isIdentityCommandMatrix(state.matrix)?IDENTITY_CMD_MATRIX:state.matrix.slice(),clips:state.clips?.length?state.clips.slice():EMPTY_CLIPS};state.draws.push(entry);graphics.noteDraw(state,entry);};
  let host;const bitmaps=createBitmapHost(runtime,{recordNative:(handle,command)=>host.recordNative(handle,command),rectF,matrixValues:getMatrixValues});
  host={
   state:S,releasePath,
@@ -893,7 +1131,7 @@ export function createSkiaCanvasHost(runtime,backend){
   /** The commands and fill type of the Path object `ref` (what JNI code sees through Path.mNativePath: src/skia-path-layout.js). */
   pathSnapshot(ref){return snapshot(ref);},
   pathByHandle(handle){const ref=pathHandles.get(handle);if(ref===undefined)fail('Invalid or released VM SkPath token');return snapshot({ref});},
-  recordNative(handle,command){const graphics=getVectorGraphics(runtime),state=graphics.get(handle,'canvas');bitmaps.flattenFullCanvas(handle);let rasterBytes=(command.raster?.dataURL?.length??0)+(command.pixelData?.base64?.length??0);if(rasterBytes>0&&rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES){runtime.collectForNativeHandles?.('recorded Canvas rasters');if(rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES)fail(`Recorded Canvas rasters of the live canvases exceed ${RECORDED_RASTER_BYTES/1048576} MiB`);}/* a collection first: canvases the app dropped release theirs (vector-native releaseWithOwner) */graphics.reserveDrawStorage((command.commands?.length??0)*4+(command.text?.length??0));if(state.draws.length>=1024)fail('Skia command limit exceeded');state.draws.push({kind:'skia',...command,...(command.paint?{paint:recordedPaint(command.paint)}:{}),matrix:state.matrix.slice(),clips:(state.clips??[]).slice()});},
+  recordNative(handle,command){const graphics=getVectorGraphics(runtime),state=graphics.get(handle,'canvas');bitmaps.flattenFullCanvas(handle);let rasterBytes=(command.raster?.byteSize??command.raster?.dataURL?.length??0)+(command.pixelData?.base64?.length??0);if(rasterBytes>0&&rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES){runtime.collectForNativeHandles?.('recorded Canvas rasters');if(rasterBytes+recordedRasterBytes(graphics)>RECORDED_RASTER_BYTES)fail(`Recorded Canvas rasters of the live canvases exceed ${RECORDED_RASTER_BYTES/1048576} MiB`);}/* a collection first: canvases the app dropped release theirs (vector-native releaseWithOwner) */graphics.reserveDrawStorage((command.commands?.length??0)*4+(command.text?.length??0));if(state.draws.length>=1024)fail('Skia command limit exceeded');const entry={kind:'skia',...command,...(command.paint?{paint:recordedPaint(command.paint)}:{}),matrix:isIdentityCommandMatrix(state.matrix)?IDENTITY_CMD_MATRIX:state.matrix.slice(),clips:state.clips?.length?state.clips.slice():EMPTY_CLIPS};state.draws.push(entry);graphics.noteDraw(state,entry);},
   textBounds(text,state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaTextBounds(backend,text,{...state,...faceState(face)});},
   measureRun(text,options={},state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaRun(backend,text,{...state,...options,...faceState(face)});},
   measureRunAdvances(text,options={},state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaRunAdvances(backend,text,{...state,...options,...faceState(face)});},
@@ -903,7 +1141,7 @@ export function createSkiaCanvasHost(runtime,backend){
    return !!backend.fallback?.covers(text,{weight:face.weight,italic:face.italic});},
   measureText(text,state={}){const face=resolveTypeface(state.typefaceRef);return measureSkiaText(backend,text,{...state,...faceState(face)});},
   readStatic(vm,field){const bitmapStatic=bitmaps.readStatic(field);if(bitmapStatic)return bitmapStatic;if(field.owner===OP&&OPS.includes(field.name))return{handled:true,value:bitmaps.enumValue(OP,OPS,field.name)};if(field.owner===TYPEFACE&&['DEFAULT','DEFAULT_BOLD','SANS_SERIF','SERIF','MONOSPACE'].includes(field.name))return{handled:true,value:makeTypeface(field.name==='SERIF'?'serif':field.name==='MONOSPACE'?'monospace':'sans-serif',field.name==='DEFAULT_BOLD'?1:0)};return null;},
-  dispose(){runtime.rasterCache?.clear();runtime.rasterCacheBytes=0;disposeStretchLayers(runtime);disposeDecodedImages(CK);disposeShapedRuns(CK);disposeClipShapes(CK);disposeFontCache(CK);disposeCpuSurfaces(CK);disposeMatrixScratch(runtime);disposeRenderNodeScratch(runtime);for(const surface of scratchSurfaces.values())surface.dispose();scratchSurfaces.clear();for(const f of fontFiles.values())f.ck.delete();fontFiles.clear();for(const m of measures.values())releaseMeasure(m);measures.clear();for(const p of paths.values())p.builder.delete();paths.clear();pathHandles.clear();},
+  dispose(){runtime.rasterCache?.clear();runtime.rasterCacheBytes=0;disposeStretchLayers(runtime);disposeDecodedImages(CK);disposeShapedRuns(CK);disposeClipShapes(CK);disposePaintCache(CK);disposePathCache(CK);disposeNodePictures(CK);disposeFontCache(CK);disposeCpuSurfaces(CK);disposeWasmScratch(CK);disposeMatrixScratch(runtime);disposeRenderNodeScratch(runtime);for(const surface of scratchSurfaces.values())surface.dispose();scratchSurfaces.clear();for(const f of fontFiles.values())f.ck.delete();fontFiles.clear();for(const m of measures.values())releaseMeasure(m);measures.clear();for(const p of paths.values())p.builder.delete();paths.clear();pathHandles.clear();},
   // A Canvas draw with a non-finite coordinate (an arc of NaN degrees, a rectangle of an Infinity scale) is dropped by Skia (SkCanvas quick-rejects it, a non-finite path
   // is not drawn): the same draws nothing here, said once in the trace, instead of ending the frame.
   // A transform that makes the matrix non-finite (a rotation by NaN degrees, a scale by Infinity) leaves the canvas drawing nothing until the restore that undoes it, as every draw

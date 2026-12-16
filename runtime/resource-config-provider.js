@@ -49,8 +49,11 @@ export class ResourceConfigProvider {
   load() { return this.pending ??= this.loadOnce(); }
   async loadOnce() {
     let metadata = this.metadata, bytes = this.bytes;
-    if (!metadata && this.provenanceURL) metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBounded(this.fetch, this.provenanceURL)));
-    if (!bytes && this.url) bytes = await readBounded(this.fetch, this.url);
+    const [loadedMeta, loadedBytes] = await Promise.all([
+      !metadata && this.provenanceURL ? readBounded(this.fetch, this.provenanceURL).then(raw => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw))) : Promise.resolve(metadata),
+      !bytes && this.url ? readBounded(this.fetch, this.url) : Promise.resolve(bytes),
+    ]);
+    metadata = loadedMeta; bytes = loadedBytes;
     bytes = bytes instanceof Uint8Array ? bytes : bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : null;
     if (!bytes || bytes.length > LIMIT || !metadata?.sha256) fail('verified Wasm bytes and provenance are required');
     if (await sha256(bytes) !== metadata.sha256) fail('Wasm SHA-256 mismatch');

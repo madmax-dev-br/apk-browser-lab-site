@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { buildElfDescriptor } from './native-descriptor.js?v=93ddccf23caf';
-import { sha256Hex } from './sha256-sync.js?v=93ddccf23caf';
-import { withVariants } from './native-provider-variants.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { buildElfDescriptor } from './native-descriptor.js?v=832d855f5560';
+import { sha256Hex } from './sha256-sync.js?v=832d855f5560';
+import { withVariants } from './native-provider-variants.js?v=832d855f5560';
 
 // Browser-side provider of the lab's wasm32 native libraries (vendor/native-libs/wasm32, published next to the page by scripts/build-web.mjs).
 //
@@ -57,7 +57,8 @@ export class LazyNativeLibraryProvider {
     const releases = await Promise.all((provenance.reactNativeReleases ?? []).map(async release => {
       const url = new URL(release.provenance + (revision ? `?v=${revision}` : ''), baseURL), answer = await fetchImpl(url);
       if (!answer.ok) throw new APKError(`Native library provenance of React Native ${release.version} not available (${answer.status})`, { kind: 'native-library-fetch' });
-      const bytes = new Uint8Array(await answer.arrayBuffer()), actual = sha256Hex(bytes);
+      const bytes = new Uint8Array(await answer.arrayBuffer());
+      const actual = globalThis.crypto?.subtle ? [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('') : sha256Hex(bytes);
       if (actual !== release.sha256) throw new APKError(`${release.provenance} does not match the SHA-256 provenance.json pins for React Native ${release.version} (expected ${release.sha256}, got ${actual})`, { kind: 'native-library-hash-mismatch' });
       return { provenance: JSON.parse(new TextDecoder().decode(bytes)), baseURL: new URL(release.provenance.replace(/provenance\.json$/, ''), baseURL) };
     }));

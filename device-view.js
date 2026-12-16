@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=93ddccf23caf';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=93ddccf23caf';
-import { isTrustedRasterURL } from './raster-cache.js?v=93ddccf23caf';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=93ddccf23caf';
+import { updateWebViewSlot } from './webview-slot.js?v=832d855f5560';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=832d855f5560';
+import { isTrustedRasterURL } from './raster-cache.js?v=832d855f5560';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=832d855f5560';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -816,7 +816,20 @@ function renderComposeSemantics(snapshot) {
     style.textContent = '.compose-semantic-control:focus-visible{outline:2px solid #315ce8;outline-offset:-2px}.compose-semantic-control::selection{background:transparent;color:transparent}input[type=range].compose-semantic-control{-webkit-appearance:none;appearance:none;background:transparent}input[type=range].compose-semantic-control::-webkit-slider-runnable-track{background:transparent}input[type=range].compose-semantic-control::-webkit-slider-thumb{-webkit-appearance:none;opacity:0}input[type=range].compose-semantic-control::-moz-range-track,input[type=range].compose-semantic-control::-moz-range-thumb{background:transparent;border:0;opacity:0}';
     document.head.append(style);
   }
-  const owners = snapshot.composeSemantics?.owners || [], views = new Map(), active = new Set(), layers = new Set();
+  const owners = snapshot.composeSemantics?.owners || [];
+  const treeVersion = snapshot.composeSemantics?.version;
+  if (owners.length === 1 && treeVersion !== undefined) {
+    const o0 = owners[0], id0 = String(o0.ownerViewId), host0 = state.viewElements.get(id0), memo0 = host0?._semanticsMemo, layer0 = host0?._semanticsLayer;
+    if (o0.attached && host0 && layer0 && memo0 && !memo0.hasDynamic && memo0.ownerCount === 1 && memo0.version === treeVersion && memo0.session === state.viewSession && memo0.layer === layer0 && layer0.parentNode === host0 && layer0.children.length === memo0.controls.size && state.composeElements.size === memo0.controls.size && inAndroidWindow(host0)) {
+      const findView = list => { for (const v of list) { if (String(v.id) === id0) return v; if (v.children?.length) { const hit = findView(v.children); if (hit) return hit; } } return null; };
+      const v0 = findView(snapshot.views);
+      if (v0?.contentRaster && v0.canvasChildrenCaptured) {
+        bindPointerInput(host0, o0);
+        return memo0.hasPlacedContent && v0.contentRaster.drawCalls > 0;
+      }
+    }
+  }
+  const views = new Map(), active = new Set(), layers = new Set();
   const visit = view => { views.set(String(view.id), view); for (const child of view.children || []) visit(child); };
   snapshot.views.forEach(visit);
   let readyOwners = 0;
@@ -841,17 +854,54 @@ function renderComposeSemantics(snapshot) {
     }
     const nodes = owner.nodes || [];
     if (nodes.length > 4096) throw new Error('Compose accessibility tree too large.');
-    const byId = new Map(nodes.map(node => [node.nodeId, node]));
-    const visible = node => { const seen = new Set(); while (node) { if (node.invisibleToUser || seen.has(node.nodeId)) return false; seen.add(node.nodeId); node = byId.get(node.parentId); } return true; };
+    const byId = new Map();
+    for (let ni = 0; ni < nodes.length; ni++) byId.set(nodes[ni].nodeId, nodes[ni]);
+    const visCache = new Map();
+    const visible = node => {
+      let cur = node, res = true;
+      const trail = [];
+      while (cur) {
+        const hit = visCache.get(cur.nodeId);
+        if (hit !== undefined) { res = hit === 2; break; }
+        if (cur.invisibleToUser) { res = false; break; }
+        visCache.set(cur.nodeId, 1);
+        trail.push(cur.nodeId);
+        cur = byId.get(cur.parentId);
+      }
+      const code = res ? 2 : 3;
+      for (let ti = 0; ti < trail.length; ti++) visCache.set(trail[ti], code);
+      return res;
+    };
     const controls = [], controlKeys = []; let hasPlacedContent = false, hasDynamic = false;
     for (const node of nodes) {
       const b = node.boundsInRoot;
-      if (!visible(node) || !node.placed || !b || ![b.left,b.top,b.right,b.bottom].every(Number.isFinite) || b.right <= 0 || b.bottom <= 0 || b.left >= owner.width || b.top >= owner.height) continue;
-      const actions = new Set((node.actions || []).map(action => action.name)), texts = [...(node.contentDescriptions || []), ...(node.texts || [])].filter(value => typeof value === 'string' && value.length);
-      const editable = actions.has('SetText'), activation = ['OnClick', 'Dismiss', 'Expand', 'Collapse'].find(action => actions.has(action)), clickable = !!activation, scrollable = actions.has('ScrollBy');
-      const slider = actions.has('SetProgress') && !!node.rangeInfo;
+      if (!node.placed || !b || !Number.isFinite(b.left) || !Number.isFinite(b.top) || !Number.isFinite(b.right) || !Number.isFinite(b.bottom) || b.right <= 0 || b.bottom <= 0 || b.left >= owner.width || b.top >= owner.height || !visible(node)) continue;
+      const rawActions = node.actions;
+      let editable = false, scrollable = false, hasSetProgress = false, activation = undefined;
+      if (rawActions && rawActions.length) {
+        for (let ai = 0; ai < rawActions.length; ai++) {
+          const an = rawActions[ai].name;
+          if (an === 'SetText') editable = true;
+          else if (an === 'ScrollBy') scrollable = true;
+          else if (an === 'SetProgress') hasSetProgress = true;
+          else if (activation === undefined && (an === 'OnClick' || an === 'Dismiss' || an === 'Expand' || an === 'Collapse')) activation = an;
+        }
+        if (activation !== undefined && activation !== 'OnClick') {
+          for (let ai = 0; ai < rawActions.length; ai++) {
+            const an = rawActions[ai].name;
+            if (an === 'OnClick') { activation = 'OnClick'; break; }
+            if (an === 'Dismiss' && activation !== 'Dismiss') activation = 'Dismiss';
+            else if (an === 'Expand' && activation === 'Collapse') activation = 'Expand';
+          }
+        }
+      }
+      const clickable = !!activation, slider = hasSetProgress && !!node.rangeInfo;
       if (editable || slider) hasDynamic = true;
+      const texts = [];
+      if (node.contentDescriptions) for (let ti = 0; ti < node.contentDescriptions.length; ti++) { const v = node.contentDescriptions[ti]; if (typeof v === 'string' && v.length) texts.push(v); }
+      if (node.texts) for (let ti = 0; ti < node.texts.length; ti++) { const v = node.texts[ti]; if (typeof v === 'string' && v.length) texts.push(v); }
       if (!editable && !clickable && !scrollable && !slider && !texts.length) continue;
+      const actions = new Set(); if (rawActions) for (let ai = 0; ai < rawActions.length; ai++) actions.add(rawActions[ai].name);
       hasPlacedContent = true;
       const key = `${owner.ownerViewId}:${node.nodeId}`, kind = editable ? 'input' : slider ? 'slider' : clickable ? 'button' : 'text';
       let control = state.composeElements.get(key);
@@ -962,7 +1012,7 @@ function renderComposeSemantics(snapshot) {
     }
     reconcileChildren(layer, controls);
     if (layer.parentNode !== host) host.append(layer);
-    host._semanticsMemo = treeVersion === undefined ? null : { version: treeVersion, session: state.viewSession, layer, hasDynamic, hasPlacedContent, controls: new Map(controlKeys.map((key, i) => [key, controls[i]])) };
+    host._semanticsMemo = treeVersion === undefined ? null : { version: treeVersion, session: state.viewSession, ownerCount: owners.length, layer, hasDynamic, hasPlacedContent, controls: new Map(controlKeys.map((key, i) => [key, controls[i]])) };
     if (hasPlacedContent && view.contentRaster.drawCalls > 0) readyOwners++;
   }
   for (const element of state.viewElements.values()) if (element._semanticsLayer && !layers.has(element._semanticsLayer)) element._semanticsLayer.remove();

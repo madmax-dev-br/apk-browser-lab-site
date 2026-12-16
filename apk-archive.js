@@ -1,9 +1,9 @@
 // The APK's ZIP container (central directory, bounded entry expansion with CRC checks), apart from the loader so the page can open an archive (an App Bundle's
 // base module, src/aab-bundle.js) without loading the VM. src/apk-loader.js re-exports it. Imports only the light ZIP helpers and APKError.
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { BinaryReader } from './binary-reader.js?v=93ddccf23caf';
-import { inflateRaw } from './inflate.js?v=93ddccf23caf';
-import { crc32, inflateEntry } from './zip-entry.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { BinaryReader } from './binary-reader.js?v=832d855f5560';
+import { inflateRaw } from './inflate.js?v=832d855f5560';
+import { crc32, inflateEntry } from './zip-entry.js?v=832d855f5560';
 
 const fail = message => { throw new APKError(message); };
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -69,10 +69,18 @@ export class APKArchive {
     if (!Number.isSafeInteger(limit) || limit < 0) fail('APK extraction requires a nonnegative byte limit');
     if (e.size > limit) fail(`${name} exceeds ${Math.round(limit / 1024 / 1024)} MiB limit`);
     const { compressed } = this.payload(name);
-    let data;
+    let data, crc = null;
     if (e.method === 0) data = compressed.slice();
-    else { try { data = inflateRaw(compressed, e.size); } catch (error) { fail(`Unable to decompress ${name}: ${error.message}`); } }
-    if (data.length !== e.size || crc32(data) !== e.crc) fail(`APK entry size/CRC mismatch: ${name}`);
+    else {
+      const ahead = this.prefetched?.get(name);
+      if (ahead?.ready) {
+        this.prefetched.delete(name);
+        data = ahead.ready.bytes; crc = ahead.ready.crc;
+      } else {
+        try { data = inflateRaw(compressed, e.size); } catch (error) { fail(`Unable to decompress ${name}: ${error.message}`); }
+      }
+    }
+    if (data.length !== e.size || (crc ?? crc32(data)) !== e.crc) fail(`APK entry size/CRC mismatch: ${name}`);
     return data;
   }
   /** A stored (uncompressed) entry's bytes, copied, with the same bounds and size check as extractSync but its CRC-32 left to the caller, which checks it with crcMismatch()
@@ -107,12 +115,16 @@ export class APKArchive {
     const queue = []; let running = 0;
     const kick = () => { while (running < 6 && queue.length) { const start = queue.shift(); running++; start().finally(() => { running--; kick(); }); } };
     for (const { name, size, compressed } of pending) {
-      if (pool) this.prefetched.set(name, { limit, job: pool.inflate({ compressed, name, size, limit }).catch(() => null) });
-      else {
-        const job = new Promise(resolve => {
-          queue.push(() => inflateEntry(compressed, { name, size, limit }).then(bytes => resolve({ bytes, crc: null }), () => resolve(null)));
+      if (pool) {
+        const slot = { limit, ready: null, job: null };
+        slot.job = pool.inflate({ compressed, name, size, limit }).then(res => { if (res) slot.ready = res; return res; }, () => null);
+        this.prefetched.set(name, slot);
+      } else {
+        const slot = { limit, ready: null, job: null };
+        slot.job = new Promise(resolve => {
+          queue.push(() => inflateEntry(compressed, { name, size, limit }).then(bytes => { const res = { bytes, crc: null }; slot.ready = res; resolve(res); }, () => resolve(null)));
         });
-        this.prefetched.set(name, { limit, job });
+        this.prefetched.set(name, slot);
       }
     }
     if (!pool && queue.length) kick();

@@ -3,7 +3,7 @@
 // time. Every clock the app can observe (System.currentTimeMillis/nanoTime, SystemClock, Date, java.time.Clock, Handler/Looper deadlines) reads this clock, so the skipped
 // interval is visible to the app exactly as if it had slept. Real time keeps flowing as well; skipping only ever adds to it.
 export class VMClock {
-  constructor() { this.skew = 0; this.frozenAt = null; this.reads = 0; this.onChange = null; }
+  constructor() { this.skew = 0; this.frozenAt = null; this.reads = 0; this.onChange = null; this.onRead = null; this.onPeek = null; }
   /** Monotonic milliseconds (performance.now() timeline). While a Choreographer frame is dispatched (freeze/thaw) the clock is the frame's start time, advanced one microsecond
    *  per read and never past real time: a simulated device runs a frame's callbacks in no time, so work that checks "how much of this frame is left"
    *  (Compose's prefetch scheduler against the vsync deadline) sees the budget a fast device would, not the host interpreter's slowness. A spin on nanoTime still ends. */
@@ -14,13 +14,15 @@ export class VMClock {
   now() {
     if (this.base !== undefined) return this.base + this.skew + this.nanoReads * 0.001;
     if (this.frozenAt === null) return performance.now() + this.skew;
-    this.reads++; return Math.min(performance.now(), this.frozenAt + this.reads * 0.001) + this.skew;
+    const reads = this.onRead ? this.onRead() : ++this.reads;
+    return Math.min(performance.now(), this.frozenAt + reads * 0.001) + this.skew;
   }
   /** now() for the VM's own bookkeeping (the runtime's GC statistics): the same timeline, without the per-read tick of a frozen frame, so reading it does not move the app's clock. */
   peek() {
     if (this.base !== undefined) return this.base + this.skew + this.nanoReads * 0.001;
     if (this.frozenAt === null) return performance.now() + this.skew;
-    return Math.min(performance.now(), this.frozenAt + this.reads * 0.001) + this.skew;
+    const reads = this.onPeek ? this.onPeek() : this.reads;
+    return Math.min(performance.now(), this.frozenAt + reads * 0.001) + this.skew;
   }
   /** Starts an event: time stands still (apart from per-read ticks) until thaw(). Nested calls keep the outer start. */
   freeze() { if (this.frozenAt === null) { this.frozenAt = performance.now(); this.reads = 0; this.onChange?.(); return true; } return false; }
@@ -50,7 +52,7 @@ export class VMClock {
     this.debugPausedAt = null;
     if (this.base !== undefined) return 0;
     const pause = Math.max(0, performance.now() - at);
-    if (this.debugFroze) { const ticks = this.reads * 0.001; this.frozenAt = null; this.reads = 0; this.skew -= Math.max(0, pause - ticks); }
+    if (this.debugFroze) { const ticks = (this.onPeek ? this.onPeek() : this.reads) * 0.001; this.frozenAt = null; this.reads = 0; this.skew -= Math.max(0, pause - ticks); }
     else { this.skew -= pause; if (this.frozenAt !== null) this.frozenAt += pause; }
     this.debugFroze = false;
     this.debugPausedMs = (this.debugPausedMs ?? 0) + pause;

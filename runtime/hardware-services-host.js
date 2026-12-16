@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { gcRoot } from './heap-gc.js?v=93ddccf23caf';
-import { installAudioManager, installRingtoneManager } from './audio-manager-host.js?v=93ddccf23caf';
-import { createHostRegistry, doubleBits, floatBits } from './host-contract.js?v=93ddccf23caf';
-import { GC_ROOTS } from './heap-gc.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { gcRoot } from './heap-gc.js?v=832d855f5560';
+import { installAudioManager, installRingtoneManager } from './audio-manager-host.js?v=832d855f5560';
+import { createHostRegistry, doubleBits, floatBits } from './host-contract.js?v=832d855f5560';
+import { GC_ROOTS } from './heap-gc.js?v=832d855f5560';
 
 // System services for the hardware and device state a browser tab does not have, answered the way a real device with that hardware absent answers (android-13.0.0_r1 service
 // contracts): no screen lock (KeyguardManager), no vibrator motor, no sensors, no GPS, no fingerprint/biometric hardware, an audio mixer with default volumes
@@ -229,5 +229,5 @@ export function createHardwareServicesHost(platform) {
   const FINGERPRINT = service('fingerprint', 'Landroid/hardware/fingerprint/FingerprintManager;');
   def(FINGERPRINT, 'isHardwareDetected', '()Z', () => 0); def(FINGERPRINT, 'hasEnrolledFingerprints', '()Z', () => 0);
 
-  return { ...registry, getService, serviceNameForClass: classType => byClass.get(classType) ?? null, [GC_ROOTS](visit) { for (const entry of registrations.values()) visit(entry); audioManager.roots(visit); ringtones.roots(visit); } };
+  return { ...registry, getService, serviceNameForClass: classType => byClass.get(classType) ?? null, serviceNames: () => [...services.keys()], serviceClassNames: () => [...byClass.entries()], [GC_ROOTS](visit) { for (const entry of registrations.values()) visit(entry); audioManager.roots(visit); ringtones.roots(visit); } };
 }

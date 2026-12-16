@@ -24,9 +24,9 @@
 // instance size, reference map, flags, display, vtable, itable, statics' address, method kinds, flags, slots, registers, code and pool addresses) or computed from the DEX
 // model by the linker's own pure functions (instance fields, statics' offsets, a method's definition and starting kind, a linked method's pool, computed on first read). What
 // the host linking hangs on a record is read back by host-linking.js (materializeHost). A normal run never drops its tables: nothing here runs unless a caller asks.
-import { CLASS, METHOD } from './linker.js?v=93ddccf23caf';
-import { methodReference } from './host-linking.js?v=93ddccf23caf';
-import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=93ddccf23caf';
+import { CLASS, METHOD, MethodInfo } from './linker.js?v=832d855f5560';
+import { methodReference } from './host-linking.js?v=832d855f5560';
+import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=832d855f5560';
 
 const CLASS_ARRAY = 1, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_MISSING = 64, M_INTERFACE = 32, ACC_STATIC = 0x8, ACC_PRIVATE = 0x2;
 const TAG_METHODS = 0, TAG_DISPATCH = 1, TAG_CALL = 2, TAG_POLYMORPHIC = 3, TAG_RAW = 4;
@@ -81,7 +81,7 @@ export function captureEngineIndex(engine) {
     classCount, methodCount, types, dexClasses, ifaceStart, ifaceIds: Uint32Array.from(ifaceIds), failed,
     names, nameIndex, tags, raw: Uint32Array.from(raw), literals, staticRoots: Uint32Array.from(L.staticRoots), extraRoots: L.extraRoots.map(range => range.slice()),
     interfaceRecords: [...(L.interfaceRecords ?? [])], hostInterfaces: L.hostInterfaces === undefined ? null : [...L.hostInterfaces], linkErrors: [...L.linkErrors],
-    scalars: { top: L.top, error: L.error, thread: L.thread, enumOrdinalDeclared: L.enumOrdinalDeclared ?? false },
+    scalars: { top: L.top, error: L.error, thread: L.thread, enumOrdinalDeclared: L.enumOrdinalDeclared ?? false, sbAppendObjHelper: L.sbAppendObjHelper ?? 0 },
     patched: Uint32Array.from(engine.patched, mi => mi.id),
     handles: { ids: handleIds, addresses: handleAddresses, nextId: handles.nextId, released: handles.released, issuedSinceCollection: handles.issuedSinceCollection },
     stringCache: { addresses: Uint32Array.from(strings.cache.keys()), byText: Uint32Array.from(strings.byText.values()) },
@@ -117,7 +117,7 @@ export function rebuildEngineTables(engine, index) {
   L.classAt = address => tables.classAt(address);
   // the engine: call sites and DEX-method lookups are caches (made again on first use); the bound natives are the records the index names
   engine.sites = new Map(); engine.fieldSites = new Map(); engine.methodInfos = new WeakMap();
-  engine.patched = Array.from(index.patched, id => tables.methodById(id));
+  engine.patched = Array.from(index.patched, id => { const mi = tables.methodById(id); mi.kind = tables.word(mi.address + METHOD.kind); return mi; });
   const layouts = engine.space.layouts; layouts.infoAt = address => tables.classAt(address);
   const t1 = performance.now();
   // the handle table: ids by address, in the order they were issued (an id is never reused, so the arrays are in id order)
@@ -180,7 +180,7 @@ class LinkerTables {
   classAt(address) { if (!address) return undefined; const id = this.classIdAt(address); return id < 0 ? undefined : this.classById(id); }
   classById(id) { const known = this.classArray[id]; return known !== undefined ? known : id < this.baseClasses ? this.materializeClass(id) : undefined; }
   methodAt(address) {
-    if (!address) return undefined;
+    if (!address || (address & 3) || address >= this.L.top) return undefined;
     const id = this.u32[(address + METHOD.id) >>> 2];
     return id < this.methodArray.length && this.u32[(this.L.methodTable >>> 2) + id] === address ? this.methodById(id) : undefined;
   }
@@ -246,12 +246,18 @@ class LinkerTables {
 
   materializeMethod(id) {
     const L = this.L, at = this.word(L.methodTable + 4 * id), tag = this.index.tags[id], nameSig = this.nameOf(id), paren = nameSig.indexOf('('), name = nameSig.slice(0, paren);
+    const ownerAt = this.word(at + METHOD.owner), ownerId = this.classIdAt(ownerAt), isDex = tag === TAG_METHODS && ownerId >= 0 && this.index.dexClasses[ownerId] === 1;
     // the record is in the table before its owner is read: materializing the owner reads its vtable, which may name this very record (one object per record, always)
-    const mi = { id, address: at, owner: null, name, nameSig, key: null, def: null, accessFlags: this.word(at + METHOD.accessFlags), vtableIndex: this.word(at + METHOD.vtableIndex),
-      pool: null, poolAddress: this.word(at + METHOD.pool), kind: this.word(at + METHOD.kind), flags: this.word(at + METHOD.flags), registers: this.word(at + METHOD.registers), ins: this.word(at + METHOD.ins) };
+    const accessFlags = this.word(at + METHOD.accessFlags), vtableIndex = this.word(at + METHOD.vtableIndex), poolAddress = this.word(at + METHOD.pool),
+      kind = this.word(at + METHOD.kind), flags = this.word(at + METHOD.flags), registers = this.word(at + METHOD.registers), ins = this.word(at + METHOD.ins);
+    const mi = isDex
+      ? new MethodInfo(id, at, null, name, nameSig, null, accessFlags, kind, flags, registers, ins, undefined)
+      : { id, address: at, owner: null, name, nameSig, key: null, def: null, accessFlags, vtableIndex, pool: null, poolAddress, kind, flags, registers, ins };
+    if (isDex) { mi.vtableIndex = vtableIndex; mi.poolAddress = poolAddress; }
     this.methodArray[id] = mi;
-    const owner = mi.owner = this.classAt(this.word(at + METHOD.owner)); mi.key = `${owner.type}->${nameSig}`;
-    if (tag === TAG_METHODS && owner.cls) {
+    const owner = mi.owner = this.classAt(ownerAt);
+    if (!isDex) mi.key = `${owner.type}->${nameSig}`;
+    if (isDex) {
       const def = owner.cls.methods.get(nameSig); if (!def) throw new Error(`vmcore rebuild: ${mi.key} is not a method of the DEX class`);
       mi.def = def; mi.kind = L.dexMethodKind(def);   // the record object keeps the kind it was made with (linkCode changes the record's, not the object's)
       if (this.word(at + METHOD.code) !== 0) lazyCode(L, mi);
@@ -266,12 +272,16 @@ class LinkerTables {
   }
 }
 
-/** A linked method's `pool` and `original`, computed from its DEX code (linker.codeConstants) the first time either is read. */
+/** A linked method's `pool` (and `original` on plain method objects), computed from its DEX code (linker.codeConstants) the first time either is read. */
 function lazyCode(linker, mi) {
+  if (mi instanceof MethodInfo) {
+    Object.defineProperty(mi, 'pool', { configurable: true, enumerable: true, get() { const { pool } = linker.codeConstants(mi); return settle(mi, 'pool', pool); }, set(value) { settle(mi, 'pool', value); } });
+    return;
+  }
   const compute = () => { const { original, pool } = linker.codeConstants(mi); settle(mi, 'original', original); settle(mi, 'pool', pool); };
   for (const key of ['pool', 'original']) Object.defineProperty(mi, key, { configurable: true, enumerable: true, get() { compute(); return mi[key]; }, set(value) { settle(mi, key, value); } });
 }
-const settle = (object, key, value) => Object.defineProperty(object, key, { value, writable: true, configurable: true, enumerable: true });
+const settle = (object, key, value) => { Object.defineProperty(object, key, { value, writable: true, configurable: true, enumerable: true }); return value; };
 
 /** A class's method table (methods, hostDispatch, hostCalls): the records of the index by name and signature, materialized when read, then what is added after the rebuild. */
 class LazyMethods extends Map {
@@ -319,11 +329,15 @@ class LazyClassMap extends Map {
 /** linker.methodsAt: Method record address -> record (the record's id word, checked against the method table). */
 class LazyMethodsAt extends Map {
   constructor(tables) { super(); this.tables = tables; }
-  get(address) { return super.get(address) ?? (this.isBase(address) ? this.tables.methodAt(address) : undefined); }
-  has(address) { return super.has(address) || this.isBase(address); }
-  isBase(address) { const t = this.tables, id = t.u32[(address + METHOD.id) >>> 2]; return id < t.baseMethods && t.u32[(t.L.methodTable >>> 2) + id] === address; }
-  get size() { return this.tables.baseMethods + super.size; }
-  *entries() { for (let id = 0; id < this.tables.baseMethods; id++) { const mi = this.tables.methodById(id); yield [mi.address, mi]; } yield* super.entries(); }
+  get(address) { return super.get(address) ?? this.tables.methodAt(address); }
+  has(address) { return super.has(address) || this.hasAddr(address); }
+  hasAddr(address) {
+    if (!address || (address & 3) || address >= this.tables.L.top) return false;
+    const t = this.tables, id = t.u32[(address + METHOD.id) >>> 2];
+    return id < t.methodArray.length && t.u32[(t.L.methodTable >>> 2) + id] === address;
+  }
+  get size() { return this.tables.methodArray.length; }
+  *entries() { for (let id = 0; id < this.tables.methodArray.length; id++) { const mi = this.tables.methodById(id); yield [mi.address, mi]; } }
   *values() { for (const [, value] of this.entries()) yield value; }
   [Symbol.iterator]() { return this.entries(); }
 }

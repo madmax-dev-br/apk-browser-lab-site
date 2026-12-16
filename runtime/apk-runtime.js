@@ -1,44 +1,47 @@
-import { procFdFile } from './libcore-io-native.js?v=93ddccf23caf';
-import { snapshotSymbol } from './snapshot-kinds.js?v=93ddccf23caf';
-import STATIC_SHIMS from './shim-static-methods.js?v=93ddccf23caf';
-import { VMClock } from './vm-clock.js?v=93ddccf23caf';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=93ddccf23caf';
-import { OperationMonitor } from './operation-monitor.js?v=93ddccf23caf';
-import { ExecutionProfile } from './execution-profile.js?v=93ddccf23caf';
-import { SamplingProfiler } from './sampling-profiler.js?v=93ddccf23caf';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=93ddccf23caf';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=93ddccf23caf';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=93ddccf23caf';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=93ddccf23caf';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=93ddccf23caf';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=93ddccf23caf';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=93ddccf23caf';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=93ddccf23caf';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=93ddccf23caf';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=93ddccf23caf';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=93ddccf23caf';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { invokePolymorphic } from './method-handles.js?v=93ddccf23caf';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=93ddccf23caf';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=93ddccf23caf';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=93ddccf23caf';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=93ddccf23caf';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=93ddccf23caf';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=93ddccf23caf';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=93ddccf23caf';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=93ddccf23caf';
+import { procFdFile } from './libcore-io-native.js?v=832d855f5560';
+import { snapshotSymbol } from './snapshot-kinds.js?v=832d855f5560';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import STATIC_SHIMS from './shim-static-methods.js?v=832d855f5560';
+import { VMClock } from './vm-clock.js?v=832d855f5560';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=832d855f5560';
+import { OperationMonitor } from './operation-monitor.js?v=832d855f5560';
+import { ExecutionProfile } from './execution-profile.js?v=832d855f5560';
+import { SamplingProfiler } from './sampling-profiler.js?v=832d855f5560';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=832d855f5560';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=832d855f5560';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=832d855f5560';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=832d855f5560';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=832d855f5560';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=832d855f5560';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=832d855f5560';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=832d855f5560';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=832d855f5560';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=832d855f5560';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=832d855f5560';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { invokePolymorphic } from './method-handles.js?v=832d855f5560';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=832d855f5560';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=832d855f5560';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=832d855f5560';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=832d855f5560';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=832d855f5560';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=832d855f5560';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=832d855f5560';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=832d855f5560';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=93ddccf23caf';
-import { ProcessStartPending } from './package-registry.js?v=93ddccf23caf';
-import { bootClassLacksMember } from './boot-class-members.js?v=93ddccf23caf';
-export { APKError } from './apk-error.js?v=93ddccf23caf';
-import { BinaryReader } from './binary-reader.js?v=93ddccf23caf';
-import { recordCollection } from './runtime-stats.js?v=93ddccf23caf';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=93ddccf23caf';
-import { scrollsItself } from './scrolling-view.js?v=93ddccf23caf';
-import { drawsItself } from './pointer-input-host.js?v=93ddccf23caf';
-import { deviceCpuCount } from './device-identity.js?v=93ddccf23caf';
+import { Scheduler, Blocked } from './scheduler.js?v=832d855f5560';
+import { ProcessStartPending } from './package-registry.js?v=832d855f5560';
+import { bootClassLacksMember } from './boot-class-members.js?v=832d855f5560';
+export { APKError } from './apk-error.js?v=832d855f5560';
+import { BinaryReader } from './binary-reader.js?v=832d855f5560';
+import { recordCollection } from './runtime-stats.js?v=832d855f5560';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=832d855f5560';
+import { scrollsItself } from './scrolling-view.js?v=832d855f5560';
+import { drawsItself } from './pointer-input-host.js?v=832d855f5560';
+const ZERO_INSETS = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
+const SNAP_VIEW_TYPE_CACHE = runtimeStateMap('src/apk-runtime.js snap view types');
+import { deviceCpuCount } from './device-identity.js?v=832d855f5560';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -78,6 +81,35 @@ const dataProperty = (o, k, v) => { Object.defineProperty(o, k, { value: v, writ
 // leaves V8 with a slow (dictionary) object, which was ~3 % of a large app's launch.
 const LAZY_METHOD_KEY = { enumerable: true, configurable: true, get() { return dataProperty(this, 'key', this.dex.intern(methodKey(this))); }, set(v) { dataProperty(this, 'key', v); } };
 const EMPTY_PARAMS = Object.freeze([]);
+class DexProto {
+  constructor(dex, parameters, result, signature) {
+    this.dex = dex; this.parameters = parameters; this.result = result; this.signature = signature;
+  }
+}
+class DexField {
+  constructor(dex, index, owner, type, name) {
+    this.dex = dex; this.index = index; this.owner = owner; this.type = type; this.name = name;
+    this.key = `${owner}->${name}:${type}`; this._nt = undefined;
+  }
+  get nameType() { return this._nt ??= `${this.name}:${this.type}`; }
+}
+class DexMethod {
+  constructor(dex, index, owner, name, parameters, result, signature) {
+    this.dex = dex; this.index = index; this.owner = owner; this.name = name;
+    this.parameters = parameters; this.result = result; this.signature = signature;
+    this._key = undefined; this._ns = undefined;
+  }
+  get key() { return this._key ??= this.dex.intern(methodKey(this)); }
+  set key(v) { this._key = v; }
+  get nameSig() { return this._ns ??= this.name + this.signature; }
+}
+class DexClass {
+  constructor(dex, name, superclass, interfaces, staticValuesOffset, annotationsOffset, flags) {
+    this.dex = dex; this.name = name; this.superclass = superclass; this.interfaces = interfaces;
+    this.staticValuesOffset = staticValuesOffset; this.annotationsOffset = annotationsOffset;
+    this.staticFields = []; this.fields = []; this.methods = new Map(); this.flags = flags;
+  }
+}
 
 /**
  * Class table of one DEX file: the class_def index by descriptor, with the class record (fields, methods Map, offsets) built on the first lookup of
@@ -171,8 +203,9 @@ export class DexFile {
     // rejects a file that breaks them, and stringIndex relies on the second), so the table is sorted by descriptor: hasType / someType answer by binary search, decoding a few
     // entries. The order of the indices is checked here (u32 reads only); a table out of order, or renamed, is searched linearly instead.
     this.typeIdsOffset = to; this.typeRename = typeRename; this.typeTable = nulls(tn); this.allTypesDecoded = false;
+    const view = b.view;
     let sorted = !typeRename;
-    for (let i = 0, previous = -1; i < tn; i++) { const index = b.u32(to + i * 4); if (index >= sn) fail(`Invalid DEX string index ${index}`); if (index <= previous) sorted = false; previous = index; }
+    for (let i = 0, p = to, previous = -1; i < tn; i++, p += 4) { const index = view.getUint32(p, true); if (index >= sn) fail(`Invalid DEX string index ${index}`); if (index <= previous) sorted = false; previous = index; }
     this.typesSorted = sorted;
     this.typeLists = new Map();
     const [pn, po] = table(72, 12); this.protoIdsOffset = po; this.protos = nulls(pn);
@@ -180,30 +213,47 @@ export class DexFile {
     const [mn, mo] = table(88, 8); this.methodIdsOffset = mo; this.methods = nulls(mn);
     const [cn, co] = table(96, 32); this.classDefsOffset = co;
     const names = new Map();
-    for (let i = 0; i < cn; i++) { const name = this.type(b.u32(co + i * 32)); if (names.has(name)) fail(`Duplicate DEX class ${name}`); names.set(name, i); }
+    for (let i = 0, p = co; i < cn; i++, p += 32) { const name = this.type(view.getUint32(p, true)); if (names.has(name)) fail(`Duplicate DEX class ${name}`); names.set(name, i); }
     this.classes = new DexClassTable(this, names);
     this.definitions = 0; this.materializedClasses = 0;
-    this.dexDescriptor = { value: this };
-    const dexRef = this;
-    this.protoProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
-    this.fieldProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
-    this.methodProto = Object.create(Object.prototype, { dex: { get() { return dexRef; }, enumerable: false, configurable: false } });
   }
   /** One copy of each derived string per program: the same descriptors, signatures and keys repeat in every DEX of an APK. */
   intern(text) { const known = this.internTable.get(text); if (known !== undefined) return known; this.internTable.set(text, text); return text; }
   string(i) { const s = this.strings[i]; return s != null ? s : this.decodeString(i); }
   decodeString(i) {
-    const b = this.reader;
+    const b = this.reader, bytes = b.bytes, blen = b.length;
     if (!(i < this.strings.length)) fail(`Invalid DEX string index ${i}`);
-    const c = { p: b.u32(this.stringIdsOffset + i * 4) }, size = b.uleb(c);
+    let p = b.view.getUint32(this.stringIdsOffset + i * 4, true);
+    if (p >= blen) fail('Unexpected end of DEX data');
+    let size = bytes[p++];
+    if (size >= 0x80) {
+      size &= 0x7f;
+      for (let shift = 7; ; shift += 7) {
+        if (p >= blen) fail('Unexpected end of DEX data');
+        const byte = bytes[p++];
+        size |= (byte & 0x7f) << shift;
+        if (byte < 0x80) break;
+        if (shift >= 28) fail('Malformed ULEB128');
+      }
+      size >>>= 0;
+    }
     // Each UTF-16 unit takes at least one MUTF-8 byte, so the file itself bounds every string.
-    if (size > b.length - c.p) fail('DEX string is longer than its file');
-    const bytes = b.bytes, start = c.p, end = start + size;
-    if (end < b.length && bytes[end] === 0) {
+    if (size > blen - p) fail('DEX string is longer than its file');
+    const start = p, end = start + size;
+    if (end < blen && bytes[end] === 0) {
       let ascii = true;
       for (let k = start; k < end; k++) { const ch = bytes[k]; if (ch === 0 || ch >= 128) { ascii = false; break; } }
       if (ascii) {
         if (size === 0) return this.strings[i] = '';
+        if (size <= 64) {
+          let s = '', k = start;
+          const end8 = end - 7;
+          for (; k < end8; k += 8) s += String.fromCharCode(bytes[k], bytes[k + 1], bytes[k + 2], bytes[k + 3], bytes[k + 4], bytes[k + 5], bytes[k + 6], bytes[k + 7]);
+          const end4 = end - 3;
+          for (; k < end4; k += 4) s += String.fromCharCode(bytes[k], bytes[k + 1], bytes[k + 2], bytes[k + 3]);
+          for (; k < end; k++) s += String.fromCharCode(bytes[k]);
+          return this.strings[i] = s;
+        }
         if (size <= 8192) return this.strings[i] = String.fromCharCode.apply(null, bytes.subarray(start, end));
         let value = '';
         for (let k = start; k < end; k += 8192) value += String.fromCharCode.apply(null, bytes.subarray(k, Math.min(end, k + 8192)));
@@ -212,17 +262,20 @@ export class DexFile {
     }
     const units = [];
     while (true) {
-      const a = b.u8(c.p++);
+      if (p >= blen) fail('Unexpected end of DEX data');
+      const a = bytes[p++];
       if (!a) break;
       let unit;
       if (a < 128) unit = a;
       else if ((a & 0xe0) === 0xc0) {
-        const z = b.u8(c.p++);
+        if (p >= blen) fail('Unexpected end of DEX data');
+        const z = bytes[p++];
         if ((z & 0xc0) !== 0x80) fail('Malformed DEX MUTF-8');
         unit = ((a & 31) << 6) | (z & 63);
         if (unit < 128 && !(a === 0xc0 && z === 0x80)) fail('Overlong DEX MUTF-8');
       } else if ((a & 0xf0) === 0xe0) {
-        const z = b.u8(c.p++), q = b.u8(c.p++);
+        if (p + 1 >= blen) fail('Unexpected end of DEX data');
+        const z = bytes[p++], q = bytes[p++];
         if ((z & 0xc0) !== 0x80 || (q & 0xc0) !== 0x80) fail('Malformed DEX MUTF-8');
         unit = ((a & 15) << 12) | ((z & 63) << 6) | (q & 63);
         if (unit < 0x800) fail('Overlong DEX MUTF-8');
@@ -242,7 +295,7 @@ export class DexFile {
   type(i) { if (!(i < this.typeTable.length)) fail(`Invalid DEX type index ${i}`); const t = this.typeTable[i]; return t !== null ? t : this.decodeType(i); }
   /** The descriptor of type `i`, decoded on first use; undefined for an index outside the table (the instruction paths check it). */
   typeAt(i) { const t = this.typeTable[i]; return t === null ? this.decodeType(i) : t; }
-  decodeType(i) { const s = this.string(this.reader.u32(this.typeIdsOffset + i * 4)); return this.typeTable[i] = this.typeRename ? this.typeRename(s) : s; }
+  decodeType(i) { const s = this.string(this.reader.view.getUint32(this.typeIdsOffset + i * 4, true)); return this.typeTable[i] = this.typeRename ? this.typeRename(s) : s; }
   /** Every descriptor, decoded (for a caller that walks the whole table). */
   allTypes() { if (!this.allTypesDecoded) { const types = this.typeTable; for (let i = 0; i < types.length; i++) if (types[i] === null) this.decodeType(i); this.allTypesDecoded = true; } return this.typeTable; }
   /** The first index whose descriptor is not below `text` (a sorted table). */
@@ -271,32 +324,25 @@ export class DexFile {
   proto(i) { const p = this.protos[i]; return p != null ? p : this.decodeProto(i); }
   decodeProto(i) {
     if (!(i < this.protos.length)) fail(`Invalid DEX proto index ${i}`);
-    const b = this.reader, p = this.protoIdsOffset + i * 12, paramOff = b.u32(p + 8), parameters = paramOff ? this.typeList(paramOff).slice() : EMPTY_PARAMS, result = this.type(b.u32(p + 4));
-    const proto = Object.create(this.protoProto);
-    proto.parameters = parameters; proto.result = result; proto.signature = this.intern(parameters.length === 0 ? `()${result}` : parameters.length === 1 ? `(${parameters[0]})${result}` : `(${parameters.join('')})${result}`);
-    return this.protos[i] = proto;
+    const view = this.reader.view, p = this.protoIdsOffset + i * 12, paramOff = view.getUint32(p + 8, true), parameters = paramOff ? this.typeList(paramOff) : EMPTY_PARAMS, result = this.type(view.getUint32(p + 4, true));
+    const rawSig = parameters.length === 0 ? `()${result}` : parameters.length === 1 ? `(${parameters[0]})${result}` : `(${parameters.join('')})${result}`;
+    return this.protos[i] = new DexProto(this, parameters, result, rawSig.length <= 48 ? this.intern(rawSig) : rawSig);
   }
   field(i) { const f = this.fields[i]; return f != null ? f : this.decodeField(i); }
   decodeField(i) {
     if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`);
-    const b = this.reader, p = this.fieldIdsOffset + i * 8, owner = this.type(b.u16(p)), type = this.type(b.u16(p + 2)), name = this.string(b.u32(p + 4));
-    const f = Object.create(this.fieldProto);
-    f.owner = owner; f.type = type; f.name = name; f.key = this.intern(`${owner}->${name}:${type}`);
-    Object.defineProperty(f, 'index', { value: i });
-    return this.fields[i] = f;
+    const view = this.reader.view, p = this.fieldIdsOffset + i * 8;
+    return this.fields[i] = new DexField(this, i, this.type(view.getUint16(p, true)), this.type(view.getUint16(p + 2, true)), this.string(view.getUint32(p + 4, true)));
   }
   method(i) { const m = this.methods[i]; return m != null ? m : this.decodeMethod(i); }
   decodeMethod(i) {
     if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`);
-    const b = this.reader, p = this.methodIdsOffset + i * 8, proto = this.proto(b.u16(p + 2));
-    const m = Object.create(this.methodProto);
-    m.owner = this.type(b.u16(p)); m.name = this.string(b.u32(p + 4)); m.parameters = proto.parameters; m.result = proto.result; m.signature = proto.signature;
-    Object.defineProperty(m, 'key', LAZY_METHOD_KEY); Object.defineProperty(m, 'index', { value: i });
-    return this.methods[i] = m;
+    const view = this.reader.view, p = this.methodIdsOffset + i * 8, proto = this.proto(view.getUint16(p + 2, true));
+    return this.methods[i] = new DexMethod(this, i, this.type(view.getUint16(p, true)), this.string(view.getUint32(p + 4, true)), proto.parameters, proto.result, proto.signature);
   }
   /** Owner descriptor of a method / field id without decoding the id (inventory scans). */
-  methodOwner(i) { if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`); return this.type(this.reader.u16(this.methodIdsOffset + i * 8)); }
-  fieldOwner(i) { if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`); return this.type(this.reader.u16(this.fieldIdsOffset + i * 8)); }
+  methodOwner(i) { if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`); return this.type(this.reader.view.getUint16(this.methodIdsOffset + i * 8, true)); }
+  fieldOwner(i) { if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`); return this.type(this.reader.view.getUint16(this.fieldIdsOffset + i * 8, true)); }
   /** The method ids whose name is one of `names` (a string or an iterable of strings), decoding only those. */
   methodsNamed(names) { return this.idsNamed(names, this.methodIdsOffset, this.methods.length, i => this.method(i)); }
   fieldsNamed(names) { return this.idsNamed(names, this.fieldIdsOffset, this.fields.length, i => this.field(i)); }
@@ -315,45 +361,87 @@ export class DexFile {
   materializedClassRecords() { return this.classes.materialized(); }
   /** Builds the record of class_def `i`: header, class_data (fields, methods with their code headers) and the offsets of static values and annotations. */
   materializeClass(i) {
-    const b = this.reader, fn = this.fields.length, mn = this.methods.length, p = this.classDefsOffset + i * 32, name = this.type(b.u32(p)), parent = b.u32(p + 8), ifOff = b.u32(p + 12);
-    const cls = { name, superclass: parent === NO_INDEX ? null : this.type(parent), interfaces: ifOff ? this.typeList(ifOff).slice() : [],
-      staticValuesOffset: b.u32(p + 28), annotationsOffset: b.u32(p + 20), staticFields: [], fields: [], methods: new Map(), flags: b.u32(p + 4) };
-    Object.defineProperty(cls, 'dex', this.dexDescriptor);
-    const c = { p: b.u32(p + 24) };
-    if (c.p) {
-      const ns = b.uleb(c), ni = b.uleb(c), nd = b.uleb(c), nv = b.uleb(c);
+    const b = this.reader, bytes = b.bytes, view = b.view, blen = b.length;
+    const fn = this.fields.length, mn = this.methods.length, p = this.classDefsOffset + i * 32;
+    const name = this.type(view.getUint32(p, true)), parent = view.getUint32(p + 8, true), ifOff = view.getUint32(p + 12, true);
+    const cls = new DexClass(this, name, parent === NO_INDEX ? null : this.type(parent), ifOff ? this.typeList(ifOff).slice() : [], view.getUint32(p + 28, true), view.getUint32(p + 20, true), view.getUint32(p + 4, true));
+    let pos = view.getUint32(p + 24, true);
+    if (pos) {
+      // Inline ULEB128 without a closure capturing `pos`, keeping `pos` in a V8 stack register.
+      let v, b1, b2, b3, b4;
+      if (pos >= blen) fail('Unexpected end of DEX data');
+      v = bytes[pos++];
+      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      const ns = v;
+      if (pos >= blen) fail('Unexpected end of DEX data');
+      v = bytes[pos++];
+      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      const ni = v;
+      if (pos >= blen) fail('Unexpected end of DEX data');
+      v = bytes[pos++];
+      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      const nd = v;
+      if (pos >= blen) fail('Unexpected end of DEX data');
+      v = bytes[pos++];
+      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      const nv = v;
       this.definitions += ns + ni + nd + nv;
       // Each field_id and method_id is defined by at most one class, so the id tables bound the total.
       if (ns > fn || ni > fn || nd > mn || nv > mn || this.definitions > fn + mn) fail('Invalid/excessive DEX class data');
+      const sFields = cls.staticFields, iFields = cls.fields;
       let index = 0;
       for (let j = 0; j < ns; j++) {
-        index += b.uleb(c); const flags = b.uleb(c);
-        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); cls.staticFields.push({ index, flags });
+        if (pos >= blen) fail('Unexpected end of DEX data');
+        v = bytes[pos++];
+        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+        index += v;
+        if (pos >= blen) fail('Unexpected end of DEX data');
+        v = bytes[pos++];
+        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); sFields.push({ index, flags: v });
       }
       index = 0;
       for (let j = 0; j < ni; j++) {
-        index += b.uleb(c); const flags = b.uleb(c);
-        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); cls.fields.push({ index, flags });
+        if (pos >= blen) fail('Unexpected end of DEX data');
+        v = bytes[pos++];
+        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+        index += v;
+        if (pos >= blen) fail('Unexpected end of DEX data');
+        v = bytes[pos++];
+        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); iFields.push({ index, flags: v });
       }
-      const methods = cls.methods;
+      const methods = cls.methods, methodsArr = this.methods;
       for (let pass = 0; pass < 2; pass++) {
         const count = pass === 0 ? nd : nv;
         let midx = 0;
         for (let j = 0; j < count; j++) {
-          midx += b.uleb(c);
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++];
+          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          midx += v;
           if (midx >= mn) fail(`Invalid DEX encoded method index ${midx}`);
-          const m = this.method(midx), flags = b.uleb(c), offset = b.uleb(c);
+          const m = methodsArr[midx] ?? this.decodeMethod(midx);
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++];
+          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          const flags = v;
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++];
+          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          const offset = v;
           let code = null;
           if (offset) {
-            const registers = b.u16(offset), incoming = b.u16(offset + 2), tries = b.u16(offset + 6), units = b.u32(offset + 12);
-            // registers and ins are u16 in the format; b.check below bounds the code by the file.
+            if (offset + 16 > blen) fail('Unexpected end of DEX data');
+            const registers = view.getUint16(offset, true), incoming = view.getUint16(offset + 2, true), tries = view.getUint16(offset + 6, true), units = view.getUint32(offset + 12, true);
+            // registers and ins are u16 in the format; check below bounds the code by the file.
             if (incoming > registers) fail('DEX code has more incoming than total registers');
-            b.check(offset + 16, units * 2);
+            if (offset + 16 + units * 2 > blen) fail('Unexpected end of DEX data');
             code = { registers, incoming, tries, units, offset: offset + 16 };
           }
-          const key = m.name + m.signature;
-          if (methods.has(key)) fail(`Duplicate DEX method ${m.key}`);
+          const key = m.nameSig, prevSize = methods.size;
           methods.set(key, { method: m, flags, code });
+          if (methods.size === prevSize) fail(`Duplicate DEX method ${m.key}`);
         }
       }
     }
@@ -1175,6 +1263,15 @@ const DIRECT_BRIDGES = new Map([
   ['Ljava/lang/ThreadLocal;->get()Ljava/lang/Object;', (rt, w) => {
     const obj = rt.object(w[0]);
     const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
+    if (obj.tlGet !== undefined) {
+      const hit = obj.tlGet(thread);
+      if (hit !== undefined) return hit;
+      const initial = { owner: obj.type, name: 'initialValue', signature: '()Ljava/lang/Object;', parameters: [], result: 'Ljava/lang/Object;' };
+      const value = rt.dispatch(initial, [w[0]], 'virtual');
+      const v = value === 0 || value == null ? null : value;
+      obj.tlSet(thread, v);
+      return v;
+    }
     const key = thread?.ref ?? thread;
     const values = obj.threadLocalValues ??= new Map();
     if (values.has(key)) return values.get(key) ?? null;
@@ -1186,11 +1283,14 @@ const DIRECT_BRIDGES = new Map([
   ['Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V', (rt, w) => {
     const obj = rt.object(w[0]);
     const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
-    (obj.threadLocalValues ??= new Map()).set(thread?.ref ?? thread, w[1] === 0 || w[1] == null ? null : w[1]);
+    const v = w[1] === 0 || w[1] == null ? null : w[1];
+    if (obj.tlSet !== undefined) { obj.tlSet(thread, v); return; }
+    (obj.threadLocalValues ??= new Map()).set(thread?.ref ?? thread, v);
   }],
   ['Ljava/lang/ThreadLocal;->remove()V', (rt, w) => {
     const obj = rt.object(w[0]);
     const thread = rt.platform?.concurrency?.currentThread(rt) ?? null;
+    if (obj.tlRemove !== undefined) { obj.tlRemove(thread); return; }
     obj.threadLocalValues?.delete(thread?.ref ?? thread);
   }],
 ]);
@@ -2028,42 +2128,62 @@ export class APKRuntime {
     if (!this.root && this.platform?.launchPending?.()) return { activityName: null, views: [], texts: [], counters: {}, ...(includeTrace ? { trace: [...this.trace] } : {}), clicks: this.clicks, closed: false, canGoBack: false, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };   // between a content-less caller and the Activity it queued
     if (!this.root) fail('No content view');
     const seen = new Set(), texts = [];
+    let typeCache = SNAP_VIEW_TYPE_CACHE.get(this);
+    if (!typeCache) SNAP_VIEW_TYPE_CACHE.set(this, typeCache = new Map());
+    const platform = this.platform;
+    const webViewHost = platform ? (platform.peekHost ? platform.peekHost('webView') : platform.webView) : null;
+    const cameraHost = platform ? (platform.peekHost ? platform.peekHost('camera') : platform.camera) : null;
     const build = (value, depth = 0) => {
       const v = this.object(value);
       if (depth > 64 || seen.size >= 1024 || seen.has(v.id)) fail('Cyclic/excessive view hierarchy');
       seen.add(v.id);
-      const kind = this.platform?.viewKind?.(this, v) ?? (this.isSubtype(v.type, 'Landroid/widget/EditText;') ? 'input'
-        : this.isSubtype(v.type, 'Landroid/widget/CompoundButton;') ? 'check'
-        : this.isSubtype(v.type, 'Landroid/widget/ScrollView;') ? 'scroll'
-        : this.isSubtype(v.type, 'Landroid/widget/FrameLayout;') ? 'frame'
-        : this.isSubtype(v.type, 'Landroid/widget/ProgressBar;') ? 'progress'
-        : this.isSubtype(v.type, 'Landroid/widget/Button;') ? 'button'
-        : this.isSubtype(v.type, 'Landroid/widget/TextView;') ? 'text'
-        : this.isSubtype(v.type, 'Landroid/widget/LinearLayout;') ? 'linear' : null);
-      if (!kind) fail(`Unsupported renderer view: ${v.type}`);
-      if (['text', 'button', 'input', 'check'].includes(kind)) texts.push(v.text);
-      if (includeRasters && v.textLayoutPending) this.platform?.viewLayoutHost?.materializeTextRaster?.(this, value);
+      const vtype = v.type;
+      let tInfo = typeCache.get(vtype);
+      if (tInfo === undefined) {
+        const instanceKind = vtype === 'Landroid/view/TextureView;' || vtype === 'Landroid/view/SurfaceView;';
+        const cachedKind = instanceKind ? null : (platform?.viewKind?.(this, v) ?? (this.isSubtype(vtype, 'Landroid/widget/EditText;') ? 'input'
+          : this.isSubtype(vtype, 'Landroid/widget/CompoundButton;') ? 'check'
+          : this.isSubtype(vtype, 'Landroid/widget/ScrollView;') ? 'scroll'
+          : this.isSubtype(vtype, 'Landroid/widget/FrameLayout;') ? 'frame'
+          : this.isSubtype(vtype, 'Landroid/widget/ProgressBar;') ? 'progress'
+          : this.isSubtype(vtype, 'Landroid/widget/Button;') ? 'button'
+          : this.isSubtype(vtype, 'Landroid/widget/TextView;') ? 'text'
+          : this.isSubtype(vtype, 'Landroid/widget/LinearLayout;') ? 'linear' : null));
+        const scrollsSelf = scrollsItself(this, vtype);
+        const typeTouchInput = !scrollsSelf && ((this.classes.has('Landroid/widget/AbsListView;') && this.isSubtype(vtype, 'Landroid/widget/AbsListView;')) || (isComposeOwner(this, vtype) && !this.isSubtype(vtype, COMPOSE_OWNER_NAME)));
+        const isTextView = this.isSubtype(vtype, 'Landroid/widget/TextView;');
+        tInfo = { instanceKind, cachedKind, scrollsSelf, typeTouchInput, isTextView };
+        typeCache.set(vtype, tInfo);
+      }
+      const kind = tInfo.instanceKind ? (platform?.viewKind?.(this, v) ?? null) : tInfo.cachedKind;
+      if (!kind) fail(`Unsupported renderer view: ${vtype}`);
+      const isTextKind = kind === 'text' || kind === 'button' || kind === 'input' || kind === 'check';
+      if (isTextKind) texts.push(v.text);
+      if (includeRasters && v.textLayoutPending) platform?.viewLayoutHost?.materializeTextRaster?.(this, value);
       const contentRaster = includeRasters ? (v.contentRaster ? { ...v.contentRaster } : null) : null;
       const overlaySVG = includeRasters ? v.overlaySVG : null;
-      return { id: v.id, type: v.type, kind, text: v.text, orientation: v.orientation === 1 ? 'vertical' : 'horizontal',
-        textSize: v.textSize, alpha: v.alpha ?? 1, renderAlpha: v.renderAlpha ?? 1, defaultFocusHighlightEnabled: v.defaultFocusHighlightEnabled !== false, readOnly: !!v.keyListenerInitialized && !v.keyListener, clickable: v.clickable ?? !!v.listener, hasClickListener: !!v.listener, ...(scrollsItself(this, v.type) ? { touchInput: true, selfScroll: true } : (this.classes.has('Landroid/widget/AbsListView;') && this.isSubtype(v.type, 'Landroid/widget/AbsListView;')) || (isComposeOwner(this, v.type) && !this.isSubtype(v.type, COMPOSE_OWNER_NAME)) || drawsItself(this, v) ? { touchInput: true } : {}) /* a View that scrolls itself (src/scrolling-view.js: its drag and wheel reach it as MotionEvents, its children are shown moved by its scroll), an original list, a SurfaceView an EGL window surface draws into, or a Compose owner renamed by R8 (its semantics tree is unreadable, so the page binds its pointer here): the page sends it real pointer input (src/pointer-input-host.js) */, androidId: v.androidId ?? null, enabled: v.enabled !== false,
-        padding: v.padding ?? { top: 0, right: 0, bottom: 0, left: 0 }, layoutWidth: v.layoutWidth ?? null,
+      const rawChildren = v.overlay || v.vg?.disappearing?.length ? [...v.children, ...(platform?.extraChildren?.(this, value) ?? [])] : v.children;
+      const builtChildren = new Array(rawChildren.length);
+      for (let ci = 0; ci < rawChildren.length; ci++) builtChildren[ci] = build(rawChildren[ci], depth + 1);
+      return { id: v.id, type: vtype, kind, text: v.text, orientation: v.orientation === 1 ? 'vertical' : 'horizontal',
+        textSize: v.textSize, alpha: v.alpha ?? 1, renderAlpha: v.renderAlpha ?? 1, defaultFocusHighlightEnabled: v.defaultFocusHighlightEnabled !== false, readOnly: !!v.keyListenerInitialized && !v.keyListener, clickable: v.clickable ?? !!v.listener, hasClickListener: !!v.listener, ...(tInfo.scrollsSelf ? { touchInput: true, selfScroll: true } : tInfo.typeTouchInput || drawsItself(this, v) ? { touchInput: true } : {}) /* a View that scrolls itself (src/scrolling-view.js: its drag and wheel reach it as MotionEvents, its children are shown moved by its scroll), an original list, a SurfaceView an EGL window surface draws into, or a Compose owner renamed by R8 (its semantics tree is unreadable, so the page binds its pointer here): the page sends it real pointer input (src/pointer-input-host.js) */, androidId: v.androidId ?? null, enabled: v.enabled !== false,
+        padding: v.padding ?? ZERO_INSETS, layoutWidth: v.layoutWidth ?? null,
         clipChildren: v.clipChildren !== false, clipToPadding: v.clipToPadding !== false,
-        layoutHeight: v.layoutHeight ?? null, textColor: v.textColor ?? (['text', 'button', 'input', 'check'].includes(kind) && this.isSubtype(v.type, 'Landroid/widget/TextView;') ? this.platform?.textViewApi?.currentTextColor?.(this, value) ?? null : null),
+        layoutHeight: v.layoutHeight ?? null, textColor: v.textColor ?? (isTextKind && tInfo.isTextView ? platform?.textViewApi?.currentTextColor?.(this, value) ?? null : null),
         // android:button resolved to nothing (setButtonDrawable(null), or no style of the widget names one: a Chip): no indicator
-        ...(kind === 'check' && !v.buttonDrawable && (v.buttonDrawableSet || this.platform?.composeCanvasHost?.styledButton?.(this, value) === 0) ? { indicator: false } : {}),
-        ...(kind === 'input' && this.isSubtype(v.type, 'Landroid/widget/TextView;') ? { hintColor: this.platform?.textViewApi?.currentTextColor?.(this, value, true) ?? null, ...(v.text && v.displayText !== v.text && /^\u2022+$/.test(v.displayText ?? '') ? { password: true } : {}) } : {}),
+        ...(kind === 'check' && !v.buttonDrawable && (v.buttonDrawableSet || platform?.composeCanvasHost?.styledButton?.(this, value) === 0) ? { indicator: false } : {}),
+        ...(kind === 'input' && tInfo.isTextView ? { hintColor: platform?.textViewApi?.currentTextColor?.(this, value, true) ?? null, ...(v.text && v.displayText !== v.text && /^\u2022+$/.test(v.displayText ?? '') ? { password: true } : {}) } : {}),
         hint: v.hint ?? '', inputType: v.inputType ?? 1, checked: !!v.checked, progress: v.progress ?? 0,
         max: v.max ?? 100, indeterminate: !!v.indeterminate, visibility: v.visibility ?? 0,
-        margin: v.margin ?? { top: 0, right: 0, bottom: 0, left: 0 }, gravity: v.gravity ?? null,
+        margin: v.margin ?? ZERO_INSETS, gravity: v.gravity ?? null,
         layoutGravity: v.layoutGravity ?? null, weight: v.weight ?? 0, background: v.backgroundInContent ? null : v.background ?? null,
         textStyle: v.textStyle ?? 0, textAllCaps: !!v.textAllCaps, singleLine: !!v.singleLine,
-        switchWidget: this.platform?.drawableViewHost?.switchWidget?.(this, value)?.bounds ?? null, progressTint: v.progressTint ?? null, fillViewport: !!(v.fields.get('Landroid/widget/ScrollView;->mFillViewport:Z') ?? v.fillViewport), progressStyle: v.progressStyle ?? null,
+        switchWidget: platform?.drawableViewHost?.switchWidget?.(this, value)?.bounds ?? null, progressTint: v.progressTint ?? null, fillViewport: !!(v.fields.get('Landroid/widget/ScrollView;->mFillViewport:Z') ?? v.fillViewport), progressStyle: v.progressStyle ?? null,
         scrollX: v.fields.get('Landroid/view/View;->mScrollX:I') ?? 0, scrollY: v.fields.get('Landroid/view/View;->mScrollY:I') ?? 0,
         drawableSVG: !includeRasters ? null : (v.backgroundInContent && contentRaster ? null : layerCopy(v.drawableSVG)),   // a View with a layer draws its background in its content layer (compose-canvas-host leafDraw)
-        webview: this.platform?.webView?.nodeState?.(this, v) ?? null,
-        cameraSurface: this.platform?.camera?.nodeState?.(this, v),
-        glSurface: this.platform?.gles?.nodeState?.(this, v),   // a SurfaceView an EGL window surface draws into (src/gles-native.js): the page draws its frames in the box   // a TextureView / SurfaceView: the camera stream the page draws in its box (undefined for every other View)
+        webview: webViewHost?.nodeState?.(this, v) ?? null,
+        cameraSurface: cameraHost?.nodeState?.(this, v),
+        glSurface: platform?.gles?.nodeState?.(this, v),   // a SurfaceView an EGL window surface draws into (src/gles-native.js): the page draws its frames in the box   // a TextureView / SurfaceView: the camera stream the page draws in its box (undefined for every other View)
         buttonSVG: includeRasters ? (v.buttonSVG ?? null) : null, buttonBounds: v.buttonBounds ?? null, compoundPadding: v.compoundPadding ?? null,
         foregroundSVG: includeRasters ? layerCopy(v.foregroundSVG) : null,
         ...(overlaySVG ? { overlaySVG: layerCopy(overlaySVG) } : {}),   // what a group's own draw(Canvas) drew after its children (compose-canvas-host renderTree), drawn over them
@@ -2083,7 +2203,7 @@ export class APKRuntime {
         ...(v.textPadding ? { textPadding: v.textPadding, textOffsetY: v.textOffsetY ?? 0, textBlockHeight: v.textBlockHeight ?? null } : {}), ...(v.ellipsizedText != null ? { ellipsizedText: v.ellipsizedText } : {}),
         // after the children: a group's disappearing children (removed, still animated) and the Views of the View's overlay (View.getOverlay(): the list fast scroller's
         // thumb, track and preview), in the View's coordinates
-        children: (v.overlay || v.vg?.disappearing?.length ? [...v.children, ...(this.platform?.extraChildren?.(this, value) ?? [])] : v.children).map(child => build(child, depth + 1)) };
+        children: builtChildren };
     };
     const roots = this.platform?.viewRoots?.(this, { includeBackground: includeRasters }) ?? [{ root: this.root, window: null }];
     const views = roots.map(({root, window, windowBackground}) => ({ ...build(root), ...(window ? { windowSurface: window } : {}), ...(windowBackground ? { windowBackground } : {}) })), counters = Object.create(null), activity = this.object(this.activity), seenClasses = new Set();
@@ -2098,7 +2218,8 @@ export class APKRuntime {
       }
       owner = this.parent(owner);
     }
-    return { systemBars: this.platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: this.platform?.orientationLock?.() ?? null, actionModes: this.platform?.actionModes?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: this.platform?.activityPackage && this.activityType ? (entry => entry.main ? this.platform.packageName : entry.name)(this.platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };
+    const actionModesHost = platform ? (platform.peekHost ? platform.peekHost('actionModes') : platform.actionModes) : null;
+    return { systemBars: platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: platform?.orientationLock?.() ?? null, actionModes: actionModesHost?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: platform?.activityPackage && this.activityType ? (entry => entry.main ? platform.packageName : entry.name)(platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };
   }
   /**
    * The end of a host call: its host allocations stop being roots. The most recent 8192 of them stay protected in a ring anyway (a platform closure queued by the call -- a listener delivery, a
@@ -2319,8 +2440,11 @@ export class APKRuntime {
     try {
       // invoke-polymorphic (MethodHandle.invoke / invokeExact, the VarHandle access modes): `method` carries the call site's proto (src/method-handles.js)
       if (mode === 'polymorphic') return invokePolymorphic(this, method, args);
+      let virtualType = null;
       if(mode==='virtual'&&!isNull(args[0])&&typeof args[0]!=='string'){
-        const proxy=this.vmObject(args[0]);if(proxy.annotationValues){
+        const proxy=this.vmObject(args[0]);
+        virtualType=proxy.type;
+        if(proxy.annotationValues){
           this.record(`ANNOTATION ${methodKey(method)} [DEX metadata]`);
           if(method.name==='annotationType'&&method.signature==='()Ljava/lang/Class;')return this.classObject(proxy.type);
           if(method.name==='hashCode'&&method.signature==='()I')return annotationHash(this,proxy);
@@ -2339,13 +2463,20 @@ export class APKRuntime {
       // (class loaders) clears the cache because a new class can change what a name resolves to.
       const epoch = this.dex.dynamicFiles?.length ?? 0;
       if (this.resolveEpoch !== epoch) { this.resolveEpoch = epoch; this.resolveCache = new Map(); }
-      const ownerKey = mode === 'virtual' ? this.typeOf(args[0]) : mode === 'super' ? callerOwner : null;
+      const ownerKey = mode === 'virtual' ? (virtualType ?? this.typeOf(args[0])) : mode === 'super' ? callerOwner : null;
       // Host code builds method references as fresh literals ({ owner, name, signature, ... } without `key`): keying the cache by that object would add one entry per call (a leak that also never hits).
       let cacheKey = method; if (method.key === undefined) { const text = `${method.owner}->${method.name}${method.signature}`; cacheKey = (this.hostMethodRefs ??= new Map()).get(text); if (cacheKey === undefined) this.hostMethodRefs.set(text, cacheKey = method); }
-      let byMode = this.resolveCache.get(cacheKey); if (byMode === undefined) this.resolveCache.set(cacheKey, byMode = {});
-      let slot = byMode[mode]; if (slot === undefined) slot = byMode[mode] = new Map();
-      let resolution = slot.get(ownerKey);
-      if (resolution === undefined) { resolution = this.resolveInvoke(method, args, mode, callerOwner); slot.set(ownerKey, resolution); }
+      let byMode = this.resolveCache.get(cacheKey);
+      let resolution;
+      if (byMode !== undefined && byMode._m === mode && byMode._o === ownerKey) {
+        resolution = byMode._r;
+      } else {
+        if (byMode === undefined) this.resolveCache.set(cacheKey, byMode = { _m: null, _o: null, _r: null });
+        let slot = byMode[mode]; if (slot === undefined) slot = byMode[mode] = new Map();
+        resolution = slot.get(ownerKey);
+        if (resolution === undefined) { resolution = this.resolveInvoke(method, args, mode, callerOwner); slot.set(ownerKey, resolution); }
+        byMode._m = mode; byMode._o = ownerKey; byMode._r = resolution;
+      }
       if (resolution.kind === 'platform-default') return resolution.run(this, args);
       if (resolution.kind === 'missing-stub') return this.noteMissingStub(resolution.key, resolution.result);
       if (resolution.kind === 'bridge') { this.lastBridge = resolution; this.lastBridgeDepth = this.depth; if (this.profile.active) this.profile.host(resolution.key); this.monitor.hostEnter(resolution.key, resolution); this.record(resolution.text ??= `${resolution.skia ? 'SKIA' : 'SHIM'} ${resolution.key}`); this.lastHostCall = resolution.key; return hostReturn(resolution.selected, this.bridge(resolution.selected, args, mode, resolution.key, resolution)); }
@@ -2405,6 +2536,8 @@ export class APKRuntime {
     try { if (mode === 'static') this.initialize(resolution.definition.method.owner); return this.frameworkNative(resolution, binding, args, mode); }
     finally { this.depth--; }
   }
+  /** Whether `owner` has any LAB_HELPERS entry (O(1) pre-check before walking vtables). */
+  hasHelpedDexClass(owner) { return LAB_HELPERS.has(owner); }
   /** Whether a LAB_HELPERS helper implements this instance method of a class that has DEX code (ConcurrentHashMap's bulk operations): the WebAssembly core sends such calls here. */
   helpedDexMethod(owner, name, signature) { const helpers = LAB_HELPERS.get(owner); return helpers !== undefined && this.classes.get(owner)?.methods?.get(name + signature)?.code !== undefined && this.labHelper(helpers, owner, { name, signature }, 'virtual') !== null; }
   /** The static Java helper (LAB_HELPERS) that implements `method` for `owner`, or null. */
@@ -3102,7 +3235,7 @@ export class APKRuntime {
       if (resolution !== undefined) {
         // The contract host that serves the key is the first step of AndroidPlatform.invoke (a host that serves a key keeps serving it); remembered on the resolution with the body itself, so the
         // repeated call neither rebuilds the key text nor searches the hosts.
-        let host = resolution.contractHost; if (host === undefined) host = resolution.contractHost = this.platform.contractHosts?.find(candidate => candidate.supports(key)) ?? null;
+        let host = resolution.contractHost; if (host === undefined) host = resolution.contractHost = this.platform.contractHostFor ? this.platform.contractHostFor(key) : (this.platform.contractHosts?.find(candidate => candidate.supports(key)) ?? null);
         // Once a second package has a window (platform.companionUi), every call goes through AndroidPlatform.invoke, which puts the receiver's package's resources in scope first.
         if (host !== null && host.callWith !== undefined && this.platform.companionUi !== true) return host.callWith(this, method, args, resolution.contractFn ??= host.fnFor(key));
       }
@@ -4150,10 +4283,21 @@ export class APKRuntime {
     if (method.owner === 'Ljava/lang/ThreadLocal;') {
       // Values are per Thread (cooperative threads of src/concurrency-host.js each have their own slot); withInitial() = SuppliedThreadLocal.
       const thread = this.platform?.concurrency?.currentThread(this) ?? null; // the cooperative scheduler's running thread (no VM call, so no trace noise)
-      const key = thread?.ref ?? thread, values = obj.threadLocalValues ??= new Map();
       if (name === '<init>') return undefined;
-      if (name === 'remove') { values.delete(key); return undefined; }
       if (name === 'initialValue') return obj.threadLocalSupplier ? this.dispatch({ owner: 'Ljava/util/function/Supplier;', name: 'get', signature: '()Ljava/lang/Object;', parameters: [], result: 'Ljava/lang/Object;' }, [obj.threadLocalSupplier], 'virtual') : null;
+      if (obj.tlGet !== undefined) {
+        if (name === 'remove') { obj.tlRemove(thread); return undefined; }
+        if (name === 'set') { obj.tlSet(thread, args[1]); return undefined; }
+        const hit = obj.tlGet(thread);
+        if (hit !== undefined) return hit;
+        const initial = { owner: obj.type, name: 'initialValue', signature: '()Ljava/lang/Object;', parameters: [], result: 'Ljava/lang/Object;' };
+        const value = this.dispatch(initial, [args[0]], 'virtual');
+        const v = value === 0 || value == null ? null : value;
+        obj.tlSet(thread, v);
+        return v;
+      }
+      const key = thread?.ref ?? thread, values = obj.threadLocalValues ??= new Map();
+      if (name === 'remove') { values.delete(key); return undefined; }
       if (name === 'set') { values.set(key, args[1]); return undefined; }
       if (!values.has(key)) {
         const initial = { owner: obj.type, name: 'initialValue', signature: '()Ljava/lang/Object;', parameters: [], result: 'Ljava/lang/Object;' };

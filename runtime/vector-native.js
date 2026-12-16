@@ -1,10 +1,10 @@
-import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
-import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { getSolidPaint, recordedPaint } from './paint-host.js?v=93ddccf23caf';
-import { getMatrixValues } from './matrix-native.js?v=93ddccf23caf';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=93ddccf23caf';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=93ddccf23caf';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { getSolidPaint, recordedPaint } from './paint-host.js?v=832d855f5560';
+import { getMatrixValues } from './matrix-native.js?v=832d855f5560';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=832d855f5560';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=832d855f5560';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));
@@ -50,19 +50,30 @@ const GROUP_DEFAULTS={rotation:0,pivotX:0,pivotY:0,scaleX:1,scaleY:1,translateX:
 const groupKeys=Object.keys(GROUP_DEFAULTS), propertyKeys=Object.keys(FULL_DEFAULTS);
 const states=runtimeStateMap('src/vector-native.js vector graphics');
 defineClosureKind('vector graphics collection pacing',(runtime,{graphics})=>()=>{graphics.atCollection=graphics.handles.size;graphics.collectionAsked=false;});
-defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas'){graphics.handles.delete(handle);graphics.canvases.delete(handle);}},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
+defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas'){graphics.handles.delete(handle);graphics.canvases.delete(handle);graphics._canvasListDirty=true;graphics.invalidateTotals();}},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
 /** Graphics handles (Canvas, vector trees and nodes, path data) created since the last collection before they ask for one (VectorGraphics.create). */
 export const VECTOR_PACE_MIN=4096;
 
 export class VectorGraphics {
  // No ceiling on the handles (Android has none on Canvas, VectorDrawable trees and path data): they are freed by their owners' finalizers, i.e. by collections. So, as ART paces
  // collections by native growth (NativeAllocationRegistry), handles that doubled since the last collection (at least VECTOR_PACE_MIN more) ask for one, once per collection.
- constructor(runtime){this.runtime=runtime;this.handles=new Map();this.canvases=new Map();this.next=0x200000000n;this.commandCount=0;this.pathChars=0;this.accountedBytes=0n;this.atCollection=0;this.collectionAsked=false;
+ constructor(runtime){this.runtime=runtime;this.handles=new Map();this.canvases=new Map();this._canvasList=[];this._canvasHandles=[];this._canvasListDirty=false;this.next=0x200000000n;this.commandCount=0;this.pathChars=0;this.accountedBytes=0n;this.atCollection=0;this.collectionAsked=false;this._totalBytes=0;this._totalCells=0;this._totalRasterBytes=0;this._totalsValid=false;
   (runtime.nativeCollectionHooks??=new Set()).add(closure(runtime,'vector graphics collection pacing',{graphics:this}));}
- create(kind,props={}){const handle=this.next++,entry={kind,refs:0,...props};this.handles.set(handle,entry);if(kind==='canvas')this.canvases.set(handle,entry);
+ invalidateTotals(){this._totalsValid=false;}
+ noteDraw(canvas,draw){
+  if(!this._totalsValid)return;
+  const draws=canvas.draws,n=draws.length;let memo=canvas.drawMemo;
+  if(memo===undefined){memo=canvas.drawMemo={draws,count:0,bytes:0,cells:0,rasterBytes:0,last:undefined};}
+  else if(memo.draws!==draws||memo.count!==n-1||(memo.count>0&&draws[memo.count-1]!==memo.last)){this._totalsValid=false;return;}
+  const cmdLen=draw.commands?.length??0,textLen=draw.text?.length??0;
+  const dBytes=(draw.svg?.length??0)+cmdLen*4+textLen,dCells=draw.commands?.length??textLen,dRaster=(draw.raster?.byteSize??draw.raster?.dataURL?.length??0)+(draw.pixelData?.base64?.length??0);
+  memo.bytes+=dBytes;memo.cells+=dCells;memo.rasterBytes+=dRaster;memo.count=n;memo.last=draw;
+  this._totalBytes+=dBytes;this._totalCells+=dCells;this._totalRasterBytes+=dRaster;
+ }
+ create(kind,props={}){const handle=this.next++,entry={kind,refs:0,...props};this.handles.set(handle,entry);if(kind==='canvas'){this.canvases.set(handle,entry);this._canvasList.push(entry);this._canvasHandles.push(handle);}
   if(!this.collectionAsked&&this.handles.size-this.atCollection>Math.max(VECTOR_PACE_MIN,this.atCollection)){this.collectionAsked=true;this.runtime.requestNativeCollection?.('vector');}
   return handle;}
- release(handle){this.get(handle);const pending=[handle],seen=new Set();while(pending.length){const h=pending.pop();if(seen.has(h)||!this.handles.has(h))continue;seen.add(h);const object=this.get(h);if(object.kind==='tree')pending.push(object.root);else if(object.kind==='group')pending.push(...object.children);this.pathChars-=(object.path||'').length;this.handles.delete(h);this.canvases.delete(h);}}
+ release(handle){this.get(handle);const pending=[handle],seen=new Set();while(pending.length){const h=pending.pop();if(seen.has(h)||!this.handles.has(h))continue;seen.add(h);const object=this.get(h);if(object.kind==='tree')pending.push(object.root);else if(object.kind==='group')pending.push(...object.children);this.pathChars-=(object.path||'').length;this.handles.delete(h);if(this.canvases.delete(h)){this._canvasListDirty=true;this._totalsValid=false;}}}
  get(handle,kind=null){const value=this.handles.get(handle);if(!value||kind&&value.kind!==kind)problem(`Invalid ${kind||'graphics'} VM handle ${handle}`,'invalid-vector-handle');if(value[CORE])this.runtime.wasm.canvases.pull(value);return value;}
  /** The canvas state's save stack as the core's natives left it (a no-op without the core, or for a canvas no record is bound to). */
  pullCanvasStack(state){if(state[CORE])this.runtime.wasm.canvases.pullStack(state);return state;}
@@ -114,31 +125,45 @@ export class VectorGraphics {
  releaseWithOwner(owner,handle){addCleaner(this.runtime,this.runtime.object(owner),'vector canvas handle',{handle});}
  canvasDraws(handle){return this.get(handle,'canvas').draws.slice();}
  captureVector(handle){const tree=this.get(handle,'tree'),active=new Set();let count=0;const capture=(pointer,depth=0)=>{if(depth>128||active.has(pointer)||++count>20000)problem('Cyclic/excessive vector draw snapshot');active.add(pointer);const node=this.get(pointer),copy={kind:node.kind,props:{...node.props},path:node.path??''};if(node.kind==='group')copy.children=node.children.map(child=>capture(child,depth+1));active.delete(pointer);return copy;};return {...tree,root:capture(tree.root)};}
- /** Sums recorded draw bytes, Skia geometry/text cells, and raster bytes across live canvases in O(new draws) per check, rebuilding a canvas memo only if its draw list was shortened or replaced. */
- canvasTotals(){
+ /** Updates aggregate recorded draw bytes, Skia geometry/text cells, and raster bytes across live canvases without allocating. */
+ syncTotals(){
   let bytes=0,cells=0,rasterBytes=0;
-  for(const object of this.canvases.values()){
+  const list=this._canvasList,cHandles=this._canvasHandles,handles=this.handles;
+  let write=0;
+  for(let k=0;k<list.length;k++){
+   const object=list[k],h=cHandles[k];
+   if(handles.get(h)!==object){this.canvases.delete(h);continue;}
+   if(write!==k){list[write]=object;cHandles[write]=h;}
+   write++;
    const draws=object.draws,n=draws.length;let memo=object.drawMemo;
    if(memo===undefined||memo.draws!==draws||memo.count>n||(memo.count>0&&draws[memo.count-1]!==memo.last))memo=object.drawMemo={draws,count:0,bytes:0,cells:0,rasterBytes:0,last:undefined};
    for(let i=memo.count;i<n;i++){
     const draw=draws[i],cmdLen=draw.commands?.length??0,textLen=draw.text?.length??0;
     memo.bytes+=(draw.svg?.length??0)+cmdLen*4+textLen;
     memo.cells+=draw.commands?.length??textLen;
-    memo.rasterBytes+=(draw.raster?.dataURL?.length??0)+(draw.pixelData?.base64?.length??0);
+    memo.rasterBytes+=(draw.raster?.byteSize??draw.raster?.dataURL?.length??0)+(draw.pixelData?.base64?.length??0);
    }
    memo.count=n;memo.last=n?draws[n-1]:undefined;bytes+=memo.bytes;cells+=memo.cells;rasterBytes+=memo.rasterBytes;
   }
-  return {bytes,cells,rasterBytes};
+  if(write!==list.length){list.length=write;cHandles.length=write;}
+  this._canvasListDirty=false;
+  this._totalBytes=bytes;this._totalCells=cells;this._totalRasterBytes=rasterBytes;this._totalsValid=true;
+ }
+ /** Sums recorded draw bytes, Skia geometry/text cells, and raster bytes across live canvases (incremental per-canvas memo; handles external draws/handles mutations safely). */
+ canvasTotals(){
+  this.syncTotals();
+  return {bytes:this._totalBytes,cells:this._totalCells,rasterBytes:this._totalRasterBytes};
  }
  /** Checks an aggregate recorded draw storage total against the limit. */
  checkDrawStorage(used){if(used>32*1024*1024)problem('Aggregate recorded graphics storage limit exceeded');}
  /** Every recorded command checks the storage of all live canvases' draws plus `extra` against the limit. */
  reserveDrawStorage(extra){
-  this.checkDrawStorage(extra+this.canvasTotals().bytes);
+  this.syncTotals();
+  this.checkDrawStorage(extra+this._totalBytes);
  }
- recordedSkiaCells(){return this.canvasTotals().cells;}
- recordedRasterBytes(){return this.canvasTotals().rasterBytes;}
- resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
+ recordedSkiaCells(){this.syncTotals();return this._totalCells;}
+ recordedRasterBytes(){this.syncTotals();return this._totalRasterBytes;}
+ resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;this._totalsValid=false;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
  snapshotCanvas(receiver,width,height,options){
   if(!(width>0&&height>0&&width*height<=16*1024*1024))problem('Invalid canvas snapshot extent');
   if(this.runtime.skia?.rasterizeCanvas)return this.runtime.skia.rasterizeCanvas(this.runtime,this,receiver,width,height,options);
@@ -195,7 +220,7 @@ export function createVectorNativeBindings(){
  parser('nCreatePathFromPathData',['J','J'],'V',(g,[handle,data],vm)=>{if(!vm.skiaHost?.parsePath)problem('PathParser requires the verified Skia Path backend');vm.skiaHost.parsePath(handle,g.get(data,'pathData').path);});
  vector('nDraw',['J','J','J','Landroid/graphics/Rect;','Z','Z'],'I',(g,[tree,canvas,filter,rect,mirror],vm)=>{
   const colorFilter=getColorFilterSnapshot(vm,filter);if(colorFilter&&!vm.skia?.rasterizeCanvas)problem('Filtered vectors require the original Skia raster backend');const fields=vm.object(rect).fields,get=n=>fields.get(`Landroid/graphics/Rect;->${n}:I`)??0,w=get('right')-get('left'),h=get('bottom')-get('top');if(w<=0||h<=0)return 0;
-  {const extent=bitmapExtentProblem(Math.ceil(w),Math.ceil(h),4);if(extent)problem(`Vector raster: ${extent}`);}/* as large as a bitmap may be (src/bitmap-extent.js) */const draw=g.snapshot(tree,{width:w,height:h,mirrored:!!mirror});draw.colorFilter=colorFilter;draw.x=get('left');draw.y=get('top');const output=g.get(canvas,'canvas');draw.matrix=output.matrix.slice();draw.clips=(output.clips??[]).slice();draw.vectorTree=tree;draw.vectorState=g.captureVector(tree);draw.mirrored=!!mirror;if(output.draws.length>=1024)problem('Vector canvas command limit exceeded');g.reserveDrawStorage(draw.svg.length);output.draws.push(draw);return Math.ceil(w*h);
+  {const extent=bitmapExtentProblem(Math.ceil(w),Math.ceil(h),4);if(extent)problem(`Vector raster: ${extent}`);}/* as large as a bitmap may be (src/bitmap-extent.js) */const draw=g.snapshot(tree,{width:w,height:h,mirrored:!!mirror});draw.colorFilter=colorFilter;draw.x=get('left');draw.y=get('top');const output=g.get(canvas,'canvas');draw.matrix=output.matrix.slice();draw.clips=(output.clips??[]).slice();draw.vectorTree=tree;draw.vectorState=g.captureVector(tree);draw.mirrored=!!mirror;if(output.draws.length>=1024)problem('Vector canvas command limit exceeded');g.reserveDrawStorage(draw.svg.length);output.draws.push(draw);g.noteDraw(output,draw);return Math.ceil(w*h);
  });
  for(const [name,delta]of [['nIncStrong',1],['nDecStrong',-1]])add('Lcom/android/internal/util/VirtualRefBasePtr;',name,['J'],'V',(g,[h])=>{const object=g.get(h);if(object.refs+delta<0)problem('Unbalanced vector handle release');object.refs+=delta;if(!object.refs&&delta<0)g.release(h);});
  for(const [name,delta]of [['registerNativeAllocation',1n],['registerNativeFree',-1n]])add('Ldalvik/system/VMRuntime;',name,['J'],'V',(g,args,vm)=>{
@@ -236,7 +261,7 @@ export function createVectorCanvasHost(){
     // BlurMaskFilter(radius, Blur.NORMAL): a Gaussian blur of the shape with Skia's sigma (the Skia replay applies it from the paint; the SVG carries the same blur)
     const blur=solid.maskFilter?.blur??null,spread=blur?Math.ceil(blur.sigma*3):0,blurFilter=blur?`<filter id="blur" filterUnits="userSpaceOnUse" x="${-spread}" y="${-spread}" width="${width+2*spread}" height="${height+2*spread}"><feGaussianBlur stdDeviation="${blur.sigma}"/></filter>`:'';
     const fill=solid.style===1?'none':solid.color,stroke=solid.style===0?'':` stroke="${solid.color}" stroke-opacity="${solid.alpha}" stroke-width="${solid.strokeWidth||1}" stroke-miterlimit="${solid.strokeMiter}" stroke-linecap="${['butt','round','square'][solid.strokeCap]}" stroke-linejoin="${['miter','round','bevel'][solid.strokeJoin]}"${solid.strokeWidth===0?' vector-effect="non-scaling-stroke"':''}`;
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible">${blurFilter}<rect width="${width}" height="${height}" fill="${fill}" fill-opacity="${solid.alpha}"${stroke}${solid.flags&1?'':' shape-rendering="crispEdges"'}${blur?' filter="url(#blur)"':''}/></svg>`;graphics.reserveDrawStorage(svg.length);canvas.draws.push({kind:'svg',svg,x:left,y:top,width,height,matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),argb:solid.argb,paint:recordedPaint(solid),source:'original-Drawable.draw/web-Paint/Canvas'});return;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible">${blurFilter}<rect width="${width}" height="${height}" fill="${fill}" fill-opacity="${solid.alpha}"${stroke}${solid.flags&1?'':' shape-rendering="crispEdges"'}${blur?' filter="url(#blur)"':''}/></svg>`;graphics.reserveDrawStorage(svg.length);const entry={kind:'svg',svg,x:left,y:top,width,height,matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),argb:solid.argb,paint:recordedPaint(solid),source:'original-Drawable.draw/web-Paint/Canvas'};canvas.draws.push(entry);graphics.noteDraw(canvas,entry);return;
    }
    if(name==='getSaveCount')return graphics.pullCanvasStack(canvas).stack.length+1;
    if(name==='save'){graphics.pullCanvasStack(canvas);if(canvas.stack.length>=256)problem('Canvas save stack limit exceeded');const count=canvas.stack.length+1;canvas.stack.push({matrix:canvas.matrix.slice(),clips:(canvas.clips??[]).slice(),saveMatrix:true,saveClips:true,layer:false,nonFinite:!!canvas.nonFinite});graphics.syncCanvas(canvas);return count;}   // the level the Skia host and the core's save keep (vmcore/js/canvas-record.js)

@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=93ddccf23caf';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=93ddccf23caf';
+import { createHostRegistry } from './host-contract.js?v=832d855f5560';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=832d855f5560';
 
 // Shared plumbing of the system-service hosts (hardware-services-host.js, device-services-host.js, system-managers-host.js): a host contract registry plus the Context service
 // table -- each service has a Context.*_SERVICE name and a manager class; the manager object is a host object created once per runtime. Behaviour follows what an API 33 phone
@@ -54,7 +54,7 @@ export function createServiceKit(platform) {
   const ise = (r, message) => r.throwJava('Ljava/lang/IllegalStateException;', message);
   const nullish = value => value === null || value === undefined || value === 0;
   /** The host object that finishes the registry: the platform's contract-host surface plus service lookup. */
-  const finish = (extra = {}) => ({ ...registry, getService, serviceNameForClass: classType => byClass.get(classType) ?? null, serviceNames: () => [...services.keys()], [GC_ROOTS](visit) { for (const root of roots) root(visit); }, ...extra });
+  const finish = (extra = {}) => ({ ...registry, getService, serviceNameForClass: classType => byClass.get(classType) ?? null, serviceNames: () => [...services.keys()], serviceClassNames: () => [...byClass.entries()], [GC_ROOTS](visit) { for (const root of roots) root(visit); }, ...extra });
   const root = fn => roots.push(fn);
   return { registry, def, type, service, classService, getService, call, callStatic, text, uid, holds, enforce, hasFeature, construct, emptyList, listOf, stringArray, intArray, array, device, npe, iae, ise, nullish, finish, root, services, byClass };
 }

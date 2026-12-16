@@ -1,25 +1,24 @@
-import { usesProcesses } from './system-programs.js?v=93ddccf23caf';
-import { createArm64Native, ARM64_LIB_DIR } from './arm64/glue.js?v=93ddccf23caf';
-import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=93ddccf23caf';
-import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=93ddccf23caf';
-import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=93ddccf23caf';
-import { inspectELF } from './native-inspector.js?v=93ddccf23caf';
-import { elfBuildId } from './elf-build-id.js?v=93ddccf23caf';
-import { crc32 } from './zip-entry.js?v=93ddccf23caf';
-import { resolveDevice } from './device-profile.js?v=93ddccf23caf';
-import { resourceProfileFor } from './device-configuration.js?v=93ddccf23caf';
-import { JniBridge } from './jni-host.js?v=93ddccf23caf';
-import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=93ddccf23caf';
-import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=93ddccf23caf';
-import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=93ddccf23caf';
-import { AndroidResources } from './android-resources.js?v=93ddccf23caf';
-import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=93ddccf23caf';
-import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=93ddccf23caf';
-import { FrameworkProvider } from './framework-provider.js?v=93ddccf23caf';
-import { APKArchive } from './apk-archive.js?v=93ddccf23caf';
-import { beginLoadImage, routeImageReads } from './load-image.js?v=93ddccf23caf';
-import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=93ddccf23caf';
-import { knownDigest } from './shared-asset-bytes.js?v=93ddccf23caf';
+import { usesProcesses } from './system-programs.js?v=832d855f5560';
+import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=832d855f5560';
+import { MICROG_PACKAGES, enableMicrog } from './microg-device.js?v=832d855f5560';
+import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=832d855f5560';
+import { elfBuildId } from './elf-build-id.js?v=832d855f5560';
+const ARM64_LIB_DIR = 'lib/arm64-v8a/';
+import { crc32 } from './zip-entry.js?v=832d855f5560';
+import { resolveDevice } from './device-profile.js?v=832d855f5560';
+import { resourceProfileFor } from './device-configuration.js?v=832d855f5560';
+import { JniBridge } from './jni-host.js?v=832d855f5560';
+import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=832d855f5560';
+import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=832d855f5560';
+import { nativeProviderWithSqlcipher } from './sqlcipher-native.js?v=832d855f5560';
+import { AndroidResources } from './android-resources.js?v=832d855f5560';
+import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=832d855f5560';
+import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=832d855f5560';
+import { FrameworkProvider } from './framework-provider.js?v=832d855f5560';
+import { APKArchive } from './apk-archive.js?v=832d855f5560';
+import { beginLoadImage, routeImageReads } from './load-image.js?v=832d855f5560';
+import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=832d855f5560';
+import { knownDigest } from './shared-asset-bytes.js?v=832d855f5560';
 export { APKArchive };
 
 const fail = message => { throw new APKError(message); };
@@ -97,6 +96,8 @@ export function parseManifest(data) {
   const queries = { packages: [], actions: [], authorities: [] };   // <queries> (API 30 package visibility): the packages, intent actions and provider authorities this package declares it interacts with   // <uses-permission>/<uses-permission-sdk-23> names and the app's own <permission> declarations
   const str = i => { if (!strings || i >= strings.length) fail('Invalid AXML string reference'); return strings[i]; };
   const resolveName = name => name.startsWith('.') ? packageName + name : name.includes('.') ? name : `${packageName}.${name}`;
+  const findTop = prop => { for (let k = stack.length - 1; k >= 0; k--) { const v = stack[k][prop]; if (v) return v; } return undefined; };
+  const inQueries = () => { for (let k = stack.length - 1; k >= 0; k--) if (stack[k].name === 'queries') return true; return false; };
   for (let p = b.u16(2); p < b.length;) {
     const type = b.u16(p), header = b.u16(p + 2), size = b.u32(p + 4);
     if (header < 8 || size < header) fail('Malformed AXML chunk');
@@ -147,7 +148,7 @@ export function parseManifest(data) {
       if (name === 'uses-library' && typeof attrs.name === 'string') usesLibraries.push({ name: attrs.name, required: !(attrs.required === false || attrs.required === 0 || attrs.required === 'false') });   // android:required defaults to true
       if ((name === 'uses-permission' || name === 'uses-permission-sdk-23') && typeof attrs.name === 'string') usesPermissions.push({ name: attrs.name, maxSdkVersion: attrs.maxSdkVersion ?? null });
       if (name === 'permission' && typeof attrs.name === 'string') declaredPermissions.push({ name: attrs.name, protectionLevel: attrs.protectionLevel ?? 0 });
-      if (stack.some(n => n.name === 'queries')) {
+      if (inQueries()) {
         if (name === 'package' && typeof attrs.name === 'string') queries.packages.push(attrs.name);
         if (name === 'action' && typeof attrs.name === 'string') queries.actions.push(attrs.name);
         if (name === 'provider' && typeof attrs.authorities === 'string') queries.authorities.push(...attrs.authorities.split(';'));
@@ -158,14 +159,14 @@ export function parseManifest(data) {
       if (components[name] || name === 'application') node.component = name === 'application' ? { metaData: (application.metaData ??= []) } : { metaData: [] };
       if (components[name] && typeof attrs.name === 'string') { const detail = { kind: name, name: resolveName(attrs.name), authorities: attrs.authorities ?? null, exported: attrs.exported, enabled: attrs.enabled, process: attrs.process ?? null, initOrder: attrs.initOrder ?? 0, multiprocess: attrs.multiprocess, directBootAware: attrs.directBootAware, grantUriPermissions: attrs.grantUriPermissions, permission: attrs.permission ?? null, readPermission: attrs.readPermission ?? null, writePermission: attrs.writePermission ?? null, foregroundServiceType: attrs.foregroundServiceType ?? 0, metaData: node.component.metaData, order: componentDetails.length }; if (name === 'provider' && (attrTypes.authorities === 1 || attrTypes.authorities === 2) && typeof attrs.authorities === 'number') { detail.authoritiesRef = attrs.authorities >>> 0; detail.authorities = null; }   // android:authorities="@string/...": resolved once the resources are read (resolveManifestReferences)
         node.component.detail = detail; componentDetails.push(detail); if (name === 'provider') providerDetails.push(detail); }
-      if (name === 'action' && typeof attrs.name === 'string') { const owner = [...stack].reverse().find(n => n.component)?.component; if (owner?.detail) (owner.detail.actions ??= []).push(attrs.name); }
+      if (name === 'action' && typeof attrs.name === 'string') { const owner = findTop('component'); if (owner?.detail) (owner.detail.actions ??= []).push(attrs.name); }
       // a service's / receiver's <intent-filter> as IntentFilter sees it (actions, categories, <data> schemes and types, priority): what broadcast resolution matches (src/broadcast-queue.js)
-      if (name === 'intent-filter') { const owner = [...stack].reverse().find(n => n.component)?.component; if (owner?.detail) { node.componentFilter = { actions: [], categories: [], data: [], priority: Number(attrs.priority) | 0 }; (owner.detail.filters ??= []).push(node.componentFilter); } }
-      { const componentFilter = [...stack].reverse().find(n => n.componentFilter)?.componentFilter;
+      if (name === 'intent-filter') { const owner = findTop('component'); if (owner?.detail) { node.componentFilter = { actions: [], categories: [], data: [], priority: Number(attrs.priority) | 0 }; (owner.detail.filters ??= []).push(node.componentFilter); } }
+      { const componentFilter = findTop('componentFilter');
         if (componentFilter && typeof attrs.name === 'string' && name === 'action') componentFilter.actions.push(attrs.name);
         if (componentFilter && typeof attrs.name === 'string' && name === 'category') componentFilter.categories.push(attrs.name);
         if (componentFilter && name === 'data') componentFilter.data.push({ scheme: typeof attrs.scheme === 'string' ? attrs.scheme : null, mimeType: typeof attrs.mimeType === 'string' ? attrs.mimeType : null }); }
-      if (name === 'meta-data') { const owner = [...stack].reverse().find(n => n.component)?.component; if (owner && typeof attrs.name === 'string') owner.metaData.push({ name: attrs.name, value: attrs.value, valueType: attrTypes.value, resource: attrs.resource }); }
+      if (name === 'meta-data') { const owner = findTop('component'); if (owner && typeof attrs.name === 'string') owner.metaData.push({ name: attrs.name, value: attrs.value, valueType: attrTypes.value, resource: attrs.resource }); }
       if (name === 'activity' || name === 'activity-alias') {
         const rawName = name === 'activity-alias' ? attrs.targetActivity : attrs.name;
         if (typeof packageName !== 'string' || typeof rawName !== 'string') fail('Manifest activity/package name is missing');
@@ -175,13 +176,13 @@ export function parseManifest(data) {
         activities.push(node.activity);
         if (name === 'activity-alias' && typeof attrs.name === 'string') componentDetails.push({ kind: 'activity-alias', name: resolveName(attrs.name), targetActivity: resolveName(rawName), exported: attrs.exported, enabled: attrs.enabled });   // the alias is a component of its own (PackageManager answers for its name)
       }
-      const owner = [...stack].reverse().find(n => n.activity)?.activity;
+      const owner = findTop('activity');
       if (name === 'intent-filter' && owner) {
         node.filter = { activity: owner, main: false, launcher: false, view: false, browsable: false, autoVerify: typeof attrs.autoVerify === 'number' ? attrs.autoVerify !== 0 : attrs.autoVerify === 'true', schemes: [], hosts: [] };
         // The whole filter as IntentFilter sees it (actions, categories, <data> entries), kept on the Activity for Intent resolution (src/intent-resolver.js).
         node.filter.record = { actions: [], categories: [], data: [], priority: Number(attrs.priority) | 0 }; (owner.filters ??= []).push(node.filter.record);
       }
-      const filter = [...stack].reverse().find(n => n.filter)?.filter;
+      const filter = findTop('filter');
       if (name === 'action' && filter && typeof attrs.name === 'string') filter.record.actions.push(attrs.name);
       if (name === 'category' && filter && typeof attrs.name === 'string') filter.record.categories.push(attrs.name);
       if (name === 'data' && filter) {
@@ -263,7 +264,15 @@ export async function prepareResources(archive, names, options, report, yieldCon
   await report('resources', 1, layoutFiles.length + 1, 'resources.arsc', 'Android resource table inspected');
   await yieldControl();
   // Eager preparation is a startup-cost budget, not a semantic limit: files beyond it are parsed on first use (resolveXML), as Android parses on demand.
-  const MAX_XML_BYTES = 1024 * 1024, EAGER_LAYOUTS = 1024, EAGER_XML = 4096, EAGER_BYTES = 16 * 1024 * 1024, LAZY_BYTES = 64 * 1024 * 1024;
+  const MAX_XML_BYTES = 1024 * 1024, EAGER_LAYOUTS = 32, EAGER_XML = 64, EAGER_BYTES = 16 * 1024 * 1024, LAZY_BYTES = 64 * 1024 * 1024;
+  const xmlCache = options.xmlBytesCache ?? null;
+  const extractXml = async (path, size) => {
+    const cached = xmlCache?.get(path);
+    if (cached !== undefined) return cached;
+    const bytes = await archive.extract(path, MAX_XML_BYTES);
+    if (xmlCache && size <= 65536 && xmlCache.size < 4096) xmlCache.set(path, bytes);
+    return bytes;
+  };
   const deferred = new Set(), layoutSet = new Set(layoutFiles), lazy = { bytes: 0 };
   for (let i = 0; i < layoutFiles.length; i++) {
     const path = layoutFiles[i], size = archive.entries.get(path).size;
@@ -272,7 +281,7 @@ export async function prepareResources(archive, names, options, report, yieldCon
     else if (i >= EAGER_LAYOUTS || summary.parsedLayoutBytes + size > EAGER_BYTES) deferred.add(path);
     else {
       summary.parsedLayoutBytes += size;
-      try { layouts.set(path, table.parseLayout(await archive.extract(path, MAX_XML_BYTES))); }
+      try { layouts.set(path, table.parseLayout(await extractXml(path, size))); }
       catch (error) { reason = error.message; }
     }
     if (reason) { layoutErrors.set(path, reason); note(`${path}: ${reason}`); }
@@ -298,7 +307,7 @@ export async function prepareResources(archive, names, options, report, yieldCon
     if (!reason && (xmlTrees.size >= EAGER_XML || summary.xml.bytes + size > EAGER_BYTES)) deferred.add(path);
     else if (!reason) {
       summary.xml.bytes += size;
-      try { xmlTrees.set(path, table.parseLayout(await archive.extract(path, MAX_XML_BYTES))); }
+      try { xmlTrees.set(path, table.parseLayout(await extractXml(path, size))); }
       catch (error) { reason = error.message; }
     }
     if (reason) { xmlErrors.set(path, reason); note(`${path}: ${reason}`); }
@@ -546,7 +555,7 @@ function libraryContains(archive, name, text) {
 }
 export async function loadAPK(arrayBuffer, options = {}) {
   if (!(arrayBuffer instanceof ArrayBuffer) && !(arrayBuffer instanceof Uint8Array)) fail('loadAPK requires an APK ArrayBuffer');
-  let archive = new APKArchive(arrayBuffer);
+  let archive = options.prebuiltArchive ?? new APKArchive(arrayBuffer);
   if (!archive.entries.has('classes.dex')) {
     const set = apkSetParts(archive, { pool: options.inflatePool });
     if (set) {   // the inner APKs' CRC checks finish before the load does; when the load fails, a CRC mismatch is the error reported (damaged bytes explain the rest)
@@ -556,8 +565,11 @@ export async function loadAPK(arrayBuffer, options = {}) {
   }
   // The SHA-256 of the APK, which native libraries scoped to one APK are matched by (below): started now in a helper Worker, on a copy, so it runs while this thread reads the
   // rest of the APK (WebCrypto hashes on the calling thread in Chrome: 75 ms of a 240 MB set on this thread). Without a helper it is computed here, below, as before.
-  const apkHash = [...(options.nativeLibraryProvider?.modules?.values?.() ?? [])].some(entry => entry.apkSha256) && options.inflatePool?.available
-    ? options.inflatePool.digest(arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer)).catch(() => null) : null;
+  const apkHash = options.nativeLibsReady
+    ? options.nativeLibsReady.then(({ nativeLibraries }) => [...(nativeLibraries?.modules?.values?.() ?? [])].some(entry => entry.apkSha256) && options.inflatePool?.available
+      ? options.inflatePool.digest(arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer)).catch(() => null) : null, () => null)
+    : [...(options.nativeLibraryProvider?.modules?.values?.() ?? [])].some(entry => entry.apkSha256) && options.inflatePool?.available
+      ? options.inflatePool.digest(arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer)).catch(() => null) : null;
   const splitWarnings = [];
   archive = installSplits(archive, options.splits, splitWarnings);
   const names = [...archive.entries.keys()];
@@ -590,7 +602,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // the resources: once its files are being read (asynchronously) and checked (in the helper Workers), this thread parses the stored resources.arsc; a deflated entry waits for
   // the open's verdict (archive.imageReady), then comes from the image or is expanded as without one.
   let loadImage = null;
-  const prefetchDex = () => archive.prefetch(dexFiles, MAX_DEX, options.inflatePool);   // every DEX file expands at once in the helper Workers (the browser Worker's pool), while this thread reads the manifest and parses each file as it arrives
+  const prefetchDex = () => archive.prefetch(archive.entries.has('resources.arsc') ? [...dexFiles, 'resources.arsc'] : dexFiles, MAX_DEX, options.inflatePool);   // every DEX file (and deflated resources.arsc) expands at once in the helper Workers (the browser Worker's pool), while this thread reads the manifest and parses each file as it arrives
   if (options.loadImage) {
     await report('image', 0, 1, undefined, 'Looking for a load image of this APK');
     routeImageReads(archive);   // after installSplits: the image covers the view's names, the splits' entries included
@@ -628,6 +640,14 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // soon as resources.arsc is read; null when the resources could not be prepared that far (the scan below then falls back to the res/layout*/ paths).
   let layoutFilesKnown; const layoutFilesReady = new Promise(resolve => { layoutFilesKnown = resolve; });
   let colorFilesKnown; const colorFilesReady = new Promise(resolve => { colorFilesKnown = resolve; });   // the color state list files, likewise (the color profile's scan)
+  const xmlBytesCache = new Map();
+  const inspectXmlCached = (name, limit) => {
+    const cached = xmlBytesCache.get(name);
+    if (cached !== undefined) return cached;
+    const data = archive.inspectSync(name, limit);
+    if (data.length <= 65536 && xmlBytesCache.size < 4096) xmlBytesCache.set(name, data);
+    return data;
+  };
   const resourcesReady = holdUntilReleased(async (hold) => { try {
     let frameworkResources = null;
     if (options.frameworkResourceProvider) {
@@ -641,24 +661,57 @@ export async function loadAPK(arrayBuffer, options = {}) {
     if(resourceConfiguration&&typeof resourceConfiguration.chooseConfiguration!=='function')fail('Invalid original resource configuration provider result');
     if(resourceConfiguration?.reconfigure&&options.device){const device=resolveDevice(options.device);resourceConfiguration.reconfigure(resourceProfileFor(device,{left:0,right:0,top:device.statusBarHeightDp??24,bottom:device.navigation==='buttons'?48:24}));}
     if(resourceConfiguration&&frameworkResources)frameworkResources.table.options.chooseConfiguration=resourceConfiguration.chooseConfiguration;
-    const resources = await prepareResources(archive, names, { ...options, frameworkResources: frameworkResources?.table,
+    const resources = await prepareResources(archive, names, { ...options, xmlBytesCache, frameworkResources: frameworkResources?.table,
       frameworkGetXml: frameworkResources?.getXml,resourceConfiguration, onLayoutFiles: layoutFilesKnown, onColorFiles: colorFilesKnown }, (phase, completed, total, filename, message) => hold.progress({ phase, completed, total, ...(filename ? { filename } : {}), message }), yieldControl, hold.warnings);
     return { frameworkResources, resourceConfiguration, resources };
   } finally { layoutFilesKnown(null); colorFilesKnown(null); } }, { onProgress: options.onProgress, warnings });
   if (archive.imageReady) await archive.imageReady;
   if (options.loadImage) await report('image', 1, 1, undefined, loadImage.active ? 'Load image verified' : 'No load image used');
-  const files = [], dexSummaries = [], internTable = new Map();
-  for (let i = 0; i < dexFiles.length; i++) {
-    const filename = dexFiles[i];
-    await report('dex', i, dexFiles.length, filename, `Reading ${filename}`);
-    const data = await archive.extract(filename, MAX_DEX), dex = new DexFile(data, { filename, maxBytes: MAX_DEX, internTable });
-    files.push({ filename, dex });
-    dexSummaries.push({ filename, bytes: data.length, classes: dex.classes.size, methods: dex.methods.length,
-      fields: dex.fields.length, strings: dex.strings.length });
-    await report('dex', i + 1, dexFiles.length, filename, `Parsed ${filename}: ${dex.classes.size} classes`);
+  const files = new Array(dexFiles.length), dexSummaries = new Array(dexFiles.length), internTable = new Map();
+  if (dexFiles.length > 1 && options.inflatePool?.available) {
+    // Parse each DEX as soon as its helper-Worker inflation settles (instead of blocking on classes.dex first), keeping output order and first-index error semantics identical.
+    await report('dex', 0, dexFiles.length, dexFiles[0], `Reading ${dexFiles[0]}`);
+    const errors = new Array(dexFiles.length);
+    let completed = 0;
+    await Promise.all(dexFiles.map(async (filename, i) => {
+      try {
+        const data = await archive.extract(filename, MAX_DEX);
+        const dex = new DexFile(data, { filename, maxBytes: MAX_DEX, internTable });
+        files[i] = { filename, dex };
+        dexSummaries[i] = { filename, bytes: data.length, classes: dex.classes.size, methods: dex.methods.length,
+          fields: dex.fields.length, strings: dex.strings.length };
+        completed++;
+        await report('dex', completed, dexFiles.length, filename, `Parsed ${filename}: ${dex.classes.size} classes`);
+      } catch (err) { errors[i] = err; }
+    }));
+    for (let i = 0; i < errors.length; i++) if (errors[i] !== undefined) throw errors[i];
     await yieldControl();
+  } else {
+    for (let i = 0; i < dexFiles.length; i++) {
+      const filename = dexFiles[i];
+      await report('dex', i, dexFiles.length, filename, `Reading ${filename}`);
+      const data = await archive.extract(filename, MAX_DEX), dex = new DexFile(data, { filename, maxBytes: MAX_DEX, internTable });
+      files[i] = { filename, dex };
+      dexSummaries[i] = { filename, bytes: data.length, classes: dex.classes.size, methods: dex.methods.length,
+        fields: dex.fields.length, strings: dex.strings.length };
+      await report('dex', i + 1, dexFiles.length, filename, `Parsed ${filename}: ${dex.classes.size} classes`);
+      await yieldControl();
+    }
   }
   if (loadImage) loadImage.dexFiles = files;   // the image written after the launch keeps these buffers as they are
+  // While the main thread finishes framework loading, Skia init, and VM linking, expand bounded deflated assets/ entries on the idle helper Workers so AssetManager.open() hits pre-inflated bytes instead of running synchronous JS inflateRaw during launch.
+  if (options.inflatePool?.available) {
+    const assetBudget = 8 * 1024 * 1024, assetMaxEntry = 4 * 1024 * 1024, assetNames = [];
+    let assetBytes = 0;
+    for (let i = 0; i < names.length && assetNames.length < 32; i++) {
+      const n = names[i];
+      if (!n.startsWith('assets/')) continue;
+      const e = archive.entries.get(n);
+      if (!e || e.method !== 8 || e.size <= 0 || e.size > assetMaxEntry || assetBytes + e.size > assetBudget) continue;
+      assetNames.push(n); assetBytes += e.size;
+    }
+    if (assetNames.length) archive.prefetch(assetNames, assetMaxEntry, options.inflatePool);
+  }
   let framework = null;
   const provider = options.frameworkProvider ?? (options.frameworkDex ? new FrameworkProvider({ bytes: options.frameworkDex,
     properties: options.frameworkProperties, metadata: options.frameworkMetadata, expectedSha256: options.frameworkSha256,
@@ -683,8 +736,9 @@ export async function loadAPK(arrayBuffer, options = {}) {
   const poolString=(text,utf16)=>{const bytes=[];if(utf16){bytes.push(text.length,0);for(const c of text)bytes.push(c.charCodeAt(0),0);bytes.push(0,0);}else{bytes.push(text.length,text.length);for(const c of text)bytes.push(c.charCodeAt(0));bytes.push(0);}return bytes;};
   const tagPatterns=gravityTags.flatMap(tag=>[poolString(tag,false),poolString(tag,true)]);
   const containsPattern=(data,pattern)=>{outer:for(let at=data.indexOf(pattern[0]);at>=0&&at<=data.length-pattern.length;at=data.indexOf(pattern[0],at+1)){for(let i=1;i<pattern.length;i++)if(data[at+i]!==pattern[i])continue outer;return true;}return false;};
-  const usesGravityDrawables=files.some(file=>[...gravityDrawableTypes].some(name=>file.dex.hasType(name)))||[...archive.entries.keys()].filter(name=>/^res\/(?:drawable|mipmap)[^/]*\/[^/]+\.xml$/.test(name)).slice(0,512).some(name=>{
-    if(archive.entries.get(name).size>65536)return false;let data;try{data=archive.inspectSync(name,65536);}catch{return false;}return tagPatterns.some(pattern=>containsPattern(data,pattern));
+  const layoutProfileDecided=options.enableLayoutProfile!==undefined||appCompatActivity||usesWindowSurfaces||usesSurfaceViews;
+  const usesGravityDrawables=layoutProfileDecided?false:files.some(file=>[...gravityDrawableTypes].some(name=>file.dex.hasType(name)))||names.filter(name=>/^res\/(?:drawable|mipmap)[^/]*\/[^/]+\.xml$/.test(name)).slice(0,512).some(name=>{
+    if(archive.entries.get(name).size>65536)return false;let data;try{data=inspectXmlCached(name,65536);}catch{return false;}return tagPatterns.some(pattern=>containsPattern(data,pattern));
   });
   // Widgets that an APK may use only as a layout tag. android.widget.TextClock (an original framework class) computes its next tick with java.time, which needs the ICU and tz backends
   // chosen below from the APK's own types. The layout widgets whose original classes are in the layouts profile (docs/WIDGET-ORIGINALS.md) need the profile, or the widget is an
@@ -693,18 +747,24 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // and is skipped for a question the code (or another reason to load the profile) already answered.
   const profileWidgetTypes=new Set(LAYOUTS_PROFILE_WIDGETS.map(name=>`Landroid/widget/${name};`));
   const widgetTags=namesOfTags=>namesOfTags.flatMap(name=>[name,`android.widget.${name}`]).flatMap(tag=>[poolString(tag,false),poolString(tag,true)]);
-  const clockScan={patterns:widgetTags(['TextClock']),found:files.some(file=>file.dex.hasType('Landroid/widget/TextClock;'))};
+  const ICU_PREFIXES=['Ljava/text/BreakIterator;','Landroid/icu/text/BreakIterator;','Ljava/util/regex/Pattern;','Ljava/util/regex/Matcher;','Landroid/database/','Ljava/time/','Ljava/math/'];
+  const icuTypes=type=>['Ljava/text/BreakIterator;','Landroid/icu/text/BreakIterator;','Ljava/util/regex/Pattern;','Ljava/util/regex/Matcher;'].includes(type)||type.startsWith('Landroid/database/')||type.startsWith('Ljava/time/')||type.startsWith('Ljava/math/');
+  const TZ_PREFIXES=['Ljava/time/','Ljava/util/Date;','Ljava/util/TimeZone;','Ljava/util/GregorianCalendar;'];
+  const hasCompanion=(options.companionPackages?.length??0)>0||!!options.microg;
+  const dexHasIcu=hasCompanion||files.some(file=>file.dex.someType(ICU_PREFIXES,icuTypes));
+  const dexHasTz=hasCompanion||files.some(file=>file.dex.someType(TZ_PREFIXES));
+  const clockScan={patterns:widgetTags(['TextClock']),found:files.some(file=>file.dex.hasType('Landroid/widget/TextClock;')),skip:(!!options.icuBreakBackend||!options.icuBreakProvider||dexHasIcu)&&(!!options.tzdata||!options.tzdataProvider||dexHasTz)};
   // android.widget.Toolbar, ActionMenuView and the menu popups (PopupMenu and the list rows MenuInflater's menus are shown with) are original classes of the default framework DEX
   // over the original LinearLayout / FrameLayout, PopupWindow and ListPopupWindow of the layouts profile: the profile is loaded when the code names one or a layout uses the Toolbar or
   // ActionMenuView tag.
   const menuWidgetTypes=new Set(['Landroid/widget/Toolbar;','Landroid/widget/ActionMenuView;','Landroid/widget/PopupMenu;','Landroid/widget/PopupWindow;','Landroid/widget/ListPopupWindow;','Landroid/view/MenuInflater;']);
-  const menuScan={patterns:widgetTags(['Toolbar','ActionMenuView']),found:files.some(file=>[...menuWidgetTypes].some(name=>file.dex.hasType(name)))};
-  const profileScan={patterns:widgetTags(LAYOUTS_PROFILE_WIDGETS),found:files.some(file=>[...profileWidgetTypes].some(name=>file.dex.hasType(name)))};
+  const menuScan={patterns:widgetTags(['Toolbar','ActionMenuView']),found:layoutProfileDecided||usesGravityDrawables?false:files.some(file=>[...menuWidgetTypes].some(name=>file.dex.hasType(name)))};
+  const profileScan={patterns:widgetTags(LAYOUTS_PROFILE_WIDGETS),found:layoutProfileDecided||usesGravityDrawables?false:files.some(file=>[...profileWidgetTypes].some(name=>file.dex.hasType(name)))};
   // A ProgressBar (and the seek bars over it) is drawn and measured with the drawables of its style, which for the Material styles are layer drawables placed with the original
   // android.view.Gravity of the layouts profile; android.animation.LayoutTransition and the View overlays are original classes of the profile too. An APK whose code names one of
   // them, or whose layouts use a progress bar tag, gets the profile.
   const barTypes=new Set(['ProgressBar','SeekBar','RatingBar','AbsSeekBar'].map(name=>`Landroid/widget/${name};`)),profileOnlyTypes=new Set(['Landroid/animation/LayoutTransition;','Landroid/view/ViewOverlay;','Landroid/view/ViewGroupOverlay;']);
-  const barScan={patterns:widgetTags(['ProgressBar','SeekBar','RatingBar']),found:files.some(file=>[...barTypes,...profileOnlyTypes].some(name=>file.dex.hasType(name)))};
+  const barScan={patterns:widgetTags(['ProgressBar','SeekBar','RatingBar']),found:layoutProfileDecided||usesGravityDrawables?false:files.some(file=>[...barTypes,...profileOnlyTypes].some(name=>file.dex.hasType(name)))};
   // The attributes only an original class of the profile applies (src/host-styleables.js: LinearLayout's weight sum, dividers and baseline alignment, FrameLayout's
   // measureAllChildren, layout animations and transitions, a ProgressBar interpolator): found in a layout by the attribute's name (a whole string of the string pool) or by its
   // public id (the resource map of the compiled XML, which a build that strips the names keeps), and in a style by the id (resources.arsc keys a style's items by attribute id).
@@ -712,19 +772,16 @@ export async function loadAPK(arrayBuffer, options = {}) {
   const attributeScan={patterns:Object.entries(LAYOUTS_PROFILE_ATTRIBUTES).flatMap(([name,entry])=>[poolString(name,false),poolString(name,true),idBytes(entry.id)]),found:false};
   // android:lineBreakStyle / lineBreakWordStyle (LineBreakConfig) are applied by the optimal line breaker over the ICU line-break iterator, which is otherwise prepared for an APK
   // whose code names a class that needs it (icuTypes below). An APK without such code whose layouts or styles give one of the two attributes gets the iterator too.
-  // the ranges of the sorted type table icuTypes can accept (DexFile.someType reads only these)
-  const ICU_PREFIXES=['Ljava/text/BreakIterator;','Landroid/icu/text/BreakIterator;','Ljava/util/regex/Pattern;','Ljava/util/regex/Matcher;','Landroid/database/','Ljava/time/','Ljava/math/'];
-  const icuTypes=type=>['Ljava/text/BreakIterator;','Landroid/icu/text/BreakIterator;','Ljava/util/regex/Pattern;','Ljava/util/regex/Matcher;'].includes(type)||type.startsWith('Landroid/database/')||type.startsWith('Ljava/time/')||type.startsWith('Ljava/math/');
   const lineBreakIds=new Set(Object.values(LINE_BREAK_ATTRIBUTES).map(entry=>entry.id&0xffff));
-  const lineBreakScan={patterns:Object.entries(LINE_BREAK_ATTRIBUTES).flatMap(([name,entry])=>[poolString(name,false),poolString(name,true),idBytes(entry.id)]),found:false,skip:!!options.icuBreakBackend||!options.icuBreakProvider||files.some(file=>file.dex.someType(ICU_PREFIXES,icuTypes))};
-  const layoutScans=[clockScan,menuScan,profileScan,barScan,attributeScan,lineBreakScan].filter(scan=>!scan.found&&!scan.skip&&!(scan!==clockScan&&scan!==lineBreakScan&&(options.enableLayoutProfile!==undefined||appCompatActivity||usesWindowSurfaces||usesSurfaceViews||usesGravityDrawables)));
+  const lineBreakScan={patterns:Object.entries(LINE_BREAK_ATTRIBUTES).flatMap(([name,entry])=>[poolString(name,false),poolString(name,true),idBytes(entry.id)]),found:false,skip:!!options.icuBreakBackend||!options.icuBreakProvider||dexHasIcu};
+  const layoutScans=[clockScan,menuScan,profileScan,barScan,attributeScan,lineBreakScan].filter(scan=>!scan.found&&!scan.skip&&!(scan!==clockScan&&scan!==lineBreakScan&&(layoutProfileDecided||usesGravityDrawables)));
   if(layoutScans.length){
-    const layoutFiles=(await layoutFilesReady)??[...archive.entries.keys()].filter(name=>/^res\/layout[^/]*\/[^/]+\.xml$/.test(name));
+    const layoutFiles=(await layoutFilesReady)??names.filter(name=>/^res\/layout[^/]*\/[^/]+\.xml$/.test(name));
     // A budget on the bytes read, not a silent limit: a layout that is not scanned (too large, unreadable, past the budget) counts as using the widgets, which only loads more.
     const MAX_LAYOUT=1024*1024;let budget=64*1024*1024;
     for(const name of layoutFiles){
       const size=archive.entries.get(name)?.size;if(size===undefined)continue;
-      let data=null;if(size<=MAX_LAYOUT&&size<=budget){budget-=size;try{data=archive.inspectSync(name,MAX_LAYOUT);}catch{data=null;}}
+      let data=null;if(size<=MAX_LAYOUT&&size<=budget){budget-=size;try{data=inspectXmlCached(name,MAX_LAYOUT);}catch{data=null;}}
       for(const scan of layoutScans)if(!scan.found&&(data===null||scan.patterns.some(pattern=>containsPattern(data,pattern))))scan.found=true;
       if(layoutScans.every(scan=>scan.found))break;
     }
@@ -785,8 +842,8 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // the original color math (framework-aosp/profiles/color): ColorStateList applies android:lStar with it. A color state list of the APK that gives the attribute (its id in the
   // compiled XML's resource map; a file that cannot be read counts as giving it, which only loads more), or a companion package (its resources are not scanned at load)
   const LSTAR_ID=[0x47,0x06,0x01,0x01];   // android:lStar 0x01010647
-  const usesColorMath=(options.companionPackages?.length??0)>0||!!options.microg||options.enableColorProfile===undefined&&!!options.frameworkProfileProviders?.color&&((await colorFilesReady)??[...archive.entries.keys()].filter(name=>/^res\/color[^/]*\/[^/]+\.xml$/.test(name))).slice(0,4096).some(name=>{
-    const size=archive.entries.get(name)?.size;if(size===undefined)return false;if(size>65536)return true;let data;try{data=archive.inspectSync(name,65536);}catch{return true;}return containsPattern(data,LSTAR_ID);
+  const usesColorMath=hasCompanion||options.enableColorProfile===undefined&&!!options.frameworkProfileProviders?.color&&((await colorFilesReady)??names.filter(name=>/^res\/color[^/]*\/[^/]+\.xml$/.test(name))).slice(0,4096).some(name=>{
+    const size=archive.entries.get(name)?.size;if(size===undefined)return false;if(size>65536)return true;let data;try{data=inspectXmlCached(name,65536);}catch{return true;}return containsPattern(data,LSTAR_ID);
   });
   const baseFrameworkFiles = framework ? [...framework.files] : []; let verifiedBaseFrameworkHash = null;
   const profiles=[
@@ -866,7 +923,10 @@ export async function loadAPK(arrayBuffer, options = {}) {
   const needIcuConv=!options.icuConverterBackend&&options.icuConverterProvider&&backendTypes.someType(['Ljava/nio/charset/','Ljava/util/zip/','Ljava/io/'],type=>type.startsWith('Ljava/nio/charset/')||type.startsWith('Ljava/util/zip/')||/^Ljava\/io\/(InputStreamReader|OutputStreamWriter|PrintStream|PrintWriter|FileReader|FileWriter|LineNumberReader|StreamTokenizer);/.test(type));
   const icuBreakLoading=needIcuBreak?loadOpt(options.icuBreakProvider):null;
   const sqliteLoading=needSqlite?loadOpt(options.sqliteProvider):null;
-  const sqlcipherLoading=options.sqlcipherProvider?options.sqlcipherProvider.prepare(program,{base:options.nativeLibraryProvider??null}):null;
+  const resolvedNativeLibs=options.nativeLibsReady?await options.nativeLibsReady:null;
+  const baseNativeLibraryProvider=options.nativeLibraryProvider??resolvedNativeLibs?.nativeLibraries??null;
+  const baseJavacryptoProvider=options.javacryptoProvider??resolvedNativeLibs?.javacrypto??null;
+  const sqlcipherLoading=options.sqlcipherProvider?options.sqlcipherProvider.prepare(program,{base:baseNativeLibraryProvider}):null;
   const tzdataLoading=needTzdata?loadOpt(options.tzdataProvider):null;
   const zlibLoading=needZlib?loadOpt(options.zlibProvider):null;
   const icuConvLoading=needIcuConv?loadOpt(options.icuConverterProvider):null;
@@ -884,6 +944,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   if(skia&&(typeof skia.createHost!=='function'||typeof skia.rasterizeCanvas!=='function'))fail('Invalid official Skia provider result');
   // the resources prepared since the manifest was read (above): their progress reports and warnings take their place here, in their order, and so do their errors
   const { frameworkResources, resourceConfiguration, resources } = await resourcesReady.release();
+  xmlBytesCache.clear();
   if (typeof resources?.environment?.resolve === 'function') resolveManifestReferences(manifest, id => resources.environment.resolve(id), warnings);   // android:scheme / host / path written as @string/...
   if(icuBreakLoading){
     icuBreakBackend=await icuBreakLoading;
@@ -897,13 +958,13 @@ export async function loadAPK(arrayBuffer, options = {}) {
   }
   // SQLCipher: System.loadLibrary("sqlcipher") is served by the lab wasm32 module that matches the artifact/version the APK's own DEX ships, or fails with an
   // UnsatisfiedLinkError that names the artifact and version still to be built (src/sqlcipher-native.js). Nothing is ever taken from the APK's native libraries.
-  let nativeLibraryProvider=options.nativeLibraryProvider??null;
+  let nativeLibraryProvider=baseNativeLibraryProvider;
   if(sqlcipherLoading){
     const sqlcipher=await sqlcipherLoading;
     if(sqlcipher){nativeLibraryProvider=await nativeProviderWithSqlcipher(nativeLibraryProvider,sqlcipher);warnings.push(...sqlcipher.notes);}
   }
   // Conscrypt's native layer (libjavacrypto/libssl/libcrypto, built from AOSP's own sources) belongs to the platform: every app's JNI bridge can link it; the bytes are fetched only when a class loads the library.
-  {const javacrypto=options.javacryptoProvider??getDefaultJavacryptoProvider();if(javacrypto)nativeLibraryProvider=javacrypto.compose(nativeLibraryProvider);}
+  {const javacrypto=baseJavacryptoProvider??getDefaultJavacryptoProvider();if(javacrypto)nativeLibraryProvider=javacrypto.compose(nativeLibraryProvider);}
   // IANA tz database (AOSP tzdata2022a compiled to java.time ZoneRules) for the original java.time sources; loaded when the app can reach java.time.
   let tzdata=options.tzdata??null;
   if(tzdataLoading){
@@ -952,14 +1013,22 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // PackageManagerService: an APK that needs a newer platform than the device's SDK_INT cannot be installed.
   const deviceSdk = options.apiLevel ?? 33, minSdk = Number(manifest.usesSdk?.minSdkVersion ?? 1);
   if (Number.isFinite(minSdk) && minSdk > deviceSdk) throw new APKError(`INSTALL_FAILED_OLDER_SDK: Requires newer sdk version #${minSdk} (current version is #${deviceSdk})`, { kind: 'install-failed-older-sdk', minSdkVersion: minSdk, deviceSdk });
+  let glesModule = null, nativeBindings = framework?.nativeBindings;
+  if (nativeBindings && (options.arm64Native === true || hasCompanion || files.some(file => file.dex.someType(['Landroid/opengl/', 'Ljavax/microedition/khronos/'])))) {
+    glesModule = await import('./gles-native.js?v=832d855f5560');
+    const prevProps = nativeBindings.systemProperties;
+    nativeBindings = new Map([...nativeBindings, ...glesModule.createGlesNativeBindings()]);
+    nativeBindings.systemProperties = prevProps;
+  }
   const runtime = new APKRuntime(program, { apkEntries: new Set(names), apkReader: name => archive.extractSync(name, 256 * 1024 * 1024), apkEntryRange: name => archive.entryRange(name), launcherActivity: manifest.launcherActivity, unsupportedFeatures,
     maxInstructionsPerEvent: options.maxInstructionsPerEvent, maxEventWallMs: options.maxEventWallMs,
     maxCallDepth: options.maxCallDepth,
     maxHeapObjects: options.maxHeapObjects, apiLevel: deviceSdk, engine: options.engine ?? 'js', tolerateMissingVoid: !!options.tolerateMissingVoid, tolerateMissing: options.tolerateMissing ?? (options.tolerateMissingVoid ? 'void' : 'off'),
     icuBreakBackend,sqliteBackend,tzdata,zlibBackend,icuConverterBackend,
-    nativeLibraries: nativeLibraryDetails, resources: resources.environment, nativeBindings: framework?.nativeBindings, skia,
+    nativeLibraries: nativeLibraryDetails, resources: resources.environment, nativeBindings, skia,
     platform: new AndroidPlatform({ device: options.device, resources: resources.environment,
       applicationName: manifest.applicationName, packageName: manifest.packageName, manifest, apkBytes: arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer) }) });
+  if (glesModule) runtime.platform.disposeGles = () => glesModule.disposeGles(runtime);
   runtime.systemPrograms = systemPrograms;   // src/process-kernel.js runs them; without them (an app that cannot start a process) /system/bin still lists them
   runtime.launcherComponent = manifest.launcherComponent ?? null;   // the component the LAUNCHER filter is on: an <activity-alias> when the launcher entry is one (the launched instance's ActivityRecord component)
   // Canvas raster cache (src/skia-canvas-host.js): on by default; `rasterCache: false` switches it off for A/B comparison, `rasterCacheVerify: true` re-rasters every hit and fails on a difference.
@@ -1016,7 +1085,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
     runtime.reactNativeVersion = detectReactNativeVersion(runtime); runtime.hermesBytecodeVersion = await detectHermesBytecodeVersion(archive);
   }
   runtime.nativeVersionMismatch = options.nativeVersionMismatch === true;   // opt-in: serve the lab's React Native libraries to an app of another release (jni-host.js #requireVersions), reported
-  if (options.arm64Native) runtime.arm64 = createArm64Native(runtime, { translate: options.arm64Translate !== false });   // arm64Translate: the translation tier for hot code (src/arm64/translate.js), on unless false   // the app's arm64-v8a libraries run in the ARM64 interpreter (docs/ARM64-NATIVE.md); off unless asked
+  if (options.arm64Native) { const { createArm64Native } = await import('./arm64/glue.js?v=832d855f5560'); runtime.arm64 = createArm64Native(runtime, { translate: options.arm64Translate !== false }); }   // arm64Translate: the translation tier for hot code (src/arm64/translate.js), on unless false   // the app's arm64-v8a libraries run in the ARM64 interpreter (docs/ARM64-NATIVE.md); off unless asked
   runtime.record(identityTraceLine(runtime));   // the device identity, fixed for every app (src/device-identity.js); its ABIs follow the ARM64 option just set
   if (nativeLibraryProvider) {
     let provider = providerForApk(nativeLibraryProvider, runtime.apkSha256, formatVersion(runtime.reactNativeVersion));
@@ -1103,7 +1172,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
       }
       await report('native', count, Math.min(selected.length, maxFiles), library.path, `Inspecting ELF metadata: ${library.path}`);
       count++; total += library.bytes;
-      try { library.elf = inspectELF(await archive.extract(library.path, maxBytes), { ...limits, maxBytes }); library.elfInspection = 'complete'; }
+      try { const { inspectELF } = await import('./native-inspector.js?v=832d855f5560'); library.elf = inspectELF(await archive.extract(library.path, maxBytes), { ...limits, maxBytes }); library.elfInspection = 'complete'; }
       catch (error) { library.elfInspection = 'error'; library.elfError = error.message; }
       await yieldControl();
     }

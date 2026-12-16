@@ -33,7 +33,7 @@ export function normalizePath(path) {
 
 export class VirtualFileSystem {
   constructor({ packageName = 'app', now = () => Date.now(), codePath = null } = {}) {
-    this.packageName = packageName; this.now = now; this.nodes = new Map(); this.observers = new Set(); this.codePath = codePath ?? `/data/app/~~apkweb/${packageName}-1`;
+    this.packageName = packageName; this.now = now; this.nodes = new Map(); this.observers = new Set(); this.lazyDirs = null; this.codePath = codePath ?? `/data/app/~~apkweb/${packageName}-1`;
     this.readOnly = new Set([this.codePath, '/system']);
     for (const dir of ['/', '/data', '/data/user', '/data/user/0', `/data/user/0/${packageName}`, `/data/user/0/${packageName}/cache`, `/data/user/0/${packageName}/code_cache`, '/data/app', this.codePath, '/data/local', '/data/local/tmp',
       '/storage', '/storage/emulated', '/storage/emulated/0', '/storage/emulated/0/Android', '/storage/emulated/0/Android/data', `/storage/emulated/0/Android/data/${packageName}`,
@@ -77,14 +77,31 @@ export class VirtualFileSystem {
   stat(path) { const node = this.node(path); return node ? { type: node.type, size: node.type === 'file' && !node.generate ? node.size : 0, mtime: node.mtime, mode: node.mode } : null; }
   refresh(node) { if (node?.generate) { const bytes = node.generate(); node.buf = bytes; node.size = bytes.length; node.mtime = this.now(); } return node; }
   denied(path) { return this.node(path)?.denyOpen ?? null; }
+  /** Registers a directory whose children are populated lazily on first lookup or listing under `dirPath`. */
+  registerLazyDir(dirPath, populate) {
+    (this.lazyDirs ??= new Map()).set(dirPath, populate);
+  }
+  materializeLazy(p) {
+    const lazy = this.lazyDirs;
+    if (lazy === null || lazy.size === 0) return;
+    for (const [dir, populate] of lazy) {
+      if (p === dir || p.startsWith(dir + '/')) {
+        lazy.delete(dir);
+        populate();
+        if (lazy.size === 0) break;
+      }
+    }
+  }
   /** The node at `path`, following symbolic links (`type: 'link'`, `target`: the image's /system/bin links, /proc/mounts, links the device's programs make). */
   node(path) {
-    let p = this.canonical(path), node = this.nodes.get(p) ?? this.procNode(p);
-    for (let hops = 0; node?.type === 'link' && hops < 40; hops++) { p = this.canonical(node.target.startsWith('/') ? node.target : `${this.parentOf(p)}/${node.target}`); node = this.nodes.get(p) ?? this.procNode(p); }
+    let p = this.canonical(path);
+    if (this.lazyDirs !== null) this.materializeLazy(p);
+    let node = this.nodes.get(p) ?? this.procNode(p);
+    for (let hops = 0; node?.type === 'link' && hops < 40; hops++) { p = this.canonical(node.target.startsWith('/') ? node.target : `${this.parentOf(p)}/${node.target}`); if (this.lazyDirs !== null) this.materializeLazy(p); node = this.nodes.get(p) ?? this.procNode(p); }
     return node?.type === 'link' ? null : node;
   }
   /** The node at `path` itself, a symbolic link included (lstat, readlink). */
-  lnode(path) { const p = this.canonical(path); return this.nodes.get(p) ?? this.procNode(p); }
+  lnode(path) { const p = this.canonical(path); if (this.lazyDirs !== null) this.materializeLazy(p); return this.nodes.get(p) ?? this.procNode(p); }
   /**
    * A node of the app's /proc (src/procfs.js, the model the ARM64 libc reads too): a generated file, a directory, or for a link (fd/<n>) the node of the file it names
    * (an unlinked one included: its descriptor keeps it). /proc/self/mem and anything the model does not have are null here (ENOENT for Java).
@@ -100,7 +117,7 @@ export class VirtualFileSystem {
   isReadOnly(path) { const p = this.canonical(path); return [...this.readOnly].some(root => p === root || p.startsWith(root + '/')); }
   /** Returns 'ok' or a POSIX-style error name: ENOENT, EEXIST, ENOTDIR, EISDIR, EACCES. */
   mkdir(path) {
-    const p = this.canonical(path); if (this.nodes.has(p)) return 'EEXIST';
+    const p = this.canonical(path); if (this.lazyDirs !== null) this.materializeLazy(p); if (this.nodes.has(p)) return 'EEXIST';
     const parent = this.nodes.get(this.parentOf(p)); if (!parent) return 'ENOENT'; if (parent.type !== 'dir') return 'ENOTDIR';
     if (this.isReadOnly(p)) return 'EACCES';
     const created = this.put(p, this.directory()); parent.mtime = this.now(); this.notify(0x100, created, { self: false }); return 'ok';   // IN_CREATE | IN_ISDIR
@@ -113,7 +130,7 @@ export class VirtualFileSystem {
     return chain.length ? 'ok' : 'EEXIST';
   }
   createFile(path) {
-    const p = this.canonical(path); if (this.nodes.has(p)) return 'EEXIST';
+    const p = this.canonical(path); if (this.lazyDirs !== null) this.materializeLazy(p); if (this.nodes.has(p)) return 'EEXIST';
     const parent = this.nodes.get(this.parentOf(p)); if (!parent) return 'ENOENT'; if (parent.type !== 'dir') return 'ENOTDIR'; if (this.isReadOnly(p)) return 'EACCES';
     const created = this.put(p, { type: 'file', buf: new Uint8Array(0), size: 0, mtime: this.now(), mode: 0o660 }); parent.mtime = this.now(); this.notify(0x100, created, { self: false }); return 'ok';   // IN_CREATE
   }
@@ -129,7 +146,7 @@ export class VirtualFileSystem {
     return names;
   }
   delete(path) {
-    const p = this.canonical(path), node = this.nodes.get(p); if (!node) return 'ENOENT'; if (p === '/' || this.isReadOnly(p)) return 'EACCES';
+    const p = this.canonical(path); if (this.lazyDirs !== null) this.materializeLazy(p); const node = this.nodes.get(p); if (!node) return 'ENOENT'; if (p === '/' || this.isReadOnly(p)) return 'EACCES';
     if (node.type === 'dir' && this.list(p).length) return 'ENOTEMPTY';
     const parentNode = this.nodes.get(this.parentOf(p)); this.nodes.delete(p); if (parentNode) parentNode.mtime = this.now();
     this.notify(0x200, node, { self: false, path: p, parent: parentNode });   // IN_DELETE for the watches on the directory
@@ -137,7 +154,7 @@ export class VirtualFileSystem {
     return 'ok';
   }
   rename(from, to) {
-    const a = this.canonical(from), b = this.canonical(to), node = this.nodes.get(a); if (!node) return 'ENOENT';
+    const a = this.canonical(from), b = this.canonical(to); if (this.lazyDirs !== null) { this.materializeLazy(a); this.materializeLazy(b); } const node = this.nodes.get(a); if (!node) return 'ENOENT';
     if (this.isReadOnly(a) || this.isReadOnly(b)) return 'EACCES'; if (a === b) return 'ok';
     const parent = this.nodes.get(this.parentOf(b)); if (!parent || parent.type !== 'dir') return 'ENOENT';
     const target = this.nodes.get(b); if (target && (target.type === 'dir' ? this.list(b).length : false)) return 'ENOTEMPTY';

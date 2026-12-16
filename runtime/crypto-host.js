@@ -77,12 +77,14 @@ const K256 = new Uint32Array([
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
+const SHA256_TAIL = new Uint8Array(128);
 function sha256(data, is224) {
   let h0 = is224 ? 0xc1059ed8 : 0x6a09e667, h1 = is224 ? 0x367cd507 : 0xbb67ae85, h2 = is224 ? 0x3070dd17 : 0x3c6ef372, h3 = is224 ? 0xf70e5939 : 0xa54ff53a;
   let h4 = is224 ? 0xffc00b31 : 0x510e527f, h5 = is224 ? 0x68581511 : 0x9b05688c, h6 = is224 ? 0x64f98fa7 : 0x1f83d9ab, h7 = is224 ? 0xbefa4fa4 : 0x5be0cd19;
-  const bytes = padded(data, 'be'), view = new DataView(bytes.buffer), w = W256, k = K256;
-  for (let o = 0; o < bytes.length; o += 64) {
-    for (let i = 0; i < 16; i++) w[i] = view.getUint32(o + i * 4, false);
+  const w = W256, k = K256, len = data.length, fullEnd = len & ~63;
+  // Hash full 64-byte blocks directly from `data` without copying multi-megabyte inputs into a padded buffer.
+  for (let o = 0; o < fullEnd; o += 64) {
+    for (let i = 0, p = o; i < 16; i++, p += 4) w[i] = (data[p] << 24) | (data[p + 1] << 16) | (data[p + 2] << 8) | data[p + 3];
     for (let i = 16; i < 64; i++) {
       const w15 = w[i - 15], w2 = w[i - 2];
       const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
@@ -100,10 +102,42 @@ function sha256(data, is224) {
     h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
     h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
   }
-  const out = new DataView(new ArrayBuffer(32));
-  out.setUint32(0, h0 >>> 0, false); out.setUint32(4, h1 >>> 0, false); out.setUint32(8, h2 >>> 0, false); out.setUint32(12, h3 >>> 0, false);
-  out.setUint32(16, h4 >>> 0, false); out.setUint32(20, h5 >>> 0, false); out.setUint32(24, h6 >>> 0, false); out.setUint32(28, h7 >>> 0, false);
-  return new Uint8Array(out.buffer, 0, is224 ? 28 : 32);
+  const rem = len - fullEnd, tailLen = rem + 9 <= 64 ? 64 : 128, tail = SHA256_TAIL;
+  tail.fill(0, 0, tailLen);
+  for (let i = 0; i < rem; i++) tail[i] = data[fullEnd + i];
+  tail[rem] = 0x80;
+  const bitHi = Math.floor(len / 0x20000000), bitLo = (len << 3) >>> 0;
+  tail[tailLen - 8] = (bitHi >>> 24) & 255; tail[tailLen - 7] = (bitHi >>> 16) & 255; tail[tailLen - 6] = (bitHi >>> 8) & 255; tail[tailLen - 5] = bitHi & 255;
+  tail[tailLen - 4] = (bitLo >>> 24) & 255; tail[tailLen - 3] = (bitLo >>> 16) & 255; tail[tailLen - 2] = (bitLo >>> 8) & 255; tail[tailLen - 1] = bitLo & 255;
+  for (let o = 0; o < tailLen; o += 64) {
+    for (let i = 0, p = o; i < 16; i++, p += 4) w[i] = (tail[p] << 24) | (tail[p + 1] << 16) | (tail[p + 2] << 8) | tail[p + 3];
+    for (let i = 16; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const s1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const t1 = (h + s1 + ((e & f) ^ (~e & g)) + k[i] + w[i]) | 0;
+      const s0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const t2 = (s0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+  }
+  const out = new Uint8Array(is224 ? 28 : 32);
+  out[0] = (h0 >>> 24) & 255; out[1] = (h0 >>> 16) & 255; out[2] = (h0 >>> 8) & 255; out[3] = h0 & 255;
+  out[4] = (h1 >>> 24) & 255; out[5] = (h1 >>> 16) & 255; out[6] = (h1 >>> 8) & 255; out[7] = h1 & 255;
+  out[8] = (h2 >>> 24) & 255; out[9] = (h2 >>> 16) & 255; out[10] = (h2 >>> 8) & 255; out[11] = h2 & 255;
+  out[12] = (h3 >>> 24) & 255; out[13] = (h3 >>> 16) & 255; out[14] = (h3 >>> 8) & 255; out[15] = h3 & 255;
+  out[16] = (h4 >>> 24) & 255; out[17] = (h4 >>> 16) & 255; out[18] = (h4 >>> 8) & 255; out[19] = h4 & 255;
+  out[20] = (h5 >>> 24) & 255; out[21] = (h5 >>> 16) & 255; out[22] = (h5 >>> 8) & 255; out[23] = h5 & 255;
+  out[24] = (h6 >>> 24) & 255; out[25] = (h6 >>> 16) & 255; out[26] = (h6 >>> 8) & 255; out[27] = h6 & 255;
+  if (!is224) { out[28] = (h7 >>> 24) & 255; out[29] = (h7 >>> 16) & 255; out[30] = (h7 >>> 8) & 255; out[31] = h7 & 255; }
+  return out;
 }
 const K512 = [
   0x428a2f98d728ae22n, 0x7137449123ef65cdn, 0xb5c0fbcfec4d3b2fn, 0xe9b5dba58189dbbcn,

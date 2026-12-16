@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { installViewXmlAttributes } from './view-xml-attributes.js?v=93ddccf23caf';
-import { installTextViewXmlAttributes } from './textview-xml-attributes.js?v=93ddccf23caf';
+import { createHostRegistry } from './host-contract.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { installViewXmlAttributes } from './view-xml-attributes.js?v=832d855f5560';
+import { installTextViewXmlAttributes } from './textview-xml-attributes.js?v=832d855f5560';
 
 // Hidden (non-SDK) View / ViewGroup members of android-13.0.0_r1 that the original list widgets (AdapterView, AbsListView, ListView, FastScroller, CheckedTextView; compiled in the layouts
 // profile against framework-aosp/compile-contracts/list-widgets.txt) call on the lab's View model. Each has the semantics of View.java / ViewGroup.java for the virtual device: no

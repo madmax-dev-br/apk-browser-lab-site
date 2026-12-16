@@ -18,7 +18,7 @@
 // WebGL context with one shared, grow-only drawing buffer and leave as ImageBitmaps the page crops onto a canvas (`{ transport: 'gpu-bitmap' }`: no read-back, no PNG; docs/INTERACTION-PERFORMANCE.md
 // section 32); a layer over SHARED_MAX is read back as raw RGBA (`gpu-rgba`). Without a page (Node, the servers) they are read back and encoded as the PNG of before (`gpu-png`).
 // What stays on the CPU even with GPU selected: Bitmap pixel reads (Bitmap.getPixel/compress, typed surfaces) and the other PNG rasters (shadows, nine-patches, text).
-import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=93ddccf23caf';
+import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=832d855f5560';
 export const RENDERERS = Object.freeze(['cpu', 'gpu']);
 export const DEFAULT_RENDERER = 'cpu';   // what a caller that names no renderer gets (the Worker, Node, the servers): nothing of the GPU path is created
 /** The renderer of the device settings (the lab page and the player) when none was chosen: the GPU replay, which falls back to CPU by itself where WebGL is not available in the Worker. */
@@ -62,7 +62,7 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
   try { gr.setResourceCacheLimitBytes?.(resourceCacheLimitBytes); } catch { /* unsupported */ }
   const info = { api: gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL', renderer: null };
   try { const ext = gl?.getExtension?.('WEBGL_debug_renderer_info'); if (ext) info.renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').slice(0, 160) || null; } catch { /* not exposed */ }
-  let width = 0, height = 0, frames = 0, screen = null, screenBase = 1;
+  let width = 0, height = 0, frames = 0, screen = null, screenBase = 1, screenClean = false;
   /** What was lost and why: the GPU raster's WebGL context, pushed out by a newer one (src/webgl-contexts.js) or dropped by the browser (its status message, if any). */
   const lostError = () => new GpuRasterError(lostReason(lossCause(tracked) ?? (lostMessage ? `the browser said: ${lostMessage}` : null)), null, { lost: true });
   /** The canvas state of a fresh surface: identity matrix, the whole surface as the clip. */
@@ -90,8 +90,12 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
       // (getParameter, synchronous) each time. The replay draws inside a save of its own, so restoring to the base count gives the next frame the fresh surface's
       // identity matrix and open clip; transferToImageBitmap swaps the buffer under the same framebuffer, and every replay clears it first.
       if (screen !== null) {   // a replay that restored past its own saves changed the base state: that surface is not reused
-        const drawing = screen.getCanvas(); drawing.restoreToCount(screenBase);
-        if (!pristine(drawing, w, h)) dropScreen();
+        const drawing = screen.getCanvas();
+        if (!screenClean) {
+          drawing.restoreToCount(screenBase);
+          if (!pristine(drawing, w, h)) dropScreen();
+        }
+        screenClean = false;
       }
       if (screen === null) {
         screen = CK.MakeOnScreenGLSurface(gr, w, h, CK.ColorSpace.SRGB);
@@ -102,7 +106,18 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
       return screen;
     },
     get bufferWidth() { return width; }, get bufferHeight() { return height; },
-    release(target) { if (target === screen) { try { target.getCanvas().restoreToCount(screenBase); } catch { /* lost context */ } return; } try { target?.delete(); } catch { /* lost context */ } },
+    release(target) {
+      if (target === screen) {
+        try {
+          const drawing = target.getCanvas();
+          const count = drawing.getSaveCount();
+          drawing.restoreToCount(screenBase);
+          screenClean = count >= screenBase + 1;
+        } catch { screenClean = false; /* lost context */ }
+        return;
+      }
+      try { target?.delete(); } catch { /* lost context */ }
+    },
     finish(target) {
       target.flush();
       let bitmap;

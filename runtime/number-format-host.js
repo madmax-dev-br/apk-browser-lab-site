@@ -1,5 +1,5 @@
-import { gcRoot } from './heap-gc.js?v=93ddccf23caf';
-import { createHostRegistry, doubleBits, bitsDouble, bitsFloat } from './host-contract.js?v=93ddccf23caf';
+import { gcRoot } from './heap-gc.js?v=832d855f5560';
+import { createHostRegistry, doubleBits, bitsDouble, bitsFloat } from './host-contract.js?v=832d855f5560';
 
 // java.text.NumberFormat / DecimalFormat / DecimalFormatSymbols / FieldPosition and java.util.Currency for the browser VM.
 //

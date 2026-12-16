@@ -1,149 +1,186 @@
-import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=93ddccf23caf';
-import { createPackageRegistry } from './package-registry.js?v=93ddccf23caf';
-import { describeMicrogEntryPoints, describeMicrogStubs, describeMicrogServices } from './microg-device.js?v=93ddccf23caf';
-import { hostDefinitions } from './host-contract.js?v=93ddccf23caf';
-import { Invoke } from './interpreter.js?v=93ddccf23caf';
-import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=93ddccf23caf';
-import { createComposeCanvasHost } from './compose-canvas-host.js?v=93ddccf23caf';
-import { createViewTransformHost } from './view-transform-host.js?v=93ddccf23caf';
-import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=93ddccf23caf';
-import { createViewOutlineHost } from './view-outline-host.js?v=93ddccf23caf';
-import { createShaderHost } from './shader-host.js?v=93ddccf23caf';
-import { createSystemBarsHost } from './system-bars-host.js?v=93ddccf23caf';
-import { createDeviceStateHost } from './device-state-host.js?v=93ddccf23caf';
-import { createJobSchedulerHost } from './job-scheduler-host.js?v=93ddccf23caf';
-import { createPendingIntentHost } from './pending-intent-host.js?v=93ddccf23caf';
-import { createTelephonySms } from './telephony-sms.js?v=93ddccf23caf';
-import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=93ddccf23caf';
-import { ignoreActivityStart } from './ignored-activities.js?v=93ddccf23caf';
-import { resolveIntentFields } from './intent-resolver.js?v=93ddccf23caf';
-import { createBinderHost } from './binder-host.js?v=93ddccf23caf';
-import { createInputManagerHost } from './input-native.js?v=93ddccf23caf';
-import { createBackDispatcherHost } from './back-dispatcher-host.js?v=93ddccf23caf';
-import { createRenderThreadAnimators } from './rt-animators.js?v=93ddccf23caf';
-import { renderNodeByHandle } from './rendernode-native.js?v=93ddccf23caf';
-import { resolveDevice } from './device-profile.js?v=93ddccf23caf';
-import { configurationFor } from './device-configuration.js?v=93ddccf23caf';
-import { createViewCoordinateHost } from './view-coordinate-host.js?v=93ddccf23caf';
-import { createEditableTextHost } from './editable-text-host.js?v=93ddccf23caf';
-import { createComponentCallbacksHost } from './component-callbacks-host.js?v=93ddccf23caf';
-import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=93ddccf23caf';
-import { createLocaleServiceHost } from './locale-service-host.js?v=93ddccf23caf';
-import { APKError, dottedName } from './apk-runtime.js?v=93ddccf23caf';
-import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=93ddccf23caf';
-import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=93ddccf23caf';
+import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=832d855f5560';
+import { createPackageRegistry } from './package-registry.js?v=832d855f5560';
+import { describeMicrogEntryPoints, describeMicrogStubs, describeMicrogServices } from './microg-device.js?v=832d855f5560';
+import { hostDefinitions, hostSchemaVersion } from './host-contract.js?v=832d855f5560';
+import { Invoke } from './interpreter.js?v=832d855f5560';
+import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=832d855f5560';
+import { createComposeCanvasHost } from './compose-canvas-host.js?v=832d855f5560';
+import { createViewTransformHost } from './view-transform-host.js?v=832d855f5560';
+import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=832d855f5560';
+import { createViewOutlineHost } from './view-outline-host.js?v=832d855f5560';
+import { createShaderHost } from './shader-host.js?v=832d855f5560';
+import { createSystemBarsHost } from './system-bars-host.js?v=832d855f5560';
+import { createDeviceStateHost } from './device-state-host.js?v=832d855f5560';
+import { createJobSchedulerHost } from './job-scheduler-host.js?v=832d855f5560';
+import { createPendingIntentHost } from './pending-intent-host.js?v=832d855f5560';
+import { createTelephonySms } from './telephony-sms.js?v=832d855f5560';
+import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=832d855f5560';
+import { ignoreActivityStart } from './ignored-activities.js?v=832d855f5560';
+import { resolveIntentFields } from './intent-resolver.js?v=832d855f5560';
+import { createBinderHost } from './binder-host.js?v=832d855f5560';
+import { createInputManagerHost } from './input-native.js?v=832d855f5560';
+import { createBackDispatcherHost } from './back-dispatcher-host.js?v=832d855f5560';
+import { createRenderThreadAnimators } from './rt-animators.js?v=832d855f5560';
+import { renderNodeByHandle } from './rendernode-native.js?v=832d855f5560';
+import { resolveDevice } from './device-profile.js?v=832d855f5560';
+import { configurationFor } from './device-configuration.js?v=832d855f5560';
+import { createViewCoordinateHost } from './view-coordinate-host.js?v=832d855f5560';
+import { createEditableTextHost } from './editable-text-host.js?v=832d855f5560';
+import { createComponentCallbacksHost } from './component-callbacks-host.js?v=832d855f5560';
+import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=832d855f5560';
+import { createLocaleServiceHost } from './locale-service-host.js?v=832d855f5560';
+import { APKError, dottedName } from './apk-runtime.js?v=832d855f5560';
+import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=832d855f5560';
+import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=832d855f5560';
 export { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT };
-import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=93ddccf23caf';
-import { createViewTreeHost } from './view-tree-host.js?v=93ddccf23caf';
-import { createDialogWindowHost } from './dialog-window-host.js?v=93ddccf23caf';
-import { createStrictModeHost } from './strictmode-host.js?v=93ddccf23caf';
-import { createVmDebugHost } from './vm-debug-host.js?v=93ddccf23caf';
-import { createProgressBarApiHost } from './progress-bar-api-host.js?v=93ddccf23caf';
-import { createViewGroupApiHost } from './viewgroup-api-host.js?v=93ddccf23caf';
-import { createViewInternalsHost } from './view-internals-host.js?v=93ddccf23caf';
-import { createWindowManagerGlobal } from './window-manager-global.js?v=93ddccf23caf';
-import { createViewWindowHost } from './view-window-host.js?v=93ddccf23caf';
-import { defineCompanionAccessors } from './snapshot-kinds.js?v=93ddccf23caf';
-import { sideTable } from './runtime-state.js?v=93ddccf23caf';
+import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=832d855f5560';
+import { createViewTreeHost } from './view-tree-host.js?v=832d855f5560';
+import { createDialogWindowHost } from './dialog-window-host.js?v=832d855f5560';
+import { createStrictModeHost } from './strictmode-host.js?v=832d855f5560';
+import { createVmDebugHost } from './vm-debug-host.js?v=832d855f5560';
+import { createProgressBarApiHost } from './progress-bar-api-host.js?v=832d855f5560';
+import { createViewGroupApiHost } from './viewgroup-api-host.js?v=832d855f5560';
+import { createViewInternalsHost } from './view-internals-host.js?v=832d855f5560';
+import { createWindowManagerGlobal } from './window-manager-global.js?v=832d855f5560';
+import { createViewWindowHost } from './view-window-host.js?v=832d855f5560';
+import { defineCompanionAccessors } from './snapshot-kinds.js?v=832d855f5560';
+import { sideTable } from './runtime-state.js?v=832d855f5560';
 // a View companion's accessors over its own fields (AndroidPlatform.installViewFieldAccessors), installed again on a restored companion without writing a field
 // the XML tag and parser session a LayoutParams was built from (generateLayoutParams(AttributeSet)), kept with the record: a side table travels with its key in a snapshot
 const LAYOUT_PARAMS_SOURCE = sideTable('src/android-platform.js layout params source');
 defineCompanionAccessors('nativeFieldAccessors', ['padding', 'context', 'minimumWidth', 'minimumHeight', 'androidId', 'parent'], (runtime, view) => runtime.platform.installViewFieldAccessors(runtime, view, { initial: false }));
-import { createVectorCanvasHost } from './vector-native.js?v=93ddccf23caf';
-import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=93ddccf23caf';
-import { createContentResolverHost } from './content-resolver-host.js?v=93ddccf23caf';
-import { createDrawableViewHost } from './drawable-view-host.js?v=93ddccf23caf';
-import { createDeviceServicesHost } from './device-services-host.js?v=93ddccf23caf';
-import { createSystemServicesHost } from './system-services-host.js?v=93ddccf23caf';
-import { createJavaIoHost } from './java-io-host.js?v=93ddccf23caf';
-import { createClassLoaderHost } from './class-loader-host.js?v=93ddccf23caf';
-import { createAppServicesHost } from './app-services-host.js?v=93ddccf23caf';
-import { createConcurrencyHost } from './concurrency-host.js?v=93ddccf23caf';
-import { createMethodHandlesHost } from './method-handles.js?v=93ddccf23caf';
-import { createLooperHost } from './looper-host.js?v=93ddccf23caf';
-import { createDateTimeHost } from './datetime-host.js?v=93ddccf23caf';
+import { createVectorCanvasHost } from './vector-native.js?v=832d855f5560';
+import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=832d855f5560';
+import { createContentResolverHost } from './content-resolver-host.js?v=832d855f5560';
+import { createDrawableViewHost } from './drawable-view-host.js?v=832d855f5560';
+import { createDeviceServicesHost } from './device-services-host.js?v=832d855f5560';
+import { createSystemServicesHost } from './system-services-host.js?v=832d855f5560';
+import { createJavaIoHost } from './java-io-host.js?v=832d855f5560';
+import { createClassLoaderHost } from './class-loader-host.js?v=832d855f5560';
+import { createAppServicesHost } from './app-services-host.js?v=832d855f5560';
+import { createConcurrencyHost } from './concurrency-host.js?v=832d855f5560';
+import { createMethodHandlesHost } from './method-handles.js?v=832d855f5560';
+import { createLooperHost } from './looper-host.js?v=832d855f5560';
+import { createDateTimeHost } from './datetime-host.js?v=832d855f5560';
 const LOCALE_CONSTANTS = { US: 'en-US', UK: 'en-GB', ENGLISH: 'en', ROOT: 'und', CANADA: 'en-CA', CANADA_FRENCH: 'fr-CA', FRANCE: 'fr-FR', FRENCH: 'fr', GERMAN: 'de', GERMANY: 'de-DE', ITALIAN: 'it', ITALY: 'it-IT', JAPAN: 'ja-JP', JAPANESE: 'ja', KOREA: 'ko-KR', KOREAN: 'ko', CHINA: 'zh-CN', CHINESE: 'zh', PRC: 'zh-CN', SIMPLIFIED_CHINESE: 'zh-CN', TAIWAN: 'zh-TW', TRADITIONAL_CHINESE: 'zh-TW' };
-import { createNumberFormatHost } from './number-format-host.js?v=93ddccf23caf';
-import { createCookieHost } from './cookie-host.js?v=93ddccf23caf';
-import { createViewApiHost } from './view-api-host.js?v=93ddccf23caf';
-import { createActionModeHost } from './action-mode-host.js?v=93ddccf23caf';
-import { createTextViewApiHost } from './textview-api-host.js?v=93ddccf23caf';
-import { createIntentApiHost } from './intent-api-host.js?v=93ddccf23caf';
-import { createImageDecoderHost } from './image-decoder-host.js?v=93ddccf23caf';
-import { createAnimatedImageHost } from './animated-image-host.js?v=93ddccf23caf';
-import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=93ddccf23caf';
-import { createToastHost } from './toast-host.js?v=93ddccf23caf';
-import { createIcuTextHost } from './icu-text-host.js?v=93ddccf23caf';
-import { createMiscPlatformHost } from './misc-platform-host.js?v=93ddccf23caf';
-import { createRemoteViewsHost } from './remote-views-host.js?v=93ddccf23caf';
-import { createPackageManagerApiHost } from './package-manager-api-host.js?v=93ddccf23caf';
-import { createPackageValueObjectsHost } from './package-value-objects.js?v=93ddccf23caf';
-import { createNetworkInfoHost } from './network-info-host.js?v=93ddccf23caf';
-import { createApkChecksumsHost } from './apk-checksums-host.js?v=93ddccf23caf';
-import { createContentResolverApiHost } from './content-resolver-api-host.js?v=93ddccf23caf';
-import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=93ddccf23caf';
-import { createImageViewApiHost } from './image-view-api-host.js?v=93ddccf23caf';
-import { createUriApiHost } from './uri-api-host.js?v=93ddccf23caf';
-import { createFormatterHost } from './formatter-host.js?v=93ddccf23caf';
-import { createJcaHost } from './jca-host.js?v=93ddccf23caf';
-import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=93ddccf23caf';
-import { createIcuBidiHost } from './icu-bidi-host.js?v=93ddccf23caf';
-import { createSecurityHost } from './security-host.js?v=93ddccf23caf';
-import { createReflectionHost } from './reflection-host.js?v=93ddccf23caf';
-import { createSerializationHost } from './serialization-host.js?v=93ddccf23caf';
-import { createBitmapCodecHost } from './bitmap-codec-host.js?v=93ddccf23caf';
-import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=93ddccf23caf';
-import { createImageViewHost } from './image-view-host.js?v=93ddccf23caf';
-import { createWebViewHost } from './webview-host.js?v=93ddccf23caf';
-import { createContentExtrasHost } from './content-extras-host.js?v=93ddccf23caf';
-import { createPreferenceManagerHost } from './preference-manager-host.js?v=93ddccf23caf';
-import { createProcessHost } from './process-host.js?v=93ddccf23caf';
-import { createStatsHost } from './stats-host.js?v=93ddccf23caf';
-import { createTelephonyHost } from './telephony-host.js?v=93ddccf23caf';
-import { createSurfaceTextureHost } from './surface-texture-host.js?v=93ddccf23caf';
-import { createCameraHost } from './camera-host.js?v=93ddccf23caf';
-import { createScaleGestureHost } from './scale-gesture-host.js?v=93ddccf23caf';
-import { createBuildHost } from './build-host.js?v=93ddccf23caf';
-import { createSensorHost } from './sensor-host.js?v=93ddccf23caf';
-import { createGeocoderHost } from './geocoder-host.js?v=93ddccf23caf';
-import { createCoreLangHost } from './core-lang-host.js?v=93ddccf23caf';
-import { createResourcesExtrasHost } from './resources-extras-host.js?v=93ddccf23caf';
-import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=93ddccf23caf';
-import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=93ddccf23caf';
-import { createManagersExtrasHost } from './managers-extras-host.js?v=93ddccf23caf';
-import { createAccountSessionsHost } from './account-sessions.js?v=93ddccf23caf';
-import { createStrictMathHost } from './strict-math-host.js?v=93ddccf23caf';
-import { createLocaleExtrasHost } from './locale-extras-host.js?v=93ddccf23caf';
-import { createUnicodeHost } from './unicode-host.js?v=93ddccf23caf';
-import { createMessageFormatHost } from './message-format-host.js?v=93ddccf23caf';
-import { createSettingsHost } from './settings-host.js?v=93ddccf23caf';
-import { createHardwareServicesHost } from './hardware-services-host.js?v=93ddccf23caf';
-import { createPermissionHost } from './permission-host.js?v=93ddccf23caf';
-import { createPeripheralServicesHost } from './peripheral-services-host.js?v=93ddccf23caf';
-import { createStorageServicesHost } from './storage-services-host.js?v=93ddccf23caf';
-import { createSharedStorageHost } from './shared-storage-host.js?v=93ddccf23caf';
-import { createSystemManagersHost } from './system-managers-host.js?v=93ddccf23caf';
-import { createJavaServicesHost } from './java-services-host.js?v=93ddccf23caf';
-import { DEVICE_FEATURES } from './service-kit.js?v=93ddccf23caf';
-import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=93ddccf23caf';
-import { createViewTouchHost } from './view-touch-host.js?v=93ddccf23caf';
-import { createMagnifierHost } from './magnifier-host.js?v=93ddccf23caf';
-import { createDisplayHost } from './display-host.js?v=93ddccf23caf';
-import { createNotificationHost } from './notification-host.js?v=93ddccf23caf';
-import { createDatabaseSupportHost } from './database-support-host.js?v=93ddccf23caf';
-import { VMClock } from './vm-clock.js?v=93ddccf23caf';
-import { createWindowInsetsHost } from './window-insets-host.js?v=93ddccf23caf';
-import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=93ddccf23caf';
-import { createViewLayoutHost } from './view-layout-host.js?v=93ddccf23caf';
-import { createInputMethodServiceHost } from './input-method-service-host.js?v=93ddccf23caf';
-import { createAutofillServiceHost } from './autofill-service-host.js?v=93ddccf23caf';
-import { createClipboardServiceHost } from './clipboard-service-host.js?v=93ddccf23caf';
-import { createViewInputHost } from './view-input-host.js?v=93ddccf23caf';
-import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=93ddccf23caf';
-import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=93ddccf23caf';
-import { maybeCollect, ephemeronMap } from './heap-gc.js?v=93ddccf23caf';
-import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=93ddccf23caf';
-import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=93ddccf23caf';
+import { createNumberFormatHost } from './number-format-host.js?v=832d855f5560';
+import { createCookieHost } from './cookie-host.js?v=832d855f5560';
+import { createViewApiHost } from './view-api-host.js?v=832d855f5560';
+import { createActionModeHost } from './action-mode-host.js?v=832d855f5560';
+import { createTextViewApiHost } from './textview-api-host.js?v=832d855f5560';
+import { createIntentApiHost } from './intent-api-host.js?v=832d855f5560';
+import { createImageDecoderHost } from './image-decoder-host.js?v=832d855f5560';
+import { createAnimatedImageHost } from './animated-image-host.js?v=832d855f5560';
+import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=832d855f5560';
+import { createToastHost } from './toast-host.js?v=832d855f5560';
+import { createIcuTextHost } from './icu-text-host.js?v=832d855f5560';
+import { createMiscPlatformHost } from './misc-platform-host.js?v=832d855f5560';
+import { createRemoteViewsHost } from './remote-views-host.js?v=832d855f5560';
+import { createPackageManagerApiHost } from './package-manager-api-host.js?v=832d855f5560';
+import { createPackageValueObjectsHost } from './package-value-objects.js?v=832d855f5560';
+import { createNetworkInfoHost } from './network-info-host.js?v=832d855f5560';
+import { createApkChecksumsHost } from './apk-checksums-host.js?v=832d855f5560';
+import { createContentResolverApiHost } from './content-resolver-api-host.js?v=832d855f5560';
+import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=832d855f5560';
+import { createImageViewApiHost } from './image-view-api-host.js?v=832d855f5560';
+import { createUriApiHost } from './uri-api-host.js?v=832d855f5560';
+import { createFormatterHost } from './formatter-host.js?v=832d855f5560';
+import { createJcaHost } from './jca-host.js?v=832d855f5560';
+import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=832d855f5560';
+import { createIcuBidiHost } from './icu-bidi-host.js?v=832d855f5560';
+import { createSecurityHost } from './security-host.js?v=832d855f5560';
+import { createReflectionHost } from './reflection-host.js?v=832d855f5560';
+import { createSerializationHost } from './serialization-host.js?v=832d855f5560';
+import { createBitmapCodecHost } from './bitmap-codec-host.js?v=832d855f5560';
+import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=832d855f5560';
+import { createImageViewHost } from './image-view-host.js?v=832d855f5560';
+import { createWebViewHost } from './webview-host.js?v=832d855f5560';
+import { createContentExtrasHost } from './content-extras-host.js?v=832d855f5560';
+import { createPreferenceManagerHost } from './preference-manager-host.js?v=832d855f5560';
+import { createProcessHost } from './process-host.js?v=832d855f5560';
+import { createStatsHost } from './stats-host.js?v=832d855f5560';
+import { createTelephonyHost } from './telephony-host.js?v=832d855f5560';
+import { createSurfaceTextureHost } from './surface-texture-host.js?v=832d855f5560';
+import { createCameraHost } from './camera-host.js?v=832d855f5560';
+import { createScaleGestureHost } from './scale-gesture-host.js?v=832d855f5560';
+import { createBuildHost } from './build-host.js?v=832d855f5560';
+import { createSensorHost } from './sensor-host.js?v=832d855f5560';
+import { createGeocoderHost } from './geocoder-host.js?v=832d855f5560';
+import { createCoreLangHost } from './core-lang-host.js?v=832d855f5560';
+import { createResourcesExtrasHost } from './resources-extras-host.js?v=832d855f5560';
+import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=832d855f5560';
+import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=832d855f5560';
+import { createManagersExtrasHost } from './managers-extras-host.js?v=832d855f5560';
+import { createAccountSessionsHost } from './account-sessions.js?v=832d855f5560';
+import { createStrictMathHost } from './strict-math-host.js?v=832d855f5560';
+import { createLocaleExtrasHost } from './locale-extras-host.js?v=832d855f5560';
+import { createUnicodeHost } from './unicode-host.js?v=832d855f5560';
+import { createMessageFormatHost } from './message-format-host.js?v=832d855f5560';
+import { createSettingsHost } from './settings-host.js?v=832d855f5560';
+import { createHardwareServicesHost } from './hardware-services-host.js?v=832d855f5560';
+import { createPermissionHost } from './permission-host.js?v=832d855f5560';
+import { createPeripheralServicesHost } from './peripheral-services-host.js?v=832d855f5560';
+import { createStorageServicesHost } from './storage-services-host.js?v=832d855f5560';
+import { createSharedStorageHost } from './shared-storage-host.js?v=832d855f5560';
+import { createSystemManagersHost } from './system-managers-host.js?v=832d855f5560';
+import { createJavaServicesHost } from './java-services-host.js?v=832d855f5560';
+import { DEVICE_FEATURES } from './service-kit.js?v=832d855f5560';
+import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=832d855f5560';
+import { createViewTouchHost } from './view-touch-host.js?v=832d855f5560';
+import { createMagnifierHost } from './magnifier-host.js?v=832d855f5560';
+import { createDisplayHost } from './display-host.js?v=832d855f5560';
+import { createNotificationHost } from './notification-host.js?v=832d855f5560';
+import { createDatabaseSupportHost } from './database-support-host.js?v=832d855f5560';
+import { VMClock } from './vm-clock.js?v=832d855f5560';
+import { createWindowInsetsHost } from './window-insets-host.js?v=832d855f5560';
+import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=832d855f5560';
+import { createViewLayoutHost } from './view-layout-host.js?v=832d855f5560';
+import { createInputMethodServiceHost } from './input-method-service-host.js?v=832d855f5560';
+import { createAutofillServiceHost } from './autofill-service-host.js?v=832d855f5560';
+import { createClipboardServiceHost } from './clipboard-service-host.js?v=832d855f5560';
+import { createViewInputHost } from './view-input-host.js?v=832d855f5560';
+import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=832d855f5560';
+import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=832d855f5560';
+import { maybeCollect, ephemeronMap, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=832d855f5560';
+import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=832d855f5560';
+import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=832d855f5560';
+import { CONTRACT_HOST_COUNT, LAZY_HOST_SLOTS, LAZY_SLOT_PROPS, LAZY_HOST_ALIASES, LAZY_OWNER_SLOTS, LAZY_PARENTS, LAZY_FALLBACK_PARENTS, LAZY_TYPE_INTERFACES, LAZY_ALLOCATABLE, LAZY_INST_FIELD_OWNERS, LAZY_HOST_INTERFACES, LAZY_SERVICE_NAMES, LAZY_SERVICE_CLASSES, LAZY_NULL_SERVICES } from './lazy-host-index.js?v=832d855f5560';
+const LAZY_OWNER_MAP = new Map(Object.entries(LAZY_OWNER_SLOTS));
+const LAZY_PARENTS_MAP = new Map(Object.entries(LAZY_PARENTS));
+const LAZY_FALLBACK_PARENTS_MAP = new Map(Object.entries(LAZY_FALLBACK_PARENTS));
+const LAZY_TYPE_INTERFACES_MAP = new Map(Object.entries(LAZY_TYPE_INTERFACES));
+const LAZY_ALLOCATABLE_SET = new Set(LAZY_ALLOCATABLE);
+const LAZY_INST_FIELD_OWNERS_MAP = new Map(Object.entries(LAZY_INST_FIELD_OWNERS));
+const LAZY_SERVICE_NAME_MAP = new Map(Object.entries(LAZY_SERVICE_NAMES));
+const LAZY_SERVICE_CLASS_MAP = new Map(Object.entries(LAZY_SERVICE_CLASSES));
+function matchExternalFieldOwners(runtime, field, owners) {
+  for (let type = field.owner, depth = 0; type && depth < 64; type = runtime.parent(type), depth++) {
+    if (owners.includes(type)) return { owner: type, name: field.name, type: field.type };
+  }
+  return null;
+}
+const LAZY_HOST_FACTORIES = {
+  sharedStorage: createSharedStorageHost, camera: createCameraHost, scaleGesture: createScaleGestureHost, vmDebug: createVmDebugHost,
+  methodHandles: createMethodHandlesHost, dateTime: createDateTimeHost, numberFormat: createNumberFormatHost, cookies: createCookieHost,
+  actionModes: createActionModeHost, intentApi: createIntentApiHost, activityApi: createActivityApiHost, contentResolverApi: createContentResolverApiHost,
+  packageManagerApi: createPackageManagerApiHost, packageValueObjects: createPackageValueObjectsHost, networkInfoHost: createNetworkInfoHost,
+  apkChecksumsHost: createApkChecksumsHost, remoteViews: createRemoteViewsHost, miscPlatform: createMiscPlatformHost, icuText: createIcuTextHost,
+  toasts: createToastHost, platformData: createPlatformDataClassesHost, imageDecoder: createImageDecoderHost, animatedImages: createAnimatedImageHost,
+  imageViewApi: createImageViewApiHost, progressBarApi: createProgressBarApiHost, uriApi: createUriApiHost, icuBidi: createIcuBidiHost,
+  security: createSecurityHost, jca: createJcaHost, compatCallbacks: createCompatCallbacksHost, serialization: createSerializationHost,
+  bitmapDrawable: createBitmapDrawableHost, imageView: createImageViewHost, webView: createWebViewHost, contentExtras: createContentExtrasHost,
+  preferenceManager: createPreferenceManagerHost, processHost: createProcessHost, statsHost: createStatsHost, telephonyExtras: createTelephonyHost,
+  surfaceTextureHost: () => createSurfaceTextureHost(), buildHost: createBuildHost, sensorHost: () => createSensorHost(), geocoderHost: createGeocoderHost,
+  resourcesExtras: createResourcesExtrasHost, simpleTimeZone: createSimpleTimeZoneHost, activityManagerExtras: createActivityManagerExtrasHost,
+  managersExtras: createManagersExtrasHost, accountSessions: createAccountSessionsHost, strictMath: () => createStrictMathHost(),
+  localeExtras: createLocaleExtrasHost, unicode: createUnicodeHost, messageFormat: createMessageFormatHost, settings: createSettingsHost,
+  hardwareServices: createHardwareServicesHost, peripheralServices: createPeripheralServicesHost, storageServices: createStorageServicesHost,
+  systemManagers: createSystemManagersHost, javaServices: createJavaServicesHost, typefaceBuilder: createTypefaceBuilderHost,
+  viewTouch: createViewTouchHost, magnifier: createMagnifierHost, notifications: createNotificationHost, databaseSupport: createDatabaseSupportHost,
+  shaderHost: createShaderHost, jobScheduler: createJobSchedulerHost, pendingIntents: createPendingIntentHost,
+};
+const LAZY_HOST_COUNT = Object.keys(LAZY_HOST_SLOTS).length;
+const LAZY_BUILDING = Symbol('lazy host building');
 
 const ACTIVITY = 'Landroid/app/Activity;', INTENT = 'Landroid/content/Intent;', BUNDLE = 'Landroid/os/Bundle;';
 const APPLICATION = 'Landroid/app/Application;', APP_CONTEXT = 'Landroid/app/ContextImpl;';
@@ -355,10 +392,225 @@ const CORE_SERVICE_CLASSES = { 'Landroid/view/LayoutInflater;': 'layout_inflater
 const RESOURCES_NOT_FOUND = 'Landroid/content/res/Resources$NotFoundException;';
 /** The unresolved lookups that are Android's own NotFoundException (src/android-resources.js absentKind): no entry in a loaded package, a package id nothing defines, no variant for the configuration. */
 const ANDROID_ABSENCE = new Set(['entry', 'unknown', 'variant']);
+const BUILTIN_ALLOCATABLE = new Set([LOCALE, LOCALES, PACKAGE_MANAGER, COMPONENT, APPLICATION_INFO, ACTIVITY_INFO, CONFIGURATION, METRICS, INFLATER, ATTRIBUTES, ...PARAM_TYPES, EDITABLE, ...Object.keys(WIDGET_PARENTS).map(name => `Landroid/widget/${name};`), FRAGMENT, FRAGMENT_MANAGER, TRANSACTION, APPLICATION, APP_CONTEXT, PROCESS_INFO, INTENT, BUNDLE, 'Landroid/os/BaseBundle;', 'Landroid/os/PersistableBundle;', 'Landroid/content/res/Resources;']);
 export class AndroidPlatform {
-  constructor({ resources = null, applicationName = null, packageName = null, manifest = null, apkBytes = null, device = null } = {}) { this.device = resolveDevice(device || {}); this.userDevice = this.device; this.clock = new VMClock(); this.apkBytes = apkBytes; this.manifest = manifest; this.resources = resources; this.applicationName = applicationName; this.packageName = packageName; this.application = null; this.applicationState = 'new'; this.tasks = []; this.nextTaskId = 1; this.starter = new ActivityStarter(this); this.activityInfos = new Map(); this.lastTransition = null; this.taskClosed = false; this.resourceObject = null; this.finishedActivities = new Set(); this.eventSequence = 0; this.looperHost = createLooperHost(this); this.runtimePermissions = createPermissionHost(this); this.virtualProcess = { source: 'browser-vm', pid: APP_PID, ppid: ZYGOTE_PID, uid: 10000, foreground: true }; this.transactionSequence = 0; this.porterModes = new Map(); this.blurStyles = new Map(); this.inflaters = new Map(); this.applicationCallbacks = []; this.styleBackend = new AndroidStyleBackend(this); this.viewTreeHost = createViewTreeHost(this); this.viewWindowHost = createViewWindowHost(this); this.canvasHost = createVectorCanvasHost(); this.paintHost = createPaintHost(); this.contentHost = createContentResolverHost(this); this.drawableViewHost = createDrawableViewHost(this); this.deviceServices = createDeviceServicesHost(this); this.insetsHost = createWindowInsetsHost(this); this.accessibilityService = createAccessibilityServiceHost(this); this.viewLayoutHost = createViewLayoutHost(this); this.autofillService = createAutofillServiceHost(this); this.inputMethodService = createInputMethodServiceHost(this); this.clipboardService = createClipboardServiceHost(this); this.viewInputHost = createViewInputHost(this); this.xmlHost = new AndroidXmlHost(this); this.localeService = createLocaleServiceHost(this); this.viewStateHost = createViewStateHost(); this.componentCallbacksHost = createComponentCallbacksHost(this); this.editableTextHost = createEditableTextHost(this); this.viewCoordinateHost = createViewCoordinateHost(this); this.viewTransformHost = createViewTransformHost(this); this.viewPropertyAnimatorHost = createViewPropertyAnimatorHost(this); this.viewOutlineHost = createViewOutlineHost(this); this.composeCanvasHost = createComposeCanvasHost(this); this.windowManagerGlobal = createWindowManagerGlobal(this); this.dialogWindowHost = createDialogWindowHost(this); this.systemServices = createSystemServicesHost(this); this.strictMode = createStrictModeHost(this); this.vmDebug = createVmDebugHost(this); this.javaIo = createJavaIoHost(this); this.classLoaders = createClassLoaderHost(this); this.appServices = createAppServicesHost(this); this.packages = createPackageRegistry(this); this.concurrency = createConcurrencyHost(this); this.methodHandles = createMethodHandlesHost(this); this.dateTime = createDateTimeHost(this); this.numberFormat = createNumberFormatHost(this); this.cookies = createCookieHost(this); this.viewApi = createViewApiHost(this); this.actionModes = createActionModeHost(this); this.textViewApi = createTextViewApiHost(this); this.intentApi = createIntentApiHost(this); this.activityApi = createActivityApiHost(this); this.contentResolverApi = createContentResolverApiHost(this); this.packageManagerApi = createPackageManagerApiHost(this); this.packageValueObjects = createPackageValueObjectsHost(this); this.networkInfoHost = createNetworkInfoHost(this); this.apkChecksumsHost = createApkChecksumsHost(this); this.remoteViews = createRemoteViewsHost(this); this.miscPlatform = createMiscPlatformHost(this); this.icuText = createIcuTextHost(this); this.toasts = createToastHost(this); this.platformData = createPlatformDataClassesHost(this); this.imageDecoder = createImageDecoderHost(this); this.animatedImages = createAnimatedImageHost(this); this.imageViewApi = createImageViewApiHost(this); this.progressBarApi = createProgressBarApiHost(this); this.viewGroupApi = createViewGroupApiHost(this); this.viewInternals = createViewInternalsHost(this); this.uriApi = createUriApiHost(this); this.formatter = createFormatterHost(this); this.security = createSecurityHost(this); this.jca = createJcaHost(this); this.compatCallbacks = createCompatCallbacksHost(this); this.reflection = createReflectionHost(this); this.serialization = createSerializationHost(this); this.bitmapCodec = createBitmapCodecHost(this); this.bitmapDrawable = createBitmapDrawableHost(this); this.imageView = createImageViewHost(this); this.webView = createWebViewHost(this); this.contentExtras = createContentExtrasHost(this); this.preferenceManager = createPreferenceManagerHost(this); this.processHost = createProcessHost(this); this.statsHost = createStatsHost(this); this.telephonyExtras = createTelephonyHost(this); this.surfaceTextureHost = createSurfaceTextureHost(); this.camera = createCameraHost(this); this.scaleGesture = createScaleGestureHost(this); this.buildHost = createBuildHost(this); this.sensorHost = createSensorHost(); this.geocoderHost = createGeocoderHost(this); this.coreLangHost = createCoreLangHost(this); this.resourcesExtras = createResourcesExtrasHost(this); this.simpleTimeZone = createSimpleTimeZoneHost(this); this.activityManagerExtras = createActivityManagerExtrasHost(this); this.managersExtras = createManagersExtrasHost(this); this.accountSessions = createAccountSessionsHost(this); this.strictMath = createStrictMathHost(); this.localeExtras = createLocaleExtrasHost(this); this.unicode = createUnicodeHost(this); this.messageFormat = createMessageFormatHost(this); this.settings = createSettingsHost(this); this.systemFeatures = new Set(DEVICE_FEATURES); this.hardwareServices = createHardwareServicesHost(this); this.peripheralServices = createPeripheralServicesHost(this); this.storageServices = createStorageServicesHost(this); this.systemManagers = createSystemManagersHost(this); this.javaServices = createJavaServicesHost(this); this.typefaceBuilder = createTypefaceBuilderHost(this); this.viewTouch = createViewTouchHost(this); this.magnifier = createMagnifierHost(this); this.displayHost = createDisplayHost(this); this.notifications = createNotificationHost(this); this.databaseSupport = createDatabaseSupportHost(this); this.shaderHost = createShaderHost(this); this.systemBarsHost = createSystemBarsHost(this); this.deviceState = createDeviceStateHost(this); this.jobScheduler = createJobSchedulerHost(this); this.pendingIntents = createPendingIntentHost(this); this.telephony = createTelephonySms(this); this.binderHost = createBinderHost(this); this.inputManagerHost = createInputManagerHost(this); this.backDispatcher = createBackDispatcherHost(this); this.rtAnimators = createRenderThreadAnimators(this); this.icuBidi = createIcuBidiHost(this); this.sharedStorage = createSharedStorageHost(this); this.contractHosts = [this.sharedStorage, this.camera, this.scaleGesture, this.systemServices, this.strictMode, this.vmDebug, this.javaIo, this.classLoaders, this.appServices, this.concurrency, this.methodHandles, this.looperHost, this.dateTime, this.numberFormat, this.cookies, this.viewApi, this.actionModes, this.textViewApi, this.intentApi, this.activityApi, this.contentResolverApi, this.packageManagerApi, this.packageValueObjects, this.networkInfoHost, this.apkChecksumsHost, this.remoteViews, this.miscPlatform, this.icuText, this.toasts, this.platformData, this.imageDecoder, this.animatedImages, this.imageViewApi, this.progressBarApi, this.viewGroupApi, this.viewInternals, this.uriApi, this.formatter, this.icuBidi, this.security, this.jca, this.compatCallbacks, this.reflection, this.serialization, this.bitmapCodec, this.bitmapDrawable, this.imageView, this.webView, this.contentExtras, this.preferenceManager, this.processHost, this.statsHost, this.telephonyExtras, this.surfaceTextureHost, this.buildHost, this.sensorHost, this.geocoderHost, this.coreLangHost, this.resourcesExtras, this.simpleTimeZone, this.activityManagerExtras, this.managersExtras, this.accountSessions, this.strictMath, this.localeExtras, this.unicode, this.messageFormat, this.settings, this.hardwareServices, this.peripheralServices, this.storageServices, this.systemManagers, this.javaServices, this.typefaceBuilder, this.viewTouch, this.magnifier, this.displayHost, this.notifications, this.databaseSupport, this.shaderHost, this.deviceState, this.jobScheduler, this.pendingIntents, this.binderHost, this.inputManagerHost, this.backDispatcher]; }
+  constructor({ resources = null, applicationName = null, packageName = null, manifest = null, apkBytes = null, device = null } = {}) {
+    const slots = new Array(CONTRACT_HOST_COUNT).fill(null);
+    this._slots = slots; this._pendingLazy = LAZY_HOST_COUNT; this._hostsEpoch = 0;
+    this.device = resolveDevice(device || {}); this.userDevice = this.device; this.clock = new VMClock(); this.apkBytes = apkBytes; this.manifest = manifest; this.resources = resources; this.applicationName = applicationName; this.packageName = packageName; this.application = null; this.applicationState = 'new'; this.tasks = []; this.nextTaskId = 1; this.starter = new ActivityStarter(this); this.activityInfos = new Map(); this.lastTransition = null; this.taskClosed = false; this.resourceObject = null; this.finishedActivities = new Set(); this.eventSequence = 0;
+    withGcRootOwner(this, () => {
+      this.looperHost = createLooperHost(this); this.runtimePermissions = createPermissionHost(this); this.virtualProcess = { source: 'browser-vm', pid: APP_PID, ppid: ZYGOTE_PID, uid: 10000, foreground: true }; this.transactionSequence = 0; this.porterModes = new Map(); this.blurStyles = new Map(); this.inflaters = new Map(); this.applicationCallbacks = []; this.systemFeatures = new Set(DEVICE_FEATURES);
+      this.styleBackend = new AndroidStyleBackend(this); this.viewTreeHost = createViewTreeHost(this); this.viewWindowHost = createViewWindowHost(this); this.canvasHost = createVectorCanvasHost(); this.paintHost = createPaintHost(); this.contentHost = createContentResolverHost(this); this.drawableViewHost = createDrawableViewHost(this); this.deviceServices = createDeviceServicesHost(this); this.insetsHost = createWindowInsetsHost(this); this.accessibilityService = createAccessibilityServiceHost(this); this.viewLayoutHost = createViewLayoutHost(this); this.autofillService = createAutofillServiceHost(this); this.inputMethodService = createInputMethodServiceHost(this); this.clipboardService = createClipboardServiceHost(this); this.viewInputHost = createViewInputHost(this); this.xmlHost = new AndroidXmlHost(this); this.localeService = createLocaleServiceHost(this); this.viewStateHost = createViewStateHost(); this.componentCallbacksHost = createComponentCallbacksHost(this); this.editableTextHost = createEditableTextHost(this); this.viewCoordinateHost = createViewCoordinateHost(this); this.viewTransformHost = createViewTransformHost(this); this.viewPropertyAnimatorHost = createViewPropertyAnimatorHost(this); this.viewOutlineHost = createViewOutlineHost(this); this.composeCanvasHost = createComposeCanvasHost(this); this.windowManagerGlobal = createWindowManagerGlobal(this); this.dialogWindowHost = createDialogWindowHost(this); this.systemBarsHost = createSystemBarsHost(this); this.telephony = createTelephonySms(this); this.rtAnimators = createRenderThreadAnimators(this); this.packages = createPackageRegistry(this);
+      this.systemServices = createSystemServicesHost(this); this.strictMode = createStrictModeHost(this); this.javaIo = createJavaIoHost(this); this.classLoaders = createClassLoaderHost(this); this.appServices = createAppServicesHost(this); this.concurrency = createConcurrencyHost(this); this.viewApi = createViewApiHost(this); this.textViewApi = createTextViewApiHost(this); this.viewGroupApi = createViewGroupApiHost(this); this.viewInternals = createViewInternalsHost(this); this.formatter = createFormatterHost(this); this.reflection = createReflectionHost(this); this.bitmapCodec = createBitmapCodecHost(this); this.coreLangHost = createCoreLangHost(this); this.displayHost = createDisplayHost(this); this.deviceState = createDeviceStateHost(this); this.binderHost = createBinderHost(this); this.inputManagerHost = createInputManagerHost(this); this.backDispatcher = createBackDispatcherHost(this);
+    });
+    slots[3] = this.systemServices; slots[4] = this.strictMode; slots[6] = this.javaIo; slots[7] = this.classLoaders; slots[8] = this.appServices; slots[9] = this.concurrency; slots[11] = this.looperHost; slots[15] = this.viewApi; slots[17] = this.textViewApi; slots[34] = this.viewGroupApi; slots[35] = this.viewInternals; slots[37] = this.formatter; slots[42] = this.reflection; slots[44] = this.bitmapCodec; slots[57] = this.coreLangHost; slots[76] = this.displayHost; slots[80] = this.deviceState; slots[83] = this.binderHost; slots[84] = this.inputManagerHost; slots[85] = this.backDispatcher;
+  }
+  get contractHosts() {
+    if (this._pendingLazy > 0) this._materializeAllLazy();
+    return this._slots;
+  }
+  set contractHosts(value) {
+    this._slots = value;
+    this._pendingLazy = 0;
+    this._hostsEpoch++;
+  }
+  _materializeSlot(slot) {
+    let host = this._slots[slot];
+    if (host !== null && host !== undefined && host !== LAZY_BUILDING) return host;
+    const prop = LAZY_SLOT_PROPS[slot];
+    if (prop === undefined || host === LAZY_BUILDING) return undefined;
+    const beforeVer = hostSchemaVersion(), beforeEpoch = this._hostsEpoch;
+    const prevIdx = this._contractIdx;
+    const idxValid = prevIdx !== undefined && this._contractIdxVer === beforeVer && this._contractIdxLen === this._slots.length && this._contractIdxEpoch === beforeEpoch;
+    this._slots[slot] = LAZY_BUILDING;
+    try { host = withGcRootOwner(this, () => LAZY_HOST_FACTORIES[prop](this)); } catch (err) { this._slots[slot] = null; throw err; }
+    this._slots[slot] = host;
+    this._pendingLazy--;
+    this._hostsEpoch++;
+    Object.defineProperty(this, prop, { value: host, writable: true, configurable: true, enumerable: true });
+    if (idxValid && this._hostsEpoch === beforeEpoch + 1) {
+      this._mergeHostIntoIndex(prevIdx, host, slot);
+      this._contractIdxVer = hostSchemaVersion();
+      this._contractIdxEpoch = this._hostsEpoch;
+    }
+    return host;
+  }
+  _materializeAllLazy() {
+    const slots = this._slots;
+    for (let i = 0; i < slots.length; i++) if (slots[i] === null) this._materializeSlot(i);
+  }
+  /** Returns a contract host if already materialized (or non-lazy), else null without triggering lazy construction. */
+  peekHost(name) {
+    const slot = LAZY_HOST_SLOTS[name];
+    if (slot !== undefined) { const h = this._slots[slot]; return h && h !== LAZY_BUILDING ? h : null; }
+    return this[name] ?? null;
+  }
+  _ensureOwner(owner) {
+    if (this._pendingLazy === 0) return;
+    const hit = LAZY_OWNER_MAP.get(owner);
+    if (hit === undefined) return;
+    if (typeof hit === 'number') { if (this._slots[hit] === null) this._materializeSlot(hit); }
+    else for (let i = 0; i < hit.length; i++) { const s = hit[i]; if (this._slots[s] === null) this._materializeSlot(s); }
+  }
+  _ensureOwnerOfKey(key) {
+    if (this._pendingLazy === 0) return;
+    const arrow = key.indexOf('->');
+    if (arrow > 0) this._ensureOwner(key.slice(0, arrow));
+  }
+  allHostInterfaces() {
+    const names = new Set(), slots = this._slots;
+    for (let i = 0; i < slots.length; i++) {
+      const host = slots[i];
+      if (!host) continue;
+      const declared = host.parents, listOf = host.interfacesOf ?? (typeof host.interfaces === 'function' ? host.interfaces : null);
+      if (!(declared instanceof Map) || listOf === null) continue;
+      for (const owner of declared.keys()) for (const it of listOf(owner) ?? []) names.add(it);
+    }
+    if (this._pendingLazy > 0) for (let i = 0; i < LAZY_HOST_INTERFACES.length; i++) names.add(LAZY_HOST_INTERFACES[i]);
+    return names;
+  }
+  _mergeHostIntoIndex(idx, h, i) {
+    if (h._methods === undefined || h.supports !== h._defaultSupports || h._defaultReadStatic === undefined || h.readStatic !== h._defaultReadStatic) {
+      this._contractIdx = undefined; return;
+    }
+    for (const [k, fn] of h._methods) {
+      const cur = idx.methods.get(k);
+      if (cur === undefined || i < cur.index) idx.methods.set(k, { host: h, fn, index: i });
+      idx.supportsCache.delete(k);
+    }
+    if (h._parents instanceof Map) {
+      const def = h._defaultedParents;
+      for (const [t, p] of h._parents) {
+        const fIdx = idx.fallbackParentIdx.get(t);
+        if (fIdx === undefined || i < fIdx) { idx.fallbackParents.set(t, p); idx.fallbackParentIdx.set(t, i); }
+        if (def === undefined || !def.has(t)) {
+          const pIdx = idx.parentIdx.get(t);
+          if (pIdx === undefined || i < pIdx) { idx.parents.set(t, p); idx.parentIdx.set(t, i); }
+        }
+      }
+    }
+    if (h._interfaces instanceof Map) {
+      for (const [t, list] of h._interfaces) {
+        if (!list || !list.length) continue;
+        if (!idx.interfaces.has(t)) idx.interfaces.set(t, list.slice());
+        else {
+          const merged = [], slots = this._slots;
+          for (let s = 0; s < slots.length; s++) { const sl = slots[s]?._interfaces?.get(t); if (sl && sl.length) merged.push(...sl); }
+          idx.interfaces.set(t, merged);
+        }
+      }
+    }
+    const alloc = h._getAllocatable();
+    if (alloc) for (const t of alloc) idx.allocatable.add(t);
+    const abs = h._getAbstracts();
+    if (abs) for (const k of abs) idx.abstracts.add(k);
+    const flds = h._getFields();
+    if (flds) for (const k of flds.keys()) {
+      const cur = idx.staticFieldHosts.get(k);
+      if (cur === undefined || i < cur.index) idx.staticFieldHosts.set(k, { host: h, index: i });
+    }
+    const inf = h._getInstanceFields();
+    if (inf) {
+      for (const k of inf.keys()) {
+        if (!idx.instanceFieldHosts.has(k)) idx.instanceFieldHosts.set(k, [{ host: h, index: i }]);
+        else {
+          const merged = [], slots = this._slots;
+          for (let s = 0; s < slots.length; s++) if (slots[s] && slots[s] !== LAZY_BUILDING && slots[s]._getInstanceFields?.()?.has(k)) merged.push({ host: slots[s], index: s });
+          idx.instanceFieldHosts.set(k, merged);
+        }
+      }
+    }
+  }
+  contractIndex() {
+    const ver = hostSchemaVersion(), hosts = this._slots, len = hosts.length, epoch = this._hostsEpoch;
+    if (this._contractIdx !== undefined && this._contractIdxVer === ver && this._contractIdxLen === len && this._contractIdxEpoch === epoch) return this._contractIdx;
+    const methods = new Map(), dynamicMethodHosts = [], parents = new Map(), parentIdx = new Map(), fallbackParents = new Map(), fallbackParentIdx = new Map(), interfaces = new Map();
+    const allocatable = new Set(), abstracts = new Set(), staticFieldHosts = new Map(), dynamicStaticHosts = [], instanceFieldHosts = new Map(), extraHosts = [];
+    for (let i = 0; i < len; i++) {
+      const h = hosts[i];
+      if (!h || h === LAZY_BUILDING) continue;
+      if (h._methods === undefined) {
+        extraHosts.push({ host: h, index: i });
+        dynamicMethodHosts.push({ host: h, index: i });
+        dynamicStaticHosts.push({ host: h, index: i });
+        continue;
+      }
+      if (h.supports === h._defaultSupports) {
+        for (const [k, fn] of h._methods) if (!methods.has(k)) methods.set(k, { host: h, fn, index: i });
+      } else {
+        dynamicMethodHosts.push({ host: h, index: i });
+      }
+      if (h._parents instanceof Map) {
+        const def = h._defaultedParents;
+        for (const [t, p] of h._parents) {
+          if (!fallbackParents.has(t)) { fallbackParents.set(t, p); fallbackParentIdx.set(t, i); }
+          if ((def === undefined || !def.has(t)) && !parents.has(t)) { parents.set(t, p); parentIdx.set(t, i); }
+        }
+      }
+      if (h._interfaces instanceof Map) {
+        for (const [t, list] of h._interfaces) {
+          if (!list || !list.length) continue;
+          const cur = interfaces.get(t);
+          if (cur === undefined) interfaces.set(t, list.slice());
+          else cur.push(...list);
+        }
+      }
+      const alloc = h._getAllocatable();
+      if (alloc) for (const t of alloc) allocatable.add(t);
+      const abs = h._getAbstracts();
+      if (abs) for (const k of abs) abstracts.add(k);
+      if (h._defaultReadStatic !== undefined && h.readStatic === h._defaultReadStatic) {
+        const flds = h._getFields();
+        if (flds) for (const k of flds.keys()) if (!staticFieldHosts.has(k)) staticFieldHosts.set(k, { host: h, index: i });
+      } else {
+        dynamicStaticHosts.push({ host: h, index: i });
+      }
+      const inf = h._getInstanceFields();
+      if (inf) {
+        for (const k of inf.keys()) {
+          let list = instanceFieldHosts.get(k);
+          if (list === undefined) instanceFieldHosts.set(k, list = []);
+          list.push({ host: h, index: i });
+        }
+      }
+    }
+    this._contractIdxVer = ver;
+    this._contractIdxLen = len;
+    this._contractIdxEpoch = epoch;
+    return this._contractIdx = markNoJavaRefs({ methods, dynamicMethodHosts, parents, parentIdx, fallbackParents, fallbackParentIdx, interfaces, allocatable, abstracts, staticFieldHosts, dynamicStaticHosts, instanceFieldHosts, extraHosts, supportsCache: new Map() });
+  }
+  contractHostFor(key) {
+    this._ensureOwnerOfKey(key);
+    const idx = this.contractIndex(), dyn = idx.dynamicMethodHosts, st = idx.methods.get(key) ?? null;
+    const limit = st !== null ? st.index : Infinity;
+    for (let i = 0; i < dyn.length; i++) {
+      const d = dyn[i];
+      if (d.index >= limit) break;
+      if (d.host.supports(key)) return d.host;
+    }
+    if (st !== null) return st.host;
+    for (let i = 0; i < dyn.length; i++) {
+      const d = dyn[i];
+      if (d.index < limit) continue;
+      if (d.host.supports(key)) return d.host;
+    }
+    return null;
+  }
   readStatic(runtime, field) {
-    for (const host of this.contractHosts) { const hosted = host.readStatic(runtime, field); if (hosted) return hosted; }
+    this._ensureOwner(field.owner);
+    const idx = this.contractIndex(), key = `${field.owner}->${field.name}:${field.type}`;
+    const st = idx.staticFieldHosts.get(key) ?? null, dyn = idx.dynamicStaticHosts, limit = st !== null ? st.index : Infinity;
+    for (let i = 0; i < dyn.length; i++) {
+      const d = dyn[i];
+      if (d.index >= limit) break;
+      const hosted = d.host.readStatic(runtime, field); if (hosted) return hosted;
+    }
+    if (st !== null) { const hosted = st.host.readStatic(runtime, field); if (hosted) return hosted; }
+    for (let i = 0; i < dyn.length; i++) {
+      const d = dyn[i];
+      if (d.index < limit) continue;
+      const hosted = d.host.readStatic(runtime, field); if (hosted) return hosted;
+    }
     // Android 13 Bundle.EMPTY: one singleton whose mMap is the immutable ArrayMap.EMPTY; any insertion throws UnsupportedOperationException("ArrayMap is immutable").
     if ((field.owner === BUNDLE || field.owner === 'Landroid/os/BaseBundle;') && field.name === 'EMPTY' && field.type === BUNDLE) { this.emptyBundles ??= new WeakMap(); if (!this.emptyBundles.has(runtime)) { const value = this.bundle(runtime); runtime.object(value).immutableEmpty = true; this.emptyBundles.set(runtime, value); (runtime.hostStaticValues ??= []).push(value); } return { handled: true, value: this.emptyBundles.get(runtime) }; }
     if (field.owner === 'Landroid/view/View;' && field.type === 'Z' && ['sUseBrokenMakeMeasureSpec', 'sUseZeroUnspecifiedMeasureSpec'].includes(field.name)) { const target = Number(this.manifest?.usesSdk?.targetSdkVersion ?? this.manifest?.usesSdk?.minSdkVersion ?? 1); return { handled: true, value: field.name === 'sUseBrokenMakeMeasureSpec' ? (target <= 17 ? 1 : 0) : (target < 23 ? 1 : 0) }; } // Original AOSP View.java compatibility assignments, derived from actual manifest target.
@@ -424,12 +676,49 @@ export class AndroidPlatform {
     return `Unsupported widget ${type.slice(1, -1).replaceAll('/', '.')}: the lab declares the class but does not implement it, so constructing it would yield a View that cannot measure, draw or take input${blocker ? ` (it needs ${blocker}; docs/WIDGET-ORIGINALS.md)` : ''}`;
   }
   /** SystemServiceRegistry's class -> Context.*_SERVICE name table, over every service host. */
-  serviceNameForClass(type) { return CORE_SERVICE_CLASSES[type] ?? this.javaServices.serviceNameForClass(type) ?? this.appServices.serviceNameForClass(type) ?? this.hardwareServices.serviceNameForClass(type) ?? this.peripheralServices.serviceNameForClass(type) ?? this.storageServices.serviceNameForClass(type) ?? this.systemManagers.serviceNameForClass(type); }
+  serviceNameForClass(type) {
+    const direct = CORE_SERVICE_CLASSES[type] ?? this.appServices.serviceNameForClass(type);
+    if (direct != null) return direct;
+    const lazyProp = LAZY_SERVICE_CLASS_MAP.get(type);
+    return lazyProp ? this[lazyProp].serviceNameForClass(type) : null;
+  }
   /** Services a phone lacks entirely: getSystemService(name) answers null (WifiP2pManager without Wi-Fi Direct, MidiManager without MIDI, CredentialManager without a provider). */
-  get nullServices() { return [...this.peripheralServices.nullServices, ...this.systemManagers.nullServices]; }
+  get nullServices() { return LAZY_NULL_SERVICES; }
   // android.view.View implements KeyEvent.Callback (View.java): KeyEvent.dispatch calls onKeyDown / onKeyUp / onKeyMultiple on the View through that interface, which is how a key
   // no listener and no focused component consumed ends in View's own defaults instead of an IncompatibleClassChangeError.
-  interfaces(type) { return [...this.contractHosts.flatMap(host => host.interfacesOf(type)), ...([INTENT, BUNDLE, 'Landroid/net/Uri;'].includes(type) ? ['Landroid/os/Parcelable;'] : []), ...([INTENT, BUNDLE].includes(type) ? ['Ljava/lang/Cloneable;'] : []), ...(type === 'Landroid/view/View;' ? ['Landroid/view/KeyEvent$Callback;'] : type === 'Landroid/view/ViewGroup;' ? ['Landroid/view/ViewParent;', 'Landroid/view/ViewManager;'] : []), ...(type === ACTIVITY ? ['Landroid/view/LayoutInflater$Factory2;', 'Landroid/view/Window$Callback;', 'Landroid/view/KeyEvent$Callback;', 'Landroid/view/View$OnCreateContextMenuListener;', 'Landroid/content/ComponentCallbacks2;'] : type === 'Landroid/app/Application;' ? ['Landroid/content/ComponentCallbacks2;'] : []), ...this.xmlHost.interfaces(type), ...(this.dialogWindowHost.interfaces?.(type) || []), ...(this.insetsHost.interfaces?.(type) || []), ...(this.viewWindowHost.interfaces(type) || []), ...this.drawableViewHost.interfaces(type)]; }
+  interfaces(type) {
+    const idx = this.contractIndex();
+    let base = idx.interfaces.get(type);
+    if (this._pendingLazy > 0) {
+      const lazyIfs = LAZY_TYPE_INTERFACES_MAP.get(type);
+      if (lazyIfs !== undefined) {
+        if (base === undefined) {
+          if (lazyIfs.length === 1) base = lazyIfs[0][1];
+          else { base = []; for (let i = 0; i < lazyIfs.length; i++) base.push(...lazyIfs[i][1]); }
+        } else {
+          let hasUnmat = false;
+          for (let i = 0; i < lazyIfs.length; i++) if (this._slots[lazyIfs[i][0]] === null || this._slots[lazyIfs[i][0]] === LAZY_BUILDING) { hasUnmat = true; break; }
+          if (hasUnmat) {
+            const merged = [], slots = this._slots;
+            let li = 0;
+            for (let s = 0; s < slots.length; s++) {
+              const slotHost = slots[s];
+              const isLazy = li < lazyIfs.length && lazyIfs[li][0] === s;
+              const sl = slotHost && slotHost !== LAZY_BUILDING ? slotHost._interfaces?.get(type) : (isLazy ? lazyIfs[li][1] : null);
+              if (sl && sl.length) merged.push(...sl);
+              if (isLazy) li++;
+            }
+            base = merged;
+          }
+        }
+      }
+    }
+    if (idx.extraHosts.length) {
+      base = base ? base.slice() : [];
+      for (const e of idx.extraHosts) { const list = e.host.interfacesOf(type); if (list.length) base.push(...list); }
+    }
+    return [...(base ?? []), ...([INTENT, BUNDLE, 'Landroid/net/Uri;'].includes(type) ? ['Landroid/os/Parcelable;'] : []), ...([INTENT, BUNDLE].includes(type) ? ['Ljava/lang/Cloneable;'] : []), ...(type === 'Landroid/view/View;' ? ['Landroid/view/KeyEvent$Callback;'] : type === 'Landroid/view/ViewGroup;' ? ['Landroid/view/ViewParent;', 'Landroid/view/ViewManager;'] : []), ...(type === ACTIVITY ? ['Landroid/view/LayoutInflater$Factory2;', 'Landroid/view/Window$Callback;', 'Landroid/view/KeyEvent$Callback;', 'Landroid/view/View$OnCreateContextMenuListener;', 'Landroid/content/ComponentCallbacks2;'] : type === 'Landroid/app/Application;' ? ['Landroid/content/ComponentCallbacks2;'] : []), ...this.xmlHost.interfaces(type), ...(this.dialogWindowHost.interfaces?.(type) || []), ...(this.insetsHost.interfaces?.(type) || []), ...(this.viewWindowHost.interfaces(type) || []), ...this.drawableViewHost.interfaces(type)];
+  }
   resourcesForContext(runtime, context) {
     const seen=new Set();
     while(context){if(seen.has(context.ref)||seen.size>=128)error('Cyclic resource Context chain');seen.add(context.ref);const object=runtime.object(context);if(object.contextResources)return object.contextResources;context=object.baseContext;}
@@ -800,16 +1089,64 @@ export class AndroidPlatform {
     this.bringTaskToFront(task); if (task.frames.length) this.resumeFrame(runtime, task.frames.at(-1));
     if (previous && this.allFrames().includes(previous)) this.stopFrame(runtime, previous);
   }
-  parent(type) { return this.contractHosts.reduce((found, host) => found || host.parent(type), null) || this.systemBarsHost.parent(type) || this.dialogWindowHost.parent(type) || this.viewCoordinateHost.parent(type) || this.viewStateHost.parent(type) || this.localeService.parent(type) || this.viewWindowHost.parent(type) || this.canvasHost.parent(type) || this.paintHost.parent(type) || this.contentHost.parent(type) || this.drawableViewHost.parent(type) || this.deviceServices.parent(type) || this.insetsHost.parent(type) || this.accessibilityService.parent(type) || this.autofillService.parent(type) || this.inputMethodService.parent(type) || this.clipboardService.parent(type) || this.viewInputHost.parent(type) || PARENTS.get(type) || null; }
+  parent(type) {
+    const idx = this.contractIndex();
+    let found = idx.parents.get(type) ?? null;
+    if (this._pendingLazy > 0) {
+      const lp = LAZY_PARENTS_MAP.get(type);
+      if (lp !== undefined) {
+        const lpSlot = typeof lp === 'number' ? lp : lp[1];
+        const idxSlot = found !== null ? idx.parentIdx.get(type) : Infinity;
+        if (lpSlot < idxSlot) found = typeof lp === 'number' ? 'Ljava/lang/Object;' : lp[0];
+      }
+    }
+    if (!found && idx.extraHosts.length) for (const e of idx.extraHosts) { found = e.host.parent(type); if (found) break; }
+    return found || this.systemBarsHost.parent(type) || this.dialogWindowHost.parent(type) || this.viewCoordinateHost.parent(type) || this.viewStateHost.parent(type) || this.localeService.parent(type) || this.viewWindowHost.parent(type) || this.canvasHost.parent(type) || this.paintHost.parent(type) || this.contentHost.parent(type) || this.drawableViewHost.parent(type) || this.deviceServices.parent(type) || this.insetsHost.parent(type) || this.accessibilityService.parent(type) || this.autofillService.parent(type) || this.inputMethodService.parent(type) || this.clipboardService.parent(type) || this.viewInputHost.parent(type) || PARENTS.get(type) || null;
+  }
   /** Implicit Object parents of contract-host classes: consulted only after the VM's EXTERNAL_PARENTS table. */
-  fallbackParent(type) { return this.contractHosts.reduce((found, host) => found || host.fallbackParent(type), null); }
+  fallbackParent(type) {
+    const idx = this.contractIndex();
+    let found = idx.fallbackParents.get(type) ?? null;
+    if (this._pendingLazy > 0) {
+      const lf = LAZY_FALLBACK_PARENTS_MAP.get(type) ?? LAZY_PARENTS_MAP.get(type);
+      if (lf !== undefined) {
+        const lfSlot = typeof lf === 'number' ? lf : lf[1];
+        const idxSlot = found !== null ? idx.fallbackParentIdx.get(type) : Infinity;
+        if (lfSlot < idxSlot) found = typeof lf === 'number' ? 'Ljava/lang/Object;' : lf[0];
+      }
+    }
+    if (found || !idx.extraHosts.length) return found;
+    for (const e of idx.extraHosts) { const p = e.host.fallbackParent(type); if (p) return p; }
+    return null;
+  }
   /** The device options this run has on (the trace and the page show them): null when none is on. */
   deviceOptionsSnapshot() { return this.microg ? { microg: { version: this.microg.version, packages: [...this.microg.packages], failures: this.microg.failures.map(item => ({ ...item })), entryPoints: describeMicrogEntryPoints(this.microg), unimplemented: describeMicrogStubs(this.microg), services: describeMicrogServices(this.microg), data: this.deviceData?.status?.() ?? null } } : null; }
   /** The package of a Context (ContextImpl.getPackageName): a companion package's Context names its own package, every other Context the app's. */
   contextPackageName(runtime, context) { return this.packages?.multi ? this.packages.contextEntry(runtime, context).name : this.packageName; }
-  canAllocate(type) { if (type === 'Landroid/view/View;' || type === ACTIVITY) return true;   // `new Activity()`: Activity has a public no-arg constructor (an unattached instance, as a shrinker may leave behind)
-    return this.contractHosts.some(host => host.canAllocate(type)) || this.dialogWindowHost.canAllocate(type) || this.canvasHost.canAllocate(type) || this.paintHost.canAllocate(type) || this.contentHost.canAllocate(type) || this.drawableViewHost.canAllocate(type) || [LOCALE, LOCALES, PACKAGE_MANAGER, COMPONENT, APPLICATION_INFO, ACTIVITY_INFO, CONFIGURATION, METRICS, INFLATER, ATTRIBUTES, ...PARAM_TYPES, EDITABLE, ...Object.keys(WIDGET_PARENTS).map(name => `Landroid/widget/${name};`), FRAGMENT, FRAGMENT_MANAGER, TRANSACTION, APPLICATION, APP_CONTEXT, PROCESS_INFO, INTENT, BUNDLE, 'Landroid/os/BaseBundle;', 'Landroid/os/PersistableBundle;', 'Landroid/content/res/Resources;'].includes(type); }
-  supports(key) { return this.supportsUncached(key); }
+  canAllocate(type) {
+    if (type === 'Landroid/view/View;' || type === ACTIVITY || BUILTIN_ALLOCATABLE.has(type)) return true;   // `new Activity()`: Activity has a public no-arg constructor (an unattached instance, as a shrinker may leave behind)
+    if (this._pendingLazy > 0 && LAZY_ALLOCATABLE_SET.has(type)) return true;
+    const idx = this.contractIndex();
+    if (idx.allocatable.has(type)) return true;
+    if (idx.extraHosts.length) for (const e of idx.extraHosts) if (e.host.canAllocate(type)) return true;
+    return this.dialogWindowHost.canAllocate(type) || this.canvasHost.canAllocate(type) || this.paintHost.canAllocate(type) || this.contentHost.canAllocate(type) || this.drawableViewHost.canAllocate(type);
+  }
+  supports(key) {
+    this._ensureOwnerOfKey(key);
+    const idx = this.contractIndex();
+    const cached = idx.supportsCache.get(key);
+    if (cached !== undefined) return cached;
+    const dyn = idx.dynamicMethodHosts;
+    let isDynKey = false;
+    for (let i = 0; i < dyn.length; i++) {
+      const h = dyn[i].host;
+      if (h.supports(key)) return true;
+      if (h.fnFor && h.fnFor(key) !== undefined) isDynKey = true;
+    }
+    const res = idx.methods.has(key) || this.supportsNonContract(key);
+    if (!isDynKey) idx.supportsCache.set(key, res);
+    return res;
+  }
   /** The result types of the methods this platform's method tables (KEYS, the style backend, the XML host) serve as `owner->name(params)`: reflection over a host-modelled
    *  class finds a served method whatever its result type (Intent.setFlags returns the Intent), not only one with a primitive result. */
   hostedResults(owner, name, params) {
@@ -822,8 +1159,20 @@ export class AndroidPlatform {
     return hostedIndex.map.get(`${owner}->${name}(${params})`) ?? [];
   }
   /** A method a host interface declares abstractly (host-contract abstractMethod): it exists for JNI and reflection; calls dispatch on the receiver. */
-  declaresAbstract(key) { return this.contractHosts.some(host => host.declares?.(key)); }
-  supportsUncached(key) { return this.contractHosts.some(host => host.supports(key)) || this.systemBarsHost.supports(key) || this.dialogWindowHost.supports(key) || this.viewOutlineHost.supports(key) || this.composeCanvasHost.supports(key) || this.viewTransformHost.supports(key) || this.viewPropertyAnimatorHost.supports(key) || this.viewCoordinateHost.supports(key) || this.editableTextHost.supports(key) || this.componentCallbacksHost.supports(key) || this.viewStateHost.supports(key) || this.localeService.supports(key) || this.viewWindowHost.supports(key) || this.canvasHost.supports(key) || this.paintHost.supports(key) || this.contentHost.supports(key) || this.drawableViewHost.supports(key) || this.deviceServices.supports(key) || this.insetsHost.supports(key) || this.accessibilityService.supports(key) || this.viewLayoutHost.supports(key) || this.autofillService.supports(key) || this.inputMethodService.supports(key) || this.clipboardService.supports(key) || this.viewInputHost.supports(key) || KEYS.has(key) || STYLE_METHODS.has(key) || this.viewTreeHost.supports(key) || XML_METHODS.has(key); }
+  declaresAbstract(key) {
+    this._ensureOwnerOfKey(key);
+    const idx = this.contractIndex();
+    if (idx.abstracts.has(key)) return true;
+    if (idx.extraHosts.length) for (const e of idx.extraHosts) if (e.host.declares?.(key)) return true;
+    return false;
+  }
+  supportsNonContract(key) { return this.systemBarsHost.supports(key) || this.dialogWindowHost.supports(key) || this.viewOutlineHost.supports(key) || this.composeCanvasHost.supports(key) || this.viewTransformHost.supports(key) || this.viewPropertyAnimatorHost.supports(key) || this.viewCoordinateHost.supports(key) || this.editableTextHost.supports(key) || this.componentCallbacksHost.supports(key) || this.viewStateHost.supports(key) || this.localeService.supports(key) || this.viewWindowHost.supports(key) || this.canvasHost.supports(key) || this.paintHost.supports(key) || this.contentHost.supports(key) || this.drawableViewHost.supports(key) || this.deviceServices.supports(key) || this.insetsHost.supports(key) || this.accessibilityService.supports(key) || this.viewLayoutHost.supports(key) || this.autofillService.supports(key) || this.inputMethodService.supports(key) || this.clipboardService.supports(key) || this.viewInputHost.supports(key) || KEYS.has(key) || STYLE_METHODS.has(key) || this.viewTreeHost.supports(key) || XML_METHODS.has(key); }
+  supportsUncached(key) {
+    this._ensureOwnerOfKey(key);
+    const idx = this.contractIndex();
+    for (let i = 0; i < idx.dynamicMethodHosts.length; i++) if (idx.dynamicMethodHosts[i].host.supports(key)) return true;
+    return idx.methods.has(key) || this.supportsNonContract(key);
+  }
   /** What the page shows in a View's box besides its children, in drawing order: the disappearing children of a group (a removed child whose Animation or LayoutTransition
    *  still runs: ViewGroup.dispatchDraw draws them after the children) and the Views of its overlay. */
   extraChildren(runtime, ref) {
@@ -841,7 +1190,10 @@ export class AndroidPlatform {
   /** A View got its overlay (View.getOverlay()): the OverlayViewGroup takes the host View's attachment, as its constructor takes mAttachInfo. */
   viewOverlayCreated(runtime, ref) { const view = runtime.object(ref), group = this.viewApi.overlayView(runtime, ref); if (group && view.attached) this.attachTree(runtime, group, true, new Set(), view.visibility ?? 0); }
   viewKind(runtime, object) {
-    const kind = this.drawableViewHost.viewKind(runtime, object) ?? this.webView.viewKind(runtime, object) ?? this.camera.viewKind(runtime, object); if (kind) return kind;
+    const kind = this.drawableViewHost.viewKind(runtime, object)
+      ?? (runtime.isSubtype(object.type, 'Landroid/webkit/WebView;') ? 'webview' : null)
+      ?? ((object.textureView || object.surfaceView) && (object.type === 'Landroid/view/TextureView;' || object.type === 'Landroid/view/SurfaceView;') ? 'view' : null);
+    if (kind) return kind;
     for (const [name, containerKind] of [['ScrollView', 'scroll'], ['LinearLayout', 'linear'], ['FrameLayout', 'frame']]) if (runtime.isSubtype(object.type, `Landroid/widget/${name};`)) return containerKind;
     if (runtime.isSubtype(object.type, 'Landroid/view/ViewGroup;')) return 'group';
     if (object.type === 'Landroid/view/View;' || (runtime.dex.classes.has(object.type) || runtime.classes.has(object.type)) && runtime.isSubtype(object.type, 'Landroid/view/View;') && !['TextView', 'ProgressBar'].some(name => runtime.isSubtype(object.type, `Landroid/widget/${name};`))) return 'view';
@@ -867,9 +1219,36 @@ export class AndroidPlatform {
     return frame;
   }
   syncCurrent(runtime) { if (runtime.activity) { const frame = this.frame(runtime); frame.root = runtime.root; } }
-  reflectionDefinition(owner, kind, name, parameters, publicOnly) { return this.contractHosts.reduce((found, host) => found || host.reflectionDefinition(owner, kind, name, parameters), null) || this.styleBackend.reflectionDefinition(owner,kind,name,parameters,publicOnly) || this.composeCanvasHost.reflectionDefinition(owner, kind, name, parameters, publicOnly) || this.insetsHost.reflectionDefinition(owner, kind, name, parameters, publicOnly) || this.accessibilityService.reflectionDefinition(owner, kind, name, parameters, publicOnly); }
+  reflectionDefinition(owner, kind, name, parameters, publicOnly) {
+    this._ensureOwner(owner);
+    const slots = this._slots;
+    for (let i = 0; i < slots.length; i++) { const h = slots[i]; if (h && h !== LAZY_BUILDING) { const found = h.reflectionDefinition(owner, kind, name, parameters); if (found) return found; } }
+    return this.styleBackend.reflectionDefinition(owner,kind,name,parameters,publicOnly) || this.composeCanvasHost.reflectionDefinition(owner, kind, name, parameters, publicOnly) || this.insetsHost.reflectionDefinition(owner, kind, name, parameters, publicOnly) || this.accessibilityService.reflectionDefinition(owner, kind, name, parameters, publicOnly);
+  }
   resolveExternalField(runtime, field) {
-    for (const host of this.contractHosts) { const hosted = host.resolveExternalField(runtime, field); if (hosted) return hosted; }
+    const nt = field.nameType ?? `${field.name}:${field.type}`;
+    const idx = this.contractIndex(), list = idx.instanceFieldHosts.get(nt);
+    const lazyList = this._pendingLazy > 0 ? LAZY_INST_FIELD_OWNERS_MAP.get(nt) : undefined;
+    if (list !== undefined && lazyList === undefined) {
+      for (let i = 0; i < list.length; i++) { const hosted = list[i].host.resolveExternalField(runtime, field); if (hosted) return hosted; }
+    } else if (list === undefined && lazyList !== undefined) {
+      for (let i = 0; i < lazyList.length; i++) { const hosted = matchExternalFieldOwners(runtime, field, lazyList[i][1]); if (hosted) return hosted; }
+    } else if (list !== undefined && lazyList !== undefined) {
+      let li = 0, zi = 0;
+      while (li < list.length || zi < lazyList.length) {
+        const lSlot = li < list.length ? list[li].index : Infinity;
+        const zSlot = zi < lazyList.length ? lazyList[zi][0] : Infinity;
+        if (lSlot <= zSlot) {
+          const hosted = list[li++].host.resolveExternalField(runtime, field);
+          if (hosted) return hosted;
+          if (lSlot === zSlot) zi++;
+        } else {
+          const hosted = matchExternalFieldOwners(runtime, field, lazyList[zi++][1]);
+          if (hosted) return hosted;
+        }
+      }
+    }
+    if (idx.extraHosts.length) for (const e of idx.extraHosts) { const hosted = e.host.resolveExternalField(runtime, field); if (hosted) return hosted; }
     if (runtime.isSubtype(field.owner, 'Landroid/view/View;') && ['mScrollX', 'mScrollY'].includes(field.name) && field.type === 'I')
       return { ...field, owner: 'Landroid/view/View;', key: `Landroid/view/View;->${field.name}:I` };
     if (runtime.isSubtype(field.owner, 'Landroid/graphics/Canvas;') &&
@@ -1754,7 +2133,7 @@ export class AndroidPlatform {
    * the answer depends on the key alone. Before, every bridged call into the chain rebuilt the key text once per host it asked (up to 26 strings, flattened and hashed for each lookup).
    */
   chainRoute(key) {
-    if (this.chainRouteFor !== this.contractHosts.length) { this.chainRoutes = new Map(); this.chainRouteFor = this.contractHosts.length; }
+    if (this.chainRouteFor !== this._slots.length) { this.chainRoutes = markNoJavaRefs(new Map()); this.chainRouteFor = this._slots.length; }
     let route = this.chainRoutes.get(key);
     if (route === undefined) { route = CHAIN_HOSTS.filter(entry => entry.claims(this, key)); this.chainRoutes.set(key, route = route.length ? route : NO_ROUTE); }
     return route;
@@ -1765,15 +2144,47 @@ export class AndroidPlatform {
       const entry = this.packageScopeOf(runtime, method, args, mode); if (entry && entry !== this.resourcePackageEntry) return this.withPackageResources(runtime, entry, () => this.invoke(runtime, method, args, mode, knownKey));
     }
     const key = knownKey ?? `${owner}->${name}${method.signature}`;   // knownKey: the bridge's key (APKRuntime.bridgeCore), the same text
-    {   // the contract host that serves the key is remembered once found (about thirty hosts were asked on every bridged call); a miss is remembered while no host defines a method (hostDefinitions)
-      // and the host list is the same, since hosts can define methods later
-      const routes = this.contractRoutes ??= new Map(); let host = routes.get(key);
-      if (host === undefined || !host.supports(key)) {
-        if (this.contractMissesAt !== hostDefinitions() || this.contractMissesFor !== this.contractHosts.length) { this.contractMisses = new Set(); this.contractMissesAt = hostDefinitions(); this.contractMissesFor = this.contractHosts.length; }
-        host = this.contractMisses.has(key) ? undefined : this.contractHosts.find(candidate => candidate.supports(key));
-        if (host !== undefined) routes.set(key, host); else { routes.delete(key); this.contractMisses.add(key); }
+    {   // the contract host that serves the key (and its bound function) is remembered once found; invalidated only if a host defines new methods or the host list changes
+      this._ensureOwner(owner);
+      const defs = hostDefinitions(), hosts = this._slots, len = hosts.length, epoch = this._hostsEpoch;
+      if (this.contractRoutesAt !== defs || this.contractRoutesFor !== len || this.contractRoutesEpoch !== epoch) {
+        this.contractRoutes = new Map();
+        this.contractRoutesAt = defs;
+        this.contractRoutesFor = len;
+        this.contractRoutesEpoch = epoch;
       }
-      if (host !== undefined) return host.invoke(runtime, method, args);
+      let route = this.contractRoutes.get(key);
+      if (route === undefined) {
+        const idx = this.contractIndex(), dyn = idx.dynamicMethodHosts, st = idx.methods.get(key) ?? null;
+        const limit = st !== null ? st.index : Infinity;
+        let found = null, skipCache = false;
+        for (let i = 0; i < dyn.length; i++) {
+          const d = dyn[i];
+          if (d.index >= limit) break;
+          if (d.host.supports(key)) { found = { host: d.host, fn: d.host.fnFor ? d.host.fnFor(key) : null, dynamic: true, index: d.index }; break; }
+          if (d.host.fnFor && d.host.fnFor(key) !== undefined) skipCache = true;
+        }
+        if (found === null && st !== null) found = { host: st.host, fn: st.fn, dynamic: false, index: st.index };
+        if (found === null) {
+          for (let i = 0; i < dyn.length; i++) {
+            const d = dyn[i];
+            if (d.index < limit) continue;
+            if (d.host.supports(key)) { found = { host: d.host, fn: d.host.fnFor ? d.host.fnFor(key) : null, dynamic: true, index: d.index }; break; }
+            if (d.host.fnFor && d.host.fnFor(key) !== undefined) skipCache = true;
+          }
+        }
+        route = found;
+        if (!skipCache) this.contractRoutes.set(key, route);
+      }
+      if (route !== null) {
+        if (!route.dynamic || route.host.supports(key)) {
+          return route.fn !== null ? route.host.callWith(runtime, method, args, route.fn) : route.host.invoke(runtime, method, args);
+        }
+        for (let i = route.index + 1; i < len; i++) {
+          const candidate = hosts[i];
+          if (candidate && candidate.supports(key)) return candidate.invoke(runtime, method, args);
+        }
+      }
     }
     const route = this.chainRoute(key);
     for (let i = 0; i < route.length; i++) { const result = route[i].call(this, runtime, method, args); if (result !== CHAIN_NEXT) return result; }
@@ -1934,7 +2345,7 @@ export class AndroidPlatform {
       if (name === 'isRestricted') { let ref = receiver; const seen = new Set(); while (ref) { if (seen.has(ref.ref) || seen.size > 64) error('Cyclic ContextWrapper chain'); seen.add(ref.ref); const context = runtime.object(ref); if (context.contextFlags !== undefined) return context.contextFlags & 4 ? 1 : 0; ref = context.baseContext; } return 0; }
       if (name === 'getClassLoader') return runtime.applicationClassLoader ??= this.classLoaders.createApplicationLoader(runtime);
       if (name === 'getSystemServiceName') { if (args[1] === null || args[1] === 0) runtime.throwJava('Ljava/lang/NullPointerException;', null); return this.serviceNameForClass(runtime.object(args[1]).classType); }
-      if (name === 'getSystemService') { let serviceName = args[1]; if (method.parameters[0] === 'Ljava/lang/Class;') { const type = runtime.object(args[1]).classType; serviceName = this.serviceNameForClass(type); if (!serviceName) { if (absentModuleService(type)) { runtime.record(`SERVICE ${type} -> null: its mainline module is not installed in the virtual device`); return null; } error(`System service class ${type} is not installed in the virtual device`); } } if (serviceName === 'layout_inflater') return this.inflater(runtime, receiver); const service = this.dialogWindowHost.getService(runtime,receiver,serviceName) || this.accessibilityService.getService(runtime, serviceName) || this.autofillService.getService(runtime, serviceName) || this.clipboardService.getService(runtime, serviceName) || this.inputMethodService.getService(runtime, serviceName) || this.deviceState.getService(runtime, serviceName) || this.jobScheduler.getService(runtime, serviceName) || this.javaServices.getService(runtime, serviceName) || this.appServices.getService(runtime, serviceName) || this.hardwareServices.getService(runtime, serviceName) || this.peripheralServices.getService(runtime, serviceName) || this.storageServices.getService(runtime, serviceName) || this.systemManagers.getService(runtime, serviceName); if (service) return service; if (this.nullServices.includes(serviceName)) return null; error(`System service ${serviceName} is not installed in the virtual device`); }
+      if (name === 'getSystemService') { let serviceName = args[1]; if (method.parameters[0] === 'Ljava/lang/Class;') { const type = runtime.object(args[1]).classType; serviceName = this.serviceNameForClass(type); if (!serviceName) { if (absentModuleService(type)) { runtime.record(`SERVICE ${type} -> null: its mainline module is not installed in the virtual device`); return null; } error(`System service class ${type} is not installed in the virtual device`); } } if (serviceName === 'layout_inflater') return this.inflater(runtime, receiver); const lazySvcProp = LAZY_SERVICE_NAME_MAP.get(serviceName); const service = this.dialogWindowHost.getService(runtime,receiver,serviceName) || this.accessibilityService.getService(runtime, serviceName) || this.autofillService.getService(runtime, serviceName) || this.clipboardService.getService(runtime, serviceName) || this.inputMethodService.getService(runtime, serviceName) || this.deviceState.getService(runtime, serviceName) || this.appServices.getService(runtime, serviceName) || (lazySvcProp ? this[lazySvcProp].getService(runtime, serviceName) : null); if (service) return service; if (this.nullServices.includes(serviceName)) return null; error(`System service ${serviceName} is not installed in the virtual device`); }
       if (owner === APPLICATION && name === 'registerActivityLifecycleCallbacks') { this.applicationCallbacks.push(args[1]); return; }
       if (name === 'registerActivityLifecycleCallbacks' && runtime.isSubtype(runtime.object(receiver).type, ACTIVITY)) { if (nullish(args[1])) error('Activity lifecycle callback is null'); (runtime.object(receiver).activityCallbacks ??= []).push(args[1]); return; }
       if (name === 'unregisterActivityLifecycleCallbacks' && runtime.isSubtype(runtime.object(receiver).type, ACTIVITY)) { const list = runtime.object(receiver).activityCallbacks ?? [], index = list.findIndex(ref => sameRef(ref, args[1])); if (index >= 0) list.splice(index, 1); return; }
@@ -2443,7 +2854,7 @@ export class AndroidPlatform {
       if (!attached) { this.visibilityCallback(runtime, ref, 'onWindowVisibilityChanged', '(I)V', ['I'], [8]); if (this.viewShown(runtime, ref)) this.visibilityCallback(runtime, ref, 'onVisibilityAggregated', '(Z)V', ['Z'], [0]); }
       runtime.dispatch({ owner: object.type, name: attached ? 'onAttachedToWindow' : 'onDetachedFromWindow', signature: '()V', parameters: [], result: 'V' }, [ref], 'virtual');
       this.drawableViewHost.afterAttach(runtime, ref, attached);
-      this.progressBarApi.afterAttach(runtime, ref, attached);
+      if (!attached && object.pb) this.progressBarApi.afterAttach(runtime, ref, attached);
       // View.dispatchAttachedToWindow / dispatchDetachedFromWindow: "if (mOverlay != null) mOverlay.getOverlayView().dispatch..."
       if (object.overlay) { const group = this.viewApi.overlayView(runtime, ref); if (group) this.attachTree(runtime, group, attached, seen, attached ? object.visibility ?? 0 : null); }
       this.viewTreeHost.afterAttach(runtime, ref, attached);
@@ -2544,7 +2955,18 @@ export class AndroidPlatform {
   /** The frame is still the live instance of its task: not finishing, finished, destroyed or replaced. */
   launchAlive(frame) { return !frame.finished && !frame.destroyed && !frame.finishing && !frame.finishRequested && !frame.finishQueued && !this.finishedActivities.has(frame.activity.ref) && this.allFrames().includes(frame); }
   afterActivityCreate(runtime, activity = runtime.activity) {
-    if (this.finishedActivities.has(activity?.ref)) return; const frame = this.frame(runtime, activity); if (frame.lifecycleStage >= 2) return; frame.lifecycleStage = 2; this.activityApi.noteDecorActionBar?.(runtime, activity); this.moveFragments(runtime, frame, 2);
+    if (this.finishedActivities.has(activity?.ref)) return; const frame = this.frame(runtime, activity); if (frame.lifecycleStage >= 2) return; frame.lifecycleStage = 2;
+    const actApi = this._slots[LAZY_HOST_SLOTS.activityApi];
+    if (actApi) actApi.noteDecorActionBar?.(runtime, activity);
+    else {
+      const table = this.resources?.table, framework = this.resources?.frameworkTable;
+      if (table?.getThemeAttribute && framework) {
+        const theme = runtime.object(this.styleBackend.theme(runtime, activity)).themeValues;
+        const truthy = name => { const id = framework.findId(`attr/${name}`), found = id ? table.getThemeAttribute(theme, id, true) : null; return !!found && found.value.kind === 'boolean' && found.value.value === true; };
+        if (truthy('windowActionBar') && !truthy('windowNoTitle')) this.noteFrameworkGap(runtime, 'decor-action-bar', "the decor action bar of a theme with android:windowActionBar (PhoneWindow's screen_action_bar layout with com.android.internal.app.WindowDecorActionBar): the Activity window has no bar, Activity.getActionBar() returns null until setActionBar(Toolbar), and the options menu is not created at start (onCreateOptionsMenu is not called) nor shown");
+      }
+    }
+    this.moveFragments(runtime, frame, 2);
     // ActivityThread checks mFinished after every step of the launch (performLaunchActivity, handleStartActivity, performResumeActivity): an Activity that finished (or was replaced) inside onCreate / onStart /
     // onRestoreInstanceState / onPostCreate is already torn down by then and gets none of the following callbacks.
     const alive = () => this.launchAlive(frame);
@@ -3274,4 +3696,20 @@ export class AndroidPlatform {
     if (name.startsWith('get') && name.endsWith('Extra')) { const fallback = args.length > 2 ? args[2] : null; return this.get(runtime, value, args[1], method.result, fallback); }
     error(`Unsupported Intent operation ${name}`);
   }
+}
+
+for (const [prop, slot] of Object.entries(LAZY_HOST_SLOTS)) {
+  Object.defineProperty(AndroidPlatform.prototype, prop, {
+    configurable: true, enumerable: true,
+    get() { return this._materializeSlot(slot); },
+    set(value) { Object.defineProperty(this, prop, { value, writable: true, configurable: true, enumerable: true }); },
+  });
+}
+for (const [alias, prop] of Object.entries(LAZY_HOST_ALIASES)) {
+  const slot = LAZY_HOST_SLOTS[prop];
+  Object.defineProperty(AndroidPlatform.prototype, alias, {
+    configurable: true, enumerable: true,
+    get() { if (this._slots[slot] === null) this._materializeSlot(slot); return Object.hasOwn(this, alias) ? this[alias] : undefined; },
+    set(value) { Object.defineProperty(this, alias, { value, writable: true, configurable: true, enumerable: true }); },
+  });
 }

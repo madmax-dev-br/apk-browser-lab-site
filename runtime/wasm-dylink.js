@@ -8,11 +8,28 @@ export const WASM_SYMBOL_BINDING_WEAK = 1, WASM_SYMBOL_VISIBILITY_HIDDEN = 4, WA
 const KINDS = ['function', 'table', 'memory', 'global', 'tag'];
 const VALTYPE = { 0x7f: 'i32', 0x7e: 'i64', 0x7d: 'f32', 0x7c: 'f64', 0x7b: 'v128', 0x70: 'funcref', 0x6f: 'externref' };
 
+const UTF8 = new TextDecoder();
 class Reader {
   constructor(bytes, at = 0) { this.b = bytes; this.i = at; }
   u8() { return this.b[this.i++]; }
   leb() { let r = 0, shift = 0, byte; do { byte = this.b[this.i++]; r += (byte & 0x7f) * 2 ** shift; shift += 7; } while (byte & 0x80); return r; }
-  str() { const n = this.leb(), s = new TextDecoder().decode(this.b.subarray(this.i, this.i + n)); this.i += n; return s; }
+  str() {
+    const n = this.leb(), b = this.b, start = this.i, end = start + n;
+    this.i = end;
+    if (n === 0) return '';
+    if (n <= 64) {
+      let ascii = true;
+      for (let k = start; k < end; k++) if (b[k] >= 128) { ascii = false; break; }
+      if (ascii) {
+        let s = '', k = start;
+        const end4 = end - 3;
+        for (; k < end4; k += 4) s += String.fromCharCode(b[k], b[k + 1], b[k + 2], b[k + 3]);
+        for (; k < end; k++) s += String.fromCharCode(b[k]);
+        return s;
+      }
+    }
+    return UTF8.decode(b.subarray(start, end));
+  }
 }
 
 /** Parses a wasm binary into { dylink, imports, exports, memory } or throws on a malformed module. dylink is null for non-relocatable modules. */

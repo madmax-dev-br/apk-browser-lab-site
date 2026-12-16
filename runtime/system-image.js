@@ -2,8 +2,8 @@
 // programs built from AOSP's own sources (scripts/build-system-programs.sh, vendor/system-programs): toybox (external/toybox), mksh as /system/bin/sh (external/mksh) and
 // toolbox (system/core/toolbox: getprop, setprop, start, stop). As on a production device there is no su, no busybox, nothing in /system/xbin and no /bin.
 // Also here: the mount table an app's mount namespace sees, the kernel's uname, and the file labels the programs report. Everything is fixed for every app.
-import { identityProperties } from './device-identity.js?v=93ddccf23caf';
-import { CA_CERTIFICATES } from './ca-certificates-data.js?v=93ddccf23caf';
+import { identityProperties } from './device-identity.js?v=832d855f5560';
+import { CA_CERTIFICATES } from './ca-certificates-data.js?v=832d855f5560';
 
 /** The programs and what /system/bin holds for each: toybox's symlinks are Android.bp's `toybox_symlinks` (device variant), toolbox's its `symlinks`. */
 export const TOYBOX_SYMLINKS = Object.freeze(['[', 'acpi', 'base64', 'basename', 'blockdev', 'cal', 'cat', 'chattr', 'chcon', 'chgrp', 'chmod', 'chown', 'chroot', 'chrt', 'cksum', 'clear', 'comm', 'cmp', 'cp', 'cpio', 'cut',
@@ -49,17 +49,33 @@ export function installSystemImage(fs, programs = null) {
   // /system/etc/security/cacerts: the system CA certificates of AOSP android-13.0.0_r1 (system/ca-certificates files/, src/ca-certificates-data.js), root:root 0644 as the `cacerts`
   // module installs them. Conscrypt's TrustedCertificateStore reads them ($ANDROID_ROOT/etc/security/cacerts): the KeyStore "AndroidCAStore" and the default TrustManager's anchors.
   dir('/system/etc/security'); dir(CA_CERTS_DIR);
-  for (const [name, bytes] of caCertificateFiles()) fs.put(`${CA_CERTS_DIR}/${name}`, { type: 'file', buf: bytes, size: bytes.length, mtime: IMAGE_TIME_MS, mode: 0o644, uid: 0, gid: 0, mounted: true, system: true });
+  const populateCaCerts = () => {
+    for (const [name, entry] of Object.entries(CA_CERTIFICATES)) {
+      let encoded = null;
+      const node = { type: 'file', size: entry.text.length, mtime: IMAGE_TIME_MS, mode: 0o644, uid: 0, gid: 0, mounted: true, system: true };
+      Object.defineProperty(node, 'buf', { enumerable: false, configurable: true, get() { return encoded ??= encodeCaCert(name, entry.text); }, set(v) { encoded = v; } });
+      fs.put(`${CA_CERTS_DIR}/${name}`, node);
+    }
+  };
+  if (typeof fs.registerLazyDir === 'function') fs.registerLazyDir(CA_CERTS_DIR, populateCaCerts);
+  else populateCaCerts();
   for (const path of ['/system_ext', '/vendor', '/product', '/apex']) fs.readOnly.add(path);
   fs.systemImage = { programs: null };
   if (programs) fillPrograms(fs, programs);
   return fs.systemImage;
 }
 export const CA_CERTS_DIR = '/system/etc/security/cacerts';
+const caBytesCache = new Map();
+let caEncoder = null;
+function encodeCaCert(name, text) {
+  let bytes = caBytesCache.get(name);
+  if (bytes === undefined) { caEncoder ??= new TextEncoder(); bytes = caEncoder.encode(text); caBytesCache.set(name, bytes); }
+  return bytes;
+}
 let caFiles = null;
 /** The bytes of the system CA files, encoded once and shared by every file system (the partition is read-only). */
 export function caCertificateFiles() {
-  if (!caFiles) { const encoder = new TextEncoder(); caFiles = Object.entries(CA_CERTIFICATES).map(([name, { text }]) => [name, encoder.encode(text)]); }
+  if (!caFiles) caFiles = Object.entries(CA_CERTIFICATES).map(([name, { text }]) => [name, encodeCaCert(name, text)]);
   return caFiles;
 }
 function fillPrograms(fs, programs) {

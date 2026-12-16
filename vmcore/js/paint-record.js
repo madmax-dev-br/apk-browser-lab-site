@@ -31,7 +31,7 @@
 //
 // The JavaScript VM has no payload: there the state stays as it was and nothing here runs.
 
-import { APKError } from '../../runtime/apk-error.js?v=93ddccf23caf';
+import { APKError } from '../../runtime/apk-error.js?v=832d855f5560';
 
 /** paint.h: the Paint record's payload. */
 export const PAINT_RECORD = Object.freeze({
@@ -88,20 +88,21 @@ export class PaintRecords {
     const space = this.engine.space, i32 = space.i32, dirty = i32[(at + PAINT_RECORD.dirty) >> 2]; if (dirty === 0) return state;
     i32[(at + PAINT_RECORD.dirty) >> 2] = 0;
     if (dirty & DIRTY_SCALARS) {
-      const f32 = space.f32;
-      state.color = i32[(at + 12) >> 2]; state.flags = i32[(at + 16) >> 2]; state.hyphenEdit = i32[(at + 20) >> 2];
-      const long = i32[(at + 24) >> 2];
+      const f32 = space.f32, base = at >> 2;
+      state.color = i32[base + 3]; state.flags = i32[base + 4]; state.hyphenEdit = i32[base + 5];
+      const long = i32[base + 6];
       if (long === COLOR_LONG_SET) state.colorLong = space.i64[(at + 32) >> 3]; else if (long === COLOR_LONG_NULL) state.colorLong = null; else if (state.colorLong !== undefined) state.colorLong = undefined;
-      for (const [property, offset] of FLOATS) state[property] = f32[(at + offset) >> 2];
-      for (const [property, offset] of INTS) state[property] = i32[(at + offset) >> 2];
-      state.elegantTextHeight = i32[(at + 96) >> 2] !== 0;
+      state.strokeWidth = f32[base + 12]; state.strokeMiter = f32[base + 13]; state.textSize = f32[base + 14]; state.textScaleX = f32[base + 15];
+      state.textSkewX = f32[base + 16]; state.letterSpacing = f32[base + 17]; state.wordSpacing = f32[base + 18];
+      state.style = i32[base + 19]; state.strokeCap = i32[base + 20]; state.strokeJoin = i32[base + 21]; state.textAlign = i32[base + 22]; state.hinting = i32[base + 23];
+      state.elegantTextHeight = i32[base + 24] !== 0;
     }
     if (dirty > DIRTY_SCALARS) {
-      const present = i32[(at + PAINT_RECORD.present) >> 2];
+      const present = i32[(at + PAINT_RECORD.present) >> 2], u32 = space.u32;
       for (let i = 0; i < REFS.length; i++) {
         if (!(dirty & (2 << i))) continue;
-        const [property, offset, bit] = REFS[i];
-        if (bit === 0 || (present & bit)) state[property] = space.refValue(space.u32[(at + offset) >> 2]);
+        const entry = REFS[i], property = entry[0], offset = entry[1], bit = entry[2];
+        if (bit === 0 || (present & bit)) state[property] = space.refValue(u32[(at + offset) >> 2]);
         else if (state[property] !== undefined) state[property] = undefined;
         if (offset === PAINT_RECORD.textLocales) state.textLocaleTag = this.localeTag(state.textLocalesRef);
       }
@@ -117,25 +118,27 @@ export class PaintRecords {
   /** State -> memory of the record of `facade`, after the paint host changed it: the scalars, and the references too with `references`. */
   push(state, facade, references = false) { const at = this.at(facade); if (at) this.write(state, at, references); }
   write(state, at, references) {
-    const space = this.engine.space, i32 = space.i32, f32 = space.f32, long = state.colorLong;
-    i32[(at + 12) >> 2] = state.color; i32[(at + 16) >> 2] = state.flags; i32[(at + 20) >> 2] = state.hyphenEdit;
-    if (long === undefined) i32[(at + 24) >> 2] = COLOR_LONG_UNSET;
-    else if (long === null) i32[(at + 24) >> 2] = COLOR_LONG_NULL;
-    else { space.i64[(at + 32) >> 3] = BigInt.asIntN(64, BigInt(long)); i32[(at + 24) >> 2] = COLOR_LONG_SET; }
-    for (const [property, offset] of FLOATS) f32[(at + offset) >> 2] = state[property];
-    for (const [property, offset] of INTS) i32[(at + offset) >> 2] = state[property];
-    i32[(at + 96) >> 2] = state.elegantTextHeight ? 1 : 0;
-    i32[(at + PAINT_RECORD.extras) >> 2] = (state.shadowLayer !== undefined ? 1 : 0) | (state.fontFeatureSettings != null ? 2 : 0) | (state.fontVariationSettings != null ? 4 : 0);
+    const space = this.engine.space, i32 = space.i32, f32 = space.f32, base = at >> 2, long = state.colorLong;
+    i32[base + 3] = state.color; i32[base + 4] = state.flags; i32[base + 5] = state.hyphenEdit;
+    if (long === undefined) i32[base + 6] = COLOR_LONG_UNSET;
+    else if (long === null) i32[base + 6] = COLOR_LONG_NULL;
+    else { space.i64[(at + 32) >> 3] = BigInt.asIntN(64, BigInt(long)); i32[base + 6] = COLOR_LONG_SET; }
+    f32[base + 12] = state.strokeWidth; f32[base + 13] = state.strokeMiter; f32[base + 14] = state.textSize; f32[base + 15] = state.textScaleX;
+    f32[base + 16] = state.textSkewX; f32[base + 17] = state.letterSpacing; f32[base + 18] = state.wordSpacing;
+    i32[base + 19] = state.style; i32[base + 20] = state.strokeCap; i32[base + 21] = state.strokeJoin; i32[base + 22] = state.textAlign; i32[base + 23] = state.hinting;
+    i32[base + 24] = state.elegantTextHeight ? 1 : 0;
+    i32[base + 25] = (state.shadowLayer !== undefined ? 1 : 0) | (state.fontFeatureSettings != null ? 2 : 0) | (state.fontVariationSettings != null ? 4 : 0);
     if (!references) return;
     let present = 0, stored = false;
-    for (const [property, offset, bit] of REFS) {
-      const value = state[property];
+    const u32 = space.u32, onStore = space.onReferenceStore;
+    for (let i = 0; i < REFS.length; i++) {
+      const entry = REFS[i], value = state[entry[0]], bit = entry[2];
       if (bit !== 0 && value !== undefined) present |= bit;
       const target = value === null || value === undefined || value === 0 ? 0 : space.refWord(value);
-      space.u32[(at + offset) >> 2] = target;
-      if (target !== 0) { stored = true; if (space.onReferenceStore !== null) space.onReferenceStore(at, target); }
+      u32[(at + entry[1]) >> 2] = target;
+      if (target !== 0) { stored = true; if (onStore !== null) onStore(at, target); }
     }
-    i32[(at + PAINT_RECORD.present) >> 2] = present;
+    i32[base + 26] = present;
     if (stored) this.markCard(at);   // the record's card, as iput-object marks it (gc.h)
   }
   /** The card of record `at` (gc.h: cards[(record - base) >> 9] = 1 inside the heap's card span), through the space's own byte view (space.markCard makes a view per call). */

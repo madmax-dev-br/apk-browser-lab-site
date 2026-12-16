@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
-import { APKError } from './apk-runtime.js?v=93ddccf23caf';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import { APKError } from './apk-runtime.js?v=832d855f5560';
 
 const fail = message => { throw new APKError(message, { kind: 'skia-paragraph-unsupported' }); };
 const fontWeightOf = (CK, weight) => { if(!Number.isInteger(weight)||weight<0||weight>1000)fail('Font weight must be in [0,1000]'); return Object.values(CK.FontWeight).find(value=>value?.value===weight)??{value:weight}; };
@@ -151,6 +151,8 @@ export function measureSkiaParagraph(backend, text, { width, textSize = 14, weig
  * stays the same). '\n', '\r' and '\t' are not mapped: the callers refuse them by name.
  */
 const RUN_HARD_BREAKS=/[\u000B\u000C\u0085\u2028\u2029]/g;
+const MEASURE_RUN_CACHE=new WeakMap(),MEASURE_RUN_MAX=1024,FACE_IDS=new WeakMap();let nextFaceId=1;
+const faceIdOf=face=>{if(!face)return 0;let id=FACE_IDS.get(face);if(id===undefined)FACE_IDS.set(face,id=nextFaceId++);return id;};
 export const oneLineRun=text=>RUN_HARD_BREAKS.test(text)?(RUN_HARD_BREAKS.lastIndex=0,text.replace(RUN_HARD_BREAKS,'\u200B')):text;
 export function measureSkiaRun(backend,text,{isRtl=false,start=0,offset=text.length,textSize=12,weight=400,italic=false,letterSpacing=0,wordSpacing=0,textScaleX=1,hinting=1,flags=0x503,textLocaleTag='en-US',families=null,fontVariations=null,fontFeatureSettings=null,nativeTypeface=null}={}){
   if(typeof text==='string')text=oneLineRun(text);   // see oneLineRun
@@ -160,6 +162,15 @@ export function measureSkiaRun(backend,text,{isRtl=false,start=0,offset=text.len
   if(flags&0x20||flags&0x800)fail('Run advance requires a backend for synthetic bold/forced auto-hinting');
   if(!text.length||textSize===0||textScaleX===0)return 0;
   const CK=backend.CanvasKit;if(CK.ParagraphBuilder.RequiresClientICU())fail('Run shaping requires original ICU segmentation support');
+  const cacheable=text.length<=256;
+  let cacheKey=null,cacheMap=null;
+  if(cacheable){
+    cacheMap=MEASURE_RUN_CACHE.get(backend);if(!cacheMap)MEASURE_RUN_CACHE.set(backend,cacheMap=new Map());
+    const gen=backend.fallback?.generation??0,fam=families?families.join(','):'',vars=fontVariations?fontVariations.map(v=>v.axis+':'+v.value).join(','):'';
+    cacheKey=`${gen}|${faceIdOf(nativeTypeface)}|${isRtl?1:0}|${start}|${offset}|${textSize}|${weight}|${italic?1:0}|${letterSpacing}|${wordSpacing}|${textScaleX}|${hinting}|${flags}|${textLocaleTag}|${fam}|${vars}|${fontFeatureSettings??''}|${text}`;
+    const hit=cacheMap.get(cacheKey);
+    if(hit!==undefined){cacheMap.delete(cacheKey);cacheMap.set(cacheKey,hit);return hit;}
+  }
   backend.selectTypeface(weight,italic);
   let builder,paragraph;
   const state={weight,italic,letterSpacing,wordSpacing,textScaleX,flags,textLocaleTag,families,fontVariations,fontFeatureSettings,nativeTypeface},textStyle=runTextStyle(backend,CK,state,textSize),itemized=itemizeFonts(backend,text,weight,italic,state);
@@ -171,7 +182,9 @@ export function measureSkiaRun(backend,text,{isRtl=false,start=0,offset=text.len
     const boxes=paragraph.getRectsForRange(start,offset,CK.RectHeightStyle.Tight,CK.RectWidthStyle.Tight);
     let advance=0;for(const box of boxes)advance+=box.rect[2]-box.rect[0];
     if(!Number.isFinite(advance))fail('SkParagraph returned a non-finite run advance');
-    return Math.fround(advance*textScaleX);
+    const result=Math.fround(advance*textScaleX);
+    if(cacheMap){if(cacheMap.size>=MEASURE_RUN_MAX)cacheMap.delete(cacheMap.keys().next().value);cacheMap.set(cacheKey,result);}
+    return result;
   }finally{paragraph?.delete();builder?.delete();}
 }
 
@@ -270,37 +283,76 @@ export function measureSkiaTextBounds(backend,text,state={}){
   }finally{paragraph?.delete();builder?.delete();}
 }
 
-/** Shape the complete context with original SkParagraph/ICU, then draw its
- * actual glyph IDs/positions. UTF16 ranges map to UTF8 cluster offsets; splitting
- * a cluster and partial RTL origins remain explicit unsupported boundaries. */
-export function drawSkiaTextRun(backend,canvas,text,x,y,state={},isRtl=false,paint=null,{start=0,end=text.length}={}){
-  if(typeof text==='string')text=oneLineRun(text);   // see oneLineRun
- const CK=backend.CanvasKit;
+/** Draw a shaped run using persistent Wasm glyph/position buffers (zero per-frame malloc/copy/free, fast direct-mask Skia glyph path). */
+function emitTextRun(CK,canvas,entry,fonts,x,y,scale,decorated,state,paint){
+ const selected=entry.selected,n=selected.length;
+ if(n===0)return;
+ const fontList=fonts.fonts;
+ if(scale===1&&!decorated){
+  for(let i=0;i<n;i++){
+   const run=selected[i];
+   canvas.drawGlyphs(run.glyphs,run.positions,x,y,fontList[i],paint);
+  }
+  return;
+ }
+ canvas.save();
+ try{
+  canvas.translate(x,y);if(scale!==1)canvas.scale(scale,1);
+  for(let i=0;i<n;i++){
+   const run=selected[i];
+   canvas.drawGlyphs(run.glyphs,run.positions,0,0,fontList[i],paint);
+  }
+  if(decorated){
+   const metrics=fonts.metrics,advance=entry.advance,decoration=paint.copy();
+   decoration.setStyle(CK.PaintStyle.Fill);
+   if(state.flags&8)canvas.drawRect4f(0,metrics.underlinePosition,advance,metrics.underlinePosition+metrics.underlineThickness,decoration);
+   if(state.flags&16)canvas.drawRect4f(0,metrics.strikeoutPosition,advance,metrics.strikeoutPosition+metrics.strikeoutThickness,decoration);
+   decoration.delete();
+  }
+ }finally{canvas.restore();}
+}
+function resolveTextRun(backend,CK,text,state,isRtl,start,end){
+ if(typeof text==='string')text=oneLineRun(text);   // see oneLineRun
  if(typeof text!=='string'||text.length>65536||/[\r\n\t]/.test(text))fail('Recorded text needs one bounded shaping item');
  if(text.isWellFormed&&!text.isWellFormed())fail('Ill-formed UTF16 text requires a lossless native text boundary');
  if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end>text.length)fail('Invalid shaping item draw range');
  if(state.hyphenEdit||state.flags&0x20||state.flags&0x800)fail('Recorded text synthetic-bold/force-autohint/hyphen state needs a native Minikin draw boundary');
  const size=state.textSize??12,scale=state.textScaleX??1,skew=(state.textSkewX??0)+(state.fakeItalic?-0.25:0);
  if(![size,scale,skew].every(Number.isFinite)||size<0||size>512||Math.abs(scale)>16||Math.abs(skew)>16)fail('Recorded text font state exceeds limits');
- if(start===end||!size||!scale)return;
+ if(start===end||!size||!scale)return null;
  const weight=state.weight??400,italic=!!state.italic;backend.selectTypeface(weight,italic);
  const decorated=(state.flags&0x18)!==0,cache=shapedRunsOf(CK);
  // the shaping of a run depends only on these inputs (and on the fonts registered with the paragraph font provider so far): a list re-recorded every frame draws the same runs again
  const inputs=`${start}|${end}|${isRtl?1:0}|${size}|${weight}|${italic?1:0}|${state.families?.join('\u0002')??''}|${state.fontVariations?.length?JSON.stringify(state.fontVariations):''}|${state.textLocaleTag??'en-US'}|${state.letterSpacing??0}|${state.wordSpacing??0}|${state.flags&0x100?1:0}|${state.hinting===0?1:0}|${scale}|${state.fontFeatureSettings??''}|`;
  let key=inputs+(backend.fallback?.generation??0)+'|'+text,entry=cache.entries.get(key);
- if(entry!==undefined&&decorated&&entry.advance===undefined){evictShaped(cache,key,entry);entry=undefined;}   // shaped without the decoration advance: shape again
+ if(entry!==undefined&&decorated&&entry.advance===undefined){evictShaped(CK,cache,key,entry);entry=undefined;}   // shaped without the decoration advance: shape again
  if(entry===undefined){
   entry=shapeRun(backend,CK,text,state,isRtl,start,end,size,weight,italic,decorated);
   key=inputs+(backend.fallback?.generation??0)+'|'+text;   // the shaping may have registered the fallback fonts it needed: it is the result for the fonts registered now
-  const stale=cache.entries.get(key);if(stale!==undefined)evictShaped(cache,key,stale);
-  rememberShaped(cache,key,entry);
+  const stale=cache.entries.get(key);if(stale!==undefined)evictShaped(CK,cache,key,stale);
+  rememberShaped(CK,cache,key,entry);
  }
  else{cache.entries.delete(key);cache.entries.set(key,entry);}   // least recently used order
- if(entry.selected.length===0)return;
- const fonts=fontsFor(CK,entry,state,skew);
- canvas.save();try{canvas.translate(x,y);canvas.scale(scale,1);for(let i=0;i<entry.selected.length;i++)canvas.drawGlyphs(entry.selected[i].glyphs,entry.selected[i].positions,0,0,fonts.fonts[i],paint);
-    if(decorated){const metrics=fonts.metrics,advance=entry.advance,decoration=paint.copy();decoration.setStyle(CK.PaintStyle.Fill);if(state.flags&8)canvas.drawRect(CK.XYWHRect(0,metrics.underlinePosition,advance,metrics.underlineThickness),decoration);if(state.flags&16)canvas.drawRect(CK.XYWHRect(0,metrics.strikeoutPosition,advance,metrics.strikeoutThickness),decoration);decoration.delete();}
- }finally{canvas.restore();}
+ const fonts=entry.selected.length?fontsFor(CK,cache,entry,state,skew):null;
+ return {gen:backend.fallback?.generation??0,entry,fonts,scale,decorated,state};
+}
+/** Shape the complete context with original SkParagraph/ICU, then draw its
+ * actual glyph IDs/positions. UTF16 ranges map to UTF8 cluster offsets; splitting
+ * a cluster and partial RTL origins remain explicit unsupported boundaries. */
+export function drawSkiaTextRun(backend,canvas,text,x,y,state={},isRtl=false,paint=null,{start=0,end=text.length}={}){
+ const CK=backend.CanvasKit,resolved=resolveTextRun(backend,CK,text,state,isRtl,start,end);
+ if(resolved!==null&&resolved.fonts!==null)emitTextRun(CK,canvas,resolved.entry,resolved.fonts,x,y,resolved.scale,resolved.decorated,state,paint);
+}
+/** Fast path for immutable recorded `paragraphRun` commands: remembers the validated shaped entry & TextBlobs per command object across frames. */
+export function drawSkiaTextRunCommand(backend,canvas,command,paint){
+ const CK=backend.CanvasKit,cache=shapedRunsOf(CK),gen=backend.fallback?.generation??0;
+ let hit=cache.commands.get(command);
+ if(hit===undefined||hit.gen!==gen||(hit.entry!==null&&(hit.entry.evicted||hit.fonts?.evicted))||hit.paint!==command.paint){
+  const state=command.paint??{},resolved=resolveTextRun(backend,CK,command.text,state,command.isRtl,command.runStart??0,command.runEnd??command.text.length);
+  hit=resolved===null?{gen,entry:null,fonts:null,scale:1,decorated:false,state,paint:command.paint}:{...resolved,paint:command.paint};
+  cache.commands.set(command,hit);
+ }
+ if(hit.fonts!==null)emitTextRun(CK,canvas,hit.entry,hit.fonts,command.args[0],command.args[1],hit.scale,hit.decorated,hit.state,paint);
 }
 /** SkParagraph's shaping of one recorded run: the glyphs and positions of the selected range (origin applied), the typefaces they use (kept), the decoration advance when asked. */
 function shapeRun(backend,CK,text,state,isRtl,start,end,size,weight,italic,decorated){
@@ -308,45 +360,67 @@ function shapeRun(backend,CK,text,state,isRtl,start,end,size,weight,italic,decor
  let builder,paragraph,shapedLines,kept=null;const itemized=itemizeFonts(backend,text,weight,italic,state);
  try{builder=makeParagraphBuilder(backend,CK,new CK.ParagraphStyle({textDirection:isRtl?CK.TextDirection.RTL:CK.TextDirection.LTR,textAlign:CK.TextAlign.Left,disableHinting:state.hinting===0,textStyle:style}),itemized,registeredFace(backend,state));if(itemized)addParagraphText(backend,builder,text,style,itemized);else builder.addText(text);paragraph=builder.build();paragraph.layout(Math.max(4096,size*(text.length+1)*4+Math.abs((state.letterSpacing??0)*size+(state.wordSpacing??0))*(text.length+1)));
   const missing=unresolved(paragraph);if(missing.length)fail('Recorded text font lacks glyphs: '+missing.slice(0,8).map(c=>'U+'+c.toString(16)).join(','));
-  const lines=shapedLines=paragraph.getShapedLines();if(lines.length===0&&/^[\s\u200B\u2060\uFEFF]*$/u.test(text))return {selected:[],glyphCount:0,advance:decorated?0:undefined,fonts:new Map()};   // only whitespace (a run of spaces between words): SkParagraph gives no shaped line, and there is nothing to draw, as for a glyphless range below
+  const lines=shapedLines=paragraph.getShapedLines();if(lines.length===0&&/^[\s\u200B\u2060\uFEFF]*$/u.test(text))return {selected:[],glyphCount:0,advance:decorated?0:undefined,fonts:new Map(),evicted:false};   // only whitespace (a run of spaces between words): SkParagraph gives no shaped line, and there is nothing to draw, as for a glyphless range below
   if(lines.length!==1)fail(`Recorded shaping item unexpectedly wraps (${lines.length} shaped lines)`);const line=lines[0],encoder=new TextEncoder(),from=encoder.encode(text.slice(0,start)).length,to=encoder.encode(text.slice(0,end)).length,clusters=new Set([0,encoder.encode(text).length]);for(const run of line.runs)for(const offset of run.offsets)clusters.add(offset);
   if(!clusters.has(from)||!clusters.has(to))fail('Draw range splits a shaped glyph cluster; native Minikin cluster slicing is required');
   const selected=line.runs.map(run=>{const glyphs=[],positions=[];for(let i=0;i<run.glyphs.length;i++)if(run.offsets[i]>=from&&run.offsets[i]<to){glyphs.push(run.glyphs[i]);positions.push(run.positions[i*2],run.positions[i*2+1]-line.baseline);}return{run,glyphs,positions};}).filter(v=>v.glyphs.length);
-  if(!selected.length)return {selected:[],glyphCount:0,advance:decorated?0:undefined,fonts:new Map()};
+  if(!selected.length)return {selected:[],glyphCount:0,advance:decorated?0:undefined,fonts:new Map(),evicted:false};
   const origin=start===0&&!isRtl||start===0&&end===text.length?0:Math.min(...selected.flatMap(v=>v.positions.filter((_,i)=>!(i&1))))-(state.letterSpacing??0)*size/2;
   kept=new Set(selected.map(v=>v.run));
-  const entry={selected:selected.map(({run,glyphs,positions})=>({typeface:run.typeface,size:run.size,scaleX:run.scaleX,glyphs:Uint16Array.from(glyphs),positions:Float32Array.from(positions,(v,i)=>i&1?v:v-origin)})),glyphCount:selected.reduce((n,v)=>n+v.glyphs.length,0),advance:undefined,fonts:new Map()};
+  const useMalloc=typeof CK.Malloc==='function'&&typeof CK.Free==='function';
+  const entry={selected:selected.map(({run,glyphs,positions})=>{
+   const count=glyphs.length;
+   let gBuf,pBuf;
+   if(useMalloc){
+    gBuf=CK.Malloc(Uint16Array,count);pBuf=CK.Malloc(Float32Array,count*2);
+    const gArr=gBuf.toTypedArray(),pArr=pBuf.toTypedArray();
+    for(let i=0;i<count;i++){gArr[i]=glyphs[i];pArr[i*2]=positions[i*2]-origin;pArr[i*2+1]=positions[i*2+1];}
+   }else{
+    gBuf=Uint16Array.from(glyphs);pBuf=Float32Array.from(positions,(v,i)=>i&1?v:v-origin);
+   }
+   return {typeface:run.typeface,size:run.size,scaleX:run.scaleX,glyphs:gBuf,positions:pBuf,owned:useMalloc};
+  }),glyphCount:selected.reduce((n,v)=>n+v.glyphs.length,0),advance:undefined,fonts:new Map(),evicted:false};
   if(decorated)entry.advance=paragraph.getRectsForRange(start,end,CK.RectHeightStyle.Tight,CK.RectWidthStyle.Tight).reduce((n,v)=>n+v.rect[2]-v.rect[0],0);
   return entry;
  }finally{for(const line of shapedLines??[])for(const run of line.runs)if(kept===null||!kept.has(run))run.typeface.delete();paragraph?.delete();builder?.delete();}
 }
+function deleteFontBundle(made){
+ made.evicted=true;
+ for(const font of made.fonts)font.delete();
+}
 /** The Fonts a shaped run draws with under the draw's font state (skew, embolden, metrics, subpixel, bitmaps, edging, hinting), made once per state; the first one's metrics place decorations. */
-function fontsFor(CK,entry,state,skew){
+function fontsFor(CK,cache,entry,state,skew){
  const signature=`${skew}|${state.fakeBold?1:0}|${state.flags&0x4c1}|${state.hinting===0?1:0}`;
  let made=entry.fonts.get(signature);
  if(made===undefined){
-  const fonts=entry.selected.map(run=>{const font=new CK.Font(run.typeface,run.size);font.setScaleX(run.scaleX);font.setSkewX(skew);font.setEmbolden(!!state.fakeBold);font.setLinearMetrics(!!(state.flags&0x40));font.setSubpixel(!!(state.flags&0x80));font.setEmbeddedBitmaps(!!(state.flags&0x400));font.setEdging(state.flags&1?CK.FontEdging.AntiAlias:{value:0});font.setHinting(state.hinting===0?CK.FontHinting.None:CK.FontHinting.Normal);return font;});
-  made={fonts,metrics:fonts.length?fonts[0].getMetrics():null};
-  if(entry.fonts.size>=8){for(const old of entry.fonts.values())for(const font of old.fonts)font.delete();entry.fonts.clear();}
+  const fonts=[];
+  for(let r=0;r<entry.selected.length;r++){
+   const run=entry.selected[r],font=new CK.Font(run.typeface,run.size);
+   font.setScaleX(run.scaleX);font.setSkewX(skew);font.setEmbolden(!!state.fakeBold);font.setLinearMetrics(!!(state.flags&0x40));font.setSubpixel(!!(state.flags&0x80));font.setEmbeddedBitmaps(!!(state.flags&0x400));font.setEdging(state.flags&1?CK.FontEdging.AntiAlias:{value:0});font.setHinting(state.hinting===0?CK.FontHinting.None:CK.FontHinting.Normal);
+   fonts.push(font);
+  }
+  made={fonts,metrics:fonts.length?fonts[0].getMetrics():null,evicted:false};
+  if(entry.fonts.size>=8){for(const old of entry.fonts.values())deleteFontBundle(old);entry.fonts.clear();}
   entry.fonts.set(signature,made);
  }
  return made;
 }
 /**
  * Shaped runs kept between replays, per CanvasKit instance: SkParagraph shaping (builder, layout, shaped lines) was most of the cost of drawing text, and a screen re-records
- * and replays the same runs frame after frame. Bounded by entries and glyphs, least recently used first; an evicted entry frees its typefaces and fonts. A run whose shaping
+ * and replays the same runs frame after frame. Bounded by entries and glyphs, least recently used first; an evicted entry frees its typefaces, fonts and Wasm glyph buffers. A run whose shaping
  * fails is not kept (the next draw fails the same way).
  */
 const SHAPED_ENTRIES=1024,SHAPED_GLYPHS=65536,shapedRuns=runtimeStateMap('src/skia-paragraph.js shaped runs');
-const shapedRunsOf=CK=>{let cache=shapedRuns.get(CK);if(!cache)shapedRuns.set(CK,cache={entries:new Map(),glyphs:0});return cache;};
-function rememberShaped(cache,key,entry){
+const shapedRunsOf=CK=>{let cache=shapedRuns.get(CK);if(!cache)shapedRuns.set(CK,cache={entries:new Map(),commands:new WeakMap(),glyphs:0});return cache;};
+function rememberShaped(CK,cache,key,entry){
  cache.entries.set(key,entry);cache.glyphs+=entry.glyphCount;
- for(const [oldKey,old] of cache.entries){if(cache.entries.size<=SHAPED_ENTRIES&&cache.glyphs<=SHAPED_GLYPHS)break;if(old!==entry)evictShaped(cache,oldKey,old);}
+ for(const [oldKey,old] of cache.entries){if(cache.entries.size<=SHAPED_ENTRIES&&cache.glyphs<=SHAPED_GLYPHS)break;if(old!==entry)evictShaped(CK,cache,oldKey,old);}
 }
-function evictShaped(cache,key,entry){
+function evictShaped(CK,cache,key,entry){
+ entry.evicted=true;
  cache.entries.delete(key);cache.glyphs-=entry.glyphCount;
- for(const made of entry.fonts.values())for(const font of made.fonts)font.delete();entry.fonts.clear();
- for(const run of entry.selected)run.typeface.delete();
+ for(const made of entry.fonts.values())deleteFontBundle(made);entry.fonts.clear();
+ for(const run of entry.selected){if(run.owned){CK.Free(run.glyphs);CK.Free(run.positions);}run.typeface.delete();}
 }
 /** Frees every shaped run of a CanvasKit instance (the Skia host is being disposed). */
-export function disposeShapedRuns(CK){const cache=shapedRuns.get(CK);if(!cache)return;for(const [key,entry] of [...cache.entries])evictShaped(cache,key,entry);shapedRuns.delete(CK);}
+export function disposeShapedRuns(CK){const cache=shapedRuns.get(CK);if(!cache)return;for(const [key,entry] of [...cache.entries])evictShaped(CK,cache,key,entry);shapedRuns.delete(CK);}

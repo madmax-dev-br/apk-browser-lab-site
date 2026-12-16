@@ -1,8 +1,8 @@
-import {APKError} from './apk-error.js?v=93ddccf23caf';
-import {getVectorGraphics} from './vector-native.js?v=93ddccf23caf';
-import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=93ddccf23caf';
-import { gcRoot } from './heap-gc.js?v=93ddccf23caf';
-import { requireBitmapExtent } from './bitmap-extent.js?v=93ddccf23caf';
+import {APKError} from './apk-error.js?v=832d855f5560';
+import {getVectorGraphics} from './vector-native.js?v=832d855f5560';
+import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=832d855f5560';
+import { gcRoot } from './heap-gc.js?v=832d855f5560';
+import { requireBitmapExtent } from './bitmap-extent.js?v=832d855f5560';
 const BITMAP='Landroid/graphics/Bitmap;',CONFIG='Landroid/graphics/Bitmap$Config;',SPACE='Landroid/graphics/ColorSpace;',NAMED='Landroid/graphics/ColorSpace$Named;',CANVAS='Landroid/graphics/Canvas;';
 // android.graphics.Bitmap.Config declaration order (android-13.0.0_r1: RGBA_1010102 is API 33 and last) / ColorSpace.Named order (API 34 HLG/PQ appended).
 const CONFIGS=['ALPHA_8','RGB_565','ARGB_4444','ARGB_8888','RGBA_F16','HARDWARE','RGBA_1010102'];
@@ -52,13 +52,13 @@ export function createBitmapHost(runtime,{recordNative,rectF,matrixValues}){
   if(storage(b)!=='ARGB_8888')return null;   // an N32 bitmap (sRGB: the only space the lab gives ARGB_8888)
   const draws=canvasOf(b).draws;if(draws.length!==1)return null;
   const d=draws[0],r=d.raster;
-  if(d.op!=='raster'||r?.kind!=='raster'||r.opaqueN32!==true||typeof r.dataURL!=='string'||r.width!==b.width||r.height!==b.height||r.scale!==undefined)return null;
+  if(d.op!=='raster'||r?.kind!=='raster'||!(r.opaqueN32===true||(r.premulN32===true&&b.hasAlpha===true))||!(typeof r.rawKey==='string'||typeof r.dataURL==='string')||r.width!==b.width||r.height!==b.height||r.scale!==undefined)return null;
   if(d.paint!=null||!Array.isArray(d.args)||d.args.length!==2||d.args[0]!==0||d.args[1]!==0)return null;
   const m=d.matrix;if(m!==undefined&&!(Array.isArray(m)&&m.length===6&&m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&m[4]===0&&m[5]===0))return null;   // the canvas state recordNative adds: identity, no clip
   if(d.clips!==undefined&&!(Array.isArray(d.clips)&&d.clips.length===0))return null;
   for(const key in d)if(key!=='op'&&key!=='raster'&&key!=='args'&&key!=='paint'&&key!=='kind'&&key!=='matrix'&&key!=='clips')return null;
   if(d.kind!==undefined&&d.kind!=='skia')return null;
-  return {...r};
+  return typeof r.clone==='function'?r.clone():{...r};
  };
  const render=(b,extra)=>{
   const surfaceType=CONFIG_INFO[storage(b)].surface,options=surfaceType||extra?{...(surfaceType?{surfaceType}:{}),...extra}:undefined;
@@ -69,7 +69,7 @@ export function createBitmapHost(runtime,{recordNative,rectF,matrixValues}){
  const generation=b=>b.genBase+canvasOf(b).draws.length+1;
  const record=(b,command)=>recordNative(b.handle,command);
  /** Drops the pixels (the command list) and optionally resizes: the generation id keeps growing. */
- const reset=(b,width=b.width,height=b.height)=>{const canvas=canvasOf(b);b.genBase+=canvas.draws.length+1;canvas.draws.length=0;canvas.width=width;canvas.height=height;b.width=width;b.height=height;b.px=null;};
+ const reset=(b,width=b.width,height=b.height)=>{const canvas=canvasOf(b);b.genBase+=canvas.draws.length+1;canvas.draws.length=0;getVectorGraphics(runtime).invalidateTotals();canvas.width=width;canvas.height=height;b.width=width;b.height=height;b.px=null;};
  const create=(width,height,config,hasAlpha,space,{mutable=true,hardware=false}={})=>{
   if(!(width>0&&height>0))throwJava('Ljava/lang/IllegalArgumentException;','width and height must be > 0');
   if(config===null||config===0)throwJava('Ljava/lang/NullPointerException;','config is null');

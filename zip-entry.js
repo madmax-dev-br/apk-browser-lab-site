@@ -1,7 +1,7 @@
 // What expands one deflated (or stored) APK ZIP entry and checks it: CRC-32 and the bounded deflate-raw expansion. Shared by APKArchive (src/apk-loader.js) and by the helper
 // Workers that expand an APK's DEX files in parallel (src/zip-inflate-pool.js, src/zip-inflate-worker.js), so both run the same code. It imports nothing but APKError: a helper
 // Worker loads this module and nothing of the VM.
-import { APKError } from './apk-error.js?v=93ddccf23caf';
+import { APKError } from './apk-error.js?v=832d855f5560';
 
 const fail = message => { throw new APKError(message); };
 // CRC-32 (ZIP, reflected 0xEDB88320), slicing-by-8: eight tables, eight bytes per step (an APK's entries are checked as they are extracted; byte at a time this was
@@ -59,6 +59,36 @@ export class ContentSum {
   hex() { return `${(this.a >>> 0).toString(16).padStart(8, '0')}${(this.b >>> 0).toString(16).padStart(8, '0')}-${this.length.toString(16)}`; }
 }
 export const contentSum = bytes => new ContentSum().update(bytes).hex();
+
+/** deflate-raw expansion of `compressed` (one entry's data) with DecompressionStream, computing CRC-32 per chunk while still cache-hot. */
+export async function inflateEntryWithCrc(compressed, { name, size, limit }) {
+  if (typeof DecompressionStream !== 'function') fail('This browser requires DecompressionStream with deflate-raw support');
+  let decompressor;
+  try { decompressor = new DecompressionStream('deflate-raw'); }
+  catch { fail('This browser does not support local ZIP deflate-raw decompression; use a recent Chromium browser'); }
+  const stream = new ReadableStream({ start(controller) { controller.enqueue(compressed); controller.close(); } });
+  const reader = stream.pipeThrough(decompressor).getReader();
+  const prealloc = Number.isSafeInteger(size) && size > 0 && size <= limit && size <= 64 * 1024 * 1024;
+  const out = prealloc ? new Uint8Array(size) : null, chunks = prealloc ? null : [];
+  let length = 0, crc = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const next = length + value.length;
+      if (next > size || next > limit) { await reader.cancel(); fail(`ZIP expansion exceeds declared size/limit: ${name}`); }
+      if (out) out.set(value, length);
+      else chunks.push(value);
+      crc = crc32(value, crc);
+      length = next;
+    }
+  } catch (error) { fail(`Unable to decompress ${name}: ${error.message ?? error}`); }
+  if (out) return { bytes: length === size ? out : out.slice(0, length), crc };
+  const data = new Uint8Array(length);
+  let p = 0;
+  for (const chunk of chunks) { data.set(chunk, p); p += chunk.length; }
+  return { bytes: data, crc };
+}
 
 /** deflate-raw expansion of `compressed` (one entry's data) with DecompressionStream, refused past the entry's declared `size` or the caller's `limit`; `name` is the entry name the
  *  messages carry. Throws APKError('Unable to decompress <name>: ...') as APKArchive always has. */

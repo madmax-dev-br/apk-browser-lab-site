@@ -4,6 +4,7 @@ const NO_INDEX = 0xffffffff;
 const ANDROID_NS = 'http://schemas.android.com/apk/res/android';
 const utf16 = new TextDecoder('utf-16le', { fatal: true });
 const MAX_BYTES = 64 * 1024 * 1024;
+const FIND_ID_CACHE = new WeakMap();
 export class AndroidResourceError extends Error { constructor(message) { super(message); this.name = 'AndroidResourceError'; } }
 const fail = (message) => { throw new AndroidResourceError(message); };
 class Reader {
@@ -51,6 +52,25 @@ export function decodeAndroidUTF8Exact(bytes) {
   let value = ''; for (let i = 0; i < units.length; i += 8192) value += String.fromCharCode(...units.slice(i, i + 8192));
   return value;
 }
+const COMPLEX_RADIX = [1 / 256, 1 / 32768, 1 / 8388608, 1 / 2147483648];
+const DIM_UNITS = ['px', 'dp', 'sp', 'pt', 'in', 'mm'];
+const FRAC_UNITS = ['%', '%p'];
+const DEFAULT_EMPTY_CONFIG = Object.freeze({ isDefault: true, bytes: Object.freeze([]) });
+
+function decodeAsciiSpan(bytes, start, len) {
+  if (len === 0) return '';
+  if (len === 1) return String.fromCharCode(bytes[start]);
+  if (len === 2) return String.fromCharCode(bytes[start], bytes[start + 1]);
+  if (len === 3) return String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2]);
+  if (len === 4) return String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2], bytes[start + 3]);
+  let out = '';
+  let i = start;
+  const end = start + len, end4 = end - 3;
+  for (; i < end4; i += 4) out += String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+  for (; i < end; i++) out += String.fromCharCode(bytes[i]);
+  return out;
+}
+
 function pool(reader, chunk) {
   const { at, header, size, end } = chunk;
   if (chunk.type !== 1 || header < 28) fail('Expected resource string pool');
@@ -58,23 +78,54 @@ function pool(reader, chunk) {
   if (count > 250000 || styles > count || header + (count + styles) * 4 > size || start < header + (count + styles) * 4 || start > size) fail('Malformed/excessive resource string pool');
   const stringEnd = styleStart ? at + styleStart : end;
   if (stringEnd < at + start || stringEnd > end) fail('Invalid string pool style offset');
-  const strings = []; let total = 0;
+  const strings = new Array(count); let total = 0;
+  const rawBytes = reader.bytes, view = reader.view, isUtf8 = (flags & 0x100) !== 0, baseOff = at + start, indexBase = at + header;
   for (let i = 0; i < count; i++) {
-    let cursor = at + start + reader.u32(at + header + i * 4);
-    const length8 = () => { reader.check(cursor, 1, stringEnd); const value = reader.u8(cursor++); if (!(value & 0x80)) return value; reader.check(cursor, 1, stringEnd); return ((value & 0x7f) << 8) | reader.u8(cursor++); };
-    const length16 = () => { reader.check(cursor, 2, stringEnd); const value = reader.u16(cursor); cursor += 2; if (!(value & 0x8000)) return value; reader.check(cursor, 2, stringEnd); const next = reader.u16(cursor); cursor += 2; return (value & 0x7fff) * 65536 + next; };
+    let cursor = baseOff + view.getUint32(indexBase + i * 4, true);
     let value;
-    if (flags & 0x100) {
-      const units = length8(), bytes = length8(); reader.check(cursor, bytes + 1, stringEnd);
-      if (reader.u8(cursor + bytes) !== 0) fail('Unterminated UTF-8 resource string');
-      value = decodeAndroidUTF8(reader.slice(cursor, bytes));
+    if (isUtf8) {
+      if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+      let units = rawBytes[cursor++];
+      if (units & 0x80) {
+        if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        units = ((units & 0x7f) << 8) | rawBytes[cursor++];
+      }
+      if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+      let byteLen = rawBytes[cursor++];
+      if (byteLen & 0x80) {
+        if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        byteLen = ((byteLen & 0x7f) << 8) | rawBytes[cursor++];
+      }
+      if (cursor + byteLen + 1 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+      if (rawBytes[cursor + byteLen] !== 0) fail('Unterminated UTF-8 resource string');
+      if (byteLen === 0) {
+        value = '';
+      } else if (byteLen <= 64 && byteLen === units) {
+        let ascii = true;
+        for (let k = cursor, stop = cursor + byteLen; k < stop; k++) if (rawBytes[k] >= 0x80) { ascii = false; break; }
+        value = ascii ? decodeAsciiSpan(rawBytes, cursor, byteLen) : decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+      } else {
+        value = decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+      }
       if (value.length !== units) fail('Resource UTF-8 length mismatch');
     } else {
-      const units = length16(); reader.check(cursor, units * 2 + 2, stringEnd);
-      if (reader.u16(cursor + units * 2) !== 0) fail('Unterminated UTF-16 resource string');
-      value = utf16.decode(reader.slice(cursor, units * 2));
+      if (cursor + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+      let units = view.getUint16(cursor, true); cursor += 2;
+      if (units & 0x8000) {
+        if (cursor + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        units = (units & 0x7fff) * 65536 + view.getUint16(cursor, true); cursor += 2;
+      }
+      const byteLen = units * 2;
+      if (cursor + byteLen + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+      if (view.getUint16(cursor + byteLen, true) !== 0) fail('Unterminated UTF-16 resource string');
+      if (units === 0) value = '';
+      else if (units <= 48) {
+        let s = '';
+        for (let k = 0; k < units; k++) s += String.fromCharCode(view.getUint16(cursor + k * 2, true));
+        value = s;
+      } else value = utf16.decode(rawBytes.subarray(cursor, cursor + byteLen));
     }
-    total += value.length; if (total > 16 * 1024 * 1024) fail('Decoded resource strings exceed limit'); strings.push(value);
+    total += value.length; if (total > 16 * 1024 * 1024) fail('Decoded resource strings exceed limit'); strings[i] = value;
   }
   return strings;
 }
@@ -106,8 +157,8 @@ function scalar(type, data, strings, dynamicRefs = null) {
   if (type === 3) return { dataType: type, rawData: data, kind: 'string', value: stringAt(strings, data) };
   if (type === 4) { FLOAT_VIEW.setUint32(0, data, true); return { dataType: type, rawData: data, kind: 'float', value: FLOAT_VIEW.getFloat32(0, true) }; }
   if (type === 5 || type === 6) {
-    const radix = [1 / 256, 1 / 32768, 1 / 8388608, 1 / 2147483648][(data >> 4) & 3];
-    return { dataType: type, rawData: data, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? ['px', 'dp', 'sp', 'pt', 'in', 'mm'] : ['%', '%p'])[data & 15] ?? `unknown-${data & 15}` };
+    const radix = COMPLEX_RADIX[(data >> 4) & 3];
+    return { dataType: type, rawData: data, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? DIM_UNITS : FRAC_UNITS)[data & 15] ?? `unknown-${data & 15}` };
   }
   if (type === 0x12) return { dataType: type, rawData: data, kind: 'boolean', value: data !== 0 };
   if (type >= 0x1c && type <= 0x1f) return { dataType: type, rawData: data, kind: 'color', value: `#${data.toString(16).padStart(8, '0')}` };
@@ -120,6 +171,25 @@ const bagReason = resourceType => {
   if (reason === undefined) { reason = `a ${resourceType} resource is a bag (a map of entries, as a style, an array, plurals and an attr are), not a single value`; bagReasons.set(resourceType, reason); }
   return reason;
 };
+function scalarEntry(type, data, strings, dynamicRefs, sourceCookie, id, packageName, resourceType, name, fullName, config) {
+  if (type === 7 || type === 8) {
+    const translated = dynamic(type, data, dynamicRefs);
+    if (translated.type === type) return { dataType: type, rawData: data, kind: 'unresolved', value: null, reference: data, reason: `${type === 7 ? 'Dynamic reference' : 'Dynamic attribute reference'} 0x${data.toString(16)} names shared-library package 0x${(data >>> 24).toString(16).padStart(2, '0')}${translated.library ? ` (${translated.library})` : ''}: shared-library resource packages are not loaded, so the id has no run-time mapping (DynamicRefTable)`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+    type = translated.type; data = translated.data;
+  }
+  if (type === 3) return { dataType: 3, rawData: data, kind: 'string', value: stringAt(strings, data), sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 1 || type === 2) return { dataType: type, rawData: data, kind: type === 1 ? 'reference' : 'attribute', value: data, reference: data, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 0x10 || type === 0x11) return { dataType: type, rawData: data, kind: 'integer', value: type === 0x10 ? data | 0 : data, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 0x12) return { dataType: 0x12, rawData: data, kind: 'boolean', value: data !== 0, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type >= 0x1c && type <= 0x1f) return { dataType: type, rawData: data, kind: 'color', value: `#${data.toString(16).padStart(8, '0')}`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 5 || type === 6) {
+    const radix = COMPLEX_RADIX[(data >> 4) & 3];
+    return { dataType: type, rawData: data, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? DIM_UNITS : FRAC_UNITS)[data & 15] ?? `unknown-${data & 15}`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  }
+  if (type === 4) { FLOAT_VIEW.setUint32(0, data, true); return { dataType: 4, rawData: data, kind: 'float', value: FLOAT_VIEW.getFloat32(0, true), sourceCookie, id, packageName, resourceType, name, fullName, config }; }
+  if (type === 0) return { dataType: 0, rawData: data, kind: 'null', value: null, empty: data === 1, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  return { dataType: type, rawData: data, kind: 'unresolved', value: null, reason: `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+}
 function readValue(reader, at, end, strings, dynamicRefs = null) {
   reader.check(at, 8, end); const size = reader.u16(at);
   if (size < 8) fail('Invalid typed resource value size'); reader.check(at, size, end);
@@ -144,37 +214,56 @@ export class AndroidResources {
     for (const [name, id] of other.names) if (!this.names.has(name)) this.names.set(name, id);
     for (const pkg of other.packages) if (!this.packages.some(known => known.id === pkg.id)) this.packages.push(pkg);
     this.warnings.push(...other.warnings.filter(w => !this.warnings.includes(w)));
+    FIND_ID_CACHE.delete(this);
     return this;
   }
   static fromJSON(data, callbacks = {}) {
     if (!data || data.schemaVersion !== 1 || !Array.isArray(data.entries) || data.entries.length > 100000 || !Array.isArray(data.packages)) fail('Invalid bounded resource JSON dataset');
     const ownData = callbacks.ownData === true;
     const table = new AndroidResources(null, callbacks); table.packages = data.packages.map(({ id, name }) => ({ id, name })); let count = 0;
-    const configPool = new Map();
+    const configPool = new Map(), defaultConfigs = new Map(), sourceCookie = table.sourceCookie, entriesMap = table.entries, namesMap = table.names;
     const internConfig = cfg => {
-      const key = `${cfg.isDefault ? 1 : 0}:${Array.isArray(cfg.bytes) ? cfg.bytes.join(',') : ''}`;
+      const b = cfg.bytes;
+      if (cfg.isDefault) {
+        const len = b ? b.length : 0;
+        if (len === 0) return DEFAULT_EMPTY_CONFIG;
+        let allZero = true;
+        for (let i = 0; i < len; i++) if (b[i] !== 0) { allZero = false; break; }
+        if (allZero) {
+          let shared = defaultConfigs.get(len);
+          if (shared === undefined) { shared = Object.freeze({ isDefault: true, bytes: Array.isArray(b) ? b : Array.from(b) }); defaultConfigs.set(len, shared); }
+          return shared;
+        }
+      }
+      const key = `${cfg.isDefault ? 1 : 0}:${Array.isArray(b) ? b.join(',') : ''}`;
       let shared = configPool.get(key);
-      if (shared === undefined) { shared = Object.freeze({ isDefault: !!cfg.isDefault, bytes: Array.isArray(cfg.bytes) ? cfg.bytes : Array.from(cfg.bytes || []) }); configPool.set(key, shared); }
+      if (shared === undefined) { shared = Object.freeze({ isDefault: !!cfg.isDefault, bytes: Array.isArray(b) ? b : Array.from(b || []) }); configPool.set(key, shared); }
       return shared;
     };
-    for (const pair of data.entries) {
+    const rawEntries = data.entries;
+    for (let p = 0; p < rawEntries.length; p++) {
+      const pair = rawEntries[p];
       if (!Array.isArray(pair) || pair.length !== 2 || !Number.isInteger(pair[0]) || pair[0] <= 0 || pair[0] > 0xffffffff || !Array.isArray(pair[1]) || !pair[1].length) fail('Invalid resource JSON entry');
-      if (table.entries.has(pair[0])) fail('Duplicate resource JSON identifier');
-      const variants = pair[1].map(value => {
-        if (++count > 300000 || !value || value.id !== pair[0] || typeof value.kind !== 'string' || !value.config) fail('Invalid/excessive resource JSON variant');
+      const id = pair[0], list = pair[1];
+      if (entriesMap.has(id)) fail('Duplicate resource JSON identifier');
+      const variants = ownData ? list : new Array(list.length);
+      for (let j = 0; j < list.length; j++) {
+        const value = list[j];
+        if (++count > 300000 || !value || value.id !== id || typeof value.kind !== 'string' || !value.config) fail('Invalid/excessive resource JSON variant');
         if (value.items && (!Array.isArray(value.items) || value.items.length > 65536)) fail('Invalid resource JSON bag');
         const entry = ownData ? value : { ...value };
         entry.config = internConfig(value.config);
-        entry.sourceCookie = table.sourceCookie;
+        entry.sourceCookie = sourceCookie;
         if (entry.kind === 'bag') entry.reason = bagReason(entry.resourceType);
-        if (entry.items) {
-          if (ownData) { for (let i = 0; i < entry.items.length; i++) entry.items[i].sourceCookie = table.sourceCookie; }
-          else entry.items = entry.items.map(item => ({ ...item, sourceCookie: table.sourceCookie }));
+        const items = entry.items;
+        if (items) {
+          if (ownData) { for (let i = 0; i < items.length; i++) items[i].sourceCookie = sourceCookie; }
+          else { const copied = new Array(items.length); for (let i = 0; i < items.length; i++) copied[i] = { ...items[i], sourceCookie }; entry.items = copied; }
         }
-        return entry;
-      });
-      table.entries.set(pair[0], variants);
-      const first = variants[0]; table.names.set(first.fullName, pair[0]);
+        if (!ownData) variants[j] = entry;
+      }
+      entriesMap.set(id, variants);
+      namesMap.set(variants[0].fullName, id);
     }
     table.dataset = { source: data.source ?? null, profile: data.profile ?? data.selectedProfile ?? null, entryCount: table.entries.size };
     return table;
@@ -322,51 +411,90 @@ export class AndroidResources {
   }
   parseType(r, c, pkg) {
     if (c.header < 24) fail('Resource type header is truncated');
-    const typeId = r.u8(c.at + 8), flags = r.u8(c.at + 9), count = r.u32(c.at + 12), start = r.u32(c.at + 16), configSize = r.u32(c.at + 20);
+    const view = r.view, rawBytes = r.bytes, cAt = c.at, cEnd = c.end;
+    const typeId = rawBytes[cAt + 8], flags = rawBytes[cAt + 9], count = view.getUint32(cAt + 12, true), start = view.getUint32(cAt + 16, true), configSize = view.getUint32(cAt + 20, true);
     if (!typeId || typeId + pkg.typeOffset > 255 || flags & ~3 || count > 65536 || configSize < 4 || 20 + configSize > c.header || start < c.header || start > c.size) fail('Malformed resource type/configuration');
-    const configBytes = r.slice(c.at + 24, configSize - 4);
-    const config = { isDefault: configBytes.every((byte) => byte === 0), bytes: Array.from(configBytes) };
-    const offsetWidth = flags & 1 ? 4 : flags & 2 ? 2 : 4;
+    const cfgLen = configSize - 4, cfgStart = cAt + 24;
+    let isDefault = true;
+    const cfgArr = new Array(cfgLen);
+    for (let k = 0; k < cfgLen; k++) { const b = rawBytes[cfgStart + k]; cfgArr[k] = b; if (b !== 0) isDefault = false; }
+    const config = { isDefault, bytes: cfgArr };
+    const sparse = (flags & 1) !== 0, offset16 = (flags & 2) !== 0;
+    const offsetWidth = sparse ? 4 : offset16 ? 2 : 4;
     if (c.header + count * offsetWidth > start) fail('Resource entry offsets overlap entry data');
-    const seen = new Set();
+    if (count === 0) return;
+    const resourceType = stringAt(pkg.types, typeId - 1);
+    const seen = sparse ? new Set() : null;
+    const slotsBase = cAt + c.header, dataBase = cAt + start;
+    const idBase = ((pkg.id << 24) | ((typeId + pkg.typeOffset) << 16)) >>> 0;
+    const sourceCookie = this.sourceCookie, pkgName = pkg.name, prefix = `${pkgName}:${resourceType}/`;
+    const pkgKeys = pkg.keys, globalStrings = this.strings, dynamicRefs = pkg.dynamicRefs;
+    const entriesMap = this.entries, namesMap = this.names;
+    const missingSentinel = offset16 ? 0xffff : NO_INDEX;
+    const scaleShift = (flags & 3) ? 2 : 0;
     for (let i = 0; i < count; i++) {
-      const slot = c.at + c.header + i * offsetWidth;
-      const index = flags & 1 ? r.u16(slot) : i;
-      const rawOffset = flags & 1 ? r.u16(slot + 2) : flags & 2 ? r.u16(slot) : r.u32(slot);
-      if (!(flags & 1) && rawOffset === (flags & 2 ? 0xffff : NO_INDEX)) continue;
-      if (seen.has(index)) fail('Duplicate sparse resource entry'); seen.add(index);
-      const offset = flags & 3 ? rawOffset * 4 : rawOffset;
-      const at = c.at + start + offset; r.check(at, 8, c.end);
-      const entryFlags = r.u16(at + 2), compact = !!(entryFlags & 8), entrySize = compact ? 8 : r.u16(at);
-      if (entrySize < 8 || (compact && entryFlags & 1)) fail('Invalid resource entry header'); r.check(at, entrySize, c.end);
-      const key = compact ? r.u16(at) : r.u32(at + 4);
-      const resourceId = ((pkg.id << 24) | ((typeId + pkg.typeOffset) << 16) | index) >>> 0;
-      const resourceType = stringAt(pkg.types, typeId - 1), resourceName = stringAt(pkg.keys, key);
-      let value;
+      const slot = slotsBase + i * offsetWidth;
+      const index = sparse ? view.getUint16(slot, true) : i;
+      const rawOffset = sparse ? view.getUint16(slot + 2, true) : offset16 ? view.getUint16(slot, true) : view.getUint32(slot, true);
+      if (!sparse && rawOffset === missingSentinel) continue;
+      if (sparse) { if (seen.has(index)) fail('Duplicate sparse resource entry'); seen.add(index); }
+      const at = dataBase + (scaleShift ? rawOffset * 4 : rawOffset);
+      if (at < dataBase || at + 8 > cEnd) fail(`Resource data out of bounds at 0x${at.toString(16)}`);
+      const entryFlags = view.getUint16(at + 2, true), compact = (entryFlags & 8) !== 0, entrySize = compact ? 8 : view.getUint16(at, true);
+      if (entrySize < 8 || (compact && (entryFlags & 1)) || at + entrySize > cEnd) fail('Invalid resource entry header');
+      const key = compact ? view.getUint16(at, true) : view.getUint32(at + 4, true);
+      const resourceId = (idBase | index) >>> 0;
+      const resourceName = stringAt(pkgKeys, key);
+      let entry;
       if (entryFlags & 1) {
         if (entrySize < 16) fail('Complex resource entry header is truncated');
-        const parent = r.u32(at + 8), mapCount = r.u32(at + 12);
-        if (mapCount > 65536) fail('Complex resource map exceeds limit'); r.check(at + entrySize, mapCount * 12, c.end);
-        const items = [];
-        for (let j = 0; j < mapCount; j++) { const mapAt = at + entrySize + j * 12; items.push({ sourceCookie: this.sourceCookie, name: r.u32(mapAt), ...readValue(r, mapAt + 4, c.end, this.strings, pkg.dynamicRefs) }); }
-        value = { kind: 'bag', value: null, parent, items, reason: bagReason(resourceType) };
-      } else value = compact ? scalar(entryFlags >> 8, r.u32(at + 4), this.strings, pkg.dynamicRefs) : readValue(r, at + entrySize, c.end, this.strings, pkg.dynamicRefs);
-      const entry = { sourceCookie: this.sourceCookie, id: resourceId, packageName: pkg.name, resourceType, name: resourceName, fullName: `${pkg.name}:${resourceType}/${resourceName}`, config, ...value };
-      if (!this.entries.has(resourceId)) { if (this.entries.size >= 250000) fail('Resource entry count exceeds limit'); this.entries.set(resourceId, []); }
-      this.entries.get(resourceId).push(entry);
-      this.names.set(entry.fullName, resourceId);
+        const parent = view.getUint32(at + 8, true), mapCount = view.getUint32(at + 12, true);
+        if (mapCount > 65536) fail('Complex resource map exceeds limit');
+        const mapBase = at + entrySize;
+        if (mapBase + mapCount * 12 > cEnd) fail(`Resource data out of bounds at 0x${mapBase.toString(16)}`);
+        const items = new Array(mapCount);
+        for (let j = 0; j < mapCount; j++) {
+          const mapAt = mapBase + j * 12, valAt = mapAt + 4;
+          const vSize = view.getUint16(valAt, true);
+          if (vSize < 8 || valAt + vSize > cEnd) fail('Invalid typed resource value size');
+          const item = scalar(rawBytes[valAt + 3], view.getUint32(valAt + 4, true), globalStrings, dynamicRefs);
+          item.sourceCookie = sourceCookie; item.name = view.getUint32(mapAt, true);
+          items[j] = item;
+        }
+        entry = { sourceCookie, id: resourceId, packageName: pkgName, resourceType, name: resourceName, fullName: prefix + resourceName, config, kind: 'bag', value: null, parent, items, reason: bagReason(resourceType) };
+      } else {
+        let vType, vData;
+        if (compact) { vType = entryFlags >> 8; vData = view.getUint32(at + 4, true); }
+        else {
+          const valAt = at + entrySize;
+          if (valAt + 8 > cEnd) fail(`Resource data out of bounds at 0x${valAt.toString(16)}`);
+          const vSize = view.getUint16(valAt, true);
+          if (vSize < 8 || valAt + vSize > cEnd) fail('Invalid typed resource value size');
+          vType = rawBytes[valAt + 3]; vData = view.getUint32(valAt + 4, true);
+        }
+        entry = scalarEntry(vType, vData, globalStrings, dynamicRefs, sourceCookie, resourceId, pkgName, resourceType, resourceName, prefix + resourceName, config);
+      }
+      let list = entriesMap.get(resourceId);
+      if (list === undefined) { if (entriesMap.size >= 250000) fail('Resource entry count exceeds limit'); list = [entry]; entriesMap.set(resourceId, list); }
+      else list.push(entry);
+      namesMap.set(entry.fullName, resourceId);
     }
   }
   findId(name) {
     const direct = this.names.get(name);
     if (direct !== undefined) return direct;
+    let cache = FIND_ID_CACHE.get(this);
+    if (cache) { const hit = cache.get(name); if (hit !== undefined) return hit; }
+    let res = null;
     if (typeof name === 'string' && !name.includes(':')) {
       for (let i = 0; i < this.packages.length; i++) {
         const qualified = this.names.get(`${this.packages[i].name}:${name}`);
-        if (qualified !== undefined) return qualified;
+        if (qualified !== undefined) { res = qualified; break; }
       }
     }
-    return null;
+    if (!cache) FIND_ID_CACHE.set(this, cache = new Map());
+    if (cache.size < 4096) cache.set(name, res);
+    return res;
   }
   selectVariant(id) {
     const variants = this.entries.get(Number(id) >>> 0); if (!variants) return null;
@@ -410,13 +538,19 @@ export class AndroidResources {
         const namespace = stringAt(strings, r.u32(ext), true), name = stringAt(strings, r.u32(ext + 4));
         const attrStart = ext + r.u16(ext + 8), width = r.u16(ext + 10), count = r.u16(ext + 12);
         if (width < 20 || count > 4096 || attrStart < ext + 20) fail('Malformed XML attributes'); r.check(attrStart, count * width, c.end);
-        const node = { name, namespace, lineNumber: r.u32(at + 8), namespaces: namespaces.map((ns) => ({ ...ns })), attributes: [], children: [], text: '' };
+        const node = { name, namespace, lineNumber: r.u32(at + 8), namespaces: namespaces.length ? namespaces.map((ns) => ({ ...ns })) : [], attributes: new Array(count), children: [], text: '' };
+        const view = r.view, rawBytes = r.bytes;
         for (let i = 0; i < count; i++) {
-          const pos = attrStart + i * width, nameIndex = r.u32(pos + 4), rawIndex = r.u32(pos + 8);
-          const typedValue = readValue(r, pos + 12, pos + width, strings, dynamicRefs);
-          const attribute = { name: stringAt(strings, nameIndex), namespace: stringAt(strings, r.u32(pos), true), resourceId: resourceMap[nameIndex] || null, rawValue: stringAt(strings, rawIndex, true), ...typedValue };
-          if (typedValue.kind === 'reference') attribute.resolved = this.resolve(typedValue.reference);
-          node.attributes.push(attribute);
+          const pos = attrStart + i * width, nameIndex = view.getUint32(pos + 4, true), rawIndex = view.getUint32(pos + 8, true);
+          const valAt = pos + 12, vSize = view.getUint16(valAt, true);
+          if (vSize < 8 || valAt + vSize > pos + width) fail('Invalid typed resource value size');
+          const attribute = scalar(rawBytes[valAt + 3], view.getUint32(valAt + 4, true), strings, dynamicRefs);
+          attribute.name = stringAt(strings, nameIndex);
+          attribute.namespace = stringAt(strings, view.getUint32(pos, true), true);
+          attribute.resourceId = resourceMap[nameIndex] || null;
+          attribute.rawValue = stringAt(strings, rawIndex, true);
+          if (attribute.kind === 'reference') attribute.resolved = this.resolve(attribute.reference);
+          node.attributes[i] = attribute;
         }
         if (stack.length) stack.at(-1).children.push(node);
         else { if (tree) fail('Multiple XML roots'); tree = node; }

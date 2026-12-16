@@ -1,103 +1,107 @@
-import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=93ddccf23caf';
-import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=93ddccf23caf';
-import { launcherInfo } from './launcher-info.js?v=93ddccf23caf';
-import { buildScreenState } from './screen-state.js?v=93ddccf23caf';
-import { createLogcat } from './logcat.js?v=93ddccf23caf';
-import { createNetlog } from './netlog.js?v=93ddccf23caf';
-import { reportSummary } from './report-summary.js?v=93ddccf23caf';
-import { nameSilentError } from './error-naming.js?v=93ddccf23caf';
-import { applyMethodOverrides, describeMethodOverrides, searchMethods, returnTypesOf } from './method-overrides.js?v=93ddccf23caf';
-import { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, drainHookCalls, setHookCallBudget } from './method-hooks.js?v=93ddccf23caf';
-import { applyIgnoredActivities, describeIgnoredActivities } from './ignored-activities.js?v=93ddccf23caf';
-import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=93ddccf23caf';
-import { applyEndpointMocks, describeEndpointMocks } from './endpoint-mocks.js?v=93ddccf23caf';
-import { applyBlockedCalls, describeBlockedCalls } from './blocked-calls.js?v=93ddccf23caf';
-import { noteConfigImport } from './config-import-note.js?v=93ddccf23caf';
-import { applyNetworkRoutes, describeNetworkRoutes } from './network-routes.js?v=93ddccf23caf';
-import { applyMicrogMocks, applyMicrogServices } from './microg-device.js?v=93ddccf23caf';
-import { describeRedirects } from './host-map.js?v=93ddccf23caf';
-import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=93ddccf23caf';
-import { InflatePool } from './zip-inflate-pool.js?v=93ddccf23caf';
-import { warmCrc32 } from './zip-entry.js?v=93ddccf23caf';
-import { createAppStorage } from './app-storage.js?v=93ddccf23caf';
-import { listMethods, invokeAppMethod } from './app-invoke.js?v=93ddccf23caf';
-import { createMessageSink } from './audio-native.js?v=93ddccf23caf';
-import { loadAPK } from './apk-loader.js?v=93ddccf23caf';
-import { AndroidPlatform } from './android-platform.js?v=93ddccf23caf';
-import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=93ddccf23caf';
-import { scanApiGaps, compactApiGapReport } from './api-gap-scan.js?v=93ddccf23caf';
-import { firstUseProfile, PrepareAhead } from './prepare-ahead.js?v=93ddccf23caf';
-import { createWebViewBackend } from './webview-backend.js?v=93ddccf23caf';
-import { FrameworkProvider } from './framework-provider.js?v=93ddccf23caf';
-import { createRasterSender } from './raster-cache.js?v=93ddccf23caf';
-import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=93ddccf23caf';
-import { dispatchPointer, pressView } from './pointer-input-host.js?v=93ddccf23caf';
-import { resolveDevice } from './device-profile.js?v=93ddccf23caf';
-import { FrameworkResourceProvider } from './framework-resource-provider.js?v=93ddccf23caf';
-import { ResourceConfigProvider } from './resource-config-provider.js?v=93ddccf23caf';
-import { SkiaProvider } from './skia-provider.js?v=93ddccf23caf';
-import { trimSkiaMemory } from './skia-canvas-host.js?v=93ddccf23caf';
-import { inspectCompose } from './compose-inspector.js?v=93ddccf23caf';
-import { recompositionStatus, recompositionUpdate, resetRecompositionCounts, startRecompositionCounting, stopRecompositionCounting } from './compose-recompositions.js?v=93ddccf23caf';
-import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=93ddccf23caf';
-import { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } from './plugin-queries.js?v=93ddccf23caf';
-import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=93ddccf23caf';
-import { readScrollInfo } from './scroll-info.js?v=93ddccf23caf';
-import { SemanticsPacer } from './semantics-pacing.js?v=93ddccf23caf';
-import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=93ddccf23caf';
-import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=93ddccf23caf';
-import { disposeGles } from './gles-native.js?v=93ddccf23caf';
-import { readinessProbe, waitingFor, ScreenReadyTracker, READY_QUIET_MS } from './screen-ready.js?v=93ddccf23caf';
-import { WarmupTracker, firstTimeWork } from './warmup.js?v=93ddccf23caf';
-import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=93ddccf23caf';
-import { holdDelay } from './frame-flow.js?v=93ddccf23caf';
-import { disposeTextLayout } from './text-layout-native.js?v=93ddccf23caf';
-import { IcuBreakProvider } from './icu-break-provider.js?v=93ddccf23caf';
-import { SqliteProvider } from './sqlite-native.js?v=93ddccf23caf';
-import { SqlcipherProvider } from './sqlcipher-native.js?v=93ddccf23caf';
-import { TzdataProvider } from './java-time-native.js?v=93ddccf23caf';
-import { ZlibProvider } from './zip-native.js?v=93ddccf23caf';
-import { SystemProgramsProvider } from './system-programs.js?v=93ddccf23caf';
-import { IcuConverterProvider } from './icu-converter-native.js?v=93ddccf23caf';
-import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=93ddccf23caf';
-import { JavacryptoProvider } from './javacrypto-native.js?v=93ddccf23caf';
-import { disposeColorFilters } from './color-filter-native.js?v=93ddccf23caf';
-import { disposeRegex } from './regex-native.js?v=93ddccf23caf';
-import { disposeRenderNodes } from './rendernode-native.js?v=93ddccf23caf';
-import { startDeepLink } from './deep-link-host.js?v=93ddccf23caf';
-import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=93ddccf23caf';
-import { renderVariant, RenderVariantError } from './render-variant.js?v=93ddccf23caf';
-import { probeWebCodecs } from './media-codec-backend.js?v=93ddccf23caf';
-import { APKError } from './apk-error.js?v=93ddccf23caf';
-import { MICROG_VERSION, microgFiles } from './microg-device.js?v=93ddccf23caf';
-import { FrameProbe } from './frame-meter.js?v=93ddccf23caf';
-import { encodeAddress } from './telephony-sms.js?v=93ddccf23caf';
-import { composeLayoutBounds } from './compose-layout-bounds.js?v=93ddccf23caf';
-import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=93ddccf23caf';
-import { opfsImageBackend, apkFingerprint } from './load-image.js?v=93ddccf23caf';
-import { defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList } from './prepare-memory.js?v=93ddccf23caf';
+import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=832d855f5560';
+import { checkCoreMemory, sanitizeCoreMemory, coreStartMessage } from './core-memory.js?v=832d855f5560';
+import { buildScreenState } from './screen-state.js?v=832d855f5560';
+import { createLogcat } from './logcat.js?v=832d855f5560';
+import { createNetlog } from './netlog.js?v=832d855f5560';
+import { reportSummary } from './report-summary.js?v=832d855f5560';
+import { nameSilentError } from './error-naming.js?v=832d855f5560';
+import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=832d855f5560';
+import { noteConfigImport } from './config-import-note.js?v=832d855f5560';
+import { describeRedirects } from './host-map.js?v=832d855f5560';
+import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=832d855f5560';
+import { InflatePool } from './zip-inflate-pool.js?v=832d855f5560';
+import { warmCrc32 } from './zip-entry.js?v=832d855f5560';
+import { createMessageSink } from './audio-native.js?v=832d855f5560';
+import { loadAPK } from './apk-loader.js?v=832d855f5560';
+import { AndroidPlatform } from './android-platform.js?v=832d855f5560';
+import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=832d855f5560';
+import { FrameworkProvider } from './framework-provider.js?v=832d855f5560';
+import { createRasterSender } from './raster-cache.js?v=832d855f5560';
+import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=832d855f5560';
+import { dispatchPointer, pressView } from './pointer-input-host.js?v=832d855f5560';
+import { resolveDevice } from './device-profile.js?v=832d855f5560';
+import { FrameworkResourceProvider } from './framework-resource-provider.js?v=832d855f5560';
+import { ResourceConfigProvider } from './resource-config-provider.js?v=832d855f5560';
+import { SkiaProvider } from './skia-provider.js?v=832d855f5560';
+import { trimSkiaMemory } from './skia-canvas-host.js?v=832d855f5560';
+import { trimDecodeCache } from './bitmap-codec-host.js?v=832d855f5560';
+import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=832d855f5560';
+import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=832d855f5560';
+import { SemanticsPacer } from './semantics-pacing.js?v=832d855f5560';
+import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=832d855f5560';
+import { GpuRasterController, sanitizeRenderer } from './gpu-raster.js?v=832d855f5560';
+import { readinessProbe, waitingFor, ScreenReadyTracker, READY_QUIET_MS } from './screen-ready.js?v=832d855f5560';
+import { WarmupTracker, firstTimeWork } from './warmup.js?v=832d855f5560';
+import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=832d855f5560';
+import { holdDelay } from './frame-flow.js?v=832d855f5560';
+import { disposeTextLayout } from './text-layout-native.js?v=832d855f5560';
+import { IcuBreakProvider } from './icu-break-provider.js?v=832d855f5560';
+import { SqliteProvider } from './sqlite-native.js?v=832d855f5560';
+import { SqlcipherProvider } from './sqlcipher-native.js?v=832d855f5560';
+import { TzdataProvider } from './java-time-native.js?v=832d855f5560';
+import { ZlibProvider } from './zip-native.js?v=832d855f5560';
+import { SystemProgramsProvider } from './system-programs.js?v=832d855f5560';
+import { IcuConverterProvider } from './icu-converter-native.js?v=832d855f5560';
+import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=832d855f5560';
+import { JavacryptoProvider } from './javacrypto-native.js?v=832d855f5560';
+import { disposeColorFilters } from './color-filter-native.js?v=832d855f5560';
+import { disposeRegex } from './regex-native.js?v=832d855f5560';
+import { disposeRenderNodes } from './rendernode-native.js?v=832d855f5560';
+import { attachAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=832d855f5560';
+import { FrameProbe } from './frame-meter.js?v=832d855f5560';
+import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=832d855f5560';
+
+let pluginQueriesModule = null, microgDeviceModule = null, launcherInfoModule = null, loadImageModule = null, prepareAheadModule = null, prepareMemoryModule = null, mediaCodecBackendModule = null;
+const loadPluginQueries = async () => pluginQueriesModule ??= await import('./plugin-queries.js?v=832d855f5560');
+const loadMicrogDevice = async () => microgDeviceModule ??= await import('./microg-device.js?v=832d855f5560');
+const loadLauncherInfo = async () => launcherInfoModule ??= await import('./launcher-info.js?v=832d855f5560');
+const loadLoadImage = async () => loadImageModule ??= await import('./load-image.js?v=832d855f5560');
+const loadPrepareAhead = async () => prepareAheadModule ??= await import('./prepare-ahead.js?v=832d855f5560');
+const loadPrepareMemory = async () => prepareMemoryModule ??= await import('./prepare-memory.js?v=832d855f5560');
+const loadMediaCodecBackend = async () => mediaCodecBackendModule ??= await import('./media-codec-backend.js?v=832d855f5560');
+
+let apiGapScanModule = null, appStorageModule = null, appInvokeModule = null, composeInspectorModule = null, composeRecompositionsModule = null, renderVariantModule = null;
+let methodOverridesModule = null, methodHooksModule = null, ignoredActivitiesModule = null, endpointMocksModule = null, blockedCallsModule = null, networkRoutesModule = null, composeLayoutBoundsModule = null, deepLinkHostModule = null, scrollInfoModule = null, telephonySmsModule = null, webViewBackendModule = null;
+const loadApiGapScan = async () => apiGapScanModule ??= await import('./api-gap-scan.js?v=832d855f5560');
+const loadAppStorage = async () => appStorageModule ??= await import('./app-storage.js?v=832d855f5560');
+const loadAppInvoke = async () => appInvokeModule ??= await import('./app-invoke.js?v=832d855f5560');
+const loadComposeInspector = async () => composeInspectorModule ??= await import('./compose-inspector.js?v=832d855f5560');
+const loadComposeRecompositions = async () => composeRecompositionsModule ??= await import('./compose-recompositions.js?v=832d855f5560');
+const loadRenderVariant = async () => renderVariantModule ??= await import('./render-variant.js?v=832d855f5560');
+const loadMethodOverrides = async () => methodOverridesModule ??= await import('./method-overrides.js?v=832d855f5560');
+const loadMethodHooks = async () => methodHooksModule ??= await import('./method-hooks.js?v=832d855f5560');
+const loadIgnoredActivities = async () => ignoredActivitiesModule ??= await import('./ignored-activities.js?v=832d855f5560');
+const loadEndpointMocks = async () => endpointMocksModule ??= await import('./endpoint-mocks.js?v=832d855f5560');
+const loadBlockedCalls = async () => blockedCallsModule ??= await import('./blocked-calls.js?v=832d855f5560');
+const loadNetworkRoutes = async () => networkRoutesModule ??= await import('./network-routes.js?v=832d855f5560');
+const loadComposeLayoutBounds = async () => composeLayoutBoundsModule ??= await import('./compose-layout-bounds.js?v=832d855f5560');
+const loadDeepLinkHost = async () => deepLinkHostModule ??= await import('./deep-link-host.js?v=832d855f5560');
+const loadScrollInfo = async () => scrollInfoModule ??= await import('./scroll-info.js?v=832d855f5560');
+const loadTelephonySms = async () => telephonySmsModule ??= await import('./telephony-sms.js?v=832d855f5560');
+const loadWebViewBackend = async () => webViewBackendModule ??= await import('./webview-backend.js?v=832d855f5560');
 installWasmMemoryMeter();   // before anything is instantiated: every WebAssembly memory of this Worker is counted for the page's memory line (src/wasm-memory-meter.js)
 let hostCodecs = null;   // the device's video codecs are this Worker's WebCodecs (null: none); probed lazily when an APK needs video codecs or after launch/idle
-const getHostCodecs = () => (hostCodecs ??= probeWebCodecs(self).catch(() => null));
-const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=93ddccf23caf';
-const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=93ddccf23caf';
-const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=93ddccf23caf';
-const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=93ddccf23caf';
-const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=93ddccf23caf';
-const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=93ddccf23caf';
-const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=93ddccf23caf';
-const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=93ddccf23caf';
-const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=93ddccf23caf';
-const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=93ddccf23caf';
-const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=93ddccf23caf';
-const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=93ddccf23caf';
-const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=93ddccf23caf';
+const getHostCodecs = () => (hostCodecs ??= loadMediaCodecBackend().then(m => m.probeWebCodecs(self)).catch(() => null));
+const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=832d855f5560';
+const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=832d855f5560';
+const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=832d855f5560';
+const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=832d855f5560';
+const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=832d855f5560';
+const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=832d855f5560';
+const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=832d855f5560';
+const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=832d855f5560';
+const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=832d855f5560';
+const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=832d855f5560';
+const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=832d855f5560';
+const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=832d855f5560';
+const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=832d855f5560';
 const SKIA_ASSET_URL = '../vendor/canvaskit/0.42.0/';
-const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=93ddccf23caf';
-const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=93ddccf23caf';
-const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=93ddccf23caf';
-const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '93ddccf23caf';
-const LAB_REVISION = '93ddccf23caf'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
+const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=832d855f5560';
+const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.json.gz?v=832d855f5560';
+const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=832d855f5560';
+const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '832d855f5560';
+const LAB_REVISION = '832d855f5560'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
 
 let sharedSkiaProvider = null;
 let sharedSqlcipherProvider = null, sharedICUBreakProvider = null, sharedSqliteProvider = null, sharedTzdataProvider = null, sharedZlibProvider = null, sharedSystemProgramsProvider = null, sharedIcuConverterProvider = null;
@@ -118,7 +122,7 @@ let inventory = null, archive = null;
 // The load image of the running APK (src/load-image.js): opened by the load, released or written after the launch. One backend per Worker; null where the browser has no origin
 // private file system (the status then says so).
 let loadImage = null, imageBackend;
-const sharedImageBackend = () => imageBackend === undefined ? (imageBackend = (() => { try { return opfsImageBackend(); } catch { return null; } })()) : imageBackend;
+const sharedImageBackend = async () => imageBackend === undefined ? (imageBackend = await loadLoadImage().then(m => { try { return m.opfsImageBackend(); } catch { return null; } }, () => null)) : imageBackend;
 /** After the launch request: an image this load used is dropped (its buffers), one it did not have is written in slices at quiet moments, off the launch's path. */
 // "Prepare from the last run" (device setting, on by default; src/prepare-memory.js): after the launch, the list the last run of this APK kept is prepared in quiet moments
 // (startPrepareAhead below), and this run's own list is kept at quiet moments once it has grown, at most every PREPARE_SAVE_EVERY_MS.
@@ -129,6 +133,8 @@ function prepareListAfterLaunch() {
   const state = target.prepareList = { key: null, savedClasses: 0, savedAt: 0 }, cancelled = () => runtime !== target;
   setTimeout(async () => {
     try {
+      const [{ defaultPrepareBackend, prepareListKey, readPrepareList, writePrepareList }, { firstUseProfile }, { apkFingerprint }] = await Promise.all([loadPrepareMemory(), loadPrepareAhead(), loadLoadImage()]);
+      if (cancelled()) return;
       const backend = prepareBackend ??= defaultPrepareBackend(); if (!backend) { target.record?.('PREPARE from the last run: the browser has no IndexedDB here, nothing is kept'); return; }
       state.key = prepareListKey(await apkFingerprint(files), LAB_REVISION); if (cancelled()) return;
       const kept = await readPrepareList(backend, state.key); if (cancelled()) return;
@@ -153,7 +159,7 @@ function memoryTrim({ aggressive = false } = {}) {
   } else if (!runtime.wasm && aggressive && runtime.gcEnabled) {
     collectGarbage(runtime, { reason: 'memory-trim' });
   }
-  if (runtime.skia) trimSkiaMemory(runtime, runtime.skia, { aggressive });
+  if (runtime.skia) { trimSkiaMemory(runtime, runtime.skia, { aggressive }); trimDecodeCache(runtime.skia.CanvasKit, aggressive); }
 }
 function schedulePostLaunchTrim() {
   sharedSkiaProvider?.clearPrefetch?.();
@@ -204,8 +210,9 @@ function attachLayoutExport(snapshot) {
   if (!layoutExport || snapshot.closed || !runtime) return;
   let key = null; try { key = `${runtime.platform.viewWindowHost?.frameState?.().framesRun ?? 0}:${runtime.activity?.ref ?? 0}:${runtime.platform.viewRoots?.(runtime)?.map(value => value.root?.ref).join(',') ?? ''}`; } catch { key = null; }
   if (key === null || key !== layoutExportKey) {
+    if (!composeLayoutBoundsModule) return;
     const startedAt = performance.now(); let failure = null;
-    lastLayoutExport = runtime.runDiagnostic(() => composeLayoutBounds(runtime), null, error => { failure = error; }) ?? { owners: [], truncated: false, note: `Compose layout bounds unavailable: ${String(failure?.message ?? failure).slice(0, 200)}` };
+    lastLayoutExport = runtime.runDiagnostic(() => composeLayoutBoundsModule.composeLayoutBounds(runtime), null, error => { failure = error; }) ?? { owners: [], truncated: false, note: `Compose layout bounds unavailable: ${String(failure?.message ?? failure).slice(0, 200)}` };
     layoutExportKey = failure ? null : key; workerTiming.layoutBoundsWalks = (workerTiming.layoutBoundsWalks ?? 0) + 1; workerTiming.layoutBoundsMs = (workerTiming.layoutBoundsMs ?? 0) + performance.now() - startedAt; taskLog.note('layout-bounds', performance.now() - startedAt);
   }
   snapshot.composeLayout = lastLayoutExport;
@@ -309,13 +316,13 @@ function currentSnapshot({ paced = false, pacedSemantics = paced, request = null
     lastMetaAt = snapshotStarted;
     lastExecSnapshot = runtime.executionSnapshot();
     const lists = {};
-    if (runtime.methodOverridesAll?.size) lists.methodOverrides = describeMethodOverrides(runtime);
-    if (runtime.methodHookRegistry?.hooks.size) lists.methodHooks = listMethodHooks(runtime);   // "App modified" on the page: every active method change with its live count (src/method-hooks.js)
-    if (runtime.platform?.endpointMocksAll?.size) lists.endpointMocks = describeEndpointMocks(runtime);
-    if (runtime.platform?.netRoutesAll?.size) lists.netRoutes = describeNetworkRoutes(runtime);
-    if (runtime.platform?.blockedCallsAll?.size) lists.blockedCalls = describeBlockedCalls(runtime);   // live counts for the "Blocked calls" rows (src/blocked-calls.js)
+    if (runtime.methodOverridesAll?.size && methodOverridesModule) lists.methodOverrides = methodOverridesModule.describeMethodOverrides(runtime);
+    if (runtime.methodHookRegistry?.hooks.size && methodHooksModule) lists.methodHooks = methodHooksModule.listMethodHooks(runtime);   // "App modified" on the page: every active method change with its live count (src/method-hooks.js)
+    if (runtime.platform?.endpointMocksAll?.size && endpointMocksModule) lists.endpointMocks = endpointMocksModule.describeEndpointMocks(runtime);
+    if (runtime.platform?.netRoutesAll?.size && networkRoutesModule) lists.netRoutes = networkRoutesModule.describeNetworkRoutes(runtime);
+    if (runtime.platform?.blockedCallsAll?.size && blockedCallsModule) lists.blockedCalls = blockedCallsModule.describeBlockedCalls(runtime);   // live counts for the "Blocked calls" rows (src/blocked-calls.js)
     if (runtime.network?.redirectTable?.size) lists.hostMap = describeRedirects(runtime.network.redirectTable);   // live counts for the "Redirect hosts" rows (src/host-map.js)   // live hit counts for the "Mock de endpoints" section (src/endpoint-mocks.js)
-    if (runtime.platform?.ignoredActivitiesAll?.size) lists.ignoredActivities = describeIgnoredActivities(runtime);   // live counts for the "Ignored activities" section (src/ignored-activities.js)   // live hit counts for the "Method returns" section (src/method-overrides.js)
+    if (runtime.platform?.ignoredActivitiesAll?.size && ignoredActivitiesModule) lists.ignoredActivities = ignoredActivitiesModule.describeIgnoredActivities(runtime);   // live counts for the "Ignored activities" section (src/ignored-activities.js)   // live hit counts for the "Method returns" section (src/method-overrides.js)
     lastMetaLists = lists;
     lastHeavyHealth = {
       core: runtime.wasm ? (m => ({ metaBytes: m.metaBytes, metaCapacity: m.metaCapacity, threads: m.threadRecords - m.threadRecordsFree, threadCapacity: m.threadCapacity, heapBytes: m.heapBytes, liveBytes: m.liveBytes, dynamic: m.dynamic, areaBytes: m.areaBytes, areaLimit: m.areaLimit }))(runtime.wasm.memoryInfo()) : null,
@@ -558,10 +565,10 @@ let debugSession = null;
 // The Code browser's service (src/code-service.js) and the debugger (src/debugger.js, src/debug-channel.js) are imported on their first message: a page that never opens the
 // Code tab nor attaches a debugger never loads them, and nothing of them runs per event, per load or per frame (the VM's own hooks test rt.debugger === null).
 let codeServiceModule = null, debuggerModules = null;
-const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=93ddccf23caf');
+const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=832d855f5560');
 async function loadDebugger() {   // with the code service: a stop held in place blocks this Worker's messages, so the Code browser's reads must be servable from the debugger's channel
   if (debuggerModules) return debuggerModules;
-  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=93ddccf23caf'), import('./debug-channel.js?v=93ddccf23caf'), loadCodeService()]);
+  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=832d855f5560'), import('./debug-channel.js?v=832d855f5560'), loadCodeService()]);
   return (debuggerModules ??= { JavaDebugger: debuggerModule.JavaDebugger, SharedDebugChannel: channelModule.SharedDebugChannel });
 }
 const DEBUG_REQUESTS = new Set(['debug-attach', 'debug-detach', 'debug-state', 'debug-set-breakpoint', 'debug-remove-breakpoint', 'debug-enable-breakpoint', 'debug-breakpoints', 'debug-pause', 'debug-resume',
@@ -685,6 +692,7 @@ function startApiGapScan() {
   const cancelled = () => runtime !== target;
   setTimeout(async () => {
     try {
+      const { scanApiGaps, compactApiGapReport } = await loadApiGapScan();
       await waitQuietForScan(cancelled);
       taskLog.begin('api-gap-scan', target);   // each slice between two yields is one task of the log
       const report = await scanApiGaps(target, { archive, nativeLibraries: inventory.nativeByABI, yieldFn: async () => { if (taskLog.open?.kind === 'api-gap-scan') taskLog.end(target); await waitQuietForScan(cancelled); taskLog.begin('api-gap-scan', target); }, cancelled });
@@ -698,8 +706,9 @@ function startApiGapScan() {
 // milliseconds at a time, each slice a task of the log ('prepare-ahead'). No Java code runs for it and no class is initialized. Started by "Prepare from the last run" (prepareListAfterLaunch above) and by the measurement request below.
 const PREPARE_SLICE_MS = 4;
 function startPrepareAhead(profile) {
+  if (!prepareAheadModule) { loadPrepareAhead().then(() => { if (runtime) startPrepareAhead(profile); }).catch(() => {}); return null; }
   const target = runtime; if (!target?.wasm) return null;
-  const job = target.prepareAhead = new PrepareAhead(target, profile), cancelled = () => runtime !== target;
+  const job = target.prepareAhead = new prepareAheadModule.PrepareAhead(target, profile), cancelled = () => runtime !== target;
   setTimeout(async () => {
     try {
       while (!job.done && !cancelled()) {
@@ -726,19 +735,20 @@ function snapshotScreenDuringOperation(message) {
 // page retries later. The numbers come from the "Plugin power" level (src/plugin-power.js: normal = 40 ms/s, 120 ms quiet, 6 s wait; high; max): the page sends its level with every
 // query and with `plugin-power`, so a change applies to the queries already waiting. `lab.batch` runs several read-only queries in this one task, in order, within `batchBudgetMs`.
 let pluginLevel = DEFAULT_POWER, pluginParams = powerParams(DEFAULT_POWER);
-const setPluginPower = level => { const next = sanitizePower(level); if (next !== pluginLevel) { pluginLevel = next; pluginParams = powerParams(next); if (runtime?.methodHookObserver) setHookCallBudget(runtime, pluginParams.callsPerSecond); } };
+const setPluginPower = level => { const next = sanitizePower(level); if (next !== pluginLevel) { pluginLevel = next; pluginParams = powerParams(next); if (runtime?.methodHookObserver && methodHooksModule) methodHooksModule.setHookCallBudget(runtime, pluginParams.callsPerSecond); } };
 const pluginJobs = []; let pluginTimer = null, pluginWindowAt = 0, pluginWindowMs = 0, lastOperationAt = 0;
 // Calls of observed methods (lab.hook { observe: true }): the observer of src/method-hooks.js keeps them; they reach the page in one message every HOOK_CALLS_MS (never one per call)
 const HOOK_CALLS_MS = 250; let hookCallsTimer = null;
 function scheduleHookCalls() { if (hookCallsTimer === null) { hookCallsTimer = setTimeout(flushHookCalls, HOOK_CALLS_MS); hookCallsTimer?.unref?.(); } }
-function flushHookCalls() { hookCallsTimer = null; if (!runtime) return; const drained = drainHookCalls(runtime); if (drained) self.postMessage({ type: 'method-hook-calls', ...drained }); }
+function flushHookCalls() { hookCallsTimer = null; if (!runtime || !methodHooksModule) return; const drained = methodHooksModule.drainHookCalls(runtime); if (drained) self.postMessage({ type: 'method-hook-calls', ...drained }); }
 // Recomposition counts (src/compose-recompositions.js), only while the Layout panel counts them: the first change of a batch arms one timer; it joins the batch to the elements on the
 // screen between two VM events and posts it. The walk of the slot tables costs up to tens of ms on a large screen, so it takes at most a fifth of the Worker's time.
 const RECOMPOSITIONS_MS = 40, RECOMPOSITIONS_GAP_MS = 100, RECOMPOSITIONS_SHARE = 4; let recompositionsTimer = null, recompositionsNextAt = 0, recompositionsWanted = false;
 function scheduleRecompositions(delay = Math.max(RECOMPOSITIONS_MS, recompositionsNextAt - performance.now())) { if (recompositionsTimer === null) { recompositionsTimer = setTimeout(flushRecompositions, delay); recompositionsTimer?.unref?.(); } }
 function flushRecompositions() {
-  recompositionsTimer = null; if (!runtime || !recompositionsWanted) return;
+  recompositionsTimer = null; if (!runtime || !recompositionsWanted || !composeRecompositionsModule) return;
   if (busy || (debugSession !== null && debugSession.rt === runtime && debugSession.mainHeld)) { scheduleRecompositions(RECOMPOSITIONS_GAP_MS); return; }   // between two VM events only
+  const { recompositionUpdate, recompositionStatus } = composeRecompositionsModule;
   const startedAt = performance.now(); let failure = null;
   const update = runtime.runDiagnostic(() => recompositionUpdate(runtime), null, error => { failure = error; }) ?? (failure ? { ...recompositionStatus(runtime), changed: [], changedGroups: 0, note: `elements not updated: ${String(failure?.message ?? failure).slice(0, 200)}` } : null);
   const ms = performance.now() - startedAt; taskLog.note('recompositions', ms); recompositionsNextAt = performance.now() + Math.max(RECOMPOSITIONS_GAP_MS, RECOMPOSITIONS_SHARE * ms);
@@ -746,7 +756,8 @@ function flushRecompositions() {
 }
 /** The panel's counting state, applied to the loaded runtime (called again by each inspection: the Compose classes of a dynamically loaded DEX may have arrived since). */
 function applyRecompositionCounting() {
-  if (!runtime) return null;
+  if (!runtime || !composeRecompositionsModule) return null;
+  const { startRecompositionCounting, stopRecompositionCounting } = composeRecompositionsModule;
   if (!recompositionsWanted) return stopRecompositionCounting(runtime);
   return startRecompositionCounting(runtime, { onChange: () => scheduleRecompositions() });
 }
@@ -761,10 +772,12 @@ function queuePluginQuery(requestId, data) {
 function armPluginTimer(delay) { if (pluginTimer === null) pluginTimer = setTimeout(servePluginQuery, delay); }
 /** One read-only query -> its JSON value; throws the query's error (PluginQueryError or what the VM threw). */
 function runOnePluginQuery(query, rawArgs) {
+  const { runPluginQuery, compactComposeTree, attachCompositionLocals, PluginQueryError, handleOf } = pluginQueriesModule;
   if (!runtime) throw new PluginQueryError('no-apk', 'No APK is running.');
   const args = withScanDefaults(query, rawArgs && typeof rawArgs === 'object' ? rawArgs : {}, pluginParams);
   let value, failure = null;
   if (query === 'composeTree') {
+    const { inspectCompose } = composeInspectorModule;
     const notes = [], maxNodes = Math.min(4000, Math.max(1, Number(args.maxNodes) || 2000));
     const inspection = runtime.runDiagnostic(() => inspectCompose(runtime, { maxNodes }), null, error => notes.push(`Compose inspection unavailable: ${String(error?.message ?? error).slice(0, 240)}`));
     value = compactComposeTree(inspection, { maxNodes, handle: id => handleOf(runtime, id) }); value.notes = [...value.notes, ...notes];
@@ -772,10 +785,10 @@ function runOnePluginQuery(query, rawArgs) {
     const locals = Array.isArray(args.locals) ? args.locals.map(String).filter(Boolean).slice(0, 32) : [];
     if (locals.length) runtime.runDiagnostic(() => attachCompositionLocals(runtime, value, locals), null, error => value.notes.push(`CompositionLocals unavailable: ${String(error?.message ?? error).slice(0, 200)}`));
   } else if (query === 'scrollState') {   // where a scrollable is and how far it goes (src/scroll-info.js): what lab.scrollTo / scroll_to steer by
-    value = runtime.runDiagnostic(() => readScrollInfo(runtime, composeSemantics, args), null, error => { failure = error; });
+    value = runtime.runDiagnostic(() => scrollInfoModule.readScrollInfo(runtime, composeSemantics, args), null, error => { failure = error; });
     if (failure) throw failure;
   } else {
-    value = runtime.runDiagnostic(() => query === 'methods' ? listMethods(runtime, args) : runPluginQuery(runtime, query, args), null, error => { failure = error; });   // 'methods': the DEX's method table (src/app-invoke.js), read-only like the rest
+    value = runtime.runDiagnostic(() => query === 'methods' ? appInvokeModule.listMethods(runtime, args) : runPluginQuery(runtime, query, args), null, error => { failure = error; });   // 'methods': the DEX's method table (src/app-invoke.js), read-only like the rest
     if (failure) throw failure;
   }
   return value;
@@ -783,6 +796,7 @@ function runOnePluginQuery(query, rawArgs) {
 /** lab.batch: the queries of `args.queries` ([{ query, args }]) run in order inside this task until `batchBudgetMs` is spent; each answers { ok, value } or { ok: false, error: { code, message } },
  * and what the budget left over answers { skipped: true } (the plugin runtime sends those again). Only the queries of BATCH_QUERIES: nothing that writes, nothing that pages. */
 function runPluginBatch(args) {
+  const { PluginQueryError } = pluginQueriesModule;
   const list = Array.isArray(args?.queries) ? args.queries.slice(0, BATCH_MAX) : []; if (!list.length) throw new PluginQueryError('bad-args', 'A batch needs at least one query.');
   const deadline = performance.now() + pluginParams.batchBudgetMs, results = [];
   for (const item of list) {
@@ -795,7 +809,7 @@ function runPluginBatch(args) {
   pluginStats.batches++; pluginStats.batched += results.filter(result => !result.skipped).length;
   return { results };
 }
-function servePluginQuery() {
+async function servePluginQuery() {
   pluginTimer = null; if (!pluginJobs.length) return;
   const now = performance.now(), job = pluginJobs[0];
   const plan = planPluginServe({ now, queuedAt: job.at, windowAt: pluginWindowAt, windowMs: pluginWindowMs, lastInputAt: Math.max(lastOperationAt, lastPointerAt), busy }, pluginParams);
@@ -803,7 +817,15 @@ function servePluginQuery() {
   if (plan.action === 'reject') { pluginJobs.shift(); pluginStats.rejected++; pluginError(job.requestId, 'busy', 'The VM was busy; the plugin query was not served in time.'); armPluginTimer(0); return; }
   if (plan.action === 'defer') { pluginStats.deferred++; armPluginTimer(plan.delay); return; }
   pluginJobs.shift();
-  const { requestId, data } = job, started = performance.now(); taskLog.begin('plugin-query', runtime);
+  const { requestId, data } = job;
+  try {
+    if (!pluginQueriesModule) await loadPluginQueries();
+    const queries = data.query === 'batch' && Array.isArray(data.args?.queries) ? data.args.queries.map(q => q?.query) : [data.query];
+    if (queries.includes('composeTree') && !composeInspectorModule) await loadComposeInspector();
+    if (queries.includes('methods') && !appInvokeModule) await loadAppInvoke();
+    if (queries.includes('scrollState') && !scrollInfoModule) await loadScrollInfo();
+  } catch (error) { pluginError(requestId, pluginErrorCode(error), String(error?.message ?? error).slice(0, 400)); if (pluginJobs.length) armPluginTimer(0); return; }
+  const started = performance.now(); taskLog.begin('plugin-query', runtime);
   try {
     const value = data.query === 'batch' ? runPluginBatch(data.args) : runOnePluginQuery(data.query, data.args);
     self.postMessage({ requestId, type: 'result', value, ms: Math.round((performance.now() - started) * 100) / 100 });
@@ -836,6 +858,7 @@ const sharedInflatePool = () => inflatePool === undefined ? (inflatePool = (() =
 let microgPackagesPromise = null;
 function microgCompanions() {
   return microgPackagesPromise ??= (async () => {
+    const { MICROG_VERSION, microgFiles } = await loadMicrogDevice();
     const files = microgFiles(), at = file => new URL(`../${file}`, import.meta.url), absent = file => new APKError(`The "With microG" option is on, but ${file} is not available on this site (a copy of the lab without the microG files). Turn the option off in Device or serve the lab from the complete dist.`, { kind: 'microg-files-missing', file });
     const get = async file => { let response; try { response = await fetch(at(file)); } catch (cause) { throw absent(file); } if (!response.ok) throw absent(`${file} (HTTP ${response.status})`); return response; };
     const provenance = await (await get(files.provenance)).json();
@@ -849,16 +872,23 @@ function microgCompanions() {
     return { version: MICROG_VERSION, packages };
   })().catch(error => { microgPackagesPromise = null; throw error; });
 }
-let assetProviders = null;   // a promise: the prewarm and the load can ask at the same time, and must get the same providers
-function urlAssetProviders() { return assetProviders ??= createAssetProviders().catch(error => { assetProviders = null; throw error; }); }
-async function createAssetProviders() {
+let assetProviders = null, coreAttachPromise = null;
+const bootstrapFetch = typeof self.__apkBootstrapFetch === 'function' ? self.__apkBootstrapFetch : globalThis.fetch?.bind(globalThis);
+function urlAssetProviders() { return assetProviders ??= createAssetProviders(); }
+function createAssetProviders() {
   const at = url => new URL(url, import.meta.url);
-  const providers = {
-    framework: FRAMEWORK_ASSET_URL ? new FrameworkProvider({ url: at(FRAMEWORK_ASSET_URL), provenanceURL: at(FRAMEWORK_ASSET_URL.replace('framework.dex', 'runtime-provenance.json')) }) : null,
-    frameworkResources: FRAMEWORK_RESOURCE_URL ? new FrameworkResourceProvider({ url: at(FRAMEWORK_RESOURCE_URL), provenanceURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'provenance.json')), xmlIndexURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'framework-xml-index.json')), xmlDataURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'framework-xml.bin.gz')) }) : null,
-    resourceConfig: RESOURCE_CONFIG_URL ? new ResourceConfigProvider({ url: at(RESOURCE_CONFIG_URL), provenanceURL: at(RESOURCE_CONFIG_URL.replace('resource-config.wasm', 'provenance.json')) }) : null,
-    skia: SKIA_ASSET_URL ? (sharedSkiaProvider ??= new SkiaProvider({ baseURL: at(SKIA_ASSET_URL) })) : null,
-    layouts: LAYOUT_PROFILE_URL ? (sharedLayoutProvider ??= new FrameworkProvider({ url: at(LAYOUT_PROFILE_URL), filename: 'framework-aosp/profiles/layouts/framework.dex', provenanceURL: at(LAYOUT_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')) })) : null,
+  const nativeLibsReady = NATIVE_LIBS_URL ? Promise.all([   // the two provenance files, read together in parallel with the rest of warming
+    sharedNativeLibraryProvider ??= LazyNativeLibraryProvider.fromURL(at(NATIVE_LIBS_URL), { revision: NATIVE_LIBS_REVISION, fetchImpl: bootstrapFetch }).catch(error => { sharedNativeLibraryProvider = null; throw error; }),
+    sharedJavacryptoProvider ??= JavacryptoProvider.fromURL(at(NATIVE_LIBS_URL), { revision: NATIVE_LIBS_REVISION, fetchImpl: bootstrapFetch }).catch(error => { sharedJavacryptoProvider = null; throw error; }),
+  ]).then(([nativeLibraries, javacrypto]) => ({ nativeLibraries, javacrypto })) : Promise.resolve({ nativeLibraries: undefined, javacrypto: undefined });
+  nativeLibsReady.catch(() => {});
+  const poolGetter = () => sharedInflatePool();
+  return {
+    framework: FRAMEWORK_ASSET_URL ? new FrameworkProvider({ url: at(FRAMEWORK_ASSET_URL), provenanceURL: at(FRAMEWORK_ASSET_URL.replace('framework.dex', 'runtime-provenance.json')), inflatePool: poolGetter, fetchImpl: bootstrapFetch }) : null,
+    frameworkResources: FRAMEWORK_RESOURCE_URL ? new FrameworkResourceProvider({ url: at(FRAMEWORK_RESOURCE_URL), provenanceURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'provenance.json')), xmlIndexURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'framework-xml-index.json')), xmlDataURL: at(FRAMEWORK_RESOURCE_URL.replace('framework-resources.json.gz', 'framework-xml.bin.gz')), inflatePool: poolGetter, fetchImpl: bootstrapFetch }) : null,
+    resourceConfig: RESOURCE_CONFIG_URL ? new ResourceConfigProvider({ url: at(RESOURCE_CONFIG_URL), provenanceURL: at(RESOURCE_CONFIG_URL.replace('resource-config.wasm', 'provenance.json')), fetchImpl: bootstrapFetch }) : null,
+    skia: SKIA_ASSET_URL ? (sharedSkiaProvider ??= new SkiaProvider({ baseURL: at(SKIA_ASSET_URL), inflatePool: poolGetter, fetchImpl: bootstrapFetch })) : null,
+    layouts: LAYOUT_PROFILE_URL ? (sharedLayoutProvider ??= new FrameworkProvider({ url: at(LAYOUT_PROFILE_URL), filename: 'framework-aosp/profiles/layouts/framework.dex', provenanceURL: at(LAYOUT_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')), inflatePool: poolGetter, fetchImpl: bootstrapFetch })) : null,
     speech: SPEECH_PROFILE_URL ? (sharedSpeechProvider ??= new FrameworkProvider({ url: at(SPEECH_PROFILE_URL), filename: 'framework-aosp/profiles/speech/framework.dex', provenanceURL: at(SPEECH_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')) })) : null,   // fetched only by a load that selects it (not warmed)
     'apache-boot': APACHE_BOOT_PROFILE_URL ? (sharedApacheBootProvider ??= new FrameworkProvider({ url: at(APACHE_BOOT_PROFILE_URL), filename: 'framework-aosp/profiles/apache-boot/framework.dex', provenanceURL: at(APACHE_BOOT_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')) })) : null,
     net: NET_PROFILE_URL ? (sharedNetProvider ??= new FrameworkProvider({ url: at(NET_PROFILE_URL), filename: 'framework-aosp/profiles/net/framework.dex', provenanceURL: at(NET_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')) })) : null,   // android.net data classes (framework-aosp/profiles/net): fetched only by a load that selects it
@@ -873,22 +903,25 @@ async function createAssetProviders() {
     configuration: CONFIGURATION_PROFILE_URL ? (sharedConfigurationProvider ??= new FrameworkProvider({ url: at(CONFIGURATION_PROFILE_URL), filename: 'framework-aosp/profiles/configuration/framework.dex', provenanceURL: at(CONFIGURATION_PROFILE_URL.replace('framework.dex', 'runtime-provenance.json')) })) : null,
     icuBreak: sharedICUBreakProvider ??= new IcuBreakProvider(), sqlite: sharedSqliteProvider ??= new SqliteProvider(), tzdata: sharedTzdataProvider ??= new TzdataProvider(),
     zlib: sharedZlibProvider ??= new ZlibProvider(), systemPrograms: sharedSystemProgramsProvider ??= new SystemProgramsProvider(), icuConverter: sharedIcuConverterProvider ??= new IcuConverterProvider(),
-    ...(NATIVE_LIBS_URL ? await Promise.all([   // the two provenance files, read together
-      sharedNativeLibraryProvider ??= LazyNativeLibraryProvider.fromURL(at(NATIVE_LIBS_URL), { revision: NATIVE_LIBS_REVISION }).catch(error => { sharedNativeLibraryProvider = null; throw error; }),
-      sharedJavacryptoProvider ??= JavacryptoProvider.fromURL(at(NATIVE_LIBS_URL), { revision: NATIVE_LIBS_REVISION }).catch(error => { sharedJavacryptoProvider = null; throw error; }),
-    ]).then(([nativeLibraries, javacrypto]) => ({ nativeLibraries, javacrypto })) : { nativeLibraries: undefined, javacrypto: undefined }),
+    nativeLibsReady,
   };
-  return providers;
 }
 /** Starts every asset load at once (they download, verify and compile in parallel; loadAPK then awaits them one by one) and the WebAssembly core's modules. Called when the page
  *  opens ('prewarm'), before an APK is chosen, so the downloads overlap the choice, and again at the load (every load() is memoized). Failures are left to the load to report. */
-async function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } skips an asset the load brings its own bytes for
-  const providers = await urlAssetProviders();
-  for (const name of ['framework', 'skia', 'frameworkResources', 'resourceConfig']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
-  providers.javacrypto?.prefetch(providers.nativeLibraries).catch(() => {});   // every launch links javacrypto (src/javacrypto-native.js prefetch): fetched, verified and compiled ahead, not inside the interpreter
-  import('../vmcore/js/attach.js?v=93ddccf23caf').then(core => core.prepareCore?.()).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
-  try { providers.skia?.prefetch?.(); } catch { /* the load reads them itself */ }   // image codec modules and the font fallback manifest: bytes only, checked where they are used
+function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } skips an asset the load brings its own bytes for
+  sharedInflatePool();   // start helper Workers immediately so DEX expansion and framework-resources gunzip can offload right away
+  const providers = urlAssetProviders();
+  // Critical-path assets first so they claim HTTP/1.1 slots ahead of background codec/font/javacrypto prefetches.
+  for (const name of ['framework', 'skia', 'frameworkResources', 'resourceConfig', 'layouts']) if (wanted[name] !== false) providers[name]?.load?.()?.catch?.(() => {});
+  (coreAttachPromise ??= import('../vmcore/js/attach.js?v=832d855f5560')).then(core => {
+    if (self.__apkBootstrapCoreWasm) { core.primeCoreBytes?.(self.__apkBootstrapCoreWasm); self.__apkBootstrapCoreWasm = null; }
+    return core.prepareCore?.();
+  }).catch(() => {});   // the core's modules, and core.wasm fetched and compiled
   sharedAppDataBackend()?.warm?.();   // the app-data database opened (attachAppData reads it before the launch)
+  setTimeout(() => {
+    providers.nativeLibsReady.then(({ nativeLibraries, javacrypto }) => javacrypto?.prefetch(nativeLibraries)).catch(() => {});
+    try { providers.skia?.prefetch?.(); } catch { /* the load reads them itself */ }
+  }, 0);
   warmLoadCode();
   return providers;
 }
@@ -920,7 +953,7 @@ async function handleMessage({ data }) {
   if (data?.type === 'frame-ack') { frameAcked(data.seq); return; }
   if (data?.type === 'api-gaps-request') { startApiGapScan(); return; }   // the page shows an error and wants the static API estimate for its diagnostics
   if (data?.type === 'camera') { cameraMessage(data.message); return; }   // the page's camera source (src/camera-lab.js): frames and the camera screen's answers only queue VM tasks
-  if (data?.type === 'prewarm') { warmAssets().catch(() => {}); return; }   // the page opened: fetch and compile the lab's assets while the user picks an APK
+  if (data?.type === 'prewarm') { try { warmAssets(); } catch { /* left to load */ } return; }   // the page opened: fetch and compile the lab's assets while the user picks an APK
   if (data?.type === 'memory-trim') { memoryTrim({ aggressive: data.aggressive === true }); return; }
   if (data?.type === 'net-route-decision') {   // a plugin's answer for a request its route holds (src/network-routes.js; no reply: the outcome goes back as a 'net-route' message)
     try { runtime?.network?.routeDecision(Number(data.rid), data.decision ?? {}); } catch (error) { runtime?.record?.(`NET plugin route decision failed: ${error?.message ?? error}`); }
@@ -950,9 +983,10 @@ async function handleMessage({ data }) {
   }
   if (type === 'compose-recompositions') {   // the Layout panel's "Count recompositions" and "Reset recomposition counts", between two VM events
     try {
+      const mod = await loadComposeRecompositions();
       if (data.on !== undefined) { recompositionsWanted = data.on === true; applyRecompositionCounting(); }
-      if (data.reset === true && runtime) resetRecompositionCounts(runtime);
-      send({ type: 'result', loaded: !!runtime, recompositions: runtime ? recompositionStatus(runtime) : null });
+      if (data.reset === true && runtime) mod.resetRecompositionCounts(runtime);
+      send({ type: 'result', loaded: !!runtime, recompositions: runtime ? mod.recompositionStatus(runtime) : null });
     } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
@@ -960,6 +994,7 @@ async function handleMessage({ data }) {
     try {
       if (!runtime) { send({ type: 'result', loaded: false, inspection: null }); return; }
       if (busy) { send({ type: 'error', error: { name: 'ProtocolError', message: 'The VM is processing an operation; try Capture again.' } }); return; }
+      const { inspectCompose } = await loadComposeInspector();
       if (recompositionsWanted) applyRecompositionCounting();
       const notes = [], startedAt = performance.now();
       const inspection = runtime.runDiagnostic(() => inspectCompose(runtime, { maxNodes: Math.min(4000, Math.max(1, Number(data.maxNodes) || 2000)) }), null, error => notes.push(`Compose inspection unavailable: ${String(error?.message ?? error).slice(0, 240)}`));
@@ -997,6 +1032,7 @@ async function handleMessage({ data }) {
     return;
   }
   if (type === 'layout-bounds') {   // "Show layout bounds" on or off: the next snapshots carry (or stop carrying) Compose's rectangles; a fresh snapshot is posted at once
+    if (data.on === true && !composeLayoutBoundsModule) await loadComposeLayoutBounds();
     layoutExport = data.on === true; layoutExportKey = null; lastLayoutExport = null;
     send({ type: 'result', layoutBounds: layoutExport, loaded: !!runtime });
     if (runtime?.activity) { if (busy) snapshotOwed = true; else { busy = true; try { postRuntimeEvent(); } catch { snapshotOwed = true; } finally { busy = false; scheduleEvents(); } } }
@@ -1011,12 +1047,13 @@ async function handleMessage({ data }) {
     return;
   }
   if (type === 'ignored-activities') {   // debugging tool (src/ignored-activities.js): the Activities whose starts are dropped; takes effect on the next start
-    try { send({ type: 'result', statuses: runtime ? applyIgnoredActivities(runtime, data.entries) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime ? await loadIgnoredActivities() : null; send({ type: 'result', statuses: runtime ? mod.applyIgnoredActivities(runtime, data.entries) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'net-routes') {   // plugin network routes (lab.route, src/network-routes.js): replaces the list; requests held by a route that is gone go on unchanged
     try {
       if (!runtime) { send({ type: 'result', statuses: [], loaded: false }); return; }
+      const { applyNetworkRoutes, describeNetworkRoutes } = await loadNetworkRoutes();
       runtime.platform.onNetRoute = message => self.postMessage({ type: 'net-route', ...message });
       const statuses = applyNetworkRoutes(runtime, data.routes), active = statuses.filter(status => status.state === 'active').length;
       if (active !== (runtime.netRoutesNoted ?? 0)) { runtime.netRoutesNoted = active; runtime.record?.(`NET plugin network routes: ${active} active${active ? ` (${describeNetworkRoutes(runtime).filter(r => r.active).map(r => r.label).join('; ').slice(0, 400)})` : ''}`); }
@@ -1026,7 +1063,7 @@ async function handleMessage({ data }) {
     return;
   }
   if (type === 'endpoint-mocks') {   // debugging tool (src/endpoint-mocks.js): the mocked endpoints; takes effect on the next request
-    try { send({ type: 'result', statuses: runtime ? applyEndpointMocks(runtime, data.mocks) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime ? await loadEndpointMocks() : null; send({ type: 'result', statuses: runtime ? mod.applyEndpointMocks(runtime, data.mocks) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'config-import-note') {   // an import of the Controls' configuration that carried plugins: kept for the trace and the Resumo (src/config-import-note.js)
@@ -1034,13 +1071,14 @@ async function handleMessage({ data }) {
     return;
   }
   if (type === 'blocked-calls') {   // debugging tool (src/blocked-calls.js): the calls the user stopped; takes effect on the next request
-    try { send({ type: 'result', statuses: runtime ? applyBlockedCalls(runtime, data.rules) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime ? await loadBlockedCalls() : null; send({ type: 'result', statuses: runtime ? mod.applyBlockedCalls(runtime, data.rules) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'method-hooks') {   // a plugin's method change (lab.hook, src/method-hooks.js): add / remove / remove-owner / list, applied between two VM events; every reply carries the whole list
     try {
       if (data.power !== undefined) setPluginPower(data.power);
       if (!runtime) { send({ type: 'result', loaded: false, hooks: [] }); return; }
+      const { installMethodHook, removeMethodHook, removeMethodHooksOf, listMethodHooks, setHookCallBudget } = await loadMethodHooks();
       runtime.methodHookNotify = scheduleHookCalls;
       let result = {};
       if (data.op === 'add') { result = { hook: installMethodHook(runtime, data.spec ?? {}, data.owner ?? {}, { packageName: inventory?.packageName ?? null, id: data.id ?? null }) }; setHookCallBudget(runtime, pluginParams.callsPerSecond); }
@@ -1063,15 +1101,15 @@ async function handleMessage({ data }) {
     return;
   }
   if (type === 'method-overrides') {   // debugging tool (src/method-overrides.js): the set of overridden return values, applied between two VM events; takes effect on the next call
-    try { send({ type: 'result', statuses: runtime ? applyMethodOverrides(runtime, data.overrides) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime ? await loadMethodOverrides() : null; send({ type: 'result', statuses: runtime ? mod.applyMethodOverrides(runtime, data.overrides) : [], loaded: !!runtime }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'microg-mocks') {   // the "com microG" entry points (src/microg-entry-points.js): a constant-value mock per entry point from the page; the list (with live hits) comes back
-    try { send({ type: 'result', entryPoints: runtime ? applyMicrogMocks(runtime, data.mocks ?? []) : [], loaded: !!(runtime?.platform?.microg) }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime ? await loadMicrogDevice() : null; send({ type: 'result', entryPoints: runtime ? mod.applyMicrogMocks(runtime, data.mocks ?? []) : [], loaded: !!(runtime?.platform?.microg) }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'microg-services') {   // "microG services" (src/microg-services.js): the user's switches; a running microG gets them between two VM events (platform.queueTask), as its own settings screen would set them
-    try { send({ type: 'result', services: runtime?.platform?.microg ? applyMicrogServices(runtime, data.services) : null }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
+    try { const mod = runtime?.platform?.microg ? await loadMicrogDevice() : null; send({ type: 'result', services: runtime?.platform?.microg ? mod.applyMicrogServices(runtime, data.services) : null }); } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
   }
   if (type === 'microg-add-account') {   // "Add Google account (microG)" (Device panel): Settings > Accounts > Add for a Google account, done by the device (src/account-sessions.js); microG's login screen opens on the device and the answer comes later as a 'microg-account' message
@@ -1091,6 +1129,7 @@ async function handleMessage({ data }) {
   if (type === 'incoming-sms') {   // the "Incoming SMS" control (Controls › App): the device's radio receives an SMS (src/telephony-sms.js); delivered by the pump, never inside this message
     try {
       if (!runtime) { send({ type: 'result', loaded: false }); return; }
+      const { encodeAddress } = await loadTelephonySms();
       const message = { from: String(data.from ?? ''), body: String(data.body ?? '') };
       encodeAddress(message.from); if (!message.body) throw new APKError('Incoming SMS: the message text is empty', { kind: 'sms-body' });   // a bad sender or an empty text is refused here, before anything is queued
       runtime.platform.queueTask(() => runtime.platform.telephony.receiveSms(runtime, message), 0);
@@ -1125,6 +1164,7 @@ async function handleMessage({ data }) {
   if (type === 'method-search') {   // methods of the loaded APK's DEX files matching a query, or the return types of a Java-form name
     try {
       if (!runtime) { send({ type: 'result', methods: [], returnTypes: [], loaded: false }); return; }
+      const { searchMethods, returnTypesOf } = await loadMethodOverrides();
       send({ type: 'result', loaded: true, methods: data.query ? searchMethods(runtime, data.query, 40) : [], returnTypes: data.owner ? returnTypesOf(runtime, data.owner, data.name, data.parameters ?? []) : [] });
     } catch (error) { send({ type: 'error', error: errorData(error) }); }
     return;
@@ -1155,10 +1195,11 @@ async function handleMessage({ data }) {
     send({ type: 'result', floorWhole: runtime?.platform ? runtime.platform.floorWhole !== false : null, floorShare: runtime?.platform?.backgroundFloor?.share ?? null, inputFirst, inputFrame, inputDrainMs, pumpYieldMain, pumpYieldMs, quietPumpYield, ioYieldMs, ioRearm: ioRearm && postTask !== null, rearmNow: rearmNow && postTask !== null, ioBoostMs: runtime?.scheduler?.ioBoostMs ?? defaultIoBoostMs, ioYields: workerTiming.ioYields ?? 0, boosts: runtime?.scheduler?.stats?.boosts ?? 0 }); return;
   }
   if (type === 'debug-first-use') {   // measurement aid (scripts/validation/first-tap.mjs --record-profile): what the core's linker has laid out and linked so far
-    send({ type: 'result', profile: runtime ? firstUseProfile(runtime) : null }); return;
+    const mod = runtime ? await loadPrepareAhead() : null;
+    send({ type: 'result', profile: runtime ? mod.firstUseProfile(runtime) : null }); return;
   }
   if (type === 'debug-prepare-ahead') {   // measurement aid (scripts/validation/first-tap.mjs --prepare-profile): `profile` starts the preparation; without it, its progress
-    if (data.profile) startPrepareAhead(data.profile);
+    if (data.profile) { await loadPrepareAhead(); startPrepareAhead(data.profile); }
     send({ type: 'result', stats: runtime?.prepareAhead?.stats ?? null }); return;
   }
   if (type === 'debug-time') { send({ type: 'result', at: performance.timeOrigin + performance.now(), ...timeReport(runtime?.tb) }); return; }   // measurement aid (scripts/validation/cpu-breakdown.mjs): the cumulative ms of every bucket (src/time-breakdown.js)
@@ -1226,12 +1267,13 @@ async function handleMessage({ data }) {
       if (appData) { await appData.close().catch(() => {}); } appData = null; appDataInfo = null; loadImage?.release(); loadImage = null;
       for (const persistence of deviceData) await persistence.close().catch(() => {}); deviceData = [];
       dropDebugSession();
-      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); disposeGles(runtime); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null; headlessRender = false; resetHeadlessFastBudget(false); lastHeadlessEventAt = 0; lastHeadlessActivity = null;
+      if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); runtime.platform?.disposeGles?.(); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null; headlessRender = false; resetHeadlessFastBudget(false); lastHeadlessEventAt = 0; lastHeadlessActivity = null;
       if (!(data.buffer instanceof ArrayBuffer)) throw new TypeError('The Worker needs to receive an APK ArrayBuffer.');
       // data.companionPackages: APK ArrayBuffers installed as further packages of the virtual device (src/package-registry.js, docs/MULTI-PACKAGE.md); absent = the app alone.
       if (data.companionPackages !== undefined && (!Array.isArray(data.companionPackages) || data.companionPackages.some(bytes => !(bytes instanceof ArrayBuffer)))) throw new TypeError('companionPackages must be a list of APK ArrayBuffers.');
       // the lab's own assets: this Worker's providers, all started at once by warmAssets (already when the page opened, if it sent 'prewarm'), unless the caller sent its own bytes
-      const shared = await warmAssets({ framework: !data.frameworkDex, frameworkResources: !data.frameworkResources, resourceConfig: !data.resourceConfigBytes, layouts: !data.layoutProfileDex });
+      const shared = warmAssets({ framework: !data.frameworkDex, frameworkResources: !data.frameworkResources, resourceConfig: !data.resourceConfigBytes, layouts: !data.layoutProfileDex });
+      const pool = sharedInflatePool();   // start helper Workers immediately before awaiting provenance
       assetProviders = null;   // taken by this load: another load in this Worker gets its own framework, framework resources and resource configuration (as before warming existed); Skia, ICU and the rest stay shared
       const frameworkProvider = data.frameworkDex ? new FrameworkProvider({ bytes: data.frameworkDex }) : shared.framework;
       const frameworkResourceProvider = data.frameworkResources ? new FrameworkResourceProvider({ data: data.frameworkResources }) : shared.frameworkResources;
@@ -1240,14 +1282,14 @@ async function handleMessage({ data }) {
       const frameworkProfileProviders = { ...(layouts ? { layouts } : {}), ...(configuration ? { configuration } : {}), ...(speech ? { speech } : {}), ...(telephony ? { telephony } : {}), ...(services ? { services } : {}), ...(apacheHttp ? { 'apache-http': apacheHttp } : {}), ...(media ? { media } : {}), ...(concurrent ? { concurrent } : {}), ...(invoke ? { invoke } : {}), ...(net ? { net } : {}), ...(apacheBoot ? { 'apache-boot': apacheBoot } : {}), ...(color ? { color } : {}), ...(accounts ? { accounts } : {}) };
       const icuBreakProvider = shared.icuBreak, sqliteProvider = shared.sqlite, tzdataProvider = shared.tzdata, zlibProvider = shared.zlib, systemProgramsProvider = shared.systemPrograms, icuConverterProvider = shared.icuConverter;
       // The browser product lays every APK's Views out in the VM (original AOSP LinearLayout/FrameLayout/ScrollView + Skia text), never with page CSS.
-      // Lab-built wasm32 native libraries (libreactnative, Hermes, ...): provenance now, each module only when the app's SoLoader links it (javacrypto's, which every launch links, prefetched)
-      const nativeLibraryProvider = shared.nativeLibraries, javacryptoProvider = shared.javacrypto;
+      // Lab-built wasm32 native libraries (libreactnative, Hermes, ...): resolved in parallel inside loadAPK once DEX parsing & resource prep complete (avoiding blocking ZIP/DEX prefetch on provenance fetches)
       // data.microg: the "com microG" device option (src/microg-device.js); its packages are fetched now, only when it is on, and their SHA-256 checked against provenance.json.
       const microg = data.microg === true ? { ...(await microgCompanions()), services: data.microgServices ?? null } : null;
-      const result = await loadAPK(data.buffer, { arm64Native: data.arm64Native === true, customIdentity: data.customIdentity && typeof data.customIdentity === 'object' ? data.customIdentity : null, arm64Translate: data.arm64Translate !== false, nativeVersionMismatch: data.nativeVersionMismatch === true, companionPackages: data.companionPackages ?? [], ...(microg ? { microg } : {}), inflatePool: sharedInflatePool(), maxEventWallMs: timeLimitsFor(data.eventSeconds).eventWallMs ?? EVENT_WALL_LIMIT_MS, maxHeapObjects: heapLimitFor(data), nativeLibraryProvider, javacryptoProvider, device: resolveDevice(data.device || {}), engine: data.engine === 'wasm' ? 'wasm' : 'js', tolerateMissing: ['void', 'primitives', 'all'].includes(data.tolerateMissing) ? data.tolerateMissing : 'off', strictCrash: data.strictCrash === true, enableLayoutProfile: layouts ? true : undefined, forceSkia: skiaProvider ? true : undefined, frameworkProfileProviders, frameworkProvider, frameworkResourceProvider, resourceConfigProvider, skiaProvider, icuBreakProvider, sqliteProvider, sqlcipherProvider: sharedSqlcipherProvider ??= new SqlcipherProvider(), tzdataProvider, zlibProvider, systemProgramsProvider, icuConverterProvider, ...(data.loadImage === true ? { loadImage: { backend: sharedImageBackend(), revision: LAB_REVISION } } : {}), onProgress: (progress) => { loadTiming.mark(progress?.phase); self.postMessage({ type: 'progress', requestId: activeRequestId, progress }); } });
+      const webViewBackendReady = data.webview !== false ? loadWebViewBackend().catch(() => null) : null;
+      const imageBackendOpt = data.loadImage === true ? { loadImage: { backend: await sharedImageBackend(), revision: LAB_REVISION } } : {};
+      const result = await loadAPK(data.buffer, { arm64Native: data.arm64Native === true, customIdentity: data.customIdentity && typeof data.customIdentity === 'object' ? data.customIdentity : null, arm64Translate: data.arm64Translate !== false, nativeVersionMismatch: data.nativeVersionMismatch === true, companionPackages: data.companionPackages ?? [], ...(microg ? { microg } : {}), inflatePool: pool, maxEventWallMs: timeLimitsFor(data.eventSeconds).eventWallMs ?? EVENT_WALL_LIMIT_MS, maxHeapObjects: heapLimitFor(data), nativeLibsReady: shared.nativeLibsReady, device: resolveDevice(data.device || {}), engine: data.engine === 'wasm' ? 'wasm' : 'js', tolerateMissing: ['void', 'primitives', 'all'].includes(data.tolerateMissing) ? data.tolerateMissing : 'off', strictCrash: data.strictCrash === true, enableLayoutProfile: layouts ? true : undefined, forceSkia: skiaProvider ? true : undefined, frameworkProfileProviders, frameworkProvider, frameworkResourceProvider, resourceConfigProvider, skiaProvider, icuBreakProvider, sqliteProvider, sqlcipherProvider: sharedSqlcipherProvider ??= new SqlcipherProvider(), tzdataProvider, zlibProvider, systemProgramsProvider, icuConverterProvider, ...imageBackendOpt, onProgress: (progress) => { loadTiming.mark(progress?.phase); self.postMessage({ type: 'progress', requestId: activeRequestId, progress }); } });
       runtime = result.runtime; archive = result.archive; loadImage = result.loadImage ?? null; if (!loadImage) runtime.loadImage = { state: 'off', reason: 'the Load image setting is off' };
       skiaProvider?.clearCodecPrefetch?.();
-      if (inflatePool) { inflatePool.dispose(); inflatePool = undefined; if (runtime) runtime.helperPool = null; }
       prepareFromLastRun = data.prepareFromLastRun !== false;
       runtime.platform.hostEventLoop = true;   // this Worker turns its event loop between pumps: work that settles a Promise can wake the VM (src/apk-checksums-host.js)
       { const of25 = data.schedulingOf25 === true, values = of25 ? SCHEDULING_OF_25 : SCHEDULING_DEFAULTS; pumpYieldMs = values.pumpYieldMs; quietPumpYield = values.quietPumpYield; rearmNow = values.rearmNow; inputFrame = values.inputFrame;
@@ -1260,14 +1302,15 @@ async function handleMessage({ data }) {
       const needsCodecsAtLoad = hostCodecs !== null || (runtime.program?.files ?? []).some(({ dex }) => dex.someType(['Landroid/media/MediaCodec', 'Landroid/media/CamcorderProfile;', 'Landroid/media/MediaRecorder;']));
       if (needsCodecsAtLoad) runtime.platform.camera?.attachCodecs(await getHostCodecs());
       if (runtime.engine === 'wasm') {   // the WebAssembly core (docs/WASM-CORE-PLANO.md), before anything runs. A core that cannot start fails the load naming the other engine; the JavaScript VM is never substituted silently
-        try { await (await import('../vmcore/js/attach.js?v=93ddccf23caf')).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
+        try { await (await (coreAttachPromise ??= import('../vmcore/js/attach.js?v=832d855f5560'))).attachCore(runtime, { memory: checkCoreMemory(data.coreMemory).error ? null : sanitizeCoreMemory(data.coreMemory), realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
         catch (error) { error.message = `${coreStartMessage(error)}`; throw error; }
       } else if (data.realThreads === true) {
         runtime.realThreadsStatus = { requested: true, active: false, reason: 'real multithreading requires the WebAssembly core engine (not the JavaScript VM)', workers: 0, cpuCount: 1 };
         runtime.record('REAL-THREADS unavailable: real multithreading requires the WebAssembly core engine — running with green threads on the JavaScript VM');
       }
-      if (recompositionsWanted) startRecompositionCounting(result.runtime, { onChange: () => scheduleRecompositions() });   // the Layout panel was counting when this APK was loaded
-      if (Array.isArray(data.methodOverrides) && data.methodOverrides.length) applyMethodOverrides(result.runtime, data.methodOverrides); if (Array.isArray(data.ignoredActivities) && data.ignoredActivities.length) applyIgnoredActivities(result.runtime, data.ignoredActivities); if (Array.isArray(data.endpointMocks) && data.endpointMocks.length) applyEndpointMocks(result.runtime, data.endpointMocks); /* before any app code runs */
+      if (inflatePool) { inflatePool.dispose(); inflatePool = undefined; if (runtime) runtime.helperPool = null; }
+      if (recompositionsWanted) (await loadComposeRecompositions()).startRecompositionCounting(result.runtime, { onChange: () => scheduleRecompositions() });   // the Layout panel was counting when this APK was loaded
+      if (Array.isArray(data.methodOverrides) && data.methodOverrides.length) (await loadMethodOverrides()).applyMethodOverrides(result.runtime, data.methodOverrides); if (Array.isArray(data.ignoredActivities) && data.ignoredActivities.length) (await loadIgnoredActivities()).applyIgnoredActivities(result.runtime, data.ignoredActivities); if (Array.isArray(data.endpointMocks) && data.endpointMocks.length) (await loadEndpointMocks()).applyEndpointMocks(result.runtime, data.endpointMocks); /* before any app code runs */
       inventory = result.inventory; logcat.clear(); logcat.setStreaming(data.logcatStreaming === true); logcat.attach(runtime); netlog.clear(); netlog.attach(runtime);
       runtime.contentRasterOptions = { transport: 'rgba' }; runtime.layerPixels = true; runtime.layerRasterOptions = { transport: 'rgba' };   // View layers (Drawable background/foreground, a group's overlay) travel as raw pixels like the content: the page puts them on canvases, no PNG
       runtime.textRasterScale = [1, 2, 3, 4].includes(data.textScale) ? data.textScale : 1;   // text rasters at the page's device pixels (src/view-layout-host.js): the page draws them at their CSS size, sharp on a high-density screen   // Compose/Canvas content reaches the page as raw RGBA8 (src/raster-cache.js), not as a PNG
@@ -1284,7 +1327,7 @@ async function handleMessage({ data }) {
       if (data.permissions) { runtime.platform.runtimePermissions.setConfig(data.permissions.config); if (data.permissions.location) runtime.platform.runtimePermissions.setLocation(runtime, data.permissions.location); }   // before any app code runs
       runtime.platform.audioSink = createMessageSink((message, transfer) => self.postMessage(message, transfer));   // android.media.AudioTrack PCM goes to the page's Web Audio output
       // WebView content lives in iframes of the page: without a page that wants them (the embedded player's default) the WebView has no backend and fails explicitly
-      if (data.webview !== false) runtime.platform.webViewBackend = createWebViewBackend({ platform: runtime.platform, post: message => self.postMessage(message), labOrigin: self.location?.origin ?? '' }); inspectNativeLibraries = result.inspectNativeLibraries;
+      if (data.webview !== false) { const wvMod = await webViewBackendReady; if (wvMod) runtime.platform.webViewBackend = wvMod.createWebViewBackend({ platform: runtime.platform, post: message => self.postMessage(message), labOrigin: self.location?.origin ?? '' }); } inspectNativeLibraries = result.inspectNativeLibraries;
       if (self.location?.origin) runtime.javaProperties.set('apkweb.origin', self.location.origin);   // the page origin (same as this worker's): lets sample apps address documents the lab serves itself
       runtime.platform.onExternalActivity = () => { if (!busy) scheduleEvents(); };   // network exchanges finishing wake the event pump
       runtime.scheduler.ioBoostMs = defaultIoBoostMs;   // src/scheduler.js I/O boost (debug-scheduling ioBoostMs)
@@ -1325,6 +1368,7 @@ async function handleMessage({ data }) {
       // "Dados do app" (src/app-storage.js): the app's SharedPreferences and SQLite databases, read and edited through the app's own stack, between VM events. A change runs what it
       // makes due (a SharedPreferences listener the app registered) and answers a fresh snapshot.
       if (!runtime) throw new Error('Open an APK before viewing the app data.');
+      const { createAppStorage } = await loadAppStorage();
       const storage = createAppStorage(runtime), op = String(data.op ?? 'overview'), changing = op === 'edit-prefs' || op === 'edit-row' || (op === 'sql' && !/^\s*(select|pragma|with|explain|values)\b/i.test(String(data.sql ?? '')));
       runtime.steps = 0;
       const output = monitored('app-data', () => {
@@ -1349,6 +1393,7 @@ async function handleMessage({ data }) {
       // lab.invoke (src/app-invoke.js): one of the app's methods, called on the VM's main thread as an operation of the page (like a click). What it schedules and is due
       // (a Handler message, a coroutine resumed on the main dispatcher, a recomposition) runs before the answer, which carries a fresh snapshot.
       if (!runtime) throw new Error('Open an APK before calling an app method.');
+      const { invokeAppMethod } = await loadAppInvoke();
       runtime.steps = 0; lastOperationAt = performance.now(); resetHeadlessFastBudget(true);
       let invocation;
       try { invocation = monitored('invoke', () => invokeAppMethod(runtime, data)); }
@@ -1362,11 +1407,13 @@ async function handleMessage({ data }) {
     } else if (type === 'launcher-info') {
       // What the device's launcher shows for this app: label and icon read through the app's PackageManager (src/launcher-info.js).
       if (!runtime) throw new Error('Reopen an APK before running the VM.');
+      const { launcherInfo } = await loadLauncherInfo();
       const info = launcherInfo(runtime); send({ type: 'result', launcher: info });
     } else if (type === 'render-variant') {
       // lab.renderVariant (src/render-variant.js, docs/RENDER-VARIANT.md): a second instance of the Activity on top runs in the background with its own endpoint mocks, its window
       // is returned as RGBA images (transferred) and it is destroyed. It holds the one-operation slot: page input waits, no snapshot of the background instance reaches the page.
       if (!runtime) throw new Error('Reopen an APK before running the VM.');
+      const [{ renderVariant, RenderVariantError }, { inspectCompose }, { compactComposeTree }] = await Promise.all([loadRenderVariant(), loadComposeInspector(), loadPluginQueries()]);
       lastOperationAt = performance.now();
       const refresh = () => { try { if (runtime?.activity) postRuntimeEvent(); } catch { snapshotOwed = true; } };   // the visible windows were redrawn: the page gets a fresh frame of them
       let variant;
@@ -1438,7 +1485,7 @@ async function handleMessage({ data }) {
       else if (type === 'check') runtime.platform.checkInput(runtime, data.id, data.checked);
       else if (type === 'intent') {
         // A deep link / Intent the page describes: resolved against the manifest's intent filters and started like `am start` (see src/deep-link-host.js).
-        deepLink = startDeepLink(runtime, data.intent || {});
+        deepLink = (await loadDeepLinkHost()).startDeepLink(runtime, data.intent || {});
       }
       else await (type === 'launch' ? runtime.launch(data.activity) : type === 'back' ? runtime.back() : type === 'home' ? runtime.home() : type === 'resume-task' ? runtime.resumeTask() : type === 'reload-activity' ? runtime.reloadActivity({ mode: data.mode === 'reopen' ? 'reopen' : 'recreate' }) : runtime.click(data.id));
       drainReadyEvents(SETTLE_WINDOW_MS, { framePaced: framePacedRequest(type, data, inputFrame), input: !['launch', 'intent', 'resume-task', 'reload-activity', 'home'].includes(type) });   // input: its reply carries the first new frame, the rest follows in scheduled pumps (inputFrame)

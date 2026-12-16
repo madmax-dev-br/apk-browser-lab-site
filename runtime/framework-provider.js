@@ -1,37 +1,36 @@
-import { APKError, DexFile } from './apk-runtime.js?v=93ddccf23caf';
-import { createVectorNativeBindings } from './vector-native.js?v=93ddccf23caf';
-import { createMatrixNativeBindings } from './matrix-native.js?v=93ddccf23caf';
-import { createCharsetNativeBindings } from './charset-native.js?v=93ddccf23caf';
-import { createSqliteNativeBindings } from './sqlite-native.js?v=93ddccf23caf';
-import { createJavaTimeNativeBindings } from './java-time-native.js?v=93ddccf23caf';
-import { createMathNativeBindings } from './math-native.js?v=93ddccf23caf';
-import { createUnsafeNativeBindings } from './unsafe-native.js?v=93ddccf23caf';
-import { createZipNativeBindings } from './zip-native.js?v=93ddccf23caf';
-import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=93ddccf23caf';
-import { createNetworkNativeBindings } from './network-native.js?v=93ddccf23caf';
-import { createServicesNativeBindings } from './services-native.js?v=93ddccf23caf';
-import { createParcelNativeBindings } from './parcel-native.js?v=93ddccf23caf';
-import { createInputNativeBindings } from './input-native.js?v=93ddccf23caf';
-import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=93ddccf23caf';
-import { createAudioNativeBindings } from './audio-native.js?v=93ddccf23caf';
-import { createFileObserverNativeBindings } from './file-observer-native.js?v=93ddccf23caf';
-import { createRegionNativeBindings } from './region-native.js?v=93ddccf23caf';
-import { createGlesNativeBindings } from './gles-native.js?v=93ddccf23caf';
-import { createRenderThreadAnimators } from './rt-animators.js?v=93ddccf23caf';
-import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=93ddccf23caf';
-import { createCoreApiNativeBindings } from './core-api-natives.js?v=93ddccf23caf';
-import { createMessageQueueNativeBindings } from './message-queue-native.js?v=93ddccf23caf';
-import { createProcessNativeBindings } from './process-native.js?v=93ddccf23caf';
-import { createTextLayoutNativeBindings } from './text-layout-native.js?v=93ddccf23caf';
-import { createColorFilterNativeBindings } from './color-filter-native.js?v=93ddccf23caf';
-import { createRenderNodeNativeBindings } from './rendernode-native.js?v=93ddccf23caf';
-import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=93ddccf23caf';
-import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=93ddccf23caf';
-import { createRegexNativeBindings } from './regex-native.js?v=93ddccf23caf';
-import { createMemoryFileNativeBindings } from './memory-file-native.js?v=93ddccf23caf';
-import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=93ddccf23caf';
-import { methodHandleNativeBindings } from './method-handles.js?v=93ddccf23caf';
-import { noteDigest } from './shared-asset-bytes.js?v=93ddccf23caf';
+import { APKError, DexFile } from './apk-runtime.js?v=832d855f5560';
+import { createVectorNativeBindings } from './vector-native.js?v=832d855f5560';
+import { createMatrixNativeBindings } from './matrix-native.js?v=832d855f5560';
+import { createCharsetNativeBindings } from './charset-native.js?v=832d855f5560';
+import { createSqliteNativeBindings } from './sqlite-native.js?v=832d855f5560';
+import { createJavaTimeNativeBindings } from './java-time-native.js?v=832d855f5560';
+import { createMathNativeBindings } from './math-native.js?v=832d855f5560';
+import { createUnsafeNativeBindings } from './unsafe-native.js?v=832d855f5560';
+import { createZipNativeBindings } from './zip-native.js?v=832d855f5560';
+import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=832d855f5560';
+import { createNetworkNativeBindings } from './network-native.js?v=832d855f5560';
+import { createServicesNativeBindings } from './services-native.js?v=832d855f5560';
+import { createParcelNativeBindings } from './parcel-native.js?v=832d855f5560';
+import { createInputNativeBindings } from './input-native.js?v=832d855f5560';
+import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=832d855f5560';
+import { createAudioNativeBindings } from './audio-native.js?v=832d855f5560';
+import { createFileObserverNativeBindings } from './file-observer-native.js?v=832d855f5560';
+import { createRegionNativeBindings } from './region-native.js?v=832d855f5560';
+import { createRenderThreadAnimators } from './rt-animators.js?v=832d855f5560';
+import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=832d855f5560';
+import { createCoreApiNativeBindings } from './core-api-natives.js?v=832d855f5560';
+import { createMessageQueueNativeBindings } from './message-queue-native.js?v=832d855f5560';
+import { createProcessNativeBindings } from './process-native.js?v=832d855f5560';
+import { createTextLayoutNativeBindings } from './text-layout-native.js?v=832d855f5560';
+import { createColorFilterNativeBindings } from './color-filter-native.js?v=832d855f5560';
+import { createRenderNodeNativeBindings } from './rendernode-native.js?v=832d855f5560';
+import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=832d855f5560';
+import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=832d855f5560';
+import { createRegexNativeBindings } from './regex-native.js?v=832d855f5560';
+import { createMemoryFileNativeBindings } from './memory-file-native.js?v=832d855f5560';
+import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=832d855f5560';
+import { methodHandleNativeBindings } from './method-handles.js?v=832d855f5560';
+import { noteDigest } from './shared-asset-bytes.js?v=832d855f5560';
 
 const MAX_FRAMEWORK_BYTES = 64 * 1024 * 1024;
 const NATIVE_GET_INT = 'Landroid/os/SystemProperties;->native_get_int(Ljava/lang/String;I)I';
@@ -40,7 +39,7 @@ function statelessNativeBindings() {
   if (cachedStatelessBindings) return cachedStatelessBindings;
   const list = [];
   for (const [key] of createRenderThreadAnimators(null).bindings) list.push([key, (runtime, args) => runtime.platform.rtAnimators.table.get(key)(runtime, args)]);
-  for (const entry of [...createVectorNativeBindings(), ...createMatrixNativeBindings(), ...createCharsetNativeBindings(), ...createTextLayoutNativeBindings(), ...createColorFilterNativeBindings(), ...createHardwareBufferNativeBindings(), ...createRenderNodeNativeBindings(), ...createRegexNativeBindings(), ...createNetworkNativeBindings(), ...createServicesNativeBindings(), ...createParcelNativeBindings(), ...createInputNativeBindings(), ...createViewHiddenNativeBindings(), ...createAudioNativeBindings(), ...createFileObserverNativeBindings(), ...createRegionNativeBindings(), ...createGlesNativeBindings(), ...createAnimatedVectorNativeBindings(), ...createSqliteNativeBindings(), ...createJavaTimeNativeBindings(), ...createMathNativeBindings(), ...createUnsafeNativeBindings(), ...createZipNativeBindings(), ...createMemoryFileNativeBindings(), ...createLibcoreIoNativeBindings(), ...createIcuConverterNativeBindings(), ...createCoreApiNativeBindings(), ...createMessageQueueNativeBindings(), ...createProcessNativeBindings()]) list.push(entry);
+  for (const entry of [...createVectorNativeBindings(), ...createMatrixNativeBindings(), ...createCharsetNativeBindings(), ...createTextLayoutNativeBindings(), ...createColorFilterNativeBindings(), ...createHardwareBufferNativeBindings(), ...createRenderNodeNativeBindings(), ...createRegexNativeBindings(), ...createNetworkNativeBindings(), ...createServicesNativeBindings(), ...createParcelNativeBindings(), ...createInputNativeBindings(), ...createViewHiddenNativeBindings(), ...createAudioNativeBindings(), ...createFileObserverNativeBindings(), ...createRegionNativeBindings(), ...createAnimatedVectorNativeBindings(), ...createSqliteNativeBindings(), ...createJavaTimeNativeBindings(), ...createMathNativeBindings(), ...createUnsafeNativeBindings(), ...createZipNativeBindings(), ...createMemoryFileNativeBindings(), ...createLibcoreIoNativeBindings(), ...createIcuConverterNativeBindings(), ...createCoreApiNativeBindings(), ...createMessageQueueNativeBindings(), ...createProcessNativeBindings()]) list.push(entry);
   const methodHandles = new Map();
   methodHandleNativeBindings(methodHandles);
   for (const entry of methodHandles) list.push(entry);
@@ -171,8 +170,15 @@ export function createFrameworkNativeBindings({ properties = {}, onBoundary = nu
   return bindings;
 }
 
-async function sha256(bytes) {
+async function sha256(bytes, inflatePool = null) {
   if (!globalThis.crypto?.subtle) return null;
+  const pool = typeof inflatePool === 'function' ? inflatePool() : inflatePool;
+  if (pool?.available && bytes.byteLength >= 131072) {
+    try {
+      const digest = new Uint8Array(await pool.digest(bytes, 'SHA-256'));
+      return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch { /* fall back to calling thread */ }
+  }
   const input = typeof SharedArrayBuffer === 'function' && bytes.buffer instanceof SharedArrayBuffer ? bytes.slice() : bytes;
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
   return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -197,17 +203,25 @@ async function responseBytes(response, limit, label) {
 /** Loads a source-compiled AOSP DEX layer as code, not a generated list of framework shims. */
 export class FrameworkProvider {
   constructor({ bytes = null, url = new URL('../framework-aosp/framework.dex', import.meta.url), filename = 'framework-aosp/framework.dex', metadata = {}, provenanceURL = null,
-    expectedSha256 = null, properties = {}, fetchImpl = globalThis.fetch, nativeBindings = null, onBoundary = null } = {}) {
+    expectedSha256 = null, properties = {}, fetchImpl = globalThis.fetch, nativeBindings = null, onBoundary = null, inflatePool = null } = {}) {
     this.bytes = bytes; this.url = url;this.filename=filename; this.metadata = metadata; this.provenanceURL = provenanceURL; this.expectedSha256 = expectedSha256;
+    this.inflatePool = inflatePool;
     // WorkerGlobalScope.fetch is a WebIDL method: preserve its global receiver rather
     // than accidentally invoking the extracted function with this provider as `this`.
     this.fetchImpl = typeof fetchImpl === 'function' ? fetchImpl.bind(globalThis) : fetchImpl;
-    this.nativeBindings = createFrameworkNativeBindings({ properties, onBoundary });
+    this._bindingOptions = { properties, onBoundary, extra: nativeBindings };
+    this._nativeBindings = null;
     if (nativeBindings) for (const [key, binding] of nativeBindings instanceof Map ? nativeBindings : Object.entries(nativeBindings)) {
       if (typeof binding !== 'function') throw new APKError(`Framework native binding is not callable: ${key}`);
-      this.nativeBindings.set(key, binding);
     }
     this.pending = null;
+  }
+  get nativeBindings() {
+    if (this._nativeBindings !== null) return this._nativeBindings;
+    const bindings = createFrameworkNativeBindings({ properties: this._bindingOptions.properties, onBoundary: this._bindingOptions.onBoundary });
+    const extra = this._bindingOptions.extra;
+    if (extra) for (const [key, binding] of extra instanceof Map ? extra : Object.entries(extra)) bindings.set(key, binding);
+    return this._nativeBindings = bindings;
   }
   async load({ onProgress = null } = {}) {
     if (!this.pending) this.pending = this.loadOnce(onProgress).catch(error => { this.pending = null; throw error; });
@@ -232,12 +246,16 @@ export class FrameworkProvider {
     };
     const [sourceMetadata, bytes] = await Promise.all([readProvenance(), readBytes()]);
     if (bytes.byteLength > MAX_FRAMEWORK_BYTES) throw new APKError('AOSP framework DEX exceeds 64 MiB limit');
-    const hash = await sha256(bytes);
+    const hashPromise = sha256(bytes, this.inflatePool);
+    const filename = this.filename;
+    let dex = null, dexError = null;
+    try { dex = new DexFile(bytes, { filename, maxBytes: MAX_FRAMEWORK_BYTES }); } catch (error) { dexError = error; }
+    const hash = await hashPromise;
     if (hash) noteDigest(bytes, hash);
     const expectedSha256 = this.expectedSha256 ?? sourceMetadata.sha256 ?? null;
     if (expectedSha256 && !hash) throw new APKError('SHA-256 verification requires Web Crypto for the AOSP framework');
     if (expectedSha256 && hash !== expectedSha256.toLowerCase()) throw new APKError('AOSP framework SHA-256 mismatch');
-    const filename = this.filename, dex = new DexFile(bytes, { filename, maxBytes: MAX_FRAMEWORK_BYTES });
+    if (dexError) throw dexError;
     const metadata = { ...sourceMetadata, enabled: true, filename, bytes: bytes.byteLength, sha256: hash, virtualAndroidApiLevel: sourceMetadata.virtualAndroidApiLevel ?? 28,
       classes: dex.classes.size, methods: dex.methods.length, nativeBoundaries: [...this.nativeBindings.keys()],
       source: 'source-compiled-AOSP', policy: 'curated-boot-parent-first' };

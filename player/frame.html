@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>APK player frame</title>
-  <link rel="stylesheet" href="../styles.css?v=93ddccf23caf">
-  <link rel="stylesheet" href="./frame.css?v=93ddccf23caf">
+  <script>try{if(typeof Worker==='function'){var _u='../runtime/apk-worker-boot.js?v=832d855f5560';var _w=new Worker(_u,{type:'module',name:'apk-dex-vm'});_w.postMessage({type:'prewarm'});window.__apkEarlyWorker={worker:_w,url:new URL(_u,location.href).href,prewarmed:true};}}catch{}</script>
+  <link rel="stylesheet" href="../styles.css?v=832d855f5560">
+  <link rel="stylesheet" href="./frame.css?v=832d855f5560">
 </head>
 <body class="player-frame">
   <main id="preview-stage" class="preview-stage player-stage">
@@ -29,6 +30,6 @@
     <div id="player-status" class="player-status" role="status" aria-live="polite">Waiting for the host page…</div>
     <div id="player-error" class="player-error" role="alert" hidden><strong id="player-error-title"></strong><p id="player-error-message"></p><button id="player-error-copy" class="player-error-copy" type="button">Copy diagnostics</button><pre id="player-error-report" class="player-error-report" hidden></pre></div>
   </main>
-  <script type="module" src="./frame.js?v=93ddccf23caf"></script>
+  <script type="module" src="./frame.js?v=832d855f5560"></script>
 </body>
 </html>

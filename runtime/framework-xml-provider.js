@@ -1,4 +1,4 @@
-import { gunzipBounded } from './framework-resource-provider.js?v=93ddccf23caf';
+import { gunzipBounded } from './framework-resource-provider.js?v=832d855f5560';
 const MAX_COMPRESSED = 4 * 1024 * 1024, MAX_EXPANDED = 16 * 1024 * 1024;
 const fail = message => { throw new Error(`Framework XML: ${message}`); };
 const sha256 = async bytes => {
@@ -27,16 +27,20 @@ async function bounded(response, limit) {
 
 /** Original compiled framework AXML bytes, loaded once and parsed on demand. */
 export class FrameworkXmlProvider {
-  constructor({ table, indexURL, dataURL, sourceArscSha256 = null, fetchImpl = globalThis.fetch?.bind(globalThis) } = {}) {
+  constructor({ table, indexURL, dataURL, sourceArscSha256 = null, fetchImpl = globalThis.fetch?.bind(globalThis), indexResponse = null, dataResponse = null, preExpandedData = null, inflatePool = null } = {}) {
     this.table = table; this.indexURL = indexURL; this.dataURL = dataURL;
     this.sourceArscSha256 = sourceArscSha256;
     this.fetch = typeof fetchImpl === 'function' ? fetchImpl.bind(globalThis) : fetchImpl;
+    this.indexResponse = indexResponse; this.dataResponse = dataResponse; this.preExpandedData = preExpandedData; this.inflatePool = inflatePool;
     this.pending = null;
   }
   load() { return this.pending ??= this.loadOnce(); }
   async loadOnce() {
     if (!this.table?.resolve || !this.table?.parseLayout || !this.indexURL || !this.dataURL || !this.fetch) fail('resource table and asset URLs are required');
-    const index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(await this.fetch(this.indexURL), 2 * 1024 * 1024)));
+    const idxPromise = this.indexResponse ? Promise.resolve(this.indexResponse).then(r => { if (r.error) throw r.error; return r.response; }) : this.fetch(this.indexURL);
+    const dataPromise = this.preExpandedData ? Promise.resolve(this.preExpandedData).then(r => { if (r.error) throw r.error; return r.value; }) : (this.dataResponse ? Promise.resolve(this.dataResponse).then(r => { if (r.error) throw r.error; return r.response; }) : this.fetch(this.dataURL));
+    const [idxResp, dataResult] = await Promise.all([idxPromise, dataPromise]);
+    const index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(idxResp, 2 * 1024 * 1024)));
     if (index.schemaVersion !== 1 || index.compression !== 'gzip' || !Array.isArray(index.entries) || index.entryCount !== index.entries.length || index.entries.length > 8192) fail('invalid index');
     if (this.sourceArscSha256 && this.sourceArscSha256 !== index.sourceArscSha256) fail('resource table source differs from XML source');
     if (!Number.isSafeInteger(index.expandedBytes) || index.expandedBytes < 8 || index.expandedBytes > MAX_EXPANDED) fail('invalid expanded size');
@@ -49,14 +53,27 @@ export class FrameworkXmlProvider {
       entries.set(entry.path, entry);
     }
     if (expectedOffset !== index.expandedBytes) fail('index extent differs from package');
-    const compressed = await bounded(await this.fetch(this.dataURL), MAX_COMPRESSED);
+    const compressed = this.preExpandedData ? dataResult.compressed : await bounded(dataResult, MAX_COMPRESSED);
     // Static hosts may decode content-encoding themselves. Expanded bytes are verified either way.
-    let bytes = compressed;
+    let bytes = compressed, expandedSha = null;
     if (compressed[0] === 0x1f && compressed[1] === 0x8b) {
-      if (compressed.length !== index.compressedBytes || await sha256(compressed) !== index.compressedSha256) fail('compressed SHA-256 mismatch');
-      bytes = await gunzipBounded(compressed, MAX_EXPANDED, 'Framework XML expanded data');
+      if (compressed.length !== index.compressedBytes) fail('compressed SHA-256 mismatch');
+      let compressedSha = null;
+      if (this.preExpandedData && dataResult.bytes !== null) {
+        bytes = dataResult.bytes; expandedSha = dataResult.sha256; compressedSha = dataResult.compressedSha256;
+      } else {
+        const pool = typeof this.inflatePool === 'function' ? this.inflatePool() : this.inflatePool;
+        if (pool?.available) {
+          try { const res = await pool.gunzip(compressed, { limit: MAX_EXPANDED, label: 'Framework XML expanded data', digest: true, compressedDigest: true }); bytes = res.bytes; expandedSha = res.sha256; compressedSha = res.compressedSha256; }
+          catch { compressedSha = null; expandedSha = null; bytes = null; }
+        } else bytes = null;
+      }
+      if (bytes === null) {
+        if (await sha256(compressed) !== index.compressedSha256) fail('compressed SHA-256 mismatch');
+        bytes = await gunzipBounded(compressed, MAX_EXPANDED, 'Framework XML expanded data');
+      } else if (compressedSha !== index.compressedSha256) fail('compressed SHA-256 mismatch');
     }
-    if (bytes.length !== index.expandedBytes || await sha256(bytes) !== index.expandedSha256) fail('expanded SHA-256 mismatch');
+    if (bytes.length !== index.expandedBytes || (expandedSha ?? await sha256(bytes)) !== index.expandedSha256) fail('expanded SHA-256 mismatch');
     const cache = new Map();
     const getXml = id => {
       if (!Number.isInteger(id) || (id >>> 24) !== 1) fail('only framework package IDs are accepted');

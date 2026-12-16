@@ -63,16 +63,37 @@
 //  - Audit: a minor collection in audit mode is cross-checked against a full conservative mark (anything it reaches must survive); audit and stress collections alternate three minor collections
 //    and a major one. What remains unchecked by construction: host code that keeps the record of an old object without host state in a JavaScript closure (a rooted host structure is traced) and
 //    later writes a young reference into its cells or slots directly, without object(), FieldMap or storeField; the tombstone diagnosis names a minor collection for such a case.
-import { runtimeStateMap } from './runtime-state.js?v=93ddccf23caf';
-import { BUCKET } from './time-breakdown.js?v=93ddccf23caf';
-import { cellBytes } from './java-arrays.js?v=93ddccf23caf';
-import { storedFieldCount } from './object-shapes.js?v=93ddccf23caf';
+import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import { BUCKET } from './time-breakdown.js?v=832d855f5560';
+import { cellBytes } from './java-arrays.js?v=832d855f5560';
+import { storedFieldCount } from './object-shapes.js?v=832d855f5560';
 export const GC_ROOTS = Symbol.for('apkweb.gc.roots');
 
 // Containers created inside host factories (closure state the collector cannot reach through object properties) register themselves here.
 const tracked = new Set();
+let currentRootOwner = null;
+const rootOwner = new WeakMap();
+/** Associates gcRoot() containers registered during `fn()` with `owner` (an AndroidPlatform), so collections of other runtimes in the same process do not scan them. */
+export function withGcRootOwner(owner, fn) {
+  const prev = currentRootOwner; currentRootOwner = owner;
+  try { return fn(); } finally { currentRootOwner = prev; }
+}
+function forEachTracked(runtime, visit) {
+  const platform = runtime?.platform ?? null;
+  for (const weak of tracked) {
+    const container = weak.deref();
+    if (container === undefined) { tracked.delete(weak); continue; }
+    const ownerWeak = rootOwner.get(container);
+    if (ownerWeak !== undefined) {
+      const owner = ownerWeak.deref();
+      if (owner === undefined) { tracked.delete(weak); continue; }
+      if (platform !== null && owner !== platform) continue;
+    }
+    visit(container);
+  }
+}
 /** Register a Map/Set/Array that holds Java values (`{ ref }`) in host closure state; returns it unchanged. Weakly held: a container no host references is dropped. */
-export function gcRoot(container) { tracked.add(new WeakRef(container)); rootSequence.set(container, ++rootCount); return container; }
+export function gcRoot(container) { tracked.add(new WeakRef(container)); rootSequence.set(container, ++rootCount); if (currentRootOwner !== null) rootOwner.set(container, new WeakRef(currentRootOwner)); return container; }
 // The order in which the containers were registered: a snapshot (src/snapshot-host-state.js) asks for the containers registered since a runtime began loading and refuses one
 // that its capture did not reach (closure state of a host factory that no walk of the runtime finds), by what it holds.
 const rootSequence = new WeakMap(); let rootCount = 0;
@@ -83,7 +104,7 @@ export function gcRootsSince(mark, until = Infinity) { const out = []; for (cons
 export function gcRootRelease(containers) { const gone = new Set(containers); for (const weak of tracked) { const container = weak.deref(); if (container === undefined || gone.has(container)) tracked.delete(weak); } }
 
 const ID_KEY = /(^id$|Id$|Ids$|^ids$|^ref$|Ref$|Refs$|^view$|View$|^target$|Target$|^receiver$|Receiver$|^owner$|Owner$|^activity$|Activity$|^object$|Object$|^handle$)/;
-const SKIP_PROPS = new Set(['heap', 'dex', 'classes', 'resolvedClasses', 'resolveCache', 'hostMethodRefs', 'subtypeMemo', 'ancestorSets', 'methodEvidence', 'nativeBindings', 'apkEntries', 'traceRing', 'trace', 'scheduler', 'resources', 'gcStats', 'gcSkips', 'gcDeferral', 'gcDeferralStats', 'allocationSamples', 'nativeArrays', 'nativeRanges', 'profile', 'monitor', 'gcPhases', 'hostAllocs', 'allProgs', 'methodOverrides', 'methodOverridesAll', 'methodInterceptors', 'methodHookRegistry', 'methodHookObserver', 'shapeMemo', 'gcRemList', 'gcRemBits', 'gcTouchList', 'gcTouchBits', 'gcHostful', 'gcHostBits', 'gcMinorStats', 'gcMinorPhases']);   // nativeArrays/nativeRanges pin an array's address only while the array lives (pruned after marking)   // gcStats keeps past nextId values: counters that look like object ids and would pin whatever object had that id
+const SKIP_PROPS = new Set(['heap', 'dex', 'classes', 'resolvedClasses', 'resolveCache', 'hostMethodRefs', 'subtypeMemo', 'ancestorSets', 'hostInterfacesMemo', 'overrideMemo', 'parentMemo', 'externalMemo', 'methodEvidence', 'nativeBindings', 'apkEntries', 'traceRing', 'trace', 'scheduler', 'resources', 'gcStats', 'gcSkips', 'gcDeferral', 'gcDeferralStats', 'allocationSamples', 'nativeArrays', 'nativeRanges', 'profile', 'monitor', 'tb', 'gcPhases', 'hostAllocs', 'allProgs', 'methodOverrides', 'methodOverridesAll', 'methodInterceptors', 'methodHookRegistry', 'methodHookObserver', 'shapeMemo', 'gcRemList', 'gcRemBits', 'gcTouchList', 'gcTouchBits', 'gcHostful', 'gcHostBits', 'gcMinorStats', 'gcMinorPhases']);   // nativeArrays/nativeRanges pin an array's address only while the array lives (pruned after marking)   // gcStats keeps past nextId values: counters that look like object ids and would pin whatever object had that id
 const NUMERIC_ARRAY_LIMIT = 256;
 
 function tombstone(id, type) {
@@ -346,7 +367,7 @@ export function scanHostRoots(runtime, visitId, { extraRoots = null, full = fals
   for (const queue of [runtime.platform?.looperHost?.pendingEvents?.()]) if (queue) scan([...queue]);
   for (const id of runtime.hostAllocs ?? []) markId(id);
   graceRoots(runtime, markId);
-  for (const weak of tracked) { const container = weak.deref(); if (container === undefined) tracked.delete(weak); else scan(container); }
+  forEachTracked(runtime, scan);
   if (extraRoots) { const values = typeof extraRoots === 'function' ? extraRoots() : extraRoots; for (const item of values ?? []) scan(item); }
   for (const key of Object.keys(runtime)) {
     if (SKIP_PROPS.has(key) || key === 'staticFields') continue;
@@ -394,7 +415,7 @@ function markRoots(runtime, marker, { safepoint, emergency, extraRoots, report }
   const quiet = !safepoint || (stackQuiet && !emergency);
   if (quiet) runtime.hostAllocs.length = 0; else for (const id of runtime.hostAllocs) markId(id);
   graceRoots(runtime, markId);   // the last host allocations of finished calls (see APKRuntime.releaseHostAllocs)
-  for (const weak of tracked) { const container = weak.deref(); if (container === undefined) tracked.delete(weak); else scan(container); }
+  forEachTracked(runtime, scan);
   if (extraRoots) { const values = typeof extraRoots === 'function' ? extraRoots() : extraRoots; for (const item of values ?? []) scan(item); }
   closeCategory(3, 'host roots (host allocations, containers, tasks)');
   setCategory(4);
@@ -920,7 +941,7 @@ export function heapCensus(runtime, { topClasses = 20, topRoots = 10 } = {}) {
     }
     if (item !== null && typeof item === 'object') defs.push({ name: `runtime.${key}`, visit: sc => sc(item) }); else if (typeof item === 'number' && idLike(key, item)) ids.push(item);
   }
-  let trackedCount = 0; defs.push({ name: 'host containers (gcRoot)', visit: sc => { for (const weak of tracked) { const container = weak.deref(); if (container !== undefined) { trackedCount++; sc(container); } } } });
+  let trackedCount = 0; defs.push({ name: 'host containers (gcRoot)', visit: sc => forEachTracked(runtime, container => { trackedCount++; sc(container); }) });
   // Pass 1: how far each group reaches on its own (capped), so that structures shared by many groups are attributed to the group that reaches the most, not to whichever came first.
   for (const def of defs) { const own = createMarker(runtime); def.visit(own.scan); own.drain(REACH_CAP); def.reach = own.count(); }
   for (const id of ids) markId(id);
@@ -998,7 +1019,7 @@ export function retentionPaths(runtime, { type = null, samples = 3, budgetMs = 1
       if (Array.isArray(frame.regs)) frame.regs.forEach((value, r) => edge(null, value, `${where} v${r}`)); edge(null, frame.result, where + ' (result)'); edge(null, frame.pendingException, where + ' (exception)');
     });
   }
-  for (const weak of tracked) { const container = weak.deref(); if (container !== undefined) edge(null, container, 'host root'); }
+  forEachTracked(runtime, container => edge(null, container, 'host root'));
   let visited = 0;
   for (let head = 0; head < queue.length && found.length < samples; head++) {
     if ((++visited & 4095) === 0 && (performance.now() - started > budgetMs || visited > maxNodes)) break;
@@ -1042,7 +1063,7 @@ function auditAgainstFullWalk(runtime, { markedHas, extraRoots, clearSoft = fals
   if (runtime.thread) scan(runtime.thread);
   for (const id of runtime.hostAllocs ?? []) markId(id);
   graceRoots(runtime, markId);
-  for (const weak of tracked) { const container = weak.deref(); if (container !== undefined) scan(container); }
+  forEachTracked(runtime, scan);
   if (extraRoots) { const values = typeof extraRoots === 'function' ? extraRoots() : extraRoots; for (const item of values ?? []) scan(item); }
   drain(); ephemerons();
   const missed = [];

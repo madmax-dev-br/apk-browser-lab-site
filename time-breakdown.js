@@ -12,7 +12,7 @@
 // sampled (one crossing in SAMPLE reads the clock; the others are counted) and extrapolated at read time; a raster owns the clock for its duration (src/skia-canvas-host.js). `precise` (the survey
 // flag, WorkerTaskLog.detail) times every bridged call. Before the first task of a Worker is begun (node tests, drivers) there is no idle: `base` owns the clock.
 // The accounting reads the platform's clock as it was when this module loaded: code that pins or replaces performance.now (a test that makes time deterministic) must not see the accounting's reads.
-export const clockNow = (() => { const clock = globalThis.performance; const read = clock.now.bind(clock); return () => read(); })();
+export const clockNow = globalThis.performance.now.bind(globalThis.performance);
 export const BUCKET = { CORE: 0, INTERP: 0, HOST: 1, DECODE: 2, COMPILE: 3, INIT: 4, GC: 5, GLUE: 6, SCAN: 7, RASTER: 8, SNAPSHOT: 9, OTHER: 10, IDLE: 11, NATIVE: 12 };   // INTERP: the old name of CORE
 export const BUCKET_COUNT = 13;
 export const BUCKET_KEYS = ['core', 'host', 'decode', 'compile', 'init', 'gc', 'glue', 'scan', 'raster', 'snapshot', 'other', 'idle', 'native'];
@@ -53,12 +53,12 @@ export function measurementOverhead() {
       const t1 = clockNow(); tb.charge(t1); tb.settleDeferred();
     }
   };
-  let n = 1000; for (; n < 1 << 22; n *= 2) { const t0 = clockNow(); full(n); if (clockNow() - t0 >= 1.5) break; }
+  let n = 1000; for (; n < 1 << 22; n *= 2) { const t0 = clockNow(); full(n); if (clockNow() - t0 >= 0.8) break; }
   const time = (count, fn) => { const t0 = clockNow(); fn(count); return (clockNow() - t0) / count; };
   const median = values => values.sort((x, y) => x - y)[values.length >> 1], runs = [[], [], [], []];   // 3 repetitions, the median of each: one run's error is a step of the coarse clock over its length
   for (let rep = 0; rep < 3; rep++) {
-    runs[0].push(time(n * 8, count => { for (let i = 0; i < count; i++) { holders[i & 127]; empty(); } }));
-    runs[1].push(time(n * 8, count => { for (let i = 0; i < count; i++) sink += clockNow() > 0 ? 1 : 0; }));
+    runs[0].push(time(n * 4, count => { for (let i = 0; i < count; i++) { holders[i & 127]; empty(); } }));
+    runs[1].push(time(n * 4, count => { for (let i = 0; i < count; i++) sink += clockNow() > 0 ? 1 : 0; }));
     tb.nonCore = 0; runs[2].push(time(n, full)); runs[3].push(tb.nonCore / n);   // the last: what the breakdown itself charged to the host span of the empty call (its own enter/leave stamps)
   }
   const bare = median(runs[0]), now = median(runs[1]), withSpan = median(runs[2]), span = median(runs[3]);
@@ -68,17 +68,18 @@ export function measurementOverhead() {
   // The clock's resolution: a Worker that is not cross-origin isolated reads clockNow() in steps of 100 us. A single span is then 0 or one step, and only the mean of many spans is
   // meaningful (the browser dithers the steps so that the mean is unbiased), which is what the sampling and the extrapolation use. A call is "slow" only when it spans several steps.
   let resolution = Infinity;
-  for (let i = 0; i < 12; i++) { const a = clockNow(); let b = a; for (let spin = 0; b === a && spin < 2e6; spin++) b = clockNow(); if (b > a && b - a < resolution) resolution = b - a; }
+  for (let i = 0; i < 6; i++) { const a = clockNow(); let b = a; for (let spin = 0; b === a && spin < 2e6; spin++) b = clockNow(); if (b > a && b - a < resolution) resolution = b - a; }
   const step = Number.isFinite(resolution) ? resolution : 0;
   return overhead = { glue, host, clockMs: now, resolutionMs: step, slowMs: Math.max(0.05, 3 * step), calibrated: true };
 }
 export class TimeBreakdown {
-  constructor(base = BUCKET.CORE) { this.base = base; this.precise = false; this.tracking = false; this.cur = base; this.depth = 0; this.excl = new Float64Array(64); this.exclAt = new Float64Array(64); this.dOwn = 0; this.crossings = 0; this.timedCalls = 0; this.countedCalls = 0; this.nestCalls = 0; this.slowCalls = 0; this.lifeTimed = 0; this.lifeCounted = 0; this.glueSum = 0; this.glueN = 0; this.sampling = false; this.sampleTimed = false; this.glueHist = new Uint32Array(7); this.sampleHolder = null; this.dHolder = null; this.dPrevious = 0; this.dRaw = 0; this.pendingHolders = []; this.reset(); }
+  constructor(base = BUCKET.CORE) { this.base = base; this.precise = false; this.tracking = false; this.cur = base; this.depth = 0; this.excl = new Float64Array(64); this.exclAt = new Float64Array(64); this.dOwn = 0; this.crossings = 0; this.timedCalls = 0; this.countedCalls = 0; this.nestCalls = 0; this.slowCalls = 0; this.lifeTimed = 0; this.lifeCounted = 0; this.glueSum = 0; this.glueN = 0; this.sampling = false; this.sampleTimed = false; this.glueHist = new Uint32Array(7); this.sampleHolder = null; this.dHolder = null; this.dPrevious = 0; this.dRaw = 0; this.pendingHolders = []; this.resolveCount = 0; this.resolveUntimed = 0; this.reset(); }
   reset() {
     // what the breakdown of each operation drops is kept in the lifetime totals (src/warmup.js reads them); the derived buckets (glue, raster) are settled first
     this.lifeMs ??= new Float64Array(BUCKET_COUNT); this.lifeCounts ??= new Float64Array(BUCKET_COUNT); if (this.pendingHolders.length) this.flushPending();
     if (this.ms) { this.charge(clockNow()); const settled = this.derive(new Float64Array(this.ms)); for (let i = 0; i < BUCKET_COUNT; i++) { this.lifeMs[i] += settled[i]; this.lifeCounts[i] += this.counts[i]; } }
     this.lifeCrossings = (this.lifeCrossings ?? 0) + this.crossings; this.crossings = 0; this.lifeTimed += this.timedCalls; this.lifeCounted += this.countedCalls; this.timedCalls = 0; this.countedCalls = 0;
+    this.resolveCount = 0; this.resolveUntimed = 0;
     this.ms = new Float64Array(BUCKET_COUNT); this.counts = new Float64Array(BUCKET_COUNT); this.last = this.startedAt = clockNow(); this.nonCore = 0; this.runs = 0; this.threads = new Map(); this.acc = this.accumulatorFor('main'); this.host = new Map(); this.event ??= null;
   }
   accumulatorFor(name) { let acc = this.threads.get(name); if (acc === undefined) this.threads.set(name, acc = { name, ms: 0, calls: 0, hosts: new Map() }); return acc; }
@@ -87,6 +88,21 @@ export class TimeBreakdown {
   charge(now) { const d = now - this.last; this.last = now; const cur = this.cur; this.ms[cur] += d; this.excl[this.depth & 63] += d; if (cur === 0) this.acc.ms += d; else this.nonCore += d; }
   enter(bucket) { const now = clockNow(); this.charge(now); const previous = this.cur; this.cur = bucket; this.depth++; this.counts[bucket]++; if (bucket === 0) this.runs++; return previous; }
   leave(previous) { this.charge(clockNow()); this.cur = previous; this.depth--; }
+  /** Ends a sampled BUCKET.DECODE (linker resolve) span, extrapolating the untimed resolves since the previous sample. */
+  resolveLeave(previous) {
+    this.charge(clockNow());
+    const at = this.depth & 63, own = this.excl[at] - this.exclAt[at];
+    this.cur = previous; this.depth--;
+    const pending = this.resolveUntimed;
+    if (pending > 0) {
+      this.resolveUntimed = 0;
+      const cost = overheadNow(), ms = own - (cost.calibrated ? cost.host : cost.clockMs);
+      const others = Math.max(-this.ms[BUCKET.DECODE], Math.min(pending * ms, Math.max(0, this.ms[previous])));
+      this.ms[BUCKET.DECODE] += others;
+      this.ms[previous] -= others;
+      if (previous === 0) this.acc.ms -= others;
+    }
+  }
   /** The engine that owns the clock outside VM runs and tasks: the core's host code (OTHER), or the JavaScript VM, whose interpreter is JavaScript (CORE). */
   setBase(bucket) { const was = this.base; this.base = bucket; if (this.cur === was && !this.tracking) { this.charge(clockNow()); this.cur = bucket; } }
   /** A Worker task starts / ends (src/worker-task-log.js): between tasks the Worker waits, and waiting is idle. `now` is the clock the task log read anyway. */

@@ -1,10 +1,30 @@
-import { createHostRegistry, bitsDouble, bitsFloat } from './host-contract.js?v=93ddccf23caf';
+import { createHostRegistry, bitsDouble, bitsFloat } from './host-contract.js?v=832d855f5560';
 
 // java.lang.String.format(...) / java.util.Formatter conversions: %s %S %d %x %X %o %c %b %B %h %n %% %f %e %E %g %G with the flags - # + space 0 , ( and
 // argument indices (%1$s, %<s). Number formatting uses ASCII digits with the locale's decimal/grouping separators from Intl. Date/time (%t) and
 // BigInteger arguments (%d %x %X %o, with their sign / '#' / ',' / '(' flags) and BigDecimal arguments (%f %e %E %g %G, HALF_UP like java.util.Formatter) use the original math classes. Contract: java.util.Formatter (android-13.0.0_r1 libcore).
 const STRING = 'Ljava/lang/String;', LOCALE = 'Ljava/util/Locale;', OBJECTS = '[Ljava/lang/Object;';
 const SPEC = /%(\d+\$|<)?([-#+ 0,(]*)(\d+)?(?:\.(\d+))?([tT]?[a-zA-Z%])/g;
+const SEPARATORS = new Map();
+function seps(tag) {
+  let s = SEPARATORS.get(tag);
+  if (s === undefined) {
+    const parts = new Intl.NumberFormat(tag).formatToParts(1234567.5);
+    s = { group: parts.find(p => p.type === 'group')?.value ?? ',', decimal: parts.find(p => p.type === 'decimal')?.value ?? '.' };
+    SEPARATORS.set(tag, s);
+  }
+  return s;
+}
+const FAST_INT_BOX = new Set(['Ljava/lang/Byte;', 'Ljava/lang/Short;', 'Ljava/lang/Integer;', 'Ljava/lang/Long;']);
+const FAST_FLOAT_BOX = new Set(['Ljava/lang/Float;', 'Ljava/lang/Double;']);
+function groupDigits(digits, group) {
+  const n = digits.length;
+  if (n <= 3) return digits;
+  let out = '', rem = n % 3;
+  if (rem > 0) out = digits.slice(0, rem);
+  for (let i = rem; i < n; i += 3) out += (out ? group : '') + digits.slice(i, i + 3);
+  return out;
+}
 
 export function createFormatterHost(platform) {
 
@@ -15,6 +35,24 @@ export function createFormatterHost(platform) {
 function shortestDigits(a) { const [mantissa, exponent] = a.toExponential().split('e'); return { digits: mantissa.replace('.', ''), exp10: Number(exponent) }; }
 function javaFixed(a, precision) {
   if (a === 0) return precision > 0 ? '0.' + '0'.repeat(precision) : '0';
+  if (a >= 1e-6 && a < 1e21) {
+    const s = String(a);
+    if (s.indexOf('e') < 0 && s.indexOf('E') < 0) {
+      const dot = s.indexOf('.');
+      if (dot < 0) return precision > 0 ? s + '.' + '0'.repeat(precision) : s;
+      const fracLen = s.length - dot - 1;
+      if (fracLen <= precision) return fracLen === precision ? s : s + '0'.repeat(precision - fracLen);
+      const cut = dot + 1 + precision;
+      if (s.charCodeAt(cut) < 53) return precision > 0 ? s.slice(0, cut) : s.slice(0, dot);
+      // HALF_UP carry propagation on shortest round-trip decimal digits
+      const intPart = s.slice(0, dot), fracPart = precision > 0 ? s.slice(dot + 1, cut) : '';
+      const raw = intPart + fracPart;
+      let i = raw.length - 1;
+      while (i >= 0 && raw.charCodeAt(i) === 57) i--;
+      const bumped = i < 0 ? '1' + '0'.repeat(raw.length) : raw.slice(0, i) + String.fromCharCode(raw.charCodeAt(i) + 1) + '0'.repeat(raw.length - 1 - i);
+      return precision > 0 ? bumped.slice(0, bumped.length - precision) + '.' + bumped.slice(bumped.length - precision) : bumped;
+    }
+  }
   const { digits, exp10 } = shortestDigits(a), n = BigInt(digits), k = exp10 - (digits.length - 1) + precision;
   const rounded = k >= 0 ? n * 10n ** BigInt(k) : (n + 5n * 10n ** BigInt(-k - 1)) / 10n ** BigInt(-k);
   let text = rounded.toString().padStart(precision + 1, '0');
@@ -31,12 +69,156 @@ function javaExponential(a, precision) {
   const registry = createHostRegistry(), { def, type } = registry;
   for (const name of ['IllegalFormatException', 'MissingFormatArgumentException', 'UnknownFormatConversionException', 'IllegalFormatConversionException', 'FormatFlagsConversionMismatchException', 'MissingFormatWidthException', 'IllegalFormatPrecisionException'])
     type(`Ljava/util/${name};`, name === 'IllegalFormatException' ? 'Ljava/lang/IllegalArgumentException;' : 'Ljava/util/IllegalFormatException;');
-  const separators = new Map();
-  const seps = tag => { if (!separators.has(tag)) { const parts = new Intl.NumberFormat(tag).formatToParts(1234567.5); separators.set(tag, { group: parts.find(p => p.type === 'group')?.value ?? ',', decimal: parts.find(p => p.type === 'decimal')?.value ?? '.' }); } return separators.get(tag); };
   const BOX = { 'Ljava/lang/Byte;': ['int', 8], 'Ljava/lang/Short;': ['int', 16], 'Ljava/lang/Integer;': ['int', 32], 'Ljava/lang/Long;': ['int', 64], 'Ljava/lang/Float;': ['float'], 'Ljava/lang/Double;': ['float'], 'Ljava/lang/Character;': ['char'], 'Ljava/lang/Boolean;': ['bool'] };
   const javaName = t => t.slice(1, -1).replaceAll('/', '.');
 
+  function tryFastFormat(r, pattern, args, firstPct, tag) {
+    const len = pattern.length;
+    // Pure validation pass (zero side effects): check all specifiers are simple %%, %n, %s, %d, %,d, %0Nd, %x, %X, %.Nf, %,.Nf and boxed types match.
+    let p = firstPct, argIdx = 0, needSeps = false;
+    while (p >= 0) {
+      if (p + 1 >= len) return null;
+      const ch = pattern.charCodeAt(p + 1);
+      if (ch === 37 || ch === 110) { p = pattern.indexOf('%', p + 2); continue; } // %% or %n
+      if (ch === 115) { // %s
+        if (argIdx >= args.length) return null;
+        argIdx++;
+        p = pattern.indexOf('%', p + 2);
+        continue;
+      }
+      if (ch === 100 || ch === 120 || ch === 88) { // %d, %x, %X
+        if (argIdx >= args.length) return null;
+        const a = args[argIdx++];
+        if (a !== null && (typeof a === 'string' || !FAST_INT_BOX.has(r.object(a).type))) return null;
+        p = pattern.indexOf('%', p + 2);
+        continue;
+      }
+      if (ch === 44) { // %,d or %,.Nf
+        if (p + 2 >= len) return null;
+        const c2 = pattern.charCodeAt(p + 2);
+        if (c2 === 100) {
+          if (argIdx >= args.length) return null;
+          const a = args[argIdx++];
+          if (a !== null && (typeof a === 'string' || !FAST_INT_BOX.has(r.object(a).type))) return null;
+          needSeps = true;
+          p = pattern.indexOf('%', p + 3);
+          continue;
+        }
+        if (c2 === 46) {
+          let q = p + 3;
+          while (q < len && pattern.charCodeAt(q) >= 48 && pattern.charCodeAt(q) <= 57) q++;
+          if (q === p + 3 || q >= len || pattern.charCodeAt(q) !== 102) return null;
+          if (argIdx >= args.length) return null;
+          const a = args[argIdx++];
+          if (a !== null && (typeof a === 'string' || !FAST_FLOAT_BOX.has(r.object(a).type))) return null;
+          needSeps = true;
+          p = pattern.indexOf('%', q + 1);
+          continue;
+        }
+        return null;
+      }
+      if (ch === 46) { // %.Nf
+        let q = p + 2;
+        while (q < len && pattern.charCodeAt(q) >= 48 && pattern.charCodeAt(q) <= 57) q++;
+        if (q === p + 2 || q >= len || pattern.charCodeAt(q) !== 102) return null;
+        if (argIdx >= args.length) return null;
+        const a = args[argIdx++];
+        if (a !== null && (typeof a === 'string' || !FAST_FLOAT_BOX.has(r.object(a).type))) return null;
+        needSeps = true;
+        p = pattern.indexOf('%', q + 1);
+        continue;
+      }
+      if (ch === 48) { // %0<digits>d
+        let q = p + 2;
+        while (q < len && pattern.charCodeAt(q) >= 48 && pattern.charCodeAt(q) <= 57) q++;
+        if (q === p + 2 || q >= len || pattern.charCodeAt(q) !== 100) return null;
+        if (argIdx >= args.length) return null;
+        const a = args[argIdx++];
+        if (a !== null && (typeof a === 'string' || !FAST_INT_BOX.has(r.object(a).type))) return null;
+        p = pattern.indexOf('%', q + 1);
+        continue;
+      }
+      return null;
+    }
+    const sep = needSeps ? seps(tag) : null;
+    let out = '', pos = 0;
+    p = firstPct; argIdx = 0;
+    while (p >= 0) {
+      if (p > pos) out += pattern.slice(pos, p);
+      const ch = pattern.charCodeAt(p + 1);
+      if (ch === 37) { out += '%'; pos = p + 2; }
+      else if (ch === 110) { out += '\n'; pos = p + 2; }
+      else if (ch === 115) {
+        const a = args[argIdx++];
+        out += a === null ? 'null' : (typeof a === 'string' ? a : r.javaString(a));
+        pos = p + 2;
+      } else if (ch === 100) {
+        const a = args[argIdx++];
+        out += a === null ? 'null' : String(r.object(a).boxed);
+        pos = p + 2;
+      } else if (ch === 44 && pattern.charCodeAt(p + 2) === 100) { // %,d
+        const a = args[argIdx++];
+        if (a === null) out += 'null';
+        else {
+          const raw = String(r.object(a).boxed);
+          out += raw.charCodeAt(0) === 45 ? '-' + groupDigits(raw.slice(1), sep.group) : groupDigits(raw, sep.group);
+        }
+        pos = p + 3;
+      } else if (ch === 46 || ch === 44) { // %.Nf or %,.Nf
+        const grouped = ch === 44;
+        let q = p + (grouped ? 3 : 2), prec = 0;
+        while (pattern.charCodeAt(q) !== 102) { prec = prec * 10 + (pattern.charCodeAt(q) - 48); q++; }
+        const a = args[argIdx++];
+        if (a === null) out += 'null';
+        else {
+          const o = r.object(a);
+          const v = o.type === 'Ljava/lang/Float;' ? bitsFloat(o.boxed) : bitsDouble(o.boxed);
+          if (!Number.isFinite(v)) out += Number.isNaN(v) ? 'NaN' : v > 0 ? 'Infinity' : '-Infinity';
+          else {
+            const neg = v < 0 || Object.is(v, -0), body = javaFixed(Math.abs(v), Math.min(prec, 100));
+            const dot = body.indexOf('.');
+            const intPart = dot >= 0 ? body.slice(0, dot) : body;
+            const fracPart = dot >= 0 ? body.slice(dot + 1) : '';
+            out += (neg ? '-' : '') + (grouped ? groupDigits(intPart, sep.group) : intPart) + (fracPart ? sep.decimal + fracPart : '');
+          }
+        }
+        pos = q + 1;
+      } else if (ch === 120 || ch === 88) {
+        const a = args[argIdx++];
+        if (a === null) out += 'null';
+        else {
+          const o = r.object(a);
+          let hex;
+          if (o.type === 'Ljava/lang/Integer;') hex = (o.boxed >>> 0).toString(16);
+          else if (o.type === 'Ljava/lang/Long;') hex = BigInt.asUintN(64, BigInt(o.boxed)).toString(16);
+          else if (o.type === 'Ljava/lang/Short;') hex = (o.boxed & 0xffff).toString(16);
+          else hex = (o.boxed & 0xff).toString(16);
+          out += ch === 88 ? hex.toUpperCase() : hex;
+        }
+        pos = p + 2;
+      } else { // %0<digits>d
+        let q = p + 2, width = 0;
+        while (pattern.charCodeAt(q) !== 100) { width = width * 10 + (pattern.charCodeAt(q) - 48); q++; }
+        const a = args[argIdx++];
+        if (a === null) out += width > 4 ? 'null'.padStart(width) : 'null';
+        else {
+          const raw = String(r.object(a).boxed);
+          if (raw.length >= width) out += raw;
+          else if (raw.charCodeAt(0) === 45) out += '-' + raw.slice(1).padStart(width - 1, '0');
+          else out += raw.padStart(width, '0');
+        }
+        pos = q + 1;
+      }
+      p = pattern.indexOf('%', pos);
+    }
+    return pos < len ? out + pattern.slice(pos) : out;
+  }
+
   function format(r, pattern, args, tag) {
+    const firstPct = pattern.indexOf('%');
+    if (firstPct < 0) return pattern;
+    const fast = tryFastFormat(r, pattern, args, firstPct, tag);
+    if (fast !== null) return fast;
     const { group, decimal } = seps(tag); let out = '', index = 0, last = -1, ordinary = 0, position = 0;
     for (const m of pattern.matchAll(SPEC)) {
       out += pattern.slice(position, m.index); position = m.index + m[0].length;

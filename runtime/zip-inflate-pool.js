@@ -5,7 +5,7 @@
 // failed in any way (an error, a crash, no helper left), expands the entry on its own thread, so results and error messages are those of the sequential path.
 // The VM Worker starts the pool when the page opens (src/apk-worker.js warmAssets): the helpers load their two modules and warm crc32 while the user picks an APK.
 
-import { crc32Combine } from './zip-entry.js?v=93ddccf23caf';
+import { crc32Combine } from './zip-entry.js?v=832d855f5560';
 
 /** `create()` makes one helper: an object with postMessage(message, transfer), terminate(), and the onmessage / onerror properties of a Worker. */
 export class InflatePool {
@@ -57,6 +57,17 @@ export class InflatePool {
       catch (error) { this.crash(helper, error); }
     });
   }
+  /** Expands gzip `bytes` on a helper Worker thread (with optional SHA-256 hex digest); keeps large gzip JSON/assets off the VM Worker thread. */
+  gunzip(bytes, { limit = 64 * 1024 * 1024, label = 'gzip', digest = false, compressedDigest = false } = {}) {
+    this.start();
+    if (!this.helpers.length) return Promise.reject(new Error('no APK inflate helper'));
+    const helper = this.helpers.reduce((best, h) => h.queuedBytes < best.queuedBytes ? h : best), id = this.nextId++, copy = bytes.slice();
+    return new Promise((resolve, reject) => {
+      helper.jobs.set(id, { resolve, reject, bytes: bytes.length, gunzip: true }); helper.queuedBytes += bytes.length;
+      try { helper.worker.postMessage({ id, op: 'gunzip', bytes: copy.buffer, limit, label, digest, compressedDigest }, [copy.buffer]); }
+      catch (error) { this.crash(helper, error); }
+    });
+  }
   /** The WebCrypto digest `algorithm` (SHA-256 unless named: SHA-1, SHA-256, SHA-384, SHA-512) of `bytes` (a view; copied, never detached) in the least loaded helper: resolves
    *  the digest as an ArrayBuffer (the load image's source hash, src/load-image.js; PackageManager.requestChecksums, src/apk-checksums-host.js). */
   digest(bytes, algorithm = 'SHA-256') {
@@ -89,6 +100,7 @@ export class InflatePool {
   settle(helper, data) {
     const job = helper.jobs.get(data?.id); if (!job) return;
     helper.jobs.delete(data.id); helper.queuedBytes -= job.bytes;
+    if (job.gunzip) { if (data.bytes instanceof Uint8Array) job.resolve({ bytes: data.bytes, sha256: data.sha256 ?? null, compressedSha256: data.compressedSha256 ?? null }); else job.reject(new Error(String(data?.error ?? 'APK helper gunzip failed'))); return; }
     if (job.crc) { if (Number.isInteger(data.crc)) job.resolve(data.crc >>> 0); else job.reject(new Error(String(data?.error ?? 'APK helper gave no CRC'))); return; }
     if (job.digest) { if (data.digest instanceof ArrayBuffer) job.resolve(data.digest); else job.reject(new Error(String(data?.error ?? 'APK helper gave no digest'))); return; }
     if (job.image) { if (data.bytes instanceof Uint8Array && typeof data.sum === 'string') job.resolve({ bytes: data.bytes, sum: data.sum, ms: data.ms }); else job.reject(new Error(String(data?.error ?? 'APK helper gave no image file'))); return; }
