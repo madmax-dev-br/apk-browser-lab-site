@@ -1,21 +1,21 @@
-import { APKError } from './apk-error.js?v=832d855f5560';
-import { throwNew } from './java-throw.js?v=832d855f5560';
-import { mapUrl, hostMapServesHost, noteRedirect } from './host-map.js?v=832d855f5560';
-import { matchEndpointMock, mockServesHost, noteMockHit } from './endpoint-mocks.js?v=832d855f5560';
-import { matchBlockedCall, blockedHost, noteBlockHit } from './blocked-calls.js?v=832d855f5560';
-import { noteRouteHit, continuedRequest, fulfilledResponse, abortFailure, ROUTE_TIMEOUT_MS, MAX_ROUTED_BODY_BYTES } from './network-routes.js?v=832d855f5560';
-import { Blocked } from './scheduler.js?v=832d855f5560';
-import { captureBody } from './network-capture.js?v=832d855f5560';
-import { OS_CONSTANTS } from './os-constants-data.js?v=832d855f5560';
-import { openExchange, describeFailure } from './network-transport.js?v=832d855f5560';
-import { WorkerExecutor } from './network-worker-executor.js?v=832d855f5560';
-import { parseNetworkSecurityConfig, cleartextPermittedFor, trustConfigFor } from './network-security-config.js?v=832d855f5560';
-import { TransportAuthority } from './transport-ca.js?v=832d855f5560';
-import { openWebSocketSession } from './websocket-bridge.js?v=832d855f5560';
-import { tunnelEndpoint, openTunnelSession } from './tcp-tunnel.js?v=832d855f5560';
-import { RelayMux, muxEndpoint, endpointHost, unavailableChannel } from './relay-mux.js?v=832d855f5560';
-import { destination, destinationOfUrl, identityKey, registerClientIdentity, forgetClientIdentities } from './client-identity.js?v=832d855f5560';
-import { ExchangeTrace, NetTrace } from './net-trace.js?v=832d855f5560';
+import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { throwNew } from './java-throw.js?v=2c2fcd735e78';
+import { mapUrl, hostMapServesHost, noteRedirect } from './host-map.js?v=2c2fcd735e78';
+import { matchEndpointMock, mockServesHost, noteMockHit } from './endpoint-mocks.js?v=2c2fcd735e78';
+import { matchBlockedCall, blockedHost, noteBlockHit } from './blocked-calls.js?v=2c2fcd735e78';
+import { noteRouteHit, continuedRequest, fulfilledResponse, abortFailure, ROUTE_TIMEOUT_MS, MAX_ROUTED_BODY_BYTES } from './network-routes.js?v=2c2fcd735e78';
+import { Blocked } from './scheduler.js?v=2c2fcd735e78';
+import { captureBody } from './network-capture.js?v=2c2fcd735e78';
+import { OS_CONSTANTS } from './os-constants-data.js?v=2c2fcd735e78';
+import { openExchange, describeFailure } from './network-transport.js?v=2c2fcd735e78';
+import { WorkerExecutor } from './network-worker-executor.js?v=2c2fcd735e78';
+import { parseNetworkSecurityConfig, cleartextPermittedFor, trustConfigFor } from './network-security-config.js?v=2c2fcd735e78';
+import { TransportAuthority } from './transport-ca.js?v=2c2fcd735e78';
+import { openWebSocketSession } from './websocket-bridge.js?v=2c2fcd735e78';
+import { tunnelEndpoint, openTunnelSession } from './tcp-tunnel.js?v=2c2fcd735e78';
+import { RelayMux, muxEndpoint, endpointHost, unavailableChannel } from './relay-mux.js?v=2c2fcd735e78';
+import { destination, destinationOfUrl, identityKey, registerClientIdentity, forgetClientIdentities } from './client-identity.js?v=2c2fcd735e78';
+import { ExchangeTrace, NetTrace } from './net-trace.js?v=2c2fcd735e78';
 
 
 // The web device's network: the boundary between the original java.net classes in framework.dex and the browser's fetch.

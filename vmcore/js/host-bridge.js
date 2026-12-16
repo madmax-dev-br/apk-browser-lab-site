@@ -64,27 +64,27 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=832d855f5560';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=832d855f5560';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=832d855f5560';
-import { HandleTable } from './handles.js?v=832d855f5560';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=832d855f5560';
-import { coreImports } from './boundary-imports.js?v=832d855f5560';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT } from './host-linking.js?v=832d855f5560';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=832d855f5560';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=832d855f5560';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=832d855f5560';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=832d855f5560';
-import { timedExports, timedBridge } from './core-timing.js?v=832d855f5560';
-import { HostFreeStretches } from './host-free-stretches.js?v=832d855f5560';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=832d855f5560';
-import { Blocked } from '../../runtime/scheduler.js?v=832d855f5560';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=832d855f5560';
-import { RealThreadPool } from './real-threads.js?v=832d855f5560';
-import { CoreDebugAdapter } from './core-debug.js?v=832d855f5560';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=832d855f5560';
-import { PaintRecords } from './paint-record.js?v=832d855f5560';
-import { CanvasRecords } from './canvas-record.js?v=832d855f5560';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=2c2fcd735e78';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=2c2fcd735e78';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=2c2fcd735e78';
+import { HandleTable } from './handles.js?v=2c2fcd735e78';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=2c2fcd735e78';
+import { coreImports } from './boundary-imports.js?v=2c2fcd735e78';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT } from './host-linking.js?v=2c2fcd735e78';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=2c2fcd735e78';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=2c2fcd735e78';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=2c2fcd735e78';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=2c2fcd735e78';
+import { timedExports, timedBridge } from './core-timing.js?v=2c2fcd735e78';
+import { HostFreeStretches } from './host-free-stretches.js?v=2c2fcd735e78';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=2c2fcd735e78';
+import { Blocked } from '../../runtime/scheduler.js?v=2c2fcd735e78';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=2c2fcd735e78';
+import { RealThreadPool } from './real-threads.js?v=2c2fcd735e78';
+import { CoreDebugAdapter } from './core-debug.js?v=2c2fcd735e78';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=2c2fcd735e78';
+import { PaintRecords } from './paint-record.js?v=2c2fcd735e78';
+import { CanvasRecords } from './canvas-record.js?v=2c2fcd735e78';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */

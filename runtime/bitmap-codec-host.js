@@ -1,13 +1,13 @@
-import { gcRoot } from './heap-gc.js?v=832d855f5560';
-import { APKError } from './apk-error.js?v=832d855f5560';
-import { createHostRegistry } from './host-contract.js?v=832d855f5560';
-import { getVectorGraphics } from './vector-native.js?v=832d855f5560';
-import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=832d855f5560';
-import { createBitmapOps } from './bitmap-ops-host.js?v=832d855f5560';
-import { encodeOpaqueStoredPng } from './png-store.js?v=832d855f5560';
-import { requireBitmapExtent } from './bitmap-extent.js?v=832d855f5560';
-import { primeDecodedImage } from './skia-canvas-host.js?v=832d855f5560';
-import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
+import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { createHostRegistry } from './host-contract.js?v=2c2fcd735e78';
+import { getVectorGraphics } from './vector-native.js?v=2c2fcd735e78';
+import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=2c2fcd735e78';
+import { createBitmapOps } from './bitmap-ops-host.js?v=2c2fcd735e78';
+import { encodeOpaqueStoredPng } from './png-store.js?v=2c2fcd735e78';
+import { requireBitmapExtent } from './bitmap-extent.js?v=2c2fcd735e78';
+import { primeDecodedImage } from './skia-canvas-host.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
 
 const DECODE_CACHE_MAX = 256, DECODE_CACHE_BYTES = 64 * 1024 * 1024;
 const decodeCaches = runtimeStateMap('src/bitmap-codec-host.js decode cache');

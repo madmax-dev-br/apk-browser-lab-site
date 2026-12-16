@@ -1,6 +1,6 @@
-import { createHostRegistry } from './host-contract.js?v=832d855f5560';
-import { Blocked } from './scheduler.js?v=832d855f5560';
-import { gcRoot } from './heap-gc.js?v=832d855f5560';
+import { createHostRegistry } from './host-contract.js?v=2c2fcd735e78';
+import { Blocked } from './scheduler.js?v=2c2fcd735e78';
+import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
 
 // AccountManager's requests that go through an account authenticator (android.accounts.AccountManager / AccountManagerService, android-13.0.0_r1): addAccount, getAuthToken,
 // getAuthTokenByFeatures, confirmCredentials, updateCredentials, editProperties, hasFeatures, getAccountsByTypeAndFeatures, removeAccount, isCredentialsUpdateSuggested and

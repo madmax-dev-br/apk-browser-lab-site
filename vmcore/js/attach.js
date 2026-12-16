@@ -1,14 +1,14 @@
 // The page path of the WebAssembly core: fetches and compiles core.wasm once per Worker and attaches it to a runtime created with engine 'wasm' (host-bridge.js attachWasmEngine).
 // Default (realThreads: false): unshared memory (vmcore/js/unshared.js), one Worker, green threads.
 // Opt-in (realThreads: true): shared WebAssembly.Memory (SharedArrayBuffer) + parallel Worker pool (vmcore/js/real-threads.js), requiring COOP/COEP cross-origin isolation.
-import { attachWasmEngine } from './host-bridge.js?v=832d855f5560';
-import { unsharedCore } from './unshared.js?v=832d855f5560';
-import { realThreadsSupport } from './real-threads.js?v=832d855f5560';
+import { attachWasmEngine } from './host-bridge.js?v=2c2fcd735e78';
+import { unsharedCore } from './unshared.js?v=2c2fcd735e78';
+import { realThreadsSupport } from './real-threads.js?v=2c2fcd735e78';
 
 let rawBytes = null, compiledUnshared = null, compiledShared = null;
 /** Adopts a core.wasm ArrayBuffer promise started earlier by the Worker bootstrap so core.wasm is fetched only once. */
 export function primeCoreBytes(promise) { if (!rawBytes && promise) rawBytes = Promise.resolve(promise).catch(() => { rawBytes = null; return fetchBytes(); }); }
-const fetchBytes = () => rawBytes ??= fetch(new URL('../core.wasm?v=832d855f5560', import.meta.url)).then(async response => {
+const fetchBytes = () => rawBytes ??= fetch(new URL('../core.wasm?v=2c2fcd735e78', import.meta.url)).then(async response => {
   if (!response.ok) throw new Error(`vmcore: core.wasm could not be fetched (HTTP ${response.status})`);
   return response.arrayBuffer();
 });

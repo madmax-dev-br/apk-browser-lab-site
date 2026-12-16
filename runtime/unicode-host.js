@@ -1,6 +1,6 @@
-import { createHostRegistry } from './host-contract.js?v=832d855f5560';
-import { gcRoot } from './heap-gc.js?v=832d855f5560';
-import { UNICODE_BLOCKS, UNICODE_SCRIPTS } from './unicode-data.js?v=832d855f5560';
+import { createHostRegistry } from './host-contract.js?v=2c2fcd735e78';
+import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
+import { UNICODE_BLOCKS, UNICODE_SCRIPTS } from './unicode-data.js?v=2c2fcd735e78';
 
 // java.lang.Character.UnicodeBlock and Character.UnicodeScript (libcore android-13.0.0_r1 Character.java). The tables (block constants with aliases, range starts, script ranges and aliases)
 // are generated from that source by scripts/build-unicode-data.py; the lookups below are the methods' own algorithms.

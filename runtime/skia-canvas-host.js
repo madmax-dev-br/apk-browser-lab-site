@@ -1,23 +1,23 @@
-import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=832d855f5560';
-import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
-import {APKError} from './apk-runtime.js?v=832d855f5560';
-import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=832d855f5560';
-import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=832d855f5560';
-import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=832d855f5560';
-import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=832d855f5560';
-import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=832d855f5560';
-import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=832d855f5560';
-import {makeSkiaColorFilter} from './color-filter-native.js?v=832d855f5560';
-import {createBitmapHost} from './bitmap-host.js?v=832d855f5560';
-import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=832d855f5560';
-import {sha256Hex} from './sha256-sync.js?v=832d855f5560';
-import {colorLongToArgb} from './color-long.js?v=832d855f5560';
-import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=832d855f5560';
-import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=832d855f5560';
-import {renderNodeByHandle} from './rendernode-native.js?v=832d855f5560';
-import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=832d855f5560';
-import {BUCKET} from './time-breakdown.js?v=832d855f5560';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=832d855f5560';
+import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
+import {APKError} from './apk-runtime.js?v=2c2fcd735e78';
+import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=2c2fcd735e78';
+import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=2c2fcd735e78';
+import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=2c2fcd735e78';
+import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=2c2fcd735e78';
+import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=2c2fcd735e78';
+import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=2c2fcd735e78';
+import {makeSkiaColorFilter} from './color-filter-native.js?v=2c2fcd735e78';
+import {createBitmapHost} from './bitmap-host.js?v=2c2fcd735e78';
+import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=2c2fcd735e78';
+import {sha256Hex} from './sha256-sync.js?v=2c2fcd735e78';
+import {colorLongToArgb} from './color-long.js?v=2c2fcd735e78';
+import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=2c2fcd735e78';
+import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=2c2fcd735e78';
+import {renderNodeByHandle} from './rendernode-native.js?v=2c2fcd735e78';
+import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=2c2fcd735e78';
+import {BUCKET} from './time-breakdown.js?v=2c2fcd735e78';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=2c2fcd735e78';
 const PATH='Landroid/graphics/Path;',CANVAS='Landroid/graphics/Canvas;';
 const isIdentityCommandMatrix=m=>!m||(m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&m[4]===0&&m[5]===0&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1)));
 const isTranslationCommandMatrix=m=>!!m&&m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1));
@@ -385,21 +385,26 @@ function cacheRaster(runtime,key,result){
  for(const [oldKey,entry] of cache){if(runtime.rasterCacheBytes<=RASTER_CACHE_BYTES&&cache.size<=32)break;cache.delete(oldKey);runtime.rasterCacheBytes-=entry.size;}
 }
 const base64Bytes=text=>{const binary=atob(text),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;};
-/** A recorded 'raster' command's image: an encoded PNG (data URL) or exact pixel data (command.pixelData: base64 of rows in colorType/alphaType, written by Bitmap pixel setters). */
+const MAX_ENCODED_RASTER_BYTES=64*1024*1024,MAX_DATA_URL_RASTER_CHARS=96*1024*1024;
+/** A recorded 'raster' command's image: raw RGBA8 pixels, encoded PNG bytes/data URL, or exact pixel data (command.pixelData: base64 of rows in colorType/alphaType, written by Bitmap pixel setters). */
 function decodeRasterImage(CK,raster){
- if(raster?.kind!=='raster')fail('Canvas raster requires a bounded actual PNG');
+ if(raster?.kind!=='raster')fail(`Canvas raster requires kind "raster" (got ${raster?.kind??typeof raster})`);
  if(raster.rawPixels instanceof Uint8Array){
-  if(raster.rawPixels.byteLength>16*1024*1024)fail('Canvas raster requires a bounded actual PNG');
+  const extent=bitmapExtentProblem(raster.width,raster.height,4);
+  if(extent)fail(`Recorded Canvas raster (${raster.width}x${raster.height}): ${extent}`);
+  const expected=raster.width*raster.height*4;
+  if(raster.rawPixels.byteLength!==expected)fail(`Recorded Canvas raw raster byte length ${raster.rawPixels.byteLength} does not match ${raster.width}x${raster.height} RGBA8 (${expected})`);
   const image=CK.MakeImage({width:raster.width,height:raster.height,colorType:CK.ColorType.RGBA_8888,alphaType:raster.rawAlpha?CK.AlphaType.Premul:CK.AlphaType.Opaque,colorSpace:CK.ColorSpace.SRGB},raster.rawPixels,raster.width*4);
-  if(!image)fail('Skia rejected a recorded widget raster');return image;
+  if(!image)fail(`Skia rejected a recorded raw raster (${raster.width}x${raster.height})`);return image;
  }
  if(raster.pngBytes instanceof Uint8Array){
-  if(raster.pngBytes.byteLength>12*1024*1024)fail('Canvas raster requires a bounded actual PNG');
+  if(raster.pngBytes.byteLength===0||raster.pngBytes.byteLength>MAX_ENCODED_RASTER_BYTES)fail(`Recorded Canvas PNG raster (${raster.pngBytes.byteLength} bytes, ${raster.width??'?'}x${raster.height??'?'}) exceeds the ${MAX_ENCODED_RASTER_BYTES/1048576} MiB encoded limit`);
   const image=CK.MakeImageFromEncoded(raster.pngBytes);
-  if(!image)fail('Skia rejected a recorded widget raster');return image;
+  if(!image)fail(`Skia rejected a recorded PNG raster (${raster.width??'?'}x${raster.height??'?'}, ${raster.pngBytes.byteLength} bytes)`);return image;
  }
- if(!raster.dataURL?.startsWith('data:image/png;base64,')||raster.dataURL.length>12*1024*1024)fail('Canvas raster requires a bounded actual PNG');
- const image=CK.MakeImageFromEncoded(base64Bytes(raster.dataURL.slice(22)));if(!image)fail('Skia rejected a recorded widget raster');return image;
+ if(!raster.dataURL?.startsWith('data:image/png;base64,'))fail(`Canvas raster requires an actual PNG data URL (${raster.width??'?'}x${raster.height??'?'}, dataURL=${typeof raster.dataURL})`);
+ if(raster.dataURL.length>MAX_DATA_URL_RASTER_CHARS)fail(`Canvas raster PNG data URL (${raster.dataURL.length} chars, ${raster.width??'?'}x${raster.height??'?'}) exceeds the ${MAX_DATA_URL_RASTER_CHARS/1048576} MiB encoded limit`);
+ const image=CK.MakeImageFromEncoded(base64Bytes(raster.dataURL.slice(22)));if(!image)fail(`Skia rejected a recorded widget raster (${raster.width??'?'}x${raster.height??'?'})`);return image;
 }
 /**
  * The decoded image of a recorded 'raster' command, kept between replays: the recording holds a Bitmap's pixels encoded (a PNG data URL, or base64 pixel rows), and decoding them
@@ -492,7 +497,7 @@ function filterColorThrough(CK,descriptor,color){
 }
 /** The pixels `draw(canvas)` makes on a w x h scratch surface, with SkHighContrastFilter's lightness inversion applied after them, as a new image (unpremultiplied sRGB). */
 function invertedOffscreen(CK,w,h,draw){
- if(!(w>0&&h>0&&w<=4096&&h<=4096&&w*h<=4*1024*1024))fail('Force-dark inverted layer exceeds Skia bounds');
+ {const extent=bitmapExtentProblem(w,h,4);if(extent)fail(`Force-dark inverted layer (${w}x${h}): ${extent}`);}
  const surface=CK.MakeSurface(w,h);if(!surface)fail('Skia force-dark layer allocation failed');
  try{const c=surface.getCanvas();c.clear(CK.TRANSPARENT);draw(c);surface.flush();const snap=surface.makeImageSnapshot();let px;
   try{px=snap.readPixels(0,0,{width:w,height:h,colorType:CK.ColorType.RGBA_8888,alphaType:CK.AlphaType.Unpremul,colorSpace:CK.ColorSpace.SRGB});}finally{snap.delete();}
@@ -632,7 +637,8 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
  let surfacePool=null,surfaceKey=null,surface=null;
  if(typed)surface=CK.MakeRasterDirectSurface({width,height,colorType:typed.colorType,alphaType:typed.alphaType,colorSpace:CK.ColorSpace.SRGB},memory,width*typed.bytes);
  else if(gpu){const b0=performance.now();try{surface=gpu.begin(pw,ph,options.transport==='gpu-bitmap'?'shared':options.transport==='gpu-png'||options.transport==='gpu-rgba');}finally{if(gpu&&runtime.rasterStats)runtime.rasterStats.gpuBeginMs=(runtime.rasterStats.gpuBeginMs??0)+performance.now()-b0;}}
- else{surfacePool=cpuSurfaces.get(CK);if(surfacePool===undefined)cpuSurfaces.set(CK,surfacePool=new Map());surfaceKey=`${pw}x${ph}`;surface=surfacePool.get(surfaceKey)??null;if(surface!==null)surfacePool.delete(surfaceKey);else surface=CK.MakeSurface(pw,ph);}
+ else if(pw*ph<=4*1024*1024){surfacePool=cpuSurfaces.get(CK);if(surfacePool===undefined)cpuSurfaces.set(CK,surfacePool=new Map());surfaceKey=`${pw}x${ph}`;surface=surfacePool.get(surfaceKey)??null;if(surface!==null)surfacePool.delete(surfaceKey);else surface=CK.MakeSurface(pw,ph);}
+ else surface=CK.MakeSurface(pw,ph);
  if(!surface){if(memory)CK.Free(memory);fail('Skia CPU surface allocation failed');}
  let canvas=surface.getCanvas();const baseSave=canvas.save();
  let scratchPaint=null;const spState={aa:null,argb:null,blend:null,style:null,width:null,miter:null,cap:null,join:null};
@@ -903,7 +909,7 @@ function rasterizeSkiaCanvasUncached(runtime,backend,graphics,receiver,width,hei
     }
     else if(command.op==='color')canvas.drawColor(argb(CK,fd?transformColor(fd,command.color):command.color,scaledAlpha),{value:command.blendMode??3});   // SkCanvas::drawColor records a DrawPaint
     else if(command.op==='paint')canvas.drawPaint(paint);
-    else if(command.op==='raster'){if(command.paint?.maskFilter)fail('Drawing a bitmap with a Paint that carries a BlurMaskFilter is not implemented');const image=fdRaster?.image??recordedImage(CK,command);try{if(image.width()>4096||image.height()>4096||image.width()*image.height()>4*1024*1024)fail('Recorded widget raster exceeds Skia bounds');const drawImage=p=>{if(command.mesh){drawBitmapMesh(CK,canvas,image,command.mesh,p);return;}if(command.imageMatrix)canvas.concat(command.imageMatrix);if(command.src&&command.dst){const sr=command.src,dr=command.dst;if(command.filter)canvas.drawImageRectOptions(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImageRect(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),p);}else{if(command.imageScale&&command.imageScale!==1){canvas.translate(command.args[0],command.args[1]);canvas.scale(command.imageScale,command.imageScale);if(command.filter)canvas.drawImageOptions(image,0,0,CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,0,0,p);}else if(command.filter)canvas.drawImageOptions(image,command.args[0],command.args[1],CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,command.args[0],command.args[1],p);}};
+    else if(command.op==='raster'){if(command.paint?.maskFilter)fail('Drawing a bitmap with a Paint that carries a BlurMaskFilter is not implemented');const image=fdRaster?.image??recordedImage(CK,command);try{{const extent=bitmapExtentProblem(image.width(),image.height(),4);if(extent)fail(`Recorded widget raster (${image.width()}x${image.height()}): ${extent}`);}const drawImage=p=>{if(command.mesh){drawBitmapMesh(CK,canvas,image,command.mesh,p);return;}if(command.imageMatrix)canvas.concat(command.imageMatrix);if(command.src&&command.dst){const sr=command.src,dr=command.dst;if(command.filter)canvas.drawImageRectOptions(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImageRect(image,setRect4(SCRATCH_RECT4,sr[0],sr[1],sr[2],sr[3]),setRect4(SCRATCH_RECT4B,dr[0],dr[1],dr[2],dr[3]),p);}else{if(command.imageScale&&command.imageScale!==1){canvas.translate(command.args[0],command.args[1]);canvas.scale(command.imageScale,command.imageScale);if(command.filter)canvas.drawImageOptions(image,0,0,CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,0,0,p);}else if(command.filter)canvas.drawImageOptions(image,command.args[0],command.args[1],CK.FilterMode.Linear,CK.MipmapMode.None,p);else canvas.drawImage(image,command.args[0],command.args[1],p);}};
      if(command.alpha8){
       // ALPHA_8 is coverage only: Skia tints it with the Paint color, then applies the Paint's alpha/filter/blend to the result.
       const c=scaledAlpha<1?scaleArgbAlpha(opPaint?.argb??0xff000000,scaledAlpha):(opPaint?.argb??0xff000000)>>>0,mask=new CK.Paint();

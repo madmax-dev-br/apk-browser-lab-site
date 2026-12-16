@@ -1,10 +1,10 @@
-import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
-import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=832d855f5560';
-import { APKError } from './apk-error.js?v=832d855f5560';
-import { getSolidPaint, recordedPaint } from './paint-host.js?v=832d855f5560';
-import { getMatrixValues } from './matrix-native.js?v=832d855f5560';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=832d855f5560';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=832d855f5560';
+import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { getSolidPaint, recordedPaint } from './paint-host.js?v=2c2fcd735e78';
+import { getMatrixValues } from './matrix-native.js?v=2c2fcd735e78';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=2c2fcd735e78';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=2c2fcd735e78';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));
@@ -165,7 +165,8 @@ export class VectorGraphics {
  recordedRasterBytes(){this.syncTotals();return this._totalRasterBytes;}
  resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;this._totalsValid=false;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
  snapshotCanvas(receiver,width,height,options){
-  if(!(width>0&&height>0&&width*height<=16*1024*1024))problem('Invalid canvas snapshot extent');
+  if(!(Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0))problem('Invalid canvas snapshot extent');
+  {const extent=bitmapExtentProblem(Math.ceil(width),Math.ceil(height),4);if(extent)problem(`Invalid canvas snapshot extent (${width}x${height}): ${extent}`);}
   if(this.runtime.skia?.rasterizeCanvas)return this.runtime.skia.rasterizeCanvas(this.runtime,this,receiver,width,height,options);
   const handle=this.runtime.object(receiver).nativeCanvasHandle,draws=this.get(handle,'canvas').draws;
   if(draws.some(draw=>draw.matrix.length>6))problem('A perspective Canvas transform needs the Skia raster backend (the SVG canvas snapshot is affine)');

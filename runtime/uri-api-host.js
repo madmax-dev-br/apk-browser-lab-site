@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=832d855f5560';
-import { gcRoot } from './heap-gc.js?v=832d855f5560';
-import { APKError } from './apk-error.js?v=832d855f5560';
-import { encodeUri } from './content-resolver-host.js?v=832d855f5560';
+import { createHostRegistry } from './host-contract.js?v=2c2fcd735e78';
+import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { encodeUri } from './content-resolver-host.js?v=2c2fcd735e78';
 
 // android.net.Uri members the StringUri model of content-resolver-host.js did not carry (android-13.0.0_r1 Uri.java): EMPTY, fromFile, fromParts, withAppendedPath, normalizeScheme,
 // compareTo. Uris are built by composing the string the AOSP HierarchicalUri / OpaqueUri would print and parsing it, so every accessor answers like the original.

@@ -1,47 +1,47 @@
-import { procFdFile } from './libcore-io-native.js?v=832d855f5560';
-import { snapshotSymbol } from './snapshot-kinds.js?v=832d855f5560';
-import { runtimeStateMap } from './runtime-state.js?v=832d855f5560';
-import STATIC_SHIMS from './shim-static-methods.js?v=832d855f5560';
-import { VMClock } from './vm-clock.js?v=832d855f5560';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=832d855f5560';
-import { OperationMonitor } from './operation-monitor.js?v=832d855f5560';
-import { ExecutionProfile } from './execution-profile.js?v=832d855f5560';
-import { SamplingProfiler } from './sampling-profiler.js?v=832d855f5560';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=832d855f5560';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=832d855f5560';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=832d855f5560';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=832d855f5560';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=832d855f5560';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=832d855f5560';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=832d855f5560';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=832d855f5560';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=832d855f5560';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=832d855f5560';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=832d855f5560';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=832d855f5560';
-import { APKError } from './apk-error.js?v=832d855f5560';
-import { invokePolymorphic } from './method-handles.js?v=832d855f5560';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=832d855f5560';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=832d855f5560';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=832d855f5560';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=832d855f5560';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=832d855f5560';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=832d855f5560';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=832d855f5560';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=832d855f5560';
+import { procFdFile } from './libcore-io-native.js?v=2c2fcd735e78';
+import { snapshotSymbol } from './snapshot-kinds.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
+import STATIC_SHIMS from './shim-static-methods.js?v=2c2fcd735e78';
+import { VMClock } from './vm-clock.js?v=2c2fcd735e78';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=2c2fcd735e78';
+import { OperationMonitor } from './operation-monitor.js?v=2c2fcd735e78';
+import { ExecutionProfile } from './execution-profile.js?v=2c2fcd735e78';
+import { SamplingProfiler } from './sampling-profiler.js?v=2c2fcd735e78';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=2c2fcd735e78';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=2c2fcd735e78';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=2c2fcd735e78';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=2c2fcd735e78';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=2c2fcd735e78';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=2c2fcd735e78';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=2c2fcd735e78';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=2c2fcd735e78';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=2c2fcd735e78';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=2c2fcd735e78';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=2c2fcd735e78';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { invokePolymorphic } from './method-handles.js?v=2c2fcd735e78';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=2c2fcd735e78';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=2c2fcd735e78';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=2c2fcd735e78';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=2c2fcd735e78';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=2c2fcd735e78';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=2c2fcd735e78';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=2c2fcd735e78';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=2c2fcd735e78';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=832d855f5560';
-import { ProcessStartPending } from './package-registry.js?v=832d855f5560';
-import { bootClassLacksMember } from './boot-class-members.js?v=832d855f5560';
-export { APKError } from './apk-error.js?v=832d855f5560';
-import { BinaryReader } from './binary-reader.js?v=832d855f5560';
-import { recordCollection } from './runtime-stats.js?v=832d855f5560';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=832d855f5560';
-import { scrollsItself } from './scrolling-view.js?v=832d855f5560';
-import { drawsItself } from './pointer-input-host.js?v=832d855f5560';
+import { Scheduler, Blocked } from './scheduler.js?v=2c2fcd735e78';
+import { ProcessStartPending } from './package-registry.js?v=2c2fcd735e78';
+import { bootClassLacksMember } from './boot-class-members.js?v=2c2fcd735e78';
+export { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { BinaryReader } from './binary-reader.js?v=2c2fcd735e78';
+import { recordCollection } from './runtime-stats.js?v=2c2fcd735e78';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=2c2fcd735e78';
+import { scrollsItself } from './scrolling-view.js?v=2c2fcd735e78';
+import { drawsItself } from './pointer-input-host.js?v=2c2fcd735e78';
 const ZERO_INSETS = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
 const SNAP_VIEW_TYPE_CACHE = runtimeStateMap('src/apk-runtime.js snap view types');
-import { deviceCpuCount } from './device-identity.js?v=832d855f5560';
+import { deviceCpuCount } from './device-identity.js?v=2c2fcd735e78';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -67,8 +67,8 @@ function utf16String(units) {
 }
 /** A range of an array's storage: a view when the storage is typed (no copy), a copy otherwise (a reference array or a Proxy-backed view). */
 const cellRange = (cells, from, to) => ArrayBuffer.isView(cells) ? cells.subarray(from, to) : cells.slice(from, to);
-/** A View layer raster as the snapshot holds it: a raw-pixel or ImageBitmap one is copied (the transport, src/raster-cache.js, rewrites the raster object of the message, not the View's). */
-const layerCopy = raster => (raster?.kind === 'rgba-raster' || raster?.kind === 'bitmap-raster' ? { ...raster } : raster ?? null);
+/** A View layer raster as the snapshot holds it: shallow-copied because the transport (src/raster-cache.js) rewrites snapshot raster objects in place (dropping `dataURL` / `pixels` / `bitmap` on dedupe), never the View's own cached object. */
+const layerCopy = raster => (raster && typeof raster === 'object' ? { ...raster } : raster ?? null);
 const methodKey = m => `${m.owner}->${m.name}${m.signature}`;
 /** A dense array of `n` nulls: the "not decoded yet" cache of a lazy table. Built by pushing so it is a packed array; `new Array(n)` above a few
  *  thousand elements is dictionary-mode in V8 and every index read on the interpreter's path would pay for it. */
@@ -2184,7 +2184,7 @@ export class APKRuntime {
         webview: webViewHost?.nodeState?.(this, v) ?? null,
         cameraSurface: cameraHost?.nodeState?.(this, v),
         glSurface: platform?.gles?.nodeState?.(this, v),   // a SurfaceView an EGL window surface draws into (src/gles-native.js): the page draws its frames in the box   // a TextureView / SurfaceView: the camera stream the page draws in its box (undefined for every other View)
-        buttonSVG: includeRasters ? (v.buttonSVG ?? null) : null, buttonBounds: v.buttonBounds ?? null, compoundPadding: v.compoundPadding ?? null,
+        buttonSVG: includeRasters ? layerCopy(v.buttonSVG) : null, buttonBounds: v.buttonBounds ?? null, compoundPadding: v.compoundPadding ?? null,
         foregroundSVG: includeRasters ? layerCopy(v.foregroundSVG) : null,
         ...(overlaySVG ? { overlaySVG: layerCopy(overlaySVG) } : {}),   // what a group's own draw(Canvas) drew after its children (compose-canvas-host renderTree), drawn over them
         foregroundBounds: v.foregroundBounds ?? null,
@@ -2192,12 +2192,12 @@ export class APKRuntime {
         canvasChildrenCaptured: !!v.canvasChildrenCaptured,
         textInContent: !!(contentRaster && v.nativeCanvasText),   // the View drew its own text on the Canvas that became contentRaster (a TextView/EditText subclass with its own onDraw): the page must not draw the text again
         transformMatrix: this.platform?.viewTransformHost?.snapshot(this, value) ?? null,
-        shadow: this.platform?.viewTransformHost?.shadow?.(this, value) ?? null,
+        shadow: layerCopy(this.platform?.viewTransformHost?.shadow?.(this, value)),
         contentDescription: v.contentDescription ?? null,
         focused: !!v.focused, displayText: v.displayText ?? v.text,
         textFontWeight: v.textFontWeight ?? null, textFontItalic: !!v.textFontItalic,
         textCss: kind === 'input' || kind === 'check' ? this.platform?.textViewApi?.pageTextStyle?.(this, value) ?? null : null,   // the letter spacing, shadow layer and font features of an EditText or a compound button's label, for the page's own element
-        bounds: v.bounds ?? null, laidOut: !!v.laidOut, textLineHeight: v.textLineHeight ?? null, textMetrics: v.textMetrics ?? null, textRaster: includeRasters ? (v.textRaster ?? null) : null, textParagraph: v.textParagraph ?? null,
+        bounds: v.bounds ?? null, laidOut: !!v.laidOut, textLineHeight: v.textLineHeight ?? null, textMetrics: v.textMetrics ?? null, textRaster: includeRasters ? layerCopy(v.textRaster) : null, textParagraph: v.textParagraph ?? null,
         // where TextView.onDraw puts the text: inside the compound padding, moved down by the vertical gravity (textOffsetY) in a box taller than the text (textBlockHeight);
         // ellipsizedText: the single line TextUtils.ellipsize cut, the one Android draws (text keeps the whole one)
         ...(v.textPadding ? { textPadding: v.textPadding, textOffsetY: v.textOffsetY ?? 0, textBlockHeight: v.textBlockHeight ?? null } : {}), ...(v.ellipsizedText != null ? { ellipsizedText: v.ellipsizedText } : {}),
