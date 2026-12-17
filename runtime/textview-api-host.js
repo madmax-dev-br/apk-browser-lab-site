@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=7b4c3919e508';
-import { gcRoot } from './heap-gc.js?v=7b4c3919e508';
-import { APKError } from './apk-error.js?v=7b4c3919e508';
-import { parseFontFeatureSettings } from './skia-paragraph.js?v=7b4c3919e508';
+import { createHostRegistry } from './host-contract.js?v=eaed25920525';
+import { gcRoot } from './heap-gc.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=eaed25920525';
+import { parseFontFeatureSettings } from './skia-paragraph.js?v=eaed25920525';
 
 // Public android.widget.TextView API (API 33) beyond what the platform's native text model carries, with the semantics of android-13.0.0_r1 TextView.java.
 // The lab renders TextView / Button / EditText text through its native SkParagraph path (view-layout-host measure, compose-canvas-host draw), which honours the text, size, colour, typeface,

@@ -1,6 +1,6 @@
 // "Tela" -> "Personalizado" in the device panel: width, height and a dp/px unit, converted with the VM density (device-profile.js checkCustomScreen).
 // The panel only reads and writes these inputs; the value goes through sanitizeSettings / resolveDevice like a preset does.
-import { checkCustomScreen, SCREEN_DENSITY } from './device-profile.js?v=7b4c3919e508';
+import { checkCustomScreen, SCREEN_DENSITY } from './device-profile.js?v=eaed25920525';
 
 /**
  * @param $ id -> element

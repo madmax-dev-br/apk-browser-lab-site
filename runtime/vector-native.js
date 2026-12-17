@@ -1,10 +1,10 @@
-import { runtimeStateMap } from './runtime-state.js?v=7b4c3919e508';
-import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=7b4c3919e508';
-import { APKError } from './apk-error.js?v=7b4c3919e508';
-import { getSolidPaint, recordedPaint } from './paint-host.js?v=7b4c3919e508';
-import { getMatrixValues } from './matrix-native.js?v=7b4c3919e508';
-import { getColorFilterSnapshot } from './color-filter-native.js?v=7b4c3919e508';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=7b4c3919e508';
+import { runtimeStateMap } from './runtime-state.js?v=eaed25920525';
+import { addCleaner, defineCleanerKind, closure, defineClosureKind } from './snapshot-kinds.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=eaed25920525';
+import { getSolidPaint, recordedPaint } from './paint-host.js?v=eaed25920525';
+import { getMatrixValues } from './matrix-native.js?v=eaed25920525';
+import { getColorFilterSnapshot } from './color-filter-native.js?v=eaed25920525';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=eaed25920525';
 
 const VECTOR='Landroid/graphics/drawable/VectorDrawable;', PARSER='Landroid/util/PathParser;';
 const bits=new DataView(new ArrayBuffer(4));
@@ -53,6 +53,8 @@ defineClosureKind('vector graphics collection pacing',(runtime,{graphics})=>()=>
 defineCleanerKind('vector canvas handle',(runtime,{handle})=>()=>{const graphics=getVectorGraphics(runtime),object=graphics.handles.get(handle);if(object?.kind==='canvas'){graphics.handles.delete(handle);graphics.canvases.delete(handle);graphics._canvasListDirty=true;graphics.invalidateTotals();}},(runtime,{handle})=>getVectorGraphics(runtime).handles.get(handle)?.kind==='canvas');
 /** Graphics handles (Canvas, vector trees and nodes, path data) created since the last collection before they ask for one (VectorGraphics.create). */
 export const VECTOR_PACE_MIN=4096;
+/** Per-canvas recorded draw command ceiling (hwui/Skia has no 1024-op cap; a complex Compose or View display list easily records thousands of commands in one RecordingCanvas). */
+export const MAX_CANVAS_COMMANDS=65536;
 
 export class VectorGraphics {
  // No ceiling on the handles (Android has none on Canvas, VectorDrawable trees and path data): they are freed by their owners' finalizers, i.e. by collections. So, as ART paces
@@ -163,7 +165,7 @@ export class VectorGraphics {
  }
  recordedSkiaCells(){this.syncTotals();return this._totalCells;}
  recordedRasterBytes(){this.syncTotals();return this._totalRasterBytes;}
- resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;this._totalsValid=false;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
+ resetCanvas(receiver,width=null,height=null){const canvas=this.get(this.runtime.object(receiver).nativeCanvasHandle,'canvas');canvas.draws.length=0;this._totalsValid=false;canvas.matrix=[1,0,0,1,0,0];canvas.stack.length=0;canvas.clips=[];canvas.nonFinite=false;canvas.reorderBarrier=false;if(width!==null)canvas.width=width;if(height!==null)canvas.height=height;this.syncCanvas(canvas);}
  snapshotCanvas(receiver,width,height,options){
   if(!(Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0))problem('Invalid canvas snapshot extent');
   {const extent=bitmapExtentProblem(Math.ceil(width),Math.ceil(height),4);if(extent)problem(`Invalid canvas snapshot extent (${width}x${height}): ${extent}`);}
@@ -221,7 +223,7 @@ export function createVectorNativeBindings(){
  parser('nCreatePathFromPathData',['J','J'],'V',(g,[handle,data],vm)=>{if(!vm.skiaHost?.parsePath)problem('PathParser requires the verified Skia Path backend');vm.skiaHost.parsePath(handle,g.get(data,'pathData').path);});
  vector('nDraw',['J','J','J','Landroid/graphics/Rect;','Z','Z'],'I',(g,[tree,canvas,filter,rect,mirror],vm)=>{
   const colorFilter=getColorFilterSnapshot(vm,filter);if(colorFilter&&!vm.skia?.rasterizeCanvas)problem('Filtered vectors require the original Skia raster backend');const fields=vm.object(rect).fields,get=n=>fields.get(`Landroid/graphics/Rect;->${n}:I`)??0,w=get('right')-get('left'),h=get('bottom')-get('top');if(w<=0||h<=0)return 0;
-  {const extent=bitmapExtentProblem(Math.ceil(w),Math.ceil(h),4);if(extent)problem(`Vector raster: ${extent}`);}/* as large as a bitmap may be (src/bitmap-extent.js) */const draw=g.snapshot(tree,{width:w,height:h,mirrored:!!mirror});draw.colorFilter=colorFilter;draw.x=get('left');draw.y=get('top');const output=g.get(canvas,'canvas');draw.matrix=output.matrix.slice();draw.clips=(output.clips??[]).slice();draw.vectorTree=tree;draw.vectorState=g.captureVector(tree);draw.mirrored=!!mirror;if(output.draws.length>=1024)problem('Vector canvas command limit exceeded');g.reserveDrawStorage(draw.svg.length);output.draws.push(draw);g.noteDraw(output,draw);return Math.ceil(w*h);
+  {const extent=bitmapExtentProblem(Math.ceil(w),Math.ceil(h),4);if(extent)problem(`Vector raster: ${extent}`);}/* as large as a bitmap may be (src/bitmap-extent.js) */const draw=g.snapshot(tree,{width:w,height:h,mirrored:!!mirror});draw.colorFilter=colorFilter;draw.x=get('left');draw.y=get('top');const output=g.get(canvas,'canvas');draw.matrix=output.matrix.slice();draw.clips=(output.clips??[]).slice();draw.vectorTree=tree;draw.vectorState=g.captureVector(tree);draw.mirrored=!!mirror;if(output.draws.length>=MAX_CANVAS_COMMANDS)problem('Vector canvas command limit exceeded');g.reserveDrawStorage(draw.svg.length);output.draws.push(draw);g.noteDraw(output,draw);return Math.ceil(w*h);
  });
  for(const [name,delta]of [['nIncStrong',1],['nDecStrong',-1]])add('Lcom/android/internal/util/VirtualRefBasePtr;',name,['J'],'V',(g,[h])=>{const object=g.get(h);if(object.refs+delta<0)problem('Unbalanced vector handle release');object.refs+=delta;if(!object.refs&&delta<0)g.release(h);});
  for(const [name,delta]of [['registerNativeAllocation',1n],['registerNativeFree',-1n]])add('Ldalvik/system/VMRuntime;',name,['J'],'V',(g,args,vm)=>{
@@ -257,7 +259,7 @@ export function createVectorCanvasHost(){
     else{[left,top,right,bottom]=args.slice(1,5).map(f32);paint=args[5];}
     for(const n of [left,top,right,bottom])finite(n);
     const width=right-left,height=bottom-top;if(width<=0||height<=0)return;if(width*height>16*1024*1024)problem('Canvas rectangle exceeds VM extent limit');
-    const solid=getSolidPaint(runtime,paint);if(solid.maskFilter&&solid.maskFilter.blur?.style!==0)problem('BlurMaskFilter styles other than Blur.NORMAL are not implemented for Canvas.drawRect');if(canvas.draws.length>=1024)problem('Canvas command limit exceeded');
+    const solid=getSolidPaint(runtime,paint);if(solid.maskFilter&&solid.maskFilter.blur?.style!==0)problem('BlurMaskFilter styles other than Blur.NORMAL are not implemented for Canvas.drawRect');if(canvas.draws.length>=MAX_CANVAS_COMMANDS)problem('Canvas command limit exceeded');
     if(![0,1,2].includes(solid.style))problem('Unsupported Paint style');
     // BlurMaskFilter(radius, Blur.NORMAL): a Gaussian blur of the shape with Skia's sigma (the Skia replay applies it from the paint; the SVG carries the same blur)
     const blur=solid.maskFilter?.blur??null,spread=blur?Math.ceil(blur.sigma*3):0,blurFilter=blur?`<filter id="blur" filterUnits="userSpaceOnUse" x="${-spread}" y="${-spread}" width="${width+2*spread}" height="${height+2*spread}"><feGaussianBlur stdDeviation="${blur.sigma}"/></filter>`:'';

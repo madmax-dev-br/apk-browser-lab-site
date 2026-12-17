@@ -1,4 +1,4 @@
-import { APKError } from './apk-error.js?v=7b4c3919e508';
+import { APKError } from './apk-error.js?v=eaed25920525';
 const LIMIT=1024*1024;
 const defaultAssetURL=()=>new URL('../framework-aosp/native-path-approx/path-approx.wasm'+new URL(import.meta.url).search,import.meta.url);
 const digest=async bytes=>{

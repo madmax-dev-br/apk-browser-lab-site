@@ -1,10 +1,10 @@
-import {APKError} from './apk-runtime.js?v=7b4c3919e508';
-import {measureSkiaParagraph} from './skia-paragraph.js?v=7b4c3919e508';
-import {getVectorGraphics} from './vector-native.js?v=7b4c3919e508';
-import {deferRaster,layerReplay} from './deferred-raster.js?v=7b4c3919e508';
+import {APKError} from './apk-runtime.js?v=eaed25920525';
+import {measureSkiaParagraph} from './skia-paragraph.js?v=eaed25920525';
+import {getVectorGraphics} from './vector-native.js?v=eaed25920525';
+import {deferRaster,layerReplay} from './deferred-raster.js?v=eaed25920525';
 const VIEW='Landroid/view/View;',GROUP='Landroid/view/ViewGroup;',CANVAS='Landroid/graphics/Canvas;',DRAWABLE='Landroid/graphics/drawable/Drawable;',MATRIX='Landroid/graphics/Matrix;',PAINT='Landroid/graphics/Paint;';
 const NODE='Landroid/graphics/RenderNode;',DISPLAY='Landroid/graphics/RecordingCanvas;',HOST='Landroid/graphics/RenderNode$AnimationHost;';   // API 33 RenderNode/RecordingCanvas (the hardware frontend View.updateDisplayListIfDirty records into)
-import {isComposeOwner} from './compose-owner.js?v=7b4c3919e508';
+import {isComposeOwner} from './compose-owner.js?v=eaed25920525';
 const keys=new Set();
 for(const signature of ['insertReorderBarrier()V','insertInorderBarrier()V'])keys.add('Landroid/graphics/Canvas;->'+signature);
 for(const [owner,signatures] of [[VIEW,['draw(Landroid/graphics/Canvas;)V','onDraw(Landroid/graphics/Canvas;)V','dispatchDraw(Landroid/graphics/Canvas;)V','getDrawingTime()J','updateDisplayListIfDirty()Landroid/graphics/RenderNode;']],[GROUP,['dispatchDraw(Landroid/graphics/Canvas;)V','drawChild(Landroid/graphics/Canvas;Landroid/view/View;J)Z']]])for(const signature of signatures)keys.add(owner+'->'+signature);
@@ -46,10 +46,10 @@ export function createComposeCanvasHost(platform){
      call(r,node,NODE,'setOutline',['Landroid/graphics/Outline;'],'Z',[outline??null]);call(r,node,NODE,'setClipToOutline',['Z'],'Z',[view.clipToOutline?1:0]);}
     // View.updateDisplayListIfDirty (android-13.0.0_r1): "Reset any stretch effects as those are applied during the draw pass" -- hwui merges every RenderNode.stretch of a recording.
     call(r,node,NODE,'clearStretch',[],'Z',[]);
-    const target=call(r,node,NODE,'beginRecording',['I','I'],DISPLAY,[width,height]);view.updatingDisplayList=true;view.displayListDirty=false;r.storeField(view.fields,`${VIEW}->mRecreateDisplayList:Z`,1);
-    try{const sx=view.fields.get(`${VIEW}->mScrollX:I`)??0,sy=view.fields.get(`${VIEW}->mScrollY:I`)??0;if(sx||sy)canvas(r,target,'translate',['F','F'],'V',[raw(-sx),raw(-sy)]);call(r,receiver,VIEW,'draw',[CANVAS],'V',[target]);}
+    const target=call(r,node,NODE,'beginRecording',['I','I'],DISPLAY,[width,height]);view.updatingDisplayList=true;view.displayListDirty=false;r.storeField(view.fields,`${VIEW}->mRecreateDisplayList:Z`,1);let recorded=false;
+    try{const sx=view.fields.get(`${VIEW}->mScrollX:I`)??0,sy=view.fields.get(`${VIEW}->mScrollY:I`)??0;if(sx||sy)canvas(r,target,'translate',['F','F'],'V',[raw(-sx),raw(-sy)]);call(r,receiver,VIEW,'draw',[CANVAS],'V',[target]);recorded=true;}
     catch(error){view.displayListDirty=true;r.storeField(view.fields,`${VIEW}->mRecreateDisplayList:Z`,1);throw error;}
-    finally{view.updatingDisplayList=false;call(r,node,NODE,'endRecording',[],'V',[]);r.storeField(view.fields,`${VIEW}->mRecreateDisplayList:Z`,view.displayListDirty?1:0);}
+    finally{view.updatingDisplayList=false;try{call(r,node,NODE,'endRecording',[],'V',[]);}catch(endError){if(recorded)throw endError;}r.storeField(view.fields,`${VIEW}->mRecreateDisplayList:Z`,view.displayListDirty?1:0);}
     view.displayListGeneration=(view.displayListGeneration??0)+1;r.record(`HOST View.updateDisplayListIfDirty [original RenderNode/RecordingCanvas DEX; generation${view.displayListGeneration}]`);return node;
   };
   /** A lookup the host makes for itself (what the page shows, which path draws): the framework code it runs is not the app's and must not evict APK-visible trace entries. */
@@ -297,7 +297,7 @@ export function createComposeCanvasHost(platform){
             view.contentOnlyDraw=true;view.groupDrawCapture=true;view.groupDrawSplit=null;
             try{call(r,receiver,VIEW,'draw',[CANVAS],'V',[target]);}finally{view.contentOnlyDraw=false;view.groupDrawCapture=false;}
             const draws=graphics.get(r.object(target).nativeCanvasHandle,'canvas').draws,after=draws.splice(view.groupDrawSplit??draws.length);
-            graphics.get(r.object(overlay).nativeCanvasHandle,'canvas').draws.push(...after);
+            const overlayDraws=graphics.get(r.object(overlay).nativeCanvasHandle,'canvas').draws;for(let i=0;i<after.length;i++)overlayDraws.push(after[i]);
             graphics.invalidateTotals();
             if(draws.length)setContentRaster(r,view,graphics,target,gw,gh);else view.contentRaster=null;
             if(after.length){deferRaster(r,view,'overlaySVG',layerReplay(r,receiver,overlay,gw,gh,'layer'));}else view.overlaySVG=null;

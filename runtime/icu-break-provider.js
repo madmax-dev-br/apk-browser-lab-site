@@ -1,4 +1,4 @@
-import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=7b4c3919e508';
+import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=eaed25920525';
 
 const TYPES = { character: 0, word: 1, line: 2, sentence: 3 };
 const UTF8_DECODER = new TextDecoder();

@@ -1,4 +1,4 @@
-import { gunzipBounded } from './framework-resource-provider.js?v=7b4c3919e508';
+import { gunzipBounded } from './framework-resource-provider.js?v=eaed25920525';
 const MAX_COMPRESSED = 4 * 1024 * 1024, MAX_EXPANDED = 16 * 1024 * 1024;
 const fail = message => { throw new Error(`Framework XML: ${message}`); };
 const sha256 = async bytes => {

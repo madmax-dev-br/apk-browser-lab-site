@@ -1,5 +1,5 @@
-import { APKError } from './apk-error.js?v=7b4c3919e508';
-import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=7b4c3919e508';
+import { APKError } from './apk-error.js?v=eaed25920525';
+import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=eaed25920525';
 
 // SQLCipher for Android: System.loadLibrary("sqlcipher").
 //

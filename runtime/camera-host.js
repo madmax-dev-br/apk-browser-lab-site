@@ -1,10 +1,10 @@
-import { createHostRegistry, floatBits } from './host-contract.js?v=7b4c3919e508';
-import { APKError } from './apk-error.js?v=7b4c3919e508';
-import KEY_DATA from './camera-metadata-keys-data.js?v=7b4c3919e508';
-import { CAMERAS, cameraById, FORMAT, STREAM_SIZES, SENSOR_ARRAY, supportsSize, roundStreamSize } from './camera-frames.js?v=7b4c3919e508';
-import { installCameraSurfaces, SURFACE, IMAGE_READER, SURFACE_TEXTURE } from './camera-surface-host.js?v=7b4c3919e508';
-import { installCaptureIntents } from './camera-capture-intent.js?v=7b4c3919e508';
-import { installMediaCodecs } from './media-codec-host.js?v=7b4c3919e508';
+import { createHostRegistry, floatBits } from './host-contract.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=eaed25920525';
+import KEY_DATA from './camera-metadata-keys-data.js?v=eaed25920525';
+import { CAMERAS, cameraById, FORMAT, STREAM_SIZES, SENSOR_ARRAY, supportsSize, roundStreamSize } from './camera-frames.js?v=eaed25920525';
+import { installCameraSurfaces, SURFACE, IMAGE_READER, SURFACE_TEXTURE } from './camera-surface-host.js?v=eaed25920525';
+import { installCaptureIntents } from './camera-capture-intent.js?v=eaed25920525';
+import { installMediaCodecs } from './media-codec-host.js?v=eaed25920525';
 
 // android.hardware.camera2 for the browser VM (android-13.0.0_r1: CameraManager.java, impl/CameraDeviceImpl.java, impl/CameraCaptureSessionImpl.java, CaptureRequest.java,
 // CaptureResult.java, params/StreamConfigurationMap.java, params/OutputConfiguration.java, params/SessionConfiguration.java) and the camera capture Intents

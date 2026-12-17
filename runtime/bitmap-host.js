@@ -1,8 +1,8 @@
-import {APKError} from './apk-error.js?v=7b4c3919e508';
-import {getVectorGraphics} from './vector-native.js?v=7b4c3919e508';
-import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=7b4c3919e508';
-import { gcRoot } from './heap-gc.js?v=7b4c3919e508';
-import { requireBitmapExtent } from './bitmap-extent.js?v=7b4c3919e508';
+import {APKError} from './apk-error.js?v=eaed25920525';
+import {getVectorGraphics} from './vector-native.js?v=eaed25920525';
+import {getSolidPaint,getSolidPaintByHandle} from './paint-host.js?v=eaed25920525';
+import { gcRoot } from './heap-gc.js?v=eaed25920525';
+import { requireBitmapExtent } from './bitmap-extent.js?v=eaed25920525';
 const BITMAP='Landroid/graphics/Bitmap;',CONFIG='Landroid/graphics/Bitmap$Config;',SPACE='Landroid/graphics/ColorSpace;',NAMED='Landroid/graphics/ColorSpace$Named;',CANVAS='Landroid/graphics/Canvas;';
 // android.graphics.Bitmap.Config declaration order (android-13.0.0_r1: RGBA_1010102 is API 33 and last) / ColorSpace.Named order (API 34 HLG/PQ appended).
 const CONFIGS=['ALPHA_8','RGB_565','ARGB_4444','ARGB_8888','RGBA_F16','HARDWARE','RGBA_1010102'];
@@ -111,7 +111,7 @@ export function createBitmapHost(runtime,{recordNative,rectF,matrixValues}){
   reset(b);writeRect(b,0,0,b.width,b.height,colorType,name==='RGB_565'?'Opaque':'Premul',bytes);
  };
  const FLATTEN_AT=900;
- /** Canvas(Bitmap) draws append to the bitmap's command list, bounded by the Skia command limit: when it is nearly full the pixels so far are folded into one command. */
+ /** Canvas(Bitmap) draws append to the bitmap's command list: once it reaches FLATTEN_AT, the pixels so far are folded into one command so memory and replay stay bounded. */
  const flattenFullCanvas=handle=>{
   const ref=byHandle.get(handle);if(!ref)return;const o=runtime.object(ref),b=o.bitmap;
   if(!b||b.recycled||b.flattening)return;const canvas=canvasOf(b);if(canvas.draws.length<FLATTEN_AT)return;

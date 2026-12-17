@@ -125,7 +125,7 @@ if(!parentOrigin||parentOrigin==='null')status('Missing or opaque ?parent= origi
 else post(envelope('hello',{revision:REVISION,capabilities:[...CAPABILITIES]}));
 window.__apkPlayer={debugRequest:(type,payload)=>vm.request(type,payload,{timeoutMs:300000}),inputsDrained:()=>!state.busy&&!controller.inflight&&!state.pendingClicks&&!state.inputPromise&&!state.inputInFlight&&!state.composeInFlight&&!state.pointerInFlight&&!state.pendingInputs.size&&!state.pendingFocus.length&&!state.pendingComposeActions.length&&!state.pendingScrolls.size&&!state.pendingPointers.length&&!state.pendingScrollBys.size,idle:()=>!lastReduced&&(lastPendingDelay===null||performance.now()-lastRenderAt>=Math.min(lastPendingDelay+40,120))&&!view.runtimeFrames.vmBusy&&!state.busy&&!controller.inflight&&!state.pendingClicks&&!state.inputPromise&&!state.inputInFlight&&!state.pendingInputs.size&&!state.pendingFocus.length&&!state.pendingComposeActions.length&&!state.pendingScrolls.size&&!state.pendingPointers.length&&!state.pendingScrollBys.size&&!state.composeInFlight&&!view.runtimeFrames.requested&&!view.runtimeFrames.pending,running:()=>state.apkRunning,debug:()=>({pendingClicks:state.pendingClicks??0,inputPending:!!state.inputPromise,rasterReduced:lastReduced,reducedDrawn:view.runtimeFrames.reducedDrawn,droppedCount:controller.dropped.length,dropped:controller.dropped.slice(-3),health:lastHealth,vmBusy:view.runtimeFrames.vmBusy,sinceRender:Math.round(performance.now()-lastRenderAt),rendered:view.runtimeFrames.rendered,coalesced:view.runtimeFrames.coalesced,drawMs:view.runtimeFrames.drawMs,semanticsMs:view.runtimeFrames.semanticsMs,putMs:view.runtimeFrames.putMs,frameLog:view.runtimeFrames.log,drawLog:view.runtimeFrames.drawn,pendingDelay:lastPendingDelay,frames:{requested:view.runtimeFrames.requested,pending:!!view.runtimeFrames.pending},pendingPointers:state.pendingPointers.length,pointerInFlight:state.pointerInFlight??null,pointerLog:state.pointerLog??[],busy:state.busy,lastError:state.lastAPKError?String(state.lastAPKError.error?.message).slice(0,300):null})};
 
-}, new URL("./frame.js?v=7b4c3919e508", __base).href],
+}, new URL("./frame.js?v=eaed25920525", __base).href],
 "apk-worker-client.js": [(__e, __r, __m) => {
 __def(__e, { APKWorkerClient: () => APKWorkerClient });
 const { createWebAudioPlayer } = __r("web-audio-player.js");
@@ -134,7 +134,7 @@ const { sanitizePower, DEFAULT_POWER } = __r("plugin-power.js");
 const { createDebugChannelBuffer, sendDebugCommand } = __r("debug-channel.js");
 const INPUT_SIGNAL_TYPES=new Set(['pointer','click','press','input','check','scroll','scrollby','compose-action','ime','focus','action-item','back']);
 class APKWorkerClient{
-constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=7b4c3919e508',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
+constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=eaed25920525',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
 this.workerURL=workerURL;
 this.customFactory=typeof workerFactory==='function';
 this.workerFactory=workerFactory||((url)=>{
@@ -443,7 +443,7 @@ reject(error);
 }
 }
 
-}, new URL("../apk-worker-client.js?v=7b4c3919e508", __base).href],
+}, new URL("../apk-worker-client.js?v=eaed25920525", __base).href],
 "device-view.js": [(__e, __r, __m) => {
 __def(__e, { cssTransform: () => cssTransform, createViewState: () => createViewState, layerURLToShow: () => layerURLToShow, stackBackgroundImage: () => stackBackgroundImage, paintRgbaContentLayer: () => paintRgbaContentLayer, paintBitmapContentLayer: () => paintBitmapContentLayer, paintPixelLayer: () => paintPixelLayer, whenVmFree: () => whenVmFree, createDeviceView: () => createDeviceView });
 
@@ -1582,7 +1582,7 @@ if(meter)meter.frame(snapshot,{at:meterAt,drawMs:nowMs()-meterAt,putMs:runtimeFr
 return{resetWebViews:()=>webviews?.reset(),renderSnapshot,createView,queueComposeAction,flushPendingInputs,bindVM,runtimeFrames,renderSystemBars,updateSystemBarIcons,fitDevice,startClock,dispose};
 }
 
-}, new URL("../device-view.js?v=7b4c3919e508", __base).href],
+}, new URL("../device-view.js?v=eaed25920525", __base).href],
 "gl-surfaces.js": [(__e, __r, __m) => {
 __def(__e, { createGlSurfaces: () => createGlSurfaces });
 
@@ -1621,7 +1621,7 @@ stats,
 };
 }
 
-}, new URL("../gl-surfaces.js?v=7b4c3919e508", __base).href],
+}, new URL("../gl-surfaces.js?v=eaed25920525", __base).href],
 "device-settings.js": [(__e, __r, __m) => {
 __def(__e, { sanitizeHosts: () => sanitizeHosts, sanitizeProxyUrl: () => sanitizeProxyUrl, proxyState: () => proxyState, relayChannelState: () => relayChannelState, sanitizeCustomIdentity: () => sanitizeCustomIdentity, customIdentityForLoad: () => customIdentityForLoad, DEFAULT_ENGINE: () => DEFAULT_ENGINE, sanitizeSettings: () => sanitizeSettings, defaultDeviceSettings: () => defaultDeviceSettings, SETTINGS_VERSION: () => SETTINGS_VERSION, loadDeviceSettings: () => loadDeviceSettings, saveDeviceSettings: () => saveDeviceSettings, resolveDevice: () => resolveDevice, checkCustomScreen: () => checkCustomScreen, vmDeviceModel: () => vmDeviceModel, deviceForVM: () => deviceForVM });
 const { coreMemorySetting } = __r("core-memory.js");
@@ -1736,7 +1736,7 @@ function saveDeviceSettings(settings){try{globalThis.localStorage?.setItem(KEY,J
 function vmDeviceModel(settings){const{raster,eventSeconds,memoryMiB,coreMemory,engine,...device}=deviceForVM(settings);return device;}
 function deviceForVM(settings){const{location,ads,renderer,headlessRender,microg,microgServices,customIdentity,arm64Native,arm64Translate,glesCpu,hardwareWindow,schedulingOf25,prepareFromLastRun,layoutBounds,frameGraph,...device}=settings;return device;}
 
-}, new URL("../device-settings.js?v=7b4c3919e508", __base).href],
+}, new URL("../device-settings.js?v=eaed25920525", __base).href],
 "player/frame-controller.js": [(__e, __r, __m) => {
 __def(__e, { SCREENSHOT_GAP_MS: () => SCREENSHOT_GAP_MS, PLUGIN_OUTPUT_MS: () => PLUGIN_OUTPUT_MS, MAX_STREAM_BATCH: () => MAX_STREAM_BATCH, createFrameController: () => createFrameController });
 
@@ -2136,7 +2136,7 @@ destroy:()=>{destroyed=true;try{vm.cancel();}catch{}state.runtime=null;state.apk
 return{operations,attach(value){view=value;},handle(message){handlers[message.type](message);},get config(){return{...config};},get inflight(){return inflight;},get dropped(){return dropped;},get pluginHost(){return pluginHost;},get subscribed(){return{...subscribed};},sanitizeSettings,PERMISSION_DIALOG};
 }
 
-}, new URL("./frame-controller.js?v=7b4c3919e508", __base).href],
+}, new URL("./frame-controller.js?v=eaed25920525", __base).href],
 "player/protocol.js": [(__e, __r, __m) => {
 __def(__e, { PROTOCOL: () => PROTOCOL, VERSION: () => VERSION, REVISION: () => REVISION, CAPABILITIES: () => CAPABILITIES, CALL_METHODS: () => CALL_METHODS, STREAMS: () => STREAMS, PERMISSION_DIALOG: () => PERMISSION_DIALOG, MAX_OVERRIDES: () => MAX_OVERRIDES, MAX_IGNORED: () => MAX_IGNORED, MAX_HOST_RULES: () => MAX_HOST_RULES, MAX_MOCK_ENTRIES: () => MAX_MOCK_ENTRIES, MAX_MOCK_TEXT: () => MAX_MOCK_TEXT, MAX_PERMISSION_ENTRIES: () => MAX_PERMISSION_ENTRIES, MAX_APK_BYTES: () => MAX_APK_BYTES, DEVICE_KEYS: () => DEVICE_KEYS, LAB_KEYS: () => LAB_KEYS, CONFIG_KEYS: () => CONFIG_KEYS, ATTRIBUTES: () => ATTRIBUTES, TOLERATE_MISSING: () => TOLERATE_MISSING, parseConfig: () => parseConfig, parseDeviceValue: () => parseDeviceValue, deviceValueOf: () => deviceValueOf, parseLabValue: () => parseLabValue, flattenConfig: () => flattenConfig, configFromAttributes: () => configFromAttributes, configToSettings: () => configToSettings, labConfigOf: () => labConfigOf, settingsToConfig: () => settingsToConfig, validateHostMessage: () => validateHostMessage, validateFrameMessage: () => validateFrameMessage, envelope: () => envelope, stubListsFromSnapshot: () => stubListsFromSnapshot, describeError: () => describeError });
 
@@ -2361,7 +2361,7 @@ return{kind:String(details?.kind||error?.kind||error?.name||'error').slice(0,128
 const EMPTY_STUBS=()=>({void:[],returns:[],classes:[]});
 function stubsFromError(error){const lists=error?.stubLists;return isStubLists(lists)?{void:lists.void.slice(),returns:lists.returns.slice(),classes:lists.classes.slice()}:EMPTY_STUBS();}
 
-}, new URL("./protocol.js?v=7b4c3919e508", __base).href],
+}, new URL("./protocol.js?v=eaed25920525", __base).href],
 "plugin-host.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_MS: () => EVENT_MS, RENDER_MS: () => RENDER_MS, COMPOSE_TREE_MS: () => COMPOSE_TREE_MS, SCREENSHOT_MS: () => SCREENSHOT_MS, MAX_IMAGE_BYTES: () => MAX_IMAGE_BYTES, VM_QUERY_GAP_MS: () => VM_QUERY_GAP_MS, MAX_CONSOLE: () => MAX_CONSOLE, MAX_ERRORS: () => MAX_ERRORS, MAX_BLOCKS: () => MAX_BLOCKS, MAX_LOG_BATCH: () => MAX_LOG_BATCH, MAX_PENDING_CALLS: () => MAX_PENDING_CALLS, MAX_MESSAGES_PER_SECOND: () => MAX_MESSAGES_PER_SECOND, MAX_TEXT: () => MAX_TEXT, MAX_TABLE_ROWS: () => MAX_TABLE_ROWS, MAX_TABLE_COLUMNS: () => MAX_TABLE_COLUMNS, MAX_JSON_CHARS: () => MAX_JSON_CHARS, MAX_DEBUG_EVENTS: () => MAX_DEBUG_EVENTS, PLUGIN_EVENTS: () => PLUGIN_EVENTS, screenFromSnapshot: () => screenFromSnapshot, screenKey: () => screenKey, packageMatches: () => packageMatches, sanitizeBlock: () => sanitizeBlock, layoutBoundsElementOut: () => layoutBoundsElementOut, blockValue: () => blockValue, blockData: () => blockData, outputsOf: () => outputsOf, applyUiOps: () => applyUiOps, createPluginHost: () => createPluginHost });
 
@@ -2821,7 +2821,7 @@ dispose(){for(const plugin of plugins.values())stopWorker(plugin);plugins.clear(
 };
 }
 
-}, new URL("../plugin-host.js?v=7b4c3919e508", __base).href],
+}, new URL("../plugin-host.js?v=eaed25920525", __base).href],
 "screen-capture.js": [(__e, __r, __m) => {
 __def(__e, { MAX_CAPTURE_WIDTH: () => MAX_CAPTURE_WIDTH, MAX_DOM_NODES: () => MAX_DOM_NODES, MAX_PADDING: () => MAX_PADDING, paintScreen: () => paintScreen, regionOf: () => regionOf, renderDomElement: () => renderDomElement, drawnByDom: () => drawnByDom, captureImage: () => captureImage });
 
@@ -2940,7 +2940,7 @@ const width=canvas.width,height=canvas.height;canvas.width=0;canvas.height=0;
 return{blob,width,height,type:format,notes};
 }
 
-}, new URL("../screen-capture.js?v=7b4c3919e508", __base).href],
+}, new URL("../screen-capture.js?v=eaed25920525", __base).href],
 "layout-bounds.js": [(__e, __r, __m) => {
 __def(__e, { LAYOUT_BOUNDS_COLORS: () => LAYOUT_BOUNDS_COLORS, MAX_LAYOUT_RECTS: () => MAX_LAYOUT_RECTS, layoutBoundsRects: () => layoutBoundsRects, drawLayoutBounds: () => drawLayoutBounds });
 
@@ -3066,7 +3066,7 @@ ctx.beginPath();shape(r);mode==='fill'?ctx.fill(kind==='margin'?'evenodd':'nonze
 return rects.length;
 }
 
-}, new URL("../layout-bounds.js?v=7b4c3919e508", __base).href],
+}, new URL("../layout-bounds.js?v=eaed25920525", __base).href],
 "permissions-panel.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_ICONS: () => PERMISSION_ICONS, createPermissionsPanel: () => createPermissionsPanel });
 
@@ -3230,7 +3230,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("../permissions-panel.js?v=7b4c3919e508", __base).href],
+}, new URL("../permissions-panel.js?v=eaed25920525", __base).href],
 "player/plugin-sandbox.js": [(__e, __r, __m) => {
 __def(__e, { RELAY_SOURCE: () => RELAY_SOURCE, createSandboxedWorkerFactory: () => createSandboxedWorkerFactory });
 
@@ -3294,7 +3294,7 @@ return{worker:adapter,release(){}};
 };
 }
 
-}, new URL("./plugin-sandbox.js?v=7b4c3919e508", __base).href],
+}, new URL("./plugin-sandbox.js?v=eaed25920525", __base).href],
 "web-audio-player.js": [(__e, __r, __m) => {
 __def(__e, { createWebAudioPlayer: () => createWebAudioPlayer });
 
@@ -3336,7 +3336,7 @@ return true;
 };
 }
 
-}, new URL("../web-audio-player.js?v=7b4c3919e508", __base).href],
+}, new URL("../web-audio-player.js?v=eaed25920525", __base).href],
 "raster-cache.js": [(__e, __r, __m) => {
 __def(__e, { PNG_PREFIX: () => PNG_PREFIX, isTrustedRasterURL: () => isTrustedRasterURL, hashRaster: () => hashRaster, createRasterSender: () => createRasterSender, createRasterReceiver: () => createRasterReceiver });
 
@@ -3475,7 +3475,7 @@ return snapshot;
 }};
 }
 
-}, new URL("../raster-cache.js?v=7b4c3919e508", __base).href],
+}, new URL("../raster-cache.js?v=eaed25920525", __base).href],
 "plugin-power.js": [(__e, __r, __m) => {
 __def(__e, { POWER_LEVELS: () => POWER_LEVELS, DEFAULT_POWER: () => DEFAULT_POWER, POWER_STORAGE_KEY: () => POWER_STORAGE_KEY, POWER: () => POWER, POWER_NOTES: () => POWER_NOTES, sanitizePower: () => sanitizePower, powerParams: () => powerParams, loadPower: () => loadPower, savePower: () => savePower, planPluginServe: () => planPluginServe, withScanDefaults: () => withScanDefaults, BATCH_QUERIES: () => BATCH_QUERIES, BATCH_MAX: () => BATCH_MAX });
 
@@ -3518,7 +3518,7 @@ return out;
 const BATCH_QUERIES=Object.freeze(['activity','viewModels','fragments','inspect','field','statics','staticField','classes','compositionLocals','methods','resourceIds']);
 const BATCH_MAX=50;
 
-}, new URL("../plugin-power.js?v=7b4c3919e508", __base).href],
+}, new URL("../plugin-power.js?v=eaed25920525", __base).href],
 "debug-channel.js": [(__e, __r, __m) => {
 __def(__e, { DEBUG_CHANNEL_BYTES: () => DEBUG_CHANNEL_BYTES, createDebugChannelBuffer: () => createDebugChannelBuffer, sendDebugCommand: () => sendDebugCommand, SharedDebugChannel: () => SharedDebugChannel });
 
@@ -3554,7 +3554,7 @@ reply(id,outcome){try{this.post({type:'debug-reply',id,...outcome});}catch{}}
 close(){this.closed=true;}
 }
 
-}, new URL("../debug-channel.js?v=7b4c3919e508", __base).href],
+}, new URL("../debug-channel.js?v=eaed25920525", __base).href],
 "webview-slot.js": [(__e, __r, __m) => {
 __def(__e, { webViewSlotState: () => webViewSlotState, updateWebViewSlot: () => updateWebViewSlot });
 
@@ -3570,7 +3570,7 @@ element.dataset.webviewDocument=info?.document??'';
 return element;
 }
 
-}, new URL("../webview-slot.js?v=7b4c3919e508", __base).href],
+}, new URL("../webview-slot.js?v=eaed25920525", __base).href],
 "webview-frame.js": [(__e, __r, __m) => {
 __def(__e, { FRAME_SANDBOX: () => FRAME_SANDBOX, FRAME_ATTRIBUTES: () => FRAME_ATTRIBUTES, RELAY_FRAME_ALLOW: () => RELAY_FRAME_ALLOW, sandboxFor: () => sandboxFor, sandboxIsSafe: () => sandboxIsSafe, staticTitle: () => staticTitle, frameSource: () => frameSource, withBase: () => withBase, createWebViewManager: () => createWebViewManager, webViewIds: () => webViewIds });
 
@@ -3849,7 +3849,7 @@ for(const view of views??[]){if(view?.kind==='webview'&&Number.isSafeInteger(vie
 return out;
 }
 
-}, new URL("../webview-frame.js?v=7b4c3919e508", __base).href],
+}, new URL("../webview-frame.js?v=eaed25920525", __base).href],
 "pointer-claim.js": [(__e, __r, __m) => {
 __def(__e, { CONTROL_SELECTOR: () => CONTROL_SELECTOR, SEMANTIC_CONTROL_SELECTOR: () => SEMANTIC_CONTROL_SELECTOR, DRAG_SLOP: () => DRAG_SLOP, claimKind: () => claimKind, gestureHost: () => gestureHost });
 
@@ -3871,7 +3871,7 @@ for(let node=host;node;node=node.parentElement)if(node._pointerBound&&claimKind(
 return chosen;
 }
 
-}, new URL("../pointer-claim.js?v=7b4c3919e508", __base).href],
+}, new URL("../pointer-claim.js?v=eaed25920525", __base).href],
 "core-memory.js": [(__e, __r, __m) => {
 __def(__e, { CORE_MEMORY_MODES: () => CORE_MEMORY_MODES, CORE_MEMORY_DEFAULT: () => CORE_MEMORY_DEFAULT, CORE_MEMORY_LIMITS: () => CORE_MEMORY_LIMITS, CORE_MEMORY_LABELS: () => CORE_MEMORY_LABELS, CORE_FIRST_HEAP_MIB: () => CORE_FIRST_HEAP_MIB, sanitizeCoreMemory: () => sanitizeCoreMemory, checkCoreMemory: () => checkCoreMemory, coreMemorySetting: () => coreMemorySetting, sameCoreMemory: () => sameCoreMemory, coreLayout: () => coreLayout, coreStartMessage: () => coreStartMessage });
 
@@ -3915,7 +3915,7 @@ const reason=String(error?.message??error).slice(0,400),hint="To open with the J
 return reason.includes('?engine=js')?reason:`The WebAssembly core did not start: ${reason}. ${hint}`;
 }
 
-}, new URL("../core-memory.js?v=7b4c3919e508", __base).href],
+}, new URL("../core-memory.js?v=eaed25920525", __base).href],
 "memory-budget.js": [(__e, __r, __m) => {
 __def(__e, { BYTES_PER_OBJECT: () => BYTES_PER_OBJECT, MIB: () => MIB, DEFAULT_OBJECTS: () => DEFAULT_OBJECTS, MIN_OBJECTS: () => MIN_OBJECTS, MAX_OBJECTS: () => MAX_OBJECTS, memoryBudget: () => memoryBudget, MEMORY_STEPS_MIB: () => MEMORY_STEPS_MIB, isMemoryStep: () => isMemoryStep, heapLimitFor: () => heapLimitFor });
 
@@ -3936,7 +3936,7 @@ if(MEMORY_STEPS_MIB.includes(options.memoryMiB))return memoryBudget({override:op
 return memoryBudget({deviceMemory:scope.navigator?.deviceMemory??null}).maxHeapObjects;
 }
 
-}, new URL("../memory-budget.js?v=7b4c3919e508", __base).href],
+}, new URL("../memory-budget.js?v=eaed25920525", __base).href],
 "time-limits.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_SECONDS_STEPS: () => EVENT_SECONDS_STEPS, DEFAULT_EVENT_WALL_MS: () => DEFAULT_EVENT_WALL_MS, DEFAULT_OPERATION_MS: () => DEFAULT_OPERATION_MS, DEFAULT_MAIN_EVENT_CAP_MS: () => DEFAULT_MAIN_EVENT_CAP_MS, DEFAULT_HARD_CAP_MS: () => DEFAULT_HARD_CAP_MS, timeLimitsFor: () => timeLimitsFor, applyTimeLimits: () => applyTimeLimits });
 
@@ -3955,7 +3955,7 @@ if(monitor){if(monitor.budgetMs>0||monitor.active)monitor.budgetMs=limits.operat
 return limits;
 }
 
-}, new URL("../time-limits.js?v=7b4c3919e508", __base).href],
+}, new URL("../time-limits.js?v=eaed25920525", __base).href],
 "host-map.js": [(__e, __r, __m) => {
 __def(__e, { isLoopbackHost: () => isLoopbackHost, ruleKey: () => ruleKey, parseRule: () => parseRule, describeRule: () => describeRule, sanitizeHostMap: () => sanitizeHostMap, mapUrl: () => mapUrl, hostMapServesHost: () => hostMapServesHost, noteRedirect: () => noteRedirect, describeRedirects: () => describeRedirects, hostMapSummaryLines: () => hostMapSummaryLines, hitText: () => hitText });
 
@@ -4072,7 +4072,7 @@ if(pending)parts.push(`${pending} in progress`);
 return parts.join(' · ');
 }
 
-}, new URL("../host-map.js?v=7b4c3919e508", __base).href],
+}, new URL("../host-map.js?v=eaed25920525", __base).href],
 "device-profile.js": [(__e, __r, __m) => {
 __def(__e, { SCREEN_PRESETS: () => SCREEN_PRESETS, SCREEN_DENSITY: () => SCREEN_DENSITY, CUSTOM_SCREEN_LIMITS: () => CUSTOM_SCREEN_LIMITS, DEFAULT_CUSTOM_SCREEN: () => DEFAULT_CUSTOM_SCREEN, checkCustomScreen: () => checkCustomScreen, DEFAULT_DEVICE: () => DEFAULT_DEVICE, GESTURE_NAVIGATION_INSET_DP: () => GESTURE_NAVIGATION_INSET_DP, resolveDevice: () => resolveDevice });
 
@@ -4118,7 +4118,7 @@ device.fontScale=Math.min(2,Math.max(0.85,Number(device.fontScale)||1));device.a
 return Object.freeze(device);
 }
 
-}, new URL("../device-profile.js?v=7b4c3919e508", __base).href],
+}, new URL("../device-profile.js?v=eaed25920525", __base).href],
 "runtime-permissions.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_SDK: () => DEVICE_SDK, BACKGROUND_LOCATION: () => BACKGROUND_LOCATION, FINE_LOCATION: () => FINE_LOCATION, COARSE_LOCATION: () => COARSE_LOCATION, SECTIONS: () => SECTIONS, OTHER_SECTION: () => OTHER_SECTION, sectionOf: () => sectionOf, groupOf: () => groupOf, levelOf: () => levelOf, requestOf: () => requestOf, listRuntimePermissions: () => listRuntimePermissions, emptyConfig: () => emptyConfig, sanitizeConfig: () => sanitizeConfig, stateOf: () => stateOf, computeGranted: () => computeGranted, rationale: () => rationale, planRequest: () => planRequest, answerDialog: () => answerDialog, setState: () => setState, settleRequest: () => settleRequest, DEFAULT_LOCATION: () => DEFAULT_LOCATION, sanitizeLocation: () => sanitizeLocation });
 
@@ -4261,7 +4261,7 @@ if(input.accuracy!==''&&input.accuracy!==null&&accuracy>=0&&accuracy<=100000)out
 return out;
 }
 
-}, new URL("../runtime-permissions.js?v=7b4c3919e508", __base).href],
+}, new URL("../runtime-permissions.js?v=eaed25920525", __base).href],
 "gpu-raster.js": [(__e, __r, __m) => {
 __def(__e, { RENDERERS: () => RENDERERS, DEFAULT_RENDERER: () => DEFAULT_RENDERER, DEFAULT_SETTING_RENDERER: () => DEFAULT_SETTING_RENDERER, sanitizeRendererSetting: () => sanitizeRendererSetting, sanitizeRenderer: () => sanitizeRenderer, SHARED_MIN: () => SHARED_MIN, SHARED_MAX: () => SHARED_MAX, SLOW_FRAME_MS: () => SLOW_FRAME_MS, SLOW_FRAMES: () => SLOW_FRAMES, MAX_LOST_RECOVERIES: () => MAX_LOST_RECOVERIES, GpuRasterError: () => GpuRasterError, lostReason: () => lostReason, createWebGLRasterEngine: () => createWebGLRasterEngine, GpuRasterController: () => GpuRasterController, dropBackendRasters: () => dropBackendRasters, bitmapRasterUsable: () => bitmapRasterUsable });
 
@@ -4516,7 +4516,7 @@ return dropped;
 }
 const bitmapRasterUsable=(runtime,value)=>value?.kind==='bitmap-raster'&&((value.bitmap?.width??0)>0||!!runtime.displayRasterHeld?.(value.rasterId));
 
-}, new URL("../gpu-raster.js?v=7b4c3919e508", __base).href],
+}, new URL("../gpu-raster.js?v=eaed25920525", __base).href],
 "microg-services.js": [(__e, __r, __m) => {
 __def(__e, { MICROG_SERVICES: () => MICROG_SERVICES, MICROG_SERVICE_IDS: () => MICROG_SERVICE_IDS, MICROG_SERVICES_OFF: () => MICROG_SERVICES_OFF, sanitizeMicrogServices: () => sanitizeMicrogServices, microgService: () => microgService, MICROG_NO_TELEMETRY_KEYS: () => MICROG_NO_TELEMETRY_KEYS, MICROG_ROM_DEFAULTS: () => MICROG_ROM_DEFAULTS, microgSettingRefusal: () => microgSettingRefusal, serviceOfKey: () => serviceOfKey });
 
@@ -4561,7 +4561,7 @@ return null;
 }
 const serviceOfKey=key=>MICROG_SERVICES.find(service=>service.keys.includes(key))??null;
 
-}, new URL("../microg-services.js?v=7b4c3919e508", __base).href],
+}, new URL("../microg-services.js?v=eaed25920525", __base).href],
 "relay-detect.js": [(__e, __r, __m) => {
 __def(__e, { RELAY_DEFAULT_PORT: () => RELAY_DEFAULT_PORT, RELAY_NAME: () => RELAY_NAME, RELAY_AUTO_BASE: () => RELAY_AUTO_BASE, RELAY_AUTO_PROXY: () => RELAY_AUTO_PROXY, localNetworkAccess: () => localNetworkAccess, probeRelay: () => probeRelay, createRelayDetector: () => createRelayDetector, effectiveProxy: () => effectiveProxy, describeProxyForTrace: () => describeProxyForTrace });
 
@@ -4624,7 +4624,7 @@ if(proxy?.source==='auto')return`Network proxy: APK Lab Relay at ${proxy.host}${
 return'Network proxy: none (no relay running on 127.0.0.1:8787, Proxy field empty): the browser fetches each URL directly, CORS applies';
 }
 
-}, new URL("../relay-detect.js?v=7b4c3919e508", __base).href],
+}, new URL("../relay-detect.js?v=eaed25920525", __base).href],
 "tcp-tunnel.js": [(__e, __r, __m) => {
 __def(__e, { tunnelEndpoint: () => tunnelEndpoint, openTunnelSession: () => openTunnelSession });
 
@@ -4674,7 +4674,7 @@ else connect();
 return session;
 }
 
-}, new URL("../tcp-tunnel.js?v=7b4c3919e508", __base).href],
+}, new URL("../tcp-tunnel.js?v=eaed25920525", __base).href],
 "device-identity.js": [(__e, __r, __m) => {
 __def(__e, { BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256, IDENTITY_PROPERTIES: () => IDENTITY_PROPERTIES, ABI_PROPERTY_NAMES: () => ABI_PROPERTY_NAMES, DEVICE_CPU_COUNT: () => DEVICE_CPU_COUNT, DEVICE_CPUS: () => DEVICE_CPUS, deviceCpuCount: () => deviceCpuCount, deviceCpus: () => deviceCpus, deviceCurrentCpu: () => deviceCurrentCpu, cpuListText: () => cpuListText, CPU_MASK_BYTES: () => CPU_MASK_BYTES, cpuMaskBytes: () => cpuMaskBytes, ARM64_HWCAP: () => ARM64_HWCAP, ARM64_CNTFRQ_HZ: () => ARM64_CNTFRQ_HZ, abiConfiguration: () => abiConfiguration, identityProperties: () => identityProperties, deviceProperty: () => deviceProperty, devicePropertyNames: () => devicePropertyNames, constructFingerprint: () => constructFingerprint, constructDescription: () => constructDescription, CUSTOM_IDENTITY_FIELDS: () => CUSTOM_IDENTITY_FIELDS, PROPERTY_VALUE_MAX_BYTES: () => PROPERTY_VALUE_MAX_BYTES, customIdentityFieldError: () => customIdentityFieldError, checkCustomIdentity: () => checkCustomIdentity, customIdentityProperties: () => customIdentityProperties, customIdentityFor: () => customIdentityFor, customIdentityFieldsText: () => customIdentityFieldsText, identitySummary: () => identitySummary, identityText: () => identityText, identityTraceLine: () => identityTraceLine, identityProblems: () => identityProblems });
 
@@ -4812,7 +4812,7 @@ want('ro.build.version.security_patch',get('ro.build.version.security_patch')?.m
 return problems;
 }
 
-}, new URL("../device-identity.js?v=7b4c3919e508", __base).href],
+}, new URL("../device-identity.js?v=eaed25920525", __base).href],
 "google-ads-config.js": [(__e, __r, __m) => {
 __def(__e, { AD_FORMATS: () => AD_FORMATS, AD_FORMAT_LABELS: () => AD_FORMAT_LABELS, AD_LOAD_ERRORS: () => AD_LOAD_ERRORS, AD_SHOW_ERRORS: () => AD_SHOW_ERRORS, AD_INSPECTOR_ERRORS: () => AD_INSPECTOR_ERRORS, AD_PRECISION_TYPES: () => AD_PRECISION_TYPES, ADS_DOMAIN: () => ADS_DOMAIN, DEFAULT_AD_ID: () => DEFAULT_AD_ID, MAX_AD_RULES: () => MAX_AD_RULES, MAX_AD_LATENCY_MS: () => MAX_AD_LATENCY_MS, MAX_AD_COUNTDOWN_SEC: () => MAX_AD_COUNTDOWN_SEC, newAdRuleId: () => newAdRuleId, defaultFormatConfig: () => defaultFormatConfig, defaultAdsConfig: () => defaultAdsConfig, defaultAdRule: () => defaultAdRule, sanitizeAdRule: () => sanitizeAdRule, sanitizeAdsConfig: () => sanitizeAdsConfig, ADS_PRESETS: () => ADS_PRESETS, applyAdsPreset: () => applyAdsPreset, matchesAdUnitPattern: () => matchesAdUnitPattern, resolveAdPlan: () => resolveAdPlan, adsBadgeSummary: () => adsBadgeSummary });
 
@@ -5283,7 +5283,7 @@ if(runtimeState?.counters?.loads)parts.push(`${runtimeState.counters.loads} req`
 return parts.join(' · ');
 }
 
-}, new URL("../google-ads-config.js?v=7b4c3919e508", __base).href],
+}, new URL("../google-ads-config.js?v=eaed25920525", __base).href],
 "diagnostic-report.js": [(__e, __r, __m) => {
 __def(__e, { causeOf: () => causeOf, stubsOf: () => stubsOf, buildDiagnosticReport: () => buildDiagnosticReport });
 
@@ -5316,7 +5316,7 @@ apiGaps||'',
 return{cause,text};
 }
 
-}, new URL("../diagnostic-report.js?v=7b4c3919e508", __base).href],
+}, new URL("../diagnostic-report.js?v=eaed25920525", __base).href],
 "api-gap-scan.js": [(__e, __r, __m) => {
 __def(__e, { FRAMEWORK: () => FRAMEWORK, WIDTH: () => WIDTH, simpleType: () => simpleType, scanApiGaps: () => scanApiGaps, API_GAPS_TITLE: () => API_GAPS_TITLE, formatApiGapReport: () => formatApiGapReport, compactApiGapReport: () => compactApiGapReport });
 
@@ -5556,7 +5556,7 @@ function compactApiGapReport(report,{classes=40,methods=6}={}){
 return report&&{...report,classes:report.classes.slice(0,classes).map(c=>({...c,methods:c.methods.slice(0,methods)})),native:report.native.slice(0,60)};
 }
 
-}, new URL("../api-gap-scan.js?v=7b4c3919e508", __base).href],
+}, new URL("../api-gap-scan.js?v=eaed25920525", __base).href],
 "endpoint-mocks.js": [(__e, __r, __m) => {
 __def(__e, { MOCK_METHODS: () => MOCK_METHODS, MAX_MOCKS: () => MAX_MOCKS, MAX_BODY_BYTES: () => MAX_BODY_BYTES, MAX_DELAY_MS: () => MAX_DELAY_MS, MAX_HEADERS: () => MAX_HEADERS, STORAGE_PREFIX: () => STORAGE_PREFIX, EXPORT_FORMAT: () => EXPORT_FORMAT, HOST_PATTERN: () => HOST_PATTERN, IPV6: () => IPV6, newMockId: () => newMockId, defaultMock: () => defaultMock, normalizeMock: () => normalizeMock, parsePattern: () => parsePattern, sameQuery: () => sameQuery, gunzip: () => gunzip, bytesToBase64: () => bytesToBase64, validateMock: () => validateMock, mockMatches: () => mockMatches, matchEndpointMock: () => matchEndpointMock, mockServesHost: () => mockServesHost, mockLabel: () => mockLabel, applyEndpointMocks: () => applyEndpointMocks, noteMockHit: () => noteMockHit, describeEndpointMocks: () => describeEndpointMocks, endpointMockSummaryLines: () => endpointMockSummaryLines, loadMocks: () => loadMocks, saveMocks: () => saveMocks });
 
@@ -5770,7 +5770,7 @@ function saveMocks(pkg,mocks,storage=undefined){
 try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)return false;store.setItem(STORAGE_PREFIX+pkg,JSON.stringify(mocks.map(normalizeMock)));return true;}catch{return false;}
 }
 
-}, new URL("../endpoint-mocks.js?v=7b4c3919e508", __base).href],
+}, new URL("../endpoint-mocks.js?v=eaed25920525", __base).href],
 "method-overrides.js": [(__e, __r, __m) => {
 __def(__e, { smaliTypeToJava: () => smaliTypeToJava, parseMethodSpec: () => parseMethodSpec, parseReturnValue: () => parseReturnValue, HOOK_KINDS: () => HOOK_KINDS, PAGE_OWNER: () => PAGE_OWNER, hookRegistry: () => hookRegistry, updateHooks: () => updateHooks, hookOn: () => hookOn, hookDetail: () => hookDetail, applyMethodOverrides: () => applyMethodOverrides, RUN_BODY: () => RUN_BODY, setMethodInterceptor: () => setMethodInterceptor, setMethodInterceptors: () => setMethodInterceptors, setMethodInterceptorMap: () => setMethodInterceptorMap, hookedMethodKeys: () => hookedMethodKeys, overrideHit: () => overrideHit, hookCall: () => hookCall, describeMethodOverrides: () => describeMethodOverrides, overrideSummaryLines: () => overrideSummaryLines, searchMethods: () => searchMethods, returnTypesOf: () => returnTypesOf });
 
@@ -6044,7 +6044,7 @@ if(cls)for(const nameSig of cls.methods.keys())if(nameSig.startsWith(prefix))out
 return out;
 }
 
-}, new URL("../method-overrides.js?v=7b4c3919e508", __base).href],
+}, new URL("../method-overrides.js?v=eaed25920525", __base).href],
 "intent-resolver.js": [(__e, __r, __m) => {
 __def(__e, { MATCH_CATEGORY: () => MATCH_CATEGORY, MATCH_ADJUSTMENT_NORMAL: () => MATCH_ADJUSTMENT_NORMAL, NO_MATCH: () => NO_MATCH, CATEGORY_DEFAULT: () => CATEGORY_DEFAULT, ACTION_VIEW: () => ACTION_VIEW, parseUri: () => parseUri, matchGlob: () => matchGlob, matchAdvancedGlob: () => matchAdvancedGlob, matchData: () => matchData, describeFilter: () => describeFilter, matchFilter: () => matchFilter, normalizeIntentRequest: () => normalizeIntentRequest, describeIntent: () => describeIntent, resolveIntent: () => resolveIntent, resolveIntentFields: () => resolveIntentFields, unresolvedMessage: () => unresolvedMessage });
 
@@ -6248,7 +6248,7 @@ if(noFilter.length)rest.push(`${noFilter.length} Activit${noFilter.length===1?'y
 return`${head}. ${close.length?`Filters with this action that did not match:\n${rows.join('\n')}`:'No filter declares this action.'}${rest.length?`\n  (${rest.join('; ')})`:''}`;
 }
 
-}, new URL("../intent-resolver.js?v=7b4c3919e508", __base).href],
+}, new URL("../intent-resolver.js?v=eaed25920525", __base).href],
 "deep-link-panel.js": [(__e, __r, __m) => {
 __def(__e, { DEFAULT_ACTION: () => DEFAULT_ACTION, buildDeepLinkRequest: () => buildDeepLinkRequest, describeDeepLink: () => describeDeepLink });
 
@@ -6275,7 +6275,7 @@ const alternatives=outcome.alternatives?.length?`Also matching: ${outcome.altern
 return{state:'ok',message:`${lead}: ${shortName(outcome.activity)}`,detail:[outcome.filter?`Filter: ${outcome.filter}`:'Explicit component',alternatives].filter(Boolean).join('\n')};
 }
 
-}, new URL("../deep-link-panel.js?v=7b4c3919e508", __base).href],
+}, new URL("../deep-link-panel.js?v=eaed25920525", __base).href],
 "compose-inspector-panel.js": [(__e, __r, __m) => {
 __def(__e, { MAX_COMPOSABLE_ROWS: () => MAX_COMPOSABLE_ROWS, BLINK_MS: () => BLINK_MS, MAX_BLINKS: () => MAX_BLINKS, flattenViews: () => flattenViews, semanticsName: () => semanticsName, buildLayoutBoundsElements: () => buildLayoutBoundsElements, recompositionBadge: () => recompositionBadge, recompositionTotal: () => recompositionTotal, causeText: () => causeText, sortComposables: () => sortComposables, elementOfComposable: () => elementOfComposable, REVIEW_NOTE: () => REVIEW_NOTE, buildElements: () => buildElements, screenKind: () => screenKind, SCREEN_KINDS: () => SCREEN_KINDS, formatBounds: () => formatBounds, cropProblem: () => cropProblem, cropRect: () => cropRect, fit: () => fit, matchesElement: () => matchesElement, exportJSON: () => exportJSON, detailRows: () => detailRows, createComposeInspectorPanel: () => createComposeInspectorPanel });
 
@@ -6760,7 +6760,7 @@ reset(){const open=root.open;release();setCount(open?'no capture':'closed');show
 };
 }
 
-}, new URL("../compose-inspector-panel.js?v=7b4c3919e508", __base).href],
+}, new URL("../compose-inspector-panel.js?v=eaed25920525", __base).href],
 "plugin-store.js": [(__e, __r, __m) => {
 __def(__e, { STORAGE_KEY: () => STORAGE_KEY, MAX_PLUGINS: () => MAX_PLUGINS, MAX_CODE_CHARS: () => MAX_CODE_CHARS, MAX_NAME_CHARS: () => MAX_NAME_CHARS, newPluginId: () => newPluginId, normalizePlugin: () => normalizePlugin, blockHeight: () => blockHeight, validatePlugin: () => validatePlugin, loadPlugins: () => loadPlugins, savePlugins: () => savePlugins, BLANK_TEMPLATE: () => BLANK_TEMPLATE, blankPlugin: () => blankPlugin });
 
@@ -6793,7 +6793,7 @@ try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)re
 const BLANK_TEMPLATE={id:'blank',name:'Blank',description:'An empty extension.',code:"// Write here. Ready-made ones: the Extensions store (top of the page) or plugins.html#exemplos\nlab.on('screen', screen => lab.ui.text(screen.activity ?? '—', { id: 'screen' }));\n"};
 function blankPlugin(){return normalizePlugin({name:'New extension',code:BLANK_TEMPLATE.code,enabled:true});}
 
-}, new URL("../plugin-store.js?v=7b4c3919e508", __base).href],
+}, new URL("../plugin-store.js?v=eaed25920525", __base).href],
 "logcat.js": [(__e, __r, __m) => {
 __def(__e, { LEVELS: () => LEVELS, MAX_LINES: () => MAX_LINES, FLUSH_MS: () => FLUSH_MS, COUNT_MS: () => COUNT_MS, OPEN_TAIL: () => OPEN_TAIL, MAX_LINE_CHARS: () => MAX_LINE_CHARS, parseTraceLine: () => parseTraceLine, splitMessage: () => splitMessage, formatThreadtime: () => formatThreadtime, rowToEntry: () => rowToEntry, createLogcat: () => createLogcat });
 
@@ -6872,7 +6872,7 @@ return this;
 };
 }
 
-}, new URL("../logcat.js?v=7b4c3919e508", __base).href],
+}, new URL("../logcat.js?v=eaed25920525", __base).href],
 "plugin-runtime.js": [(__e, __r, __m) => {
 __def(__e, { pluginWorkerMain: () => pluginWorkerMain, pluginWorkerSource: () => pluginWorkerSource });
 
@@ -7304,7 +7304,7 @@ post({t:'ready'});
 }
 const pluginWorkerSource=()=>`(${pluginWorkerMain.toString()})(self);\n`;
 
-}, new URL("../plugin-runtime.js?v=7b4c3919e508", __base).href],
+}, new URL("../plugin-runtime.js?v=eaed25920525", __base).href],
 "render-variant-image.js": [(__e, __r, __m) => {
 __def(__e, { encodeVariantImages: () => encodeVariantImages });
 
@@ -7327,7 +7327,7 @@ entry.image={width:image.width,height:image.height,scale:image.scale,type:format
 return result;
 }
 
-}, new URL("../render-variant-image.js?v=7b4c3919e508", __base).href],
+}, new URL("../render-variant-image.js?v=eaed25920525", __base).href],
 "plugin-buttons.js": [(__e, __r, __m) => {
 __def(__e, { BUTTON_LIMITS: () => BUTTON_LIMITS, BUTTON_VARIANTS: () => BUTTON_VARIANTS, BUTTON_PLACEMENTS: () => BUTTON_PLACEMENTS, buttonText: () => buttonText, buttonId: () => buttonId, sanitizeButtonConfig: () => sanitizeButtonConfig, buttonOut: () => buttonOut, syncButtons: () => syncButtons, buttonItems: () => buttonItems });
 
@@ -7390,7 +7390,7 @@ return nodes.length>0;
 }
 const buttonItems=(plugin,live,placement)=>(live?.buttons??[]).filter(button=>button.placement===placement).map(button=>({key:`${plugin.id}:${button.id}`,pluginId:plugin.id,pluginName:plugin.name,button}));
 
-}, new URL("../plugin-buttons.js?v=7b4c3919e508", __base).href],
+}, new URL("../plugin-buttons.js?v=eaed25920525", __base).href],
 "lab-target.js": [(__e, __r, __m) => {
 __def(__e, { TARGET_KEYS: () => TARGET_KEYS, targetSelector: () => targetSelector, resourceNameCandidates: () => resourceNameCandidates, selectorResourceNames: () => selectorResourceNames, resolveSelector: () => resolveSelector, matchTargets: () => matchTargets, chooseTarget: () => chooseTarget, describeSelector: () => describeSelector, targetNotFound: () => targetNotFound });
 
@@ -7478,7 +7478,7 @@ const unknown=selector.unknownViewId?` The APK has no resource id ${String(selec
 return fail('not-found',`No component on the screen with ${describeSelector(selector)}.${unknown} See lab.layoutBounds() for the current ids and keys.`);
 }
 
-}, new URL("../lab-target.js?v=7b4c3919e508", __base).href],
+}, new URL("../lab-target.js?v=eaed25920525", __base).href],
 "webview-bridge.js": [(__e, __r, __m) => {
 __def(__e, { isInterfaceName: () => isInterfaceName, buildCsp: () => buildCsp, bridgeScript: () => bridgeScript, injectIntoHead: () => injectIntoHead, bridgeMarkup: () => bridgeMarkup, asciiMarkup: () => asciiMarkup, relayCsp: () => relayCsp, ENCODE_SOURCE: () => ENCODE_SOURCE, encodeResult: () => encodeResult });
 
@@ -8001,7 +8001,7 @@ const BRIDGE=`(function () {
   hello();
 })();`;
 
-}, new URL("../webview-bridge.js?v=7b4c3919e508", __base).href],
+}, new URL("../webview-bridge.js?v=eaed25920525", __base).href],
 "webview-resources.js": [(__e, __r, __m) => {
 __def(__e, { MAX_RESOURCES: () => MAX_RESOURCES, MAX_CSS_DEPTH: () => MAX_CSS_DEPTH, RESOURCE_MAX_BYTES: () => RESOURCE_MAX_BYTES, mimeForPath: () => mimeForPath, ASSET_PREFIX: () => ASSET_PREFIX, assetEntry: () => assetEntry, toBase64: () => toBase64, dataUrl: () => dataUrl, tags: () => tags, rewriteCss: () => rewriteCss, rewriteDocument: () => rewriteDocument });
 
@@ -8164,7 +8164,7 @@ for(const e of edits){if(e.start<at)continue;out+=text.slice(at,e.start)+e.text;
 return{html:out+text.slice(at),...stats};
 }
 
-}, new URL("../webview-resources.js?v=7b4c3919e508", __base).href],
+}, new URL("../webview-resources.js?v=eaed25920525", __base).href],
 "permission-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_SOURCE: () => PERMISSION_SOURCE, FRAMEWORK_PERMISSIONS: () => FRAMEWORK_PERMISSIONS });
 
@@ -8937,7 +8937,7 @@ const FRAMEWORK_PERMISSIONS={
 "com.android.voicemail.permission.WRITE_VOICEMAIL":"signature|privileged|role"
 };
 
-}, new URL("../permission-data.js?v=7b4c3919e508", __base).href],
+}, new URL("../permission-data.js?v=eaed25920525", __base).href],
 "permission-groups-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_GROUPS: () => PERMISSION_GROUPS });
 
@@ -8985,7 +8985,7 @@ const PERMISSION_GROUPS={
 "com.android.voicemail.permission.ADD_VOICEMAIL":"PHONE"
 };
 
-}, new URL("../permission-groups-data.js?v=7b4c3919e508", __base).href],
+}, new URL("../permission-groups-data.js?v=eaed25920525", __base).href],
 "webgl-contexts.js": [(__e, __r, __m) => {
 __def(__e, { WORKER_WEBGL_CONTEXTS: () => WORKER_WEBGL_CONTEXTS, trackWebGLContext: () => trackWebGLContext, releaseWebGLContext: () => releaseWebGLContext, liveWebGLContexts: () => liveWebGLContexts, freeWebGLContexts: () => freeWebGLContexts, lossCause: () => lossCause, resetWebGLContexts: () => resetWebGLContexts });
 
@@ -9011,7 +9011,7 @@ return`pushed out by a newer WebGL context (${entry.evictedBy.label}): the brows
 }
 function resetWebGLContexts(){live.length=0;nextId=1;}
 
-}, new URL("../webgl-contexts.js?v=7b4c3919e508", __base).href],
+}, new URL("../webgl-contexts.js?v=eaed25920525", __base).href],
 "device-identity-data.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_IDENTITY_TAG: () => DEVICE_IDENTITY_TAG, DEVICE_IDENTITY_PROPERTIES: () => DEVICE_IDENTITY_PROPERTIES, DEVICE_IDENTITY_ABI_PROPERTIES: () => DEVICE_IDENTITY_ABI_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, VARIANT_RULES: () => VARIANT_RULES, RELEASE_TAG_CHANGES: () => RELEASE_TAG_CHANGES, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256 });
 
@@ -9024,13 +9024,13 @@ const VARIANT_RULES={"user":{"ro.secure":"1","security.perf_harden":"1","ro.adb.
 const RELEASE_TAG_CHANGES=["-test-keys","-dev-keys","+release-keys"];
 const LAB_PLATFORM_CERTIFICATE_SHA256="dcc4bbf5a80a560984d0385a865a7921962664772b10a69feacd2dacfa5df9f9";
 
-}, new URL("../device-identity-data.js?v=7b4c3919e508", __base).href],
+}, new URL("../device-identity-data.js?v=eaed25920525", __base).href],
 "protected-native.js": [(__e, __r, __m) => {
 __def(__e, { PROTECTED_NATIVE_LIBRARY: () => PROTECTED_NATIVE_LIBRARY });
 
 const PROTECTED_NATIVE_LIBRARY=/^(?:[0-9a-f]{4,6}|.*(?:guard|protect|shield|tamper|tmxprofiling|threatmetrix|toolchecker|rootbeer|promon|appdome|arxan|jiagu|secneo|bangcle|ijiami|softpos|payment|attest|integrity).*)$/i;
 
-}, new URL("../protected-native.js?v=7b4c3919e508", __base).href],
+}, new URL("../protected-native.js?v=eaed25920525", __base).href],
 "native-library-hints.js": [(__e, __r, __m) => {
 __def(__e, { LIBRARY_HINTS: () => LIBRARY_HINTS, guessLibrary: () => guessLibrary, describeNativeLibrary: () => describeNativeLibrary });
 
@@ -9109,7 +9109,7 @@ hints:guessLibrary({exportNames:elf.exportNames,importNames:elf.importNames,byte
 };
 }
 
-}, new URL("../native-library-hints.js?v=7b4c3919e508", __base).href],
+}, new URL("../native-library-hints.js?v=eaed25920525", __base).href],
 "inflate.js": [(__e, __r, __m) => {
 __def(__e, { inflateRaw: () => inflateRaw });
 
@@ -9348,7 +9348,7 @@ if(outPosition!==expectedSize)throw new Error('Inflated size mismatch');
 return out;
 }
 
-}, new URL("../inflate.js?v=7b4c3919e508", __base).href],
+}, new URL("../inflate.js?v=eaed25920525", __base).href],
 "virtual-http-socket.js": [(__e, __r, __m) => {
 __def(__e, { HIGH_WATER: () => HIGH_WATER, CHUNK: () => CHUNK, MAX_HEAD: () => MAX_HEAD, MAX_BODY: () => MAX_BODY, SocketFailure: () => SocketFailure, NotServed: () => NotServed, describeBytes: () => describeBytes, badRequestLineByte: () => badRequestLineByte, RequestParser: () => RequestParser, REASONS: () => REASONS, serializeResponseHead: () => serializeResponseHead, CONTINUE: () => CONTINUE, targetUrl: () => targetUrl, VirtualHttpSocket: () => VirtualHttpSocket });
 
@@ -9683,7 +9683,7 @@ this.exchange={op,request,headSent:false,framing:'none',declared:null,delivered:
 }
 }
 
-}, new URL("../virtual-http-socket.js?v=7b4c3919e508", __base).href],
+}, new URL("../virtual-http-socket.js?v=eaed25920525", __base).href],
 "json-tools.js": [(__e, __r, __m) => {
 __def(__e, { utf8Length: () => utf8Length, createJsonScanner: () => createJsonScanner, checkJson: () => checkJson, createJsonFormatter: () => createJsonFormatter, formatJson: () => formatJson, runSteps: () => runSteps, tokenizeJsonLine: () => tokenizeJsonLine, matchBracketJson: () => matchBracketJson, positionOf: () => positionOf });
 
@@ -9905,7 +9905,7 @@ for(let i=text.indexOf('\n');i>=0&&i<offset;i=text.indexOf('\n',i+1)){line++;sta
 return{line,col:offset-start+1};
 }
 
-}, new URL("../json-tools.js?v=7b4c3919e508", __base).href],
+}, new URL("../json-tools.js?v=eaed25920525", __base).href],
 "interpreter.js": [(__e, __r, __m) => {
 __def(__e, { bindSupport: () => bindSupport, PendingCall: () => PendingCall, Invoke: () => Invoke, BodyInvoke: () => BodyInvoke, Frame: () => Frame, T2_THRESHOLD: () => T2_THRESHOLD, JIT_THRESHOLD: () => JIT_THRESHOLD, JIT_LOOPS: () => JIT_LOOPS, foldDirectCalls: () => foldDirectCalls, missingResultCall: () => missingResultCall, debugCatchTarget: () => debugCatchTarget, currentThread: () => currentThread, runNested: () => runNested, runSlice: () => runSlice });
 const { APKError } = __r("apk-error.js");
@@ -10996,7 +10996,7 @@ const first=u[pc+2];if(first+a>regs.length)fail('Invalid invoke-range registers'
 const out=new Array(a);for(let j=0;j<a;j++)out[j]=first+j;return out;
 }
 
-}, new URL("../interpreter.js?v=7b4c3919e508", __base).href],
+}, new URL("../interpreter.js?v=eaed25920525", __base).href],
 "native-inspector.js": [(__e, __r, __m) => {
 __def(__e, { inspectELF: () => inspectELF });
 const { APKError } = __r("apk-error.js");
@@ -11173,7 +11173,7 @@ if(!symbolTables.length)warnings.push('No inspectable dynamic symbol table; JNI 
 return result;
 }
 
-}, new URL("../native-inspector.js?v=7b4c3919e508", __base).href],
+}, new URL("../native-inspector.js?v=eaed25920525", __base).href],
 "websocket-bridge.js": [(__e, __r, __m) => {
 __def(__e, { WS_GUID: () => WS_GUID, OPCODE: () => OPCODE, MAX_MESSAGE: () => MAX_MESSAGE, sha1: () => sha1, acceptKey: () => acceptKey, encodeFrame: () => encodeFrame, closePayload: () => closePayload, FrameDecoder: () => FrameDecoder, websocketRequest: () => websocketRequest, openWebSocketSession: () => openWebSocketSession });
 
@@ -11271,7 +11271,7 @@ session.dispose=()=>{session.closed=true;try{if(socket.readyState<2)socket.close
 return session;
 }
 
-}, new URL("../websocket-bridge.js?v=7b4c3919e508", __base).href],
+}, new URL("../websocket-bridge.js?v=eaed25920525", __base).href],
 "apk-error.js": [(__e, __r, __m) => {
 __def(__e, { APKError: () => APKError });
 
@@ -11279,7 +11279,7 @@ class APKError extends Error{
 constructor(message,details=null){super(message);this.name='APKError';if(details)this.details=details;}
 }
 
-}, new URL("../apk-error.js?v=7b4c3919e508", __base).href],
+}, new URL("../apk-error.js?v=eaed25920525", __base).href],
 "time-breakdown.js": [(__e, __r, __m) => {
 __def(__e, { clockNow: () => clockNow, BUCKET: () => BUCKET, BUCKET_COUNT: () => BUCKET_COUNT, BUCKET_KEYS: () => BUCKET_KEYS, inBucket: () => inBucket, bucketsText: () => bucketsText, TIME_SAMPLE_CROSSINGS: () => TIME_SAMPLE_CROSSINGS, overheadNow: () => overheadNow, measurementOverhead: () => measurementOverhead, TimeBreakdown: () => TimeBreakdown, timeReport: () => timeReport, createLoadTiming: () => createLoadTiming, loadTimingText: () => loadTimingText });
 
@@ -11469,7 +11469,7 @@ finish(){close();return{totalMs:Math.round(last-started),phases:[...phases].map(
 }
 const loadTimingText=timing=>timing?`APK load: ${timing.totalMs} ms (${timing.phases.slice(0,8).map(([phase,ms])=>`${phase} ${ms} ms`).join(', ')})`:'';
 
-}, new URL("../time-breakdown.js?v=7b4c3919e508", __base).href],
+}, new URL("../time-breakdown.js?v=eaed25920525", __base).href],
 "scheduler.js": [(__e, __r, __m) => {
 __def(__e, { Blocked: () => Blocked, defineWaitKind: () => defineWaitKind, waitKindDefined: () => waitKindDefined, waitFromData: () => waitFromData, describeWait: () => describeWait, deadlineData: () => deadlineData, javaId: () => javaId, javaRef: () => javaRef, VMThread: () => VMThread, QUANTUM: () => QUANTUM, Scheduler: () => Scheduler });
 const { APKError } = __r("apk-error.js");
@@ -11761,7 +11761,7 @@ blocked=result;
 }
 }
 
-}, new URL("../scheduler.js?v=7b4c3919e508", __base).href],
+}, new URL("../scheduler.js?v=eaed25920525", __base).href],
 "baseline-compiler.js": [(__e, __r, __m) => {
 __def(__e, { EXIT: () => EXIT, YIELD: () => YIELD, CALL: () => CALL, RET: () => RET, MAX_COMPILED_UNITS: () => MAX_COMPILED_UNITS, DIRECT_DEPTH: () => DIRECT_DEPTH, compileMethod: () => compileMethod });
 
@@ -12086,7 +12086,7 @@ return null;
 }
 }
 
-}, new URL("../baseline-compiler.js?v=7b4c3919e508", __base).href],
+}, new URL("../baseline-compiler.js?v=eaed25920525", __base).href],
 "java-arrays.js": [(__e, __r, __m) => {
 __def(__e, { ByteCells: () => ByteCells, CharCells: () => CharCells, ShortCells: () => ShortCells, IntCells: () => IntCells, LongCells: () => LongCells, ELEMENT_BYTES: () => ELEMENT_BYTES, cellsClassOf: () => cellsClassOf, isPrimitiveArrayType: () => isPrimitiveArrayType, newCells: () => newCells, cellsFrom: () => cellsFrom, copyCells: () => copyCells, cellBytes: () => cellBytes, unsignedBytes: () => unsignedBytes, unsharedBytes: () => unsharedBytes, NO_FIELDS: () => NO_FIELDS });
 const { APKError } = __r("apk-error.js");
@@ -12157,6 +12157,6 @@ return HAS_SAB&&ArrayBuffer.isView(bytes)&&bytes.buffer instanceof SharedArrayBu
 const NO_FIELDS=new(class NoFields extends Map{set(key){throw new APKError(`A Java array has no instance fields (storing ${String(key)})`,{kind:'java-array-no-fields'});}})();
 Object.freeze(NO_FIELDS);
 
-}, new URL("../java-arrays.js?v=7b4c3919e508", __base).href],
+}, new URL("../java-arrays.js?v=eaed25920525", __base).href],
 });
 __r("player/frame.js");
