@@ -1,7 +1,7 @@
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { JavaException } from './apk-runtime.js?v=2c2fcd735e78';
-import { bitsDouble, doubleBits } from './host-contract.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { JavaException } from './apk-runtime.js?v=d33c2fb27420';
+import { bitsDouble, doubleBits } from './host-contract.js?v=d33c2fb27420';
 
 // Host bindings for the framework's SQLite natives.
 //
@@ -142,7 +142,8 @@ export class SqliteProvider {
     const bytes = this.wasmBytes || await this.read(new URL(metadata.file, this.baseURL), 8 * 1024 * 1024);
     const digest = [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
     if (digest !== metadata.sha256 || bytes.length !== metadata.bytes) fail('SQLite Wasm does not match its pinned SHA-256', 'sqlite-hash-mismatch');
-    return { module: await WebAssembly.compile(bytes), metadata: { ...metadata, source: 'android-13.0.0_r1 external/sqlite/Wasm', verified: true } };
+    const module = await WebAssembly.compile(bytes);
+    return { module, metadata: { ...metadata, source: 'android-13.0.0_r1 external/sqlite/Wasm', verified: true }, importsChecked: false };
   }
 }
 
@@ -152,11 +153,13 @@ const lockRules = {
 };
 
 class SqliteEngine {
-  constructor({ module, metadata }, runtime) {
+  constructor(backend, runtime) {
+    const { module, metadata } = backend;
     this.runtime = runtime; this.metadata = metadata; this.files = new Map(); this.nextHandle = 1; this.locks = new Map(); this.functions = new Map(); this.nextFunction = 1;
     this.aggregates = new Map(); this.pending = null; this.diagnostics = []; this.statements = 0; this.stringCache = null;
+    this._buf = null; this._u8 = null; this._dv = null;
     const fs = () => runtime.platform.javaIo.fs(), self = this;
-    const memory = () => new Uint8Array(this.x.memory.buffer), view = () => new DataView(this.x.memory.buffer);
+    const memory = () => self.bytes(), view = () => self.view();
     const path = pointer => pointer ? this.cstr(pointer) : null;
     const handle = h => this.files.get(h) ?? fail(`SQLite VFS used closed file handle ${h}`);
     const imports = {
@@ -227,14 +230,23 @@ class SqliteEngine {
       },
       env: { emscripten_notify_memory_growth() {} },
     };
-    for (const entry of WebAssembly.Module.imports(module)) if (!imports[entry.module]?.[entry.name]) fail(`SQLite Wasm imports unsupported host function ${entry.module}.${entry.name}`);
+    if (!backend.importsChecked) {
+      for (const entry of WebAssembly.Module.imports(module)) if (!imports[entry.module]?.[entry.name]) fail(`SQLite Wasm imports unsupported host function ${entry.module}.${entry.name}`);
+      backend.importsChecked = true;
+    }
     this.x = new WebAssembly.Instance(module, imports).exports; this.x._initialize?.();
     const rc = this.x.apkweb_sqlite_initialize(); if (rc !== OK) fail(`sqlite3_initialize failed (${rc})`);
     this.scratch = this.x.malloc(64);
+    this.strScratchCap = 4096;
+    this.strScratch = this.x.malloc(this.strScratchCap);
   }
   // ---- memory helpers
-  bytes() { return new Uint8Array(this.x.memory.buffer); }
-  view() { return new DataView(this.x.memory.buffer); }
+  _refreshMem() {
+    const buf = this.x.memory.buffer;
+    if (buf !== this._buf) { this._buf = buf; this._u8 = new Uint8Array(buf); this._dv = new DataView(buf); }
+  }
+  bytes() { this._refreshMem(); return this._u8; }
+  view() { this._refreshMem(); return this._dv; }
   cstr(pointer) {
     if (!pointer) return null; const bytes = this.bytes(); let end = pointer; while (bytes[end]) end++; return decoder.decode(bytes.subarray(pointer, end));
   }
@@ -242,11 +254,33 @@ class SqliteEngine {
     const pointer = this.x.malloc(data.length + terminator + 1); if (!pointer) fail('SQLite Wasm heap exhausted');
     const bytes = this.bytes(); bytes.set(data, pointer); bytes.fill(0, pointer + data.length, pointer + data.length + terminator + 1); return pointer;
   }
+  /** Acquires Wasm memory for `data`; negative return means reusable scratch buffer (caller must not free). */
+  acquireBytes(data) {
+    const n = data.length;
+    if (n + 1 <= this.strScratchCap) {
+      const p = this.strScratch, bytes = this.bytes();
+      bytes.set(data, p); bytes[p + n] = 0;
+      return -p;
+    }
+    return this.allocBytes(data);
+  }
   allocString(text) { return this.allocBytes(encoder.encode(text)); }
   allocUtf16(text) {
     const pointer = this.x.malloc(text.length * 2 + 2); if (!pointer) fail('SQLite Wasm heap exhausted');
     const v = this.view(); for (let i = 0; i < text.length; i++) v.setUint16(pointer + i * 2, text.charCodeAt(i), true); v.setUint16(pointer + text.length * 2, 0, true); return pointer;
   }
+  /** Acquires Wasm memory for UTF-16LE `text` + NUL; negative return means reusable scratch buffer (caller must not free). */
+  acquireUtf16(text) {
+    const len = text.length, needed = len * 2 + 2;
+    let p, scratch = false;
+    if (needed <= this.strScratchCap) { p = this.strScratch; scratch = true; }
+    else { p = this.x.malloc(needed); if (!p) fail('SQLite Wasm heap exhausted'); }
+    const v = this.view();
+    for (let i = 0; i < len; i++) v.setUint16(p + i * 2, text.charCodeAt(i), true);
+    v.setUint16(p + len * 2, 0, true);
+    return scratch ? -p : p;
+  }
+  releaseTemp(tok) { if (tok > 0) this.x.free(tok); }
   readUtf16(pointer, units) { return units === 0 ? '' : utf16.decode(this.bytes().subarray(pointer, pointer + units * 2)); }
   // ---- file locks (unix VFS lock ladder for connections of this process)
   fileGroup(path) { return [...this.files].filter(([, state]) => state.path === path); }
@@ -308,7 +342,7 @@ const states = runtimeStateMap('src/sqlite-native.js databases');
 function stateFor(r) {
   let state = states.get(r); if (state) return state;
   const backend = r.sqliteBackend; if (!backend?.module) fail('SQLite requires the verified Android 13 SQLite Wasm backend (options.sqliteProvider)', 'sqlite-backend-missing');
-  state = { engine: new SqliteEngine(backend, r), connections: new Map(), windows: new Map(), nextWindow: 1n }; states.set(r, state); r.sqliteMetadata = backend.metadata; return state;
+  state = { engine: new SqliteEngine(backend, r), connections: new Map(), windows: new Map(), nextWindow: 1n, lastConnHandle: 0n, lastConn: null }; states.set(r, state); r.sqliteMetadata = backend.metadata; return state;
 }
 
 function newException(r, type, message) {
@@ -332,7 +366,14 @@ function throwSqlite(r, errcode, sqlite3Message, message) {
 const throwHandle = (r, engine, db, message = null) => throwSqlite(r, engine.x.sqlite3_extended_errcode(db), engine.cstr(engine.x.sqlite3_errmsg(db)), message);
 const throwPlain = (r, message) => throwSqlite(r, 0, 'unknown error', message);
 
-const connectionOf = (r, handle) => { const connection = stateFor(r).connections.get(handle); if (!connection) fail('Invalid or closed SQLiteConnection native pointer'); return connection; };
+const connectionOf = (r, handle) => {
+  const state = stateFor(r);
+  if (state.lastConn !== null && state.lastConnHandle === handle) return state.lastConn;
+  const connection = state.connections.get(handle);
+  if (!connection) fail('Invalid or closed SQLiteConnection native pointer');
+  state.lastConnHandle = handle; state.lastConn = connection;
+  return connection;
+};
 const windowOf = (r, handle) => { const window = stateFor(r).windows.get(handle); if (!window) fail('Invalid or disposed CursorWindow native pointer'); return window; };
 const stmtPointer = handle => Number(BigInt.asUintN(32, handle));
 
@@ -369,9 +410,10 @@ export function createSqliteNativeBindings() {
     return handle;
   });
   add(CONNECTION, 'nativeClose(J)V', (r, [handle]) => {
-    if (!handle) return; const connection = connectionOf(r, handle), { engine, db } = connection;
+    if (!handle) return; const state = stateFor(r), connection = connectionOf(r, handle), { engine, db } = connection;
     const err = engine.x.sqlite3_close(db); if (err !== OK) throwHandle(r, engine, db, 'Count not close db.');
-    engine.x.free(connection.flag); stateFor(r).connections.delete(handle);
+    engine.x.free(connection.flag); state.connections.delete(handle);
+    if (state.lastConnHandle === handle) { state.lastConnHandle = 0n; state.lastConn = null; }
   });
   add(CONNECTION, `nativeRegisterCustomScalarFunction(JLjava/lang/String;Ljava/util/function/UnaryOperator;)V`, (r, [handle, name, object]) => {
     const { engine, db } = connectionOf(r, handle), id = engine.registerFunction(object, 'scalar'), pointer = engine.allocString(r.stringCharacters(name));
@@ -388,35 +430,49 @@ export function createSqliteNativeBindings() {
     for (const which of [1, 2]) { const err = engine.x.apkweb_register_unavailable_collation(db, which); if (err !== OK) throwHandle(r, engine, db); }
     r.record('SQLITE localized collators registered as explicit-failure stand-ins [no ICU collation data in the lab bundle]');
   });
+  const RE_SQL_BEGIN = /^\s*(BEGIN|SAVEPOINT)\b/i, RE_SQL_COMMIT = /^\s*(COMMIT|END|ROLLBACK(?!\s+(TRANSACTION\s+)?TO\b)|RELEASE)\b/i;
   add(CONNECTION, `nativePrepareStatement(J${STRING})J`, (r, [handle, sqlValue]) => {
-    const connection = connectionOf(r, handle), { engine, db } = connection, sql = r.stringCharacters(sqlValue), sqlPointer = engine.allocUtf16(sql), out = engine.scratch;
-    const err = engine.x.sqlite3_prepare16_v2(db, sqlPointer, sql.length * 2, out, 0); engine.x.free(sqlPointer);
+    const connection = connectionOf(r, handle), { engine, db } = connection, sql = r.stringCharacters(sqlValue), tok = engine.acquireUtf16(sql), sqlPointer = tok < 0 ? -tok : tok, out = engine.scratch;
+    const err = engine.x.sqlite3_prepare16_v2(db, sqlPointer, sql.length * 2, out, 0); engine.releaseTemp(tok);
     checked(r, connection);
     if (err !== OK) throwHandle(r, engine, db, `, while compiling: ${sql}`);
-    const handleOut = BigInt(engine.view().getUint32(out, true)); (connection.sqls ??= new Map()).set(Number(handleOut), sql); return handleOut;
+    const stmtPtr = engine.view().getUint32(out, true);
+    const kind = RE_SQL_BEGIN.test(sql) ? 1 : RE_SQL_COMMIT.test(sql) ? 2 : 0;
+    (connection.sqlTxn ??= new Map()).set(stmtPtr, kind);
+    return BigInt(stmtPtr);
   });
-  const statement = (r, [handle, statementHandle]) => ({ connection: connectionOf(r, handle), stmt: stmtPointer(statementHandle) });
-  add(CONNECTION, 'nativeFinalizeStatement(JJ)V', (r, args) => { const { connection, stmt } = statement(r, args); connection.engine.x.sqlite3_finalize(stmt); connection.sqls?.delete(stmt); });
-  add(CONNECTION, 'nativeGetParameterCount(JJ)I', (r, args) => { const { connection, stmt } = statement(r, args); return connection.engine.x.sqlite3_bind_parameter_count(stmt); });
-  add(CONNECTION, 'nativeIsReadOnly(JJ)Z', (r, args) => { const { connection, stmt } = statement(r, args); return connection.engine.x.sqlite3_stmt_readonly(stmt) !== 0 ? 1 : 0; });
-  add(CONNECTION, 'nativeGetColumnCount(JJ)I', (r, args) => { const { connection, stmt } = statement(r, args); return connection.engine.x.sqlite3_column_count(stmt); });
+  add(CONNECTION, 'nativeFinalizeStatement(JJ)V', (r, args) => { const connection = connectionOf(r, args[0]), stmt = stmtPointer(args[1]); connection.engine.x.sqlite3_finalize(stmt); connection.sqlTxn?.delete(stmt); });
+  add(CONNECTION, 'nativeGetParameterCount(JJ)I', (r, args) => connectionOf(r, args[0]).engine.x.sqlite3_bind_parameter_count(stmtPointer(args[1])));
+  add(CONNECTION, 'nativeIsReadOnly(JJ)Z', (r, args) => connectionOf(r, args[0]).engine.x.sqlite3_stmt_readonly(stmtPointer(args[1])) !== 0 ? 1 : 0);
+  add(CONNECTION, 'nativeGetColumnCount(JJ)I', (r, args) => connectionOf(r, args[0]).engine.x.sqlite3_column_count(stmtPointer(args[1])));
   add(CONNECTION, `nativeGetColumnName(JJI)${STRING}`, (r, args) => {
-    const { connection, stmt } = statement(r, args), { engine } = connection, pointer = engine.x.sqlite3_column_name16(stmt, args[2]); if (!pointer) return null;
+    const engine = connectionOf(r, args[0]).engine, pointer = engine.x.sqlite3_column_name16(stmtPointer(args[1]), args[2]); if (!pointer) return null;
     const bytes = engine.bytes(); let end = pointer; while (bytes[end] || bytes[end + 1]) end += 2; return engine.readUtf16(pointer, (end - pointer) / 2);
   });
-  const bind = (r, args, call) => { const { connection, stmt } = statement(r, args); if (call(connection.engine, stmt) !== OK) throwHandle(r, connection.engine, connection.db); };
-  add(CONNECTION, 'nativeBindNull(JJI)V', (r, args) => bind(r, args, (e, s) => e.x.sqlite3_bind_null(s, args[2])));
-  add(CONNECTION, 'nativeBindLong(JJIJ)V', (r, args) => bind(r, args, (e, s) => e.x.sqlite3_bind_int64(s, args[2], BigInt.asIntN(64, args[3]))));
-  add(CONNECTION, 'nativeBindDouble(JJID)V', (r, args) => bind(r, args, (e, s) => e.x.sqlite3_bind_double(s, args[2], bitsDouble(args[3]))));
-  add(CONNECTION, `nativeBindString(JJI${STRING})V`, (r, args) => bind(r, args, (e, s) => {
-    const text = r.stringCharacters(args[3]), pointer = e.allocUtf16(text); try { return e.x.sqlite3_bind_text16(s, args[2], pointer, text.length * 2, SQLITE_TRANSIENT); } finally { e.x.free(pointer); }
-  }));
-  add(CONNECTION, `nativeBindBlob(JJI${BYTES})V`, (r, args) => bind(r, args, (e, s) => {
-    const data = r.bytesOf(args[3]), pointer = e.allocBytes(data);
-    try { return e.x.sqlite3_bind_blob(s, args[2], pointer, data.length, SQLITE_TRANSIENT); } finally { e.x.free(pointer); }
-  }));
+  add(CONNECTION, 'nativeBindNull(JJI)V', (r, args) => {
+    const connection = connectionOf(r, args[0]);
+    if (connection.engine.x.sqlite3_bind_null(stmtPointer(args[1]), args[2]) !== OK) throwHandle(r, connection.engine, connection.db);
+  });
+  add(CONNECTION, 'nativeBindLong(JJIJ)V', (r, args) => {
+    const connection = connectionOf(r, args[0]);
+    if (connection.engine.x.sqlite3_bind_int64(stmtPointer(args[1]), args[2], BigInt.asIntN(64, args[3])) !== OK) throwHandle(r, connection.engine, connection.db);
+  });
+  add(CONNECTION, 'nativeBindDouble(JJID)V', (r, args) => {
+    const connection = connectionOf(r, args[0]);
+    if (connection.engine.x.sqlite3_bind_double(stmtPointer(args[1]), args[2], bitsDouble(args[3])) !== OK) throwHandle(r, connection.engine, connection.db);
+  });
+  add(CONNECTION, `nativeBindString(JJI${STRING})V`, (r, args) => {
+    const connection = connectionOf(r, args[0]), e = connection.engine, text = r.stringCharacters(args[3]), tok = e.acquireUtf16(text), ptr = tok < 0 ? -tok : tok;
+    let rc; try { rc = e.x.sqlite3_bind_text16(stmtPointer(args[1]), args[2], ptr, text.length * 2, SQLITE_TRANSIENT); } finally { e.releaseTemp(tok); }
+    if (rc !== OK) throwHandle(r, e, connection.db);
+  });
+  add(CONNECTION, `nativeBindBlob(JJI${BYTES})V`, (r, args) => {
+    const connection = connectionOf(r, args[0]), e = connection.engine, data = r.bytesOf(args[3]), tok = e.acquireBytes(data), ptr = tok < 0 ? -tok : tok;
+    let rc; try { rc = e.x.sqlite3_bind_blob(stmtPointer(args[1]), args[2], ptr, data.length, SQLITE_TRANSIENT); } finally { e.releaseTemp(tok); }
+    if (rc !== OK) throwHandle(r, e, connection.db);
+  });
   add(CONNECTION, 'nativeResetStatementAndClearBindings(JJ)V', (r, args) => {
-    const { connection, stmt } = statement(r, args), { engine } = connection;
+    const connection = connectionOf(r, args[0]), stmt = stmtPointer(args[1]), engine = connection.engine;
     let err = engine.x.sqlite3_reset(stmt); if (err === OK) err = engine.x.sqlite3_clear_bindings(stmt); if (err !== OK) throwHandle(r, engine, connection.db);
   });
   const executeNonQuery = (r, connection, stmt, isPragma) => {
@@ -426,27 +482,27 @@ export function createSqliteNativeBindings() {
     if (rc === SQLITE_ROW) throwPlain(r, 'Queries can be performed using SQLiteDatabase query or rawQuery methods only.');
     else if (rc !== SQLITE_DONE) throwHandle(r, engine, connection.db);
     // App-data persistence: a statement outside a transaction (or the COMMIT/END/ROLLBACK that closes one) has committed, also in WAL mode where no db-file lock changes.
-    const sql = connection.sqls?.get(stmt) ?? '';
-    if (/^\s*(BEGIN|SAVEPOINT)\b/i.test(sql)) connection.inTransaction = true;
-    else if (/^\s*(COMMIT|END|ROLLBACK(?!\s+(TRANSACTION\s+)?TO\b)|RELEASE)\b/i.test(sql)) { connection.inTransaction = false; engine.commitPoint('sqlite-commit'); }
+    const kind = connection.sqlTxn?.get(stmt) ?? 0;
+    if (kind === 1) connection.inTransaction = true;
+    else if (kind === 2) { connection.inTransaction = false; engine.commitPoint('sqlite-commit'); }
     else if (!connection.inTransaction) engine.commitPoint('sqlite-statement');
     return rc;
   };
-  add(CONNECTION, 'nativeExecute(JJZ)V', (r, args) => { const { connection, stmt } = statement(r, args); executeNonQuery(r, connection, stmt, !!args[2]); });
-  add(CONNECTION, 'nativeExecuteForChangedRowCount(JJ)I', (r, args) => { const { connection, stmt } = statement(r, args); return executeNonQuery(r, connection, stmt, false) === SQLITE_DONE ? connection.engine.x.sqlite3_changes(connection.db) : -1; });
+  add(CONNECTION, 'nativeExecute(JJZ)V', (r, args) => { executeNonQuery(r, connectionOf(r, args[0]), stmtPointer(args[1]), !!args[2]); });
+  add(CONNECTION, 'nativeExecuteForChangedRowCount(JJ)I', (r, args) => { const connection = connectionOf(r, args[0]); return executeNonQuery(r, connection, stmtPointer(args[1]), false) === SQLITE_DONE ? connection.engine.x.sqlite3_changes(connection.db) : -1; });
   add(CONNECTION, 'nativeExecuteForLastInsertedRowId(JJ)J', (r, args) => {
-    const { connection, stmt } = statement(r, args), { engine } = connection;
-    return executeNonQuery(r, connection, stmt, false) === SQLITE_DONE && engine.x.sqlite3_changes(connection.db) > 0 ? engine.x.sqlite3_last_insert_rowid(connection.db) : -1n;
+    const connection = connectionOf(r, args[0]), { engine } = connection;
+    return executeNonQuery(r, connection, stmtPointer(args[1]), false) === SQLITE_DONE && engine.x.sqlite3_changes(connection.db) > 0 ? engine.x.sqlite3_last_insert_rowid(connection.db) : -1n;
   });
   const executeOneRow = (r, connection, stmt) => {
     const rc = connection.engine.x.sqlite3_step(stmt); checked(r, connection); if (rc !== SQLITE_ROW) throwHandle(r, connection.engine, connection.db); return rc;
   };
   add(CONNECTION, 'nativeExecuteForLong(JJ)J', (r, args) => {
-    const { connection, stmt } = statement(r, args); executeOneRow(r, connection, stmt);
+    const connection = connectionOf(r, args[0]), stmt = stmtPointer(args[1]); executeOneRow(r, connection, stmt);
     return connection.engine.x.sqlite3_column_count(stmt) >= 1 ? connection.engine.x.sqlite3_column_int64(stmt, 0) : -1n;
   });
   add(CONNECTION, `nativeExecuteForString(JJ)${STRING}`, (r, args) => {
-    const { connection, stmt } = statement(r, args), { engine } = connection; executeOneRow(r, connection, stmt);
+    const connection = connectionOf(r, args[0]), stmt = stmtPointer(args[1]), { engine } = connection; executeOneRow(r, connection, stmt);
     if (engine.x.sqlite3_column_count(stmt) < 1) return null;
     const pointer = engine.x.sqlite3_column_text16(stmt, 0); return pointer ? engine.readUtf16(pointer, engine.x.sqlite3_column_bytes16(stmt, 0) / 2) : null;
   });

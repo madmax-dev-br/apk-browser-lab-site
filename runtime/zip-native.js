@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { throwNew } from './java-throw.js?v=2c2fcd735e78';
-import { readNativeBytes } from './unsafe-native.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { throwNew } from './java-throw.js?v=d33c2fb27420';
+import { readNativeBytes } from './unsafe-native.js?v=d33c2fb27420';
 
 // Natives of java.util.zip behind the original libcore classes (android-13.0.0_r1):
 //   Inflater / Deflater / CRC32 / Adler32  -- Android's external/zlib compiled to WebAssembly (vendor/zlib); the wrappers follow ojluni Inflater.c, Deflater.c, CRC32.c, Adler32.c

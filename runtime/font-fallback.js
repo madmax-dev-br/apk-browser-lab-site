@@ -1,5 +1,5 @@
-import {APKError} from './apk-runtime.js?v=2c2fcd735e78';
-import {sha256Hex} from './font-shelf.js?v=2c2fcd735e78';
+import {APKError} from './apk-runtime.js?v=d33c2fb27420';
+import {sha256Hex} from './font-shelf.js?v=d33c2fb27420';
 
 /** Android font fallback (Minikin FontCollection) over the vendored Android 13 fallback chain.
  *
@@ -56,8 +56,9 @@ export function createFontFallback({CK, baseURL, readSync, robotoFiles, selectTy
   /** Reads a vendored file and checks it against its pin. A copy that came from memory or the browser's storage (readSync.refused: src/font-shelf.js) and does not match is read once more, from the server. */
   const readChecked = (path, expected, what, keep = true) => {
     const url = new URL(path, baseURL), good = bytes => bytes.length === expected.bytes && sha256Hex(bytes) === expected.sha256;
-    let bytes = readSync(url, MAX_FONT); if (!good(bytes) && readSync.refused?.(url)) bytes = readSync(url, MAX_FONT);
-    if (!good(bytes)) fail(`${what} integrity mismatch: ${path.replace(/^system\//, '')}`);
+    let bytes = readSync(url, MAX_FONT), ok = good(bytes);
+    if (!ok && readSync.refused?.(url)) { bytes = readSync(url, MAX_FONT); ok = good(bytes); }
+    if (!ok) fail(`${what} integrity mismatch: ${path.replace(/^system\//, '')}`);
     readSync.verified?.(url, bytes, keep);
     return bytes;
   };

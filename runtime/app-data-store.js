@@ -133,9 +133,9 @@ export class AppDataPersistence {
   status() { return { ...this.state, key: this.key, packageName: this.packageName, certSha256: this.certSha256, backend: this.backend.kind }; }
   emit() { try { this.onStatus?.(this.status()); } catch { /* the page may be gone */ } }
   /** Loads the stored data into the VFS. Must run before the app executes any code (Application.onCreate). */
-  async restore() {
+  async restore(preloaded = undefined) {
     if (this.restored) return this.status(); this.restored = true;
-    const stored = await this.backend.load(this.key); if (!stored) return this.status();
+    const stored = preloaded !== undefined ? preloaded : await this.backend.load(this.key); if (!stored) return this.status();
     const { manifest, files } = stored;
     if (manifest.version !== MANIFEST_VERSION || manifest.packageName !== this.packageName || manifest.certSha256 !== this.certSha256) { this.record(`${this.tag} stored data ignored (incompatible manifest)`); return this.status(); }
     // The VM's wall clock skips idle time, so the last session may have stored timestamps (file times, scheduled work, tokens) later than a fresh session's clock: time must not run backwards for
@@ -234,17 +234,30 @@ export class AppDataPersistence {
 }
 
 /**
+ * Pre-reads stored app data while DEX files are still inflating so `attachAppData` does not wait on SHA-256 + IndexedDB round-trips after loadAPK finishes.
+ */
+export async function prefetchAppData(backend, packageName, certificates = [], { keep = true, clear = false } = {}) {
+  if (!packageName || !backend) return null;
+  const { key, certSha256 } = await appKeyFor(packageName, certificates);
+  if (clear) return { backend, packageName, keep, key, certSha256, stored: null, manifest: null };
+  if (!keep) return { backend, packageName, keep: false, key, certSha256, stored: null, manifest: await backend.manifest(key).catch(() => null) };
+  return { backend, packageName, keep: true, key, certSha256, stored: await backend.load(key), manifest: null };
+}
+
+/**
  * Wires persistence into a freshly loaded runtime (before launch): restores the stored data into its VFS and installs `platform.appData`, the object the platform hooks call.
  * With `clear: true` the stored data is wiped first. With `keep: false` nothing is read or written (the platform hooks find `appData` unset), but the status still reports the key and what is stored.
  */
-export async function attachAppData(runtime, { backend = defaultBackend(), keep = true, limitBytes = DEFAULT_LIMIT_BYTES, debounceMs = DEFAULT_DEBOUNCE_MS, onStatus = null, timers = null, clear = false } = {}) {
+export async function attachAppData(runtime, { backend = defaultBackend(), keep = true, limitBytes = DEFAULT_LIMIT_BYTES, debounceMs = DEFAULT_DEBOUNCE_MS, onStatus = null, timers = null, clear = false, prefetched = null } = {}) {
   const platform = runtime.platform, packageName = platform.packageName;
   if (!packageName || !backend) return { persistence: null, status: { enabled: false, reason: !backend ? 'no-backend' : 'no-package', bytes: 0, files: 0, limitBytes } };
-  const { key, certSha256 } = await appKeyFor(packageName, (runtime.apkSigningCertificates?.() ?? []));
+  const pre = prefetched ? await prefetched : null;
+  const matched = pre !== null && pre.packageName === packageName && pre.backend === backend;
+  const { key, certSha256 } = matched ? pre : await appKeyFor(packageName, (runtime.apkSigningCertificates?.() ?? []));
   if (clear) await backend.clear(key);   // `clear-data`: start from empty storage
-  if (!keep) { const stored = await backend.manifest(key).catch(() => null); return { persistence: null, key, status: { enabled: false, reason: 'disabled', key, packageName, certSha256, bytes: stored?.bytes ?? 0, files: Object.keys(stored?.files ?? {}).length, limitBytes } }; }
+  if (!keep) { const stored = matched && pre.keep === false && !clear ? pre.manifest : await backend.manifest(key).catch(() => null); return { persistence: null, key, status: { enabled: false, reason: 'disabled', key, packageName, certSha256, bytes: stored?.bytes ?? 0, files: Object.keys(stored?.files ?? {}).length, limitBytes } }; }
   const persistence = new AppDataPersistence({ backend, key, certSha256, packageName, fs: platform.javaIo.fs(), limitBytes, debounceMs, now: () => runtime.clock?.wall?.() ?? Date.now(), onClockBehind: ms => runtime.clock?.skip?.(ms), record: line => runtime.record(line), onStatus, timers });
-  await persistence.restore();
+  await persistence.restore(matched && pre.keep === true && !clear ? pre.stored : undefined);
   platform.appData = persistence;
   return { persistence, key, status: persistence.status() };
 }

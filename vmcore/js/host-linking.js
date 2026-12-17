@@ -39,19 +39,21 @@
 //  5. Constructors of Throwable classes without DEX code are host methods like any other (not METHOD_THROWABLE_INIT): the JavaScript VM's constructor bridges keep the message,
 //     cause and captured stack on the record, which here is the companion, where Throwable's host methods read them.
 
-import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD, STRING_BUILDER, THREAD_LOCAL } from './natives.js?v=2c2fcd735e78';
-import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=2c2fcd735e78';
-import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=2c2fcd735e78';
+import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD, STRING_BUILDER, STRING_BUFFER, THREAD_LOCAL, RANDOM } from './natives.js?v=d33c2fb27420';
+import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=d33c2fb27420';
+import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=d33c2fb27420';
+import { setInfoMethod } from './linker.js?v=d33c2fb27420';
 
 const OBJECT = 'Ljava/lang/Object;', STRING = 'Ljava/lang/String;';
 // natives.h HostState: boxClass[8] then boxCache[8], atomicIntegerClass, the thread identity (HOST_STATE_THREAD); the box payload sizes; the kinds with a boxPrimitive cache (B S C I J)
 export const HOST_STATE_THREAD = { valid: 72, object: 76, idValid: 80, id: 88 };
 export const HOST_STATE_STRING_BUILDER = 140, HOST_STATE_CHAR_ARRAY = 144, HOST_STATE_ACCESSIBILITY_MGR = 148, HOST_STATE_ACCESSIBILITY_ENABLED = 152;
 export const HOST_STATE_BINDER_TX = 156, HOST_STATE_CLOCK_FAST = 160, HOST_STATE_CLOCK_SKEW = 168;
-export const HOST_STATE_THREAD_LOCAL = 176, HOST_STATE_UNSAFE_FIELDS = 180, HOST_STATE_UNSAFE_FIELD_COUNT = 184, HOST_STATE_CLOCK_READS = 188, HOST_STATE_CLOCK_ORIGIN = 192, HOST_STATE_CLOCK_FROZEN_AT = 200, HOST_STATE_OBJECT_CLASS = 208, HOST_STATE_SB_APPEND_OBJ_HELPER = 212;
+export const HOST_STATE_THREAD_LOCAL = 176, HOST_STATE_UNSAFE_FIELDS = 180, HOST_STATE_UNSAFE_FIELD_COUNT = 184, HOST_STATE_CLOCK_READS = 188, HOST_STATE_CLOCK_ORIGIN = 192, HOST_STATE_CLOCK_FROZEN_AT = 200, HOST_STATE_OBJECT_CLASS = 208, HOST_STATE_SB_APPEND_OBJ_HELPER = 212, HOST_STATE_RANDOM = 216, HOST_STATE_STRING_BUFFER = 220, HOST_STATE_INTERN_TABLE = 224, HOST_STATE_SAFE_LOCALES = 232;
+export const INTERN_TABLE_SLOTS = 1024;
 const CLASS_THREAD_LOCAL_RECORD = 1 << 19;
 const THREAD_LOCAL_METHODS = new Set(['get()Ljava/lang/Object;', 'set(Ljava/lang/Object;)V', 'remove()V']);
-const VM_HOST_STATE = 44, HOST_STATE_BYTES = 224, HOST_STATE_ENUM = 136, HOST_STATE_BOOLEANS = 128, HOST_STATE_ATOMIC_LONG = 120, HOST_STATE_ATOMIC_BOOLEAN = 124, HOST_STATE_ATOMIC_ARRAY = 116, HOST_STATE_ATOMIC_INTEGER = 64, HOST_STATE_ATOMIC_REFERENCE = 96, HOST_STATE_UPDATERS = 104, UPDATER_BYTES = 16, CLASS_REF_MAP = 8, BOX_CACHE_SLOTS = 256, CACHED_KINDS = [1, 2, 3, 4, 5], CLASS_INSTANCE_SIZE = 4;
+const VM_HOST_STATE = 44, HOST_STATE_BYTES = 248, HOST_STATE_ENUM = 136, HOST_STATE_BOOLEANS = 128, HOST_STATE_ATOMIC_LONG = 120, HOST_STATE_ATOMIC_BOOLEAN = 124, HOST_STATE_ATOMIC_ARRAY = 116, HOST_STATE_ATOMIC_INTEGER = 64, HOST_STATE_ATOMIC_REFERENCE = 96, HOST_STATE_UPDATERS = 104, UPDATER_BYTES = 16, CLASS_REF_MAP = 8, BOX_CACHE_SLOTS = 256, CACHED_KINDS = [1, 2, 3, 4, 5], CLASS_INSTANCE_SIZE = 4;
 const CLASS_VTABLE = 24, CLASS_ITABLE = 32, METHOD_KIND = 12, METHOD_FLAGS = 20, METHOD_VTABLE_INDEX = 24, METHOD_ID = 32;
 const METHOD_UNBOUND = 0x7fff0003, METHOD_THROWABLE_INIT = 0x7fff0004, METHOD_HOST_DISPATCH = 64, M_INTERFACE = 32, M_ABSTRACT = 16, NO_SLOT = 0xffffffff;
 const K_NEW = 3, K_IFIELD = 4, K_SFIELD = 5, K_VIRTUAL = 6, K_SUPER = 7, K_DIRECT = 8, K_STATIC = 9, K_INTERFACE = 10, RESOLVE_CODE = 0xffffffff, RESOLVE_WELL_KNOWN = 0xffffff00, UNRESOLVED = 34;
@@ -109,6 +111,14 @@ export function installHostLinking(linker, runtime, { staticValue }) {
   linker.extraRoots.push([hostState + HOST_STATE_BOOLEANS, 2]); linker.hostStateBooleans = hostState + HOST_STATE_BOOLEANS;
   // (9) the Paint enum constants the paint natives answer (natives.h HostState.paintEnums, paint.h PAINT_ENUM_*): filled by the paint host as it reads them; a root range
   { const table = linker.alloc(4 * PAINT_ENUM_SLOTS); linker.w32(hostState + HOST_STATE_PAINT_ENUMS, table); linker.extraRoots.push([table, PAINT_ENUM_SLOTS]); }
+  // 2-way cache of canonical interned String records for String.intern() (cleared on every GC: not a root range)
+  { const internTable = linker.alloc(4 * INTERN_TABLE_SLOTS); linker.w32(hostState + HOST_STATE_INTERN_TABLE, internTable); }
+  const origArrayClass = linker.arrayClass;
+  linker.arrayClass = function (type) {
+    const info = origArrayClass.call(this, type);
+    if (type === '[C') this.w32(hostState + HOST_STATE_CHAR_ARRAY, info.address);
+    return info;
+  };
 
   // (1) host classes: every slot a host-dispatch record of the class
   const hostClass = linker.hostClass;
@@ -141,6 +151,8 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       if (type === 'Ljava/lang/InheritableThreadLocal;') this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_THREAD_LOCAL_RECORD);
     } else if (UPDATER_CLASSES.has(type) && !info.isInterface) {   // (7): the updaters' payload: the field's offset and the owner's Class record (atomics.c), written when newUpdater made the updater
       info.instanceSize = UPDATER_BYTES; this.w32(info.address + CLASS_INSTANCE_SIZE, UPDATER_BYTES); this.w32(hostState + HOST_STATE_UPDATERS + 4 * UPDATER_CLASSES.get(type), info.address); info.memoryProperty = 'updater';
+    } else if (type === RANDOM && !info.isInterface) {
+      info.instanceSize = 24; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(hostState + HOST_STATE_RANDOM, info.address); info.memoryProperty = 'random';
     } else if (type === STRING_BUILDER && !info.isInterface) {
       info.instanceSize = 24; info.refs = [8]; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
       this.w32(hostState + HOST_STATE_STRING_BUILDER, info.address); this.w32(hostState + HOST_STATE_CHAR_ARRAY, this.classOf('[C').address); info.memoryProperty = 'stringBuilder';
@@ -166,12 +178,16 @@ export function installHostLinking(linker, runtime, { staticValue }) {
         this.w32(hostState + HOST_STATE_SB_APPEND_OBJ_HELPER, helper);
         this.sbAppendObjHelper = helper;
       }
+    } else if (type === STRING_BUFFER && !info.isInterface) {
+      info.instanceSize = 24; info.refs = [8]; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
+      this.w32(hostState + HOST_STATE_STRING_BUFFER, info.address); this.w32(hostState + HOST_STATE_CHAR_ARRAY, this.classOf('[C').address); info.memoryProperty = 'stringBuilder';
     } else if (type === OBJECT) {
       this.w32(hostState + HOST_STATE_OBJECT_CLASS, info.address);
     } else if (type === PAINT && !info.isInterface && info.instanceSize === OBJECT_HEADER) {   // (9)
       info.instanceSize = PAINT_RECORD.end; this.w32(info.address + CLASS_INSTANCE_SIZE, info.instanceSize);
       this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_PAINT_RECORD); info.paintRecord = true;
       info.refs = PAINT_REFERENCES.slice(); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));   // the references a paint holds: traced by the collector
+      if (info.fields.size === 0) info.fields = new Map();
       info.fields.set('mBidiFlags:I', { owner: info, static: false, offset: PAINT_RECORD.bidiFlags, type: 'I', key: `${PAINT}->mBidiFlags:I` });   // a real field: iget/iput and the facade read memory
     } else if (info.superInfo?.paintRecord) info.paintRecord = true;   // (9) a host class below Paint: the payload (its instance size counts it), not the flag
     else if (type === CANVAS && !info.isInterface && info.instanceSize === OBJECT_HEADER) {   // (10)
@@ -216,43 +232,62 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     else if (info.type === THREAD_LOCAL && slot(HOST_STATE_THREAD_LOCAL)) { info.memoryProperty = 'threadLocal'; info.threadLocalRecord = true; }
     else if (parent?.threadLocalRecord && !info.isInterface) info.threadLocalRecord = true;
     else if (UPDATER_CLASSES.has(info.type) && slot(HOST_STATE_UPDATERS + 4 * UPDATER_CLASSES.get(info.type))) info.memoryProperty = 'updater';
+    else if (info.type === RANDOM && slot(HOST_STATE_RANDOM)) info.memoryProperty = 'random';
     else if (info.type === STRING_BUILDER && slot(HOST_STATE_STRING_BUILDER)) { info.memoryProperty = 'stringBuilder'; linker.sbAppendObjHelper = linker.r32(hostState + HOST_STATE_SB_APPEND_OBJ_HELPER); }
+    else if (info.type === STRING_BUFFER && slot(HOST_STATE_STRING_BUFFER)) { info.memoryProperty = 'stringBuilder'; }
     else if (info.type === PAINT && flags & CLASS_PAINT_RECORD) {
       info.paintRecord = true;
+      if (info.fields.size === 0) info.fields = new Map();
       info.fields.set('mBidiFlags:I', { owner: info, static: false, offset: PAINT_RECORD.bidiFlags, type: 'I', key: `${PAINT}->mBidiFlags:I` });
     } else if (parent?.paintRecord) info.paintRecord = true;
     else if (info.type === CANVAS && flags & CLASS_CANVAS_RECORD) info.canvasRecord = true;
     else if (parent?.canvasRecord) info.canvasRecord = true;
   };
 
-  // (9) a class with DEX code below Paint: the payload (its fields follow it), the flag when neither it nor a superclass declares one of the paint natives' methods
-  const PAINT_METHODS = new Set(PAINT_NATIVES), CANVAS_METHODS = new Set(CANVAS_NATIVES), CANVAS_HARDWARE_METHOD = 'isHardwareAccelerated()Z', dexClass = linker.dexClass;
-  linker.dexClass = function (type, cls) {
-    const info = dexClass.call(this, type, cls), parent = info.superInfo;
-    // (7) Enum.ordinal() is final, so the ordinal native answers for every record below Enum. A class below Enum that declares ordinal() all the same (Android refuses to link
-    // it; the JavaScript VM would select its method) switches the native off for good: every call goes to the JavaScript VM's routing again.
-    if (!info.isInterface && !this.enumOrdinalDeclared && (info.methods.has(ENUM_ORDINAL_METHOD) || info.methods.has('name()Ljava/lang/String;'))) {
-      for (let c = parent; c; c = c.superInfo) if (c.type === ENUM) { this.enumOrdinalDeclared = true; this.w32(hostState + HOST_STATE_ENUM, 0); break; }
+  // (9) a class with DEX code below Paint/Canvas/ThreadLocal/Enum: direct callback on Linker instead of a monkey-patched wrapper closure.
+  const PAINT_METHODS = new Set(PAINT_NATIVES), CANVAS_METHODS = new Set(CANVAS_NATIVES), CANVAS_HARDWARE_METHOD = 'isHardwareAccelerated()Z';
+  const declaresMethod = (info, nameSig) => {
+    const cls = info.cls;
+    if (cls !== null) return cls.hasMethod ? cls.hasMethod(nameSig) : cls.methods.has(nameSig);
+    return info.methods.has(nameSig);
+  };
+  const declaresAny = (info, set, exclude = null) => {
+    const cls = info.cls;
+    if (cls !== null) {
+      if (cls.hasAnyMethod) return cls.hasAnyMethod(set, exclude);
+      for (const ns of cls.methods.keys()) if (ns !== exclude && set.has(ns)) return true;
+      return false;
     }
-    if (parent?.paintRecord && !info.isInterface) {
+    for (const nameSig of info.methods.keys()) if (nameSig !== exclude && set.has(nameSig)) return true;
+    return false;
+  };
+  linker.onDexClass = function (info) {
+    if (info.isInterface) return;
+    const parent = info.superInfo;
+    if (parent === null) return;
+    if (!this.enumOrdinalDeclared) {
+      for (let c = parent; c; c = c.superInfo) if (c.type === ENUM) {
+        if (declaresMethod(info, ENUM_ORDINAL_METHOD) || declaresMethod(info, 'name()Ljava/lang/String;')) {
+          this.enumOrdinalDeclared = true; this.w32(hostState + HOST_STATE_ENUM, 0);
+        }
+        break;
+      }
+    }
+    if (parent.paintRecord) {
       info.paintRecord = true;
-      let declares = false; for (const nameSig of info.methods.keys()) if (PAINT_METHODS.has(nameSig)) { declares = true; break; }
-      if (!declares && this.r32(parent.address + CLASS_FLAGS) & CLASS_PAINT_RECORD) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_PAINT_RECORD);
+      if (!declaresAny(info, PAINT_METHODS) && (this.r32(parent.address + CLASS_FLAGS) & CLASS_PAINT_RECORD)) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_PAINT_RECORD);
     }
-    if (parent?.canvasRecord && !info.isInterface) {   // (10) the same rule below Canvas
+    if (parent.canvasRecord) {   // (10) the same rule below Canvas
       info.canvasRecord = true;
-      // two groups (canvas.h): isHardwareAccelerated() (RecordingCanvas declares it) and the rest, each flag kept while neither the class nor a superclass declares a method of its group
-      let declares = false; for (const nameSig of info.methods.keys()) if (CANVAS_METHODS.has(nameSig) && nameSig !== CANVAS_HARDWARE_METHOD) { declares = true; break; }
+      const declares = declaresAny(info, CANVAS_METHODS, CANVAS_HARDWARE_METHOD);
       const inherited = this.r32(parent.address + CLASS_FLAGS);
-      const flags = (declares ? 0 : inherited & CLASS_CANVAS_RECORD) | (info.methods.has(CANVAS_HARDWARE_METHOD) ? 0 : inherited & CLASS_CANVAS_HARDWARE);
+      const flags = (declares ? 0 : inherited & CLASS_CANVAS_RECORD) | (declaresMethod(info, CANVAS_HARDWARE_METHOD) ? 0 : inherited & CLASS_CANVAS_HARDWARE);
       if (flags) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | flags);
     }
-    if (parent?.threadLocalRecord && !info.isInterface) {
+    if (parent.threadLocalRecord) {
       info.threadLocalRecord = true;
-      let declares = false; for (const nameSig of info.methods.keys()) if (THREAD_LOCAL_METHODS.has(nameSig)) { declares = true; break; }
-      if (!declares && (this.r32(parent.address + CLASS_FLAGS) & CLASS_THREAD_LOCAL_RECORD)) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_THREAD_LOCAL_RECORD);
+      if (!declaresAny(info, THREAD_LOCAL_METHODS) && (this.r32(parent.address + CLASS_FLAGS) & CLASS_THREAD_LOCAL_RECORD)) this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_THREAD_LOCAL_RECORD);
     }
-    return info;
   };
 
   // (8) + (10): single buildVtable wrapper — avoids extra closure and skips LAB_HELPERS scan for the >99.9% of DEX classes without a lab helper.
@@ -266,7 +301,7 @@ export function installHostLinking(linker, runtime, { staticValue }) {
       const vt = info.vtable;
       for (let slot = 0; slot < vt.length; slot++) {
         const mi = vt[slot];
-        if (mi.owner.isInterface && !mi.def?.code && !mi.hostDispatch) {
+        if (mi.owner.isInterface && !mi.hasCode && !mi.hostDispatch) {
           if (info.superInfo && info.vtable === info.superInfo.vtable) info.vtable = info.vtable.slice();
           info.vtable[slot] = dispatchRecord(host, mi.name, mi.nameSig.slice(mi.name.length));
         }
@@ -278,6 +313,7 @@ export function installHostLinking(linker, runtime, { staticValue }) {
         const mi = vt[slot];
         if (mi.owner === info && !mi.hostDispatch && runtime.helpedDexMethod(info.type, mi.name, mi.nameSig.slice(mi.name.length))) {
           if (info.superInfo && info.vtable === info.superInfo.vtable) info.vtable = info.vtable.slice();
+          setInfoMethod(info, mi.nameSig, mi);
           info.vtable[slot] = dispatchRecord(info, mi.name, mi.nameSig.slice(mi.name.length), { slot });
         }
       }
@@ -293,47 +329,44 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     table.set(nameSig, mi); return mi;
   };
 
-  // (2), (3), (4), (6): what the linker's own resolution refuses as a gap of the core (UNRESOLVED). A link error the linker answered (RESOLVE_THROW + kind: NoClassDefFoundError,
-  // NoSuchMethodError, NoSuchFieldError, IncompatibleClassChangeError for code of the app or its libraries) stands: the JavaScript VM throws the same error at the same instruction.
+  // (2), (3), (4), (6): what the linker's own resolution refuses as a gap of the core (UNRESOLVED). Installed as a direct fallback callback (zero wrapper overhead on the normal path).
   linker.hostFallback = true;
-  const resolve = linker.resolve;
-  linker.resolve = function (thread, method, what) {
-    const status = resolve.call(this, thread, method, what);
-    if (status !== UNRESOLVED || what === RESOLVE_CODE || what >= RESOLVE_WELL_KNOWN) return status;
-    const u32 = this.u32;
-    const mi = method && !(method & 3) && method < this.top ? this.methodList[u32[(method + METHOD_ID) >>> 2]] : undefined;
-    const entry = mi?.pool?.[what]; if (entry === undefined || !mi.def) return status;
-    const isNum = typeof entry === 'number';
-    const eKind = isNum ? (entry & 15) : entry.kind, eIndex = isNum ? Math.trunc(entry / 16) : entry.index;
-    const dex = mi.def.method.dex, at = mi.poolAddress + 16 * what, refused = this.error;
+  linker.hostFallbackResolve = function (mi, what, entry, eKind, eIndex, dex, at) {
+    if (!mi.dex && !mi.def) return UNRESOLVED;
+    const refused = this.error;
     try {
-      let a = 0, b = 0;
+      let a = 0, b = 0, cacheable = typeof entry === 'number';
       switch (eKind) {
         case K_VIRTUAL: {
           const reference = dex.method(eIndex), info = this.classOf(reference.owner);
-          if (info.vmap.has(reference.name + reference.signature)) return status;
+          if (!info.vtableBuilt) this.ensureVtable(info);
+          if (info.vmap.has(reference.name + reference.signature)) return UNRESOLVED;
           a = dispatchRecord(info, reference.name, reference.signature).address; b = NO_SLOT; break;
         }
         case K_INTERFACE: {
           const reference = dex.method(eIndex), info = this.classOf(reference.owner);
+          if (!info.vtableBuilt) this.ensureVtable(info);
           a = dispatchRecord(info, reference.name, reference.signature, { isInterface: true }).address; break;
         }
         case K_STATIC: case K_DIRECT: case K_SUPER: {   // (6): e.g. a SHIM bridge of a framework class whose DEX lacks the method (APKRuntime.resolveInvoke's deferred bridge)
           const reference = dex.method(eIndex), info = this.classOf(reference.owner);
-          a = callRecord(info, reference, eKind === K_STATIC).address; break;
+          a = callRecord(info, reference, eKind === K_STATIC).address;
+          if (eKind === K_SUPER) cacheable = false;
+          break;
         }
         case K_IFIELD: {   // a field of a class the lab models in JavaScript: the record's `fields` map, as the JavaScript VM keeps it (vmcore/host.h HOST_FIELD)
           const reference = dex.field(eIndex), info = this.classOf(reference.owner);
-          if (this.appCode(info)) { this.error = refused ?? `${mi.key} constant ${what}: no field ${reference.owner}->${reference.name}:${reference.type}`; return status; }
+          if (this.appCode(info)) { this.error = refused ?? `${mi.key} constant ${what}: no field ${reference.owner}->${reference.name}:${reference.type}`; return UNRESOLVED; }
           a = HOST_FIELD; break;
         }
         case K_NEW: {
           const type = dex.typeAt(eIndex), info = this.classOf(type);
-          if (info.cls || info.isInterface || type[0] === '[') { this.error = refused ?? `${mi.key} constant ${what}: new-instance of ${type}`; return status; }
+          if (info.cls || info.isInterface || type[0] === '[') { this.error = refused ?? `${mi.key} constant ${what}: new-instance of ${type}`; return UNRESOLVED; }
           if (runtime.allocatable(type) === false) throw new Error(`the JavaScript VM cannot allocate ${type} either (APKRuntime.allocatable)`);
           a = info.address; break;
         }
         case K_SFIELD: {
+          cacheable = false;   // never prefill host-modelled statics so an sput always runs the check below
           const reference = dex.field(eIndex);
           const units = new Uint16Array(this.memory.buffer, this.r32(mi.address), mi.original.length);
           for (let pc = 0; pc < units.length; pc += instructionUnits(units, pc))
@@ -343,16 +376,19 @@ export function installHostLinking(linker, runtime, { staticValue }) {
           if (reference.type[0] === 'L' || reference.type[0] === '[') this.staticRoots.push(slot);
           a = slot; break;
         }
-        default: return status;
+        default: return UNRESOLVED;
       }
-      u32[(at + 4) >>> 2] = b >>> 0;
-      if (this.unsharedMemory) u32[at >>> 2] = a >>> 0;
-      else Atomics.store(u32, at >>> 2, a >>> 0);
+      const au = a >>> 0, bu = b >>> 0;
+      if (cacheable) this.cacheConstant(dex, entry, au, bu);
+      const u32 = this.u32;
+      u32[(at + 4) >>> 2] = bu;
+      if (this.unsharedMemory) u32[at >>> 2] = au;
+      else Atomics.store(u32, at >>> 2, au);
       this.error = null;
       return 0;
     } catch (error) {
       this.error = `${refused ?? `${mi.key} constant ${what}`}; host linking: ${error?.message ?? error}`;
-      return status;
+      return UNRESOLVED;
     }
   };
 }

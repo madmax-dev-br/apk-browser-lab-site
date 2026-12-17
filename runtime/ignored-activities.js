@@ -39,6 +39,7 @@ export function applyIgnoredActivities(runtime, entries) {
   }
   platform.ignoredActivitiesAll = all;
   platform.ignoredActivities = active.size ? active : null;   // null: the start path pays one property test and nothing else
+  if (active.size) platform._ignoreActivityStart = ignoreActivityStart;
   return statuses;
 }
 

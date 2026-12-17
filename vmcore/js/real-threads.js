@@ -18,7 +18,7 @@ const OP_RESOLVE = 1, OP_BRIDGE = 2, OP_FIELD = 3, OP_EXCEPTION = 4, OP_COLLECT 
 const FLAG_NO_BLOCK = 1;
 const WORKER_STACK_BYTES = 64 * 1024;   // private C/Wasm stack per Worker in metaspace (core.wasm is flat freestanding C)
 const DEFAULT_MAX_WORKERS = 2;
-const TS_ACK_SEQ = 4;                   // ThreadsState.ackSeq (+4, vmcore/threads.h)
+const TS_ACK_SEQ = 4, TS_MULTI_THREAD = 92;  // ThreadsState.ackSeq (+4), multiThread (+92, vmcore/threads.h)
 const T_INTERRUPT = 20, T_FLAGS = 2160; // Thread.interrupt (+20), Thread.flags (+2160, vmcore/threads.h)
 const STATUS_HOST_FAILED = 65, STATUS_HOST_BLOCKED = 66;
 
@@ -76,9 +76,11 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=2c2fcd735e78', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=d33c2fb27420', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
+    // Tell core.wasm (interp.c execute()) that parallel Workers are active so every thread uses atomic lock words, acquire/release loads, and stop-the-world checks.
+    Atomics.store(this.i32, (ts + TS_MULTI_THREAD) >> 2, 1);
 
     const ready = [];
     for (let i = 0; i < this.workerCount; i++) {

@@ -1,11 +1,15 @@
-import { createHostRegistry, bitsDouble, bitsFloat } from './host-contract.js?v=2c2fcd735e78';
+import { createHostRegistry, bitsDouble, bitsFloat } from './host-contract.js?v=d33c2fb27420';
 
 // java.lang.String.format(...) / java.util.Formatter conversions: %s %S %d %x %X %o %c %b %B %h %n %% %f %e %E %g %G with the flags - # + space 0 , ( and
 // argument indices (%1$s, %<s). Number formatting uses ASCII digits with the locale's decimal/grouping separators from Intl. Date/time (%t) and
 // BigInteger arguments (%d %x %X %o, with their sign / '#' / ',' / '(' flags) and BigDecimal arguments (%f %e %E %g %G, HALF_UP like java.util.Formatter) use the original math classes. Contract: java.util.Formatter (android-13.0.0_r1 libcore).
 const STRING = 'Ljava/lang/String;', LOCALE = 'Ljava/util/Locale;', OBJECTS = '[Ljava/lang/Object;';
 const SPEC = /%(\d+\$|<)?([-#+ 0,(]*)(\d+)?(?:\.(\d+))?([tT]?[a-zA-Z%])/g;
-const SEPARATORS = new Map();
+const SEPARATORS = new Map([
+  ['en-US', { group: ',', decimal: '.' }],
+  ['en', { group: ',', decimal: '.' }],
+  ['en-GB', { group: ',', decimal: '.' }],
+]);
 function seps(tag) {
   let s = SEPARATORS.get(tag);
   if (s === undefined) {

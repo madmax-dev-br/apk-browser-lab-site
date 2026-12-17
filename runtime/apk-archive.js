@@ -1,15 +1,21 @@
 // The APK's ZIP container (central directory, bounded entry expansion with CRC checks), apart from the loader so the page can open an archive (an App Bundle's
 // base module, src/aab-bundle.js) without loading the VM. src/apk-loader.js re-exports it. Imports only the light ZIP helpers and APKError.
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { BinaryReader } from './binary-reader.js?v=2c2fcd735e78';
-import { inflateRaw } from './inflate.js?v=2c2fcd735e78';
-import { crc32, inflateEntry } from './zip-entry.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { BinaryReader } from './binary-reader.js?v=d33c2fb27420';
+import { inflateRaw } from './inflate.js?v=d33c2fb27420';
+import { crc32, inflateEntry } from './zip-entry.js?v=d33c2fb27420';
 
 const fail = message => { throw new APKError(message); };
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const MAX_APK = 1024 * 1024 * 1024;
 // The ZIP end record counts entries in 16 bits; this accepts every non-ZIP64 APK.
 const MAX_ZIP_ENTRIES = 65535;
+const DEX_PRECOMPUTED = new WeakMap();
+export function takeDexPrecomputed(bytes) {
+  const pre = DEX_PRECOMPUTED.get(bytes);
+  if (pre !== undefined) DEX_PRECOMPUTED.delete(bytes);
+  return pre ?? null;
+}
 
 /** Central-directory ZIP reader. Entries are expanded on demand with explicit bounds. */
 export class APKArchive {
@@ -107,17 +113,17 @@ export class APKArchive {
       const e = this.entries.get(name);
       if (!e || e.method !== 8 || !Number.isSafeInteger(limit) || e.size > limit || this.prefetched.has(name)) continue;
       let compressed; try { ({ compressed } = this.payload(name)); } catch { continue; }   // a malformed entry fails in extract(), with its own message
-      pending.push({ name, size: e.size, compressed });
+      pending.push({ name, size: e.size, crc: e.crc, compressed });
       this.prefetched.set(name, null);
     }
     if (!pending.length) return;
     pending.sort((a, b) => b.size - a.size);   // Longest Processing Time first so big DEX entries overlap from t=0
     const queue = []; let running = 0;
     const kick = () => { while (running < 6 && queue.length) { const start = queue.shift(); running++; start().finally(() => { running--; kick(); }); } };
-    for (const { name, size, compressed } of pending) {
+    for (const { name, size, crc, compressed } of pending) {
       if (pool) {
         const slot = { limit, ready: null, job: null };
-        slot.job = pool.inflate({ compressed, name, size, limit }).then(res => { if (res) slot.ready = res; return res; }, () => null);
+        slot.job = pool.inflate({ compressed, name, size, crc, limit }).then(res => { if (res) slot.ready = res; return res; }, () => null);
         this.prefetched.set(name, slot);
       } else {
         const slot = { limit, ready: null, job: null };
@@ -129,6 +135,7 @@ export class APKArchive {
     }
     if (!pool && queue.length) kick();
   }
+  clearPrefetch() { this.prefetched?.clear(); }
   async extract(name, limit) {
     const e = this.entries.get(name);
     if (!Number.isSafeInteger(limit) || limit < 0) fail('APK extraction requires a nonnegative byte limit');
@@ -139,7 +146,7 @@ export class APKArchive {
     else {
       const ahead = this.prefetched?.get(name); if (ahead) this.prefetched.delete(name);
       const done = ahead && ahead.limit === limit ? await ahead.job : null;   // a helper's result, or null: expand here (a helper error is reproduced with this thread's message)
-      if (done) { data = done.bytes; crc = done.crc; }
+      if (done) { data = done.bytes; crc = done.crc; if (done.dexPre) DEX_PRECOMPUTED.set(data, done.dexPre); }
       else if (e.size <= 32768) {
         try { data = inflateRaw(compressed, e.size); }
         catch { data = await inflateEntry(compressed, { name, size: e.size, limit }); }

@@ -1,7 +1,7 @@
-import { FrameworkXmlProvider } from './framework-xml-provider.js?v=2c2fcd735e78';
-import { AndroidResources } from './android-resources.js?v=2c2fcd735e78';
-import { inflateRaw } from './inflate.js?v=2c2fcd735e78';
-import { crc32 } from './zip-entry.js?v=2c2fcd735e78';
+import { FrameworkXmlProvider } from './framework-xml-provider.js?v=d33c2fb27420';
+import { AndroidResources } from './android-resources.js?v=d33c2fb27420';
+import { inflateRaw } from './inflate.js?v=d33c2fb27420';
+import { crc32 } from './zip-entry.js?v=d33c2fb27420';
 
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -36,7 +36,16 @@ async function boundedBytes(response, limit, label) {
   while (true) { const { value, done } = await reader.read(); if (done) break; length += value.byteLength; if (length > limit) { await reader.cancel(); throw new Error(`${label} exceeds limit`); } chunks.push(value); }
   const bytes = new Uint8Array(length); let at = 0; for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength; } return bytes;
 }
-async function digest(bytes) { if (!globalThis.crypto?.subtle) throw new Error('Framework resource integrity requires Web Crypto'); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join(''); }
+async function digest(bytes) {
+  if (!globalThis.crypto?.subtle) throw new Error('Framework resource integrity requires Web Crypto');
+  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+    const pre = globalThis.__apkBootstrapDigests?.get(bytes.buffer);
+    if (pre !== undefined) { globalThis.__apkBootstrapDigests.delete(bytes.buffer); return pre; }
+  }
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  let s = ''; for (let i = 0; i < d.length; i++) s += (d[i] < 16 ? '0' : '') + d[i].toString(16);
+  return s;
+}
 
 /** A licensed, partial resource data profile. It contains no SDK class stubs or image assets. */
 export class FrameworkResourceProvider {
@@ -75,48 +84,76 @@ export class FrameworkResourceProvider {
       }
       return { compressed, bytes: null, sha256: null, compressedSha256: null };
     }).then(value => ({ value }), error => ({ error })) : null;
+    let binaryBytes = null;
     if (!data) {
       if (!this.url || !this.provenanceURL || typeof this.fetch !== 'function') throw new Error('Framework resources need injected data or local asset and provenance URLs');
       const [provenanceResponse, dataResponse] = await Promise.all([this.fetch(this.provenanceURL), this.fetch(this.url)]);   // together: one round trip
       metadata = JSON.parse(utf8.decode(await boundedBytes(provenanceResponse, 1024 * 1024, 'Framework resource provenance')));
-      const compressed = await boundedBytes(dataResponse, 16 * 1024 * 1024, 'Framework resource data');
-      const pool = getPool();
-      let bytes = compressed;
-      if (String(this.url).split('?')[0].endsWith('.gz') && compressed[0] === 0x1f && compressed[1] === 0x8b) {
-        if (pool?.available) {
-          try { const res = await pool.gunzip(compressed, { limit: MAX_DATA_BYTES, label: 'Expanded framework resource data', digest: true }); bytes = res.bytes; sha256 = res.sha256; }
-          catch { bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data'); }
-        } else {
-          bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data');
+      const rawUrl = String(this.url).split('?')[0];
+      if (rawUrl.endsWith('.bin') && typeof metadata.binarySha256 === 'string') {
+        const bytes = await boundedBytes(dataResponse, 16 * 1024 * 1024, 'Framework resource binary data');
+        if (metadata.binaryBytes != null && bytes.length !== metadata.binaryBytes) throw new Error('Original framework resource binary size mismatch');
+        sha256 = await digest(bytes);
+        if (sha256 !== metadata.binarySha256) throw new Error('Original framework resource binary SHA-256 mismatch');
+        binaryBytes = bytes;
+      } else {
+        const compressed = await boundedBytes(dataResponse, 16 * 1024 * 1024, 'Framework resource data');
+        const pool = getPool();
+        let bytes = compressed;
+        if (rawUrl.endsWith('.gz') && compressed[0] === 0x1f && compressed[1] === 0x8b) {
+          if (pool?.available) {
+            try { const res = await pool.gunzip(compressed, { limit: MAX_DATA_BYTES, label: 'Expanded framework resource data', digest: true }); bytes = res.bytes; sha256 = res.sha256; }
+            catch { bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data'); }
+          } else {
+            bytes = await gunzipBounded(compressed, MAX_DATA_BYTES, 'Expanded framework resource data');
+          }
         }
+        sha256 ??= await digest(bytes);
+        if (sha256 !== metadata.sha256) throw new Error('Original framework resource JSON SHA-256 mismatch');
+        data = JSON.parse(utf8.decode(bytes));
       }
-      sha256 ??= await digest(bytes);
-      if (sha256 !== metadata.sha256) throw new Error('Original framework resource JSON SHA-256 mismatch');
-      data = JSON.parse(utf8.decode(bytes));
     }
-    const table = AndroidResources.fromJSON(data, { sourceCookie: 2, ownData: !this.data });
-    data = null;
+    const table = binaryBytes ? AndroidResources.fromBinary(binaryBytes, { sourceCookie: 2 }) : AndroidResources.fromJSON(data, { sourceCookie: 2, ownData: !this.data });
+    data = null; binaryBytes = null;
     const result = { table, metadata: { ...metadata, enabled: true, selectedUniqueResourceIds: table.entries.size, sha256: sha256 || null, integrity: sha256 ? 'verified-SHA-256' : 'injected-object', executable: false, selectedProfile: 'unqualified-original-variants-only' } };
     let xmlProvider = typeof this.xmlProvider === 'function' ? this.xmlProvider(table) : this.xmlProvider;
     if (!xmlProvider && this.xmlIndexURL && this.xmlDataURL) xmlProvider = new FrameworkXmlProvider({ table, indexURL: this.xmlIndexURL, dataURL: this.xmlDataURL, sourceArscSha256: metadata.sourceArscSha256 || null, fetchImpl: this.fetch, indexResponse: xmlIndexResponse, dataResponse: xmlDataResponse, preExpandedData: xmlDataReady, inflatePool: this.inflatePool });
     if (xmlProvider) { if (!xmlProvider.table) xmlProvider.table = table; const xml = await xmlProvider.load(); result.getXml = xml.getXml; result.metadata.xml = xml.metadata; }
-    // Optional compiled framework 9-patch PNGs (mdpi); absence is explicit: a 9-patch resource that needs them fails with its resource id.
+    // Optional compiled framework 9-patch PNGs (mdpi): bytes expanded asynchronously, parsed lazily on first read of table.ninePatch.
     if (ninePatchReady) {
       try {
         const fetched = await ninePatchReady; if (fetched.error) throw fetched.error;
-        const parsed = JSON.parse(utf8.decode(fetched.bytes)); if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.entries) || parsed.density !== 160) throw new Error('Invalid framework 9-patch data');
-        table.ninePatch = new Map(parsed.entries.map(entry => {
-          let raw = entry.data, decoded = null;
-          return [entry.id >>> 0, {
-            name: entry.name,
-            path: entry.path,
-            get bytes() {
-              if (decoded === null) { const binary = atob(raw); decoded = Uint8Array.from(binary, c => c.charCodeAt(0)); raw = null; }
-              return decoded;
-            },
-          }];
-        }));
-        result.metadata.ninePatch = { entries: table.ninePatch.size, density: 160 };
+        let rawBytes = fetched.bytes;
+        Object.defineProperty(table, 'ninePatch', {
+          configurable: true,
+          enumerable: true,
+          get() {
+            let map;
+            try {
+              const parsed = JSON.parse(utf8.decode(rawBytes)); rawBytes = null;
+              if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.entries) || parsed.density !== 160) throw new Error('Invalid framework 9-patch data');
+              map = new Map(parsed.entries.map(entry => {
+                let raw = entry.data, decoded = null;
+                return [entry.id >>> 0, {
+                  name: entry.name,
+                  path: entry.path,
+                  get bytes() {
+                    if (decoded === null) { const binary = atob(raw); decoded = Uint8Array.from(binary, c => c.charCodeAt(0)); raw = null; }
+                    return decoded;
+                  },
+                }];
+              }));
+              result.metadata.ninePatch = { entries: map.size, density: 160 };
+            } catch (error) {
+              rawBytes = null; map = new Map();
+              result.metadata.ninePatch = { entries: 0, error: String(error.message || error) };
+            }
+            Object.defineProperty(table, 'ninePatch', { value: map, writable: true, enumerable: true, configurable: true });
+            return map;
+          },
+          set(v) { Object.defineProperty(table, 'ninePatch', { value: v, writable: true, enumerable: true, configurable: true }); },
+        });
+        result.metadata.ninePatch = { lazy: true, density: 160 };
       } catch (error) { result.metadata.ninePatch = { entries: 0, error: String(error.message || error) }; }
     }
     onProgress?.({ phase: 'framework-resources', completed: 1, total: 1, message: `Framework data ready: ${table.entries.size} original IDs` });

@@ -3,14 +3,21 @@
 // link holds the app for seconds) followed by a SHA-256 in JavaScript (about 20 ms per MB). The shelf keeps every font file that was read and passed its check in the Cache API, and the
 // next time the page opens they are brought to memory and hashed by WebCrypto while the Worker waits for an APK. Nothing is trusted because it came from here: the reader compares the
 // same pinned size and digest, and a copy that does not match is dropped and read again from the server. Without the Cache API or WebCrypto everything works as before. No process.*.
-import { DIGESTS } from './crypto-host.js?v=2c2fcd735e78';
-import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=2c2fcd735e78';
+import { DIGESTS } from './crypto-host.js?v=d33c2fb27420';
+import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=d33c2fb27420';
 
 export const SHELF_NAME = 'apk-web-lab-fonts-1', SHELF_BYTES = 24 * 1024 * 1024;
-const hex = bytes => [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+const HEX_BYTE = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+const hex = bytes => { let s = ''; for (let i = 0; i < bytes.length; i++) s += HEX_BYTE[bytes[i]]; return s; };
 
 /** SHA-256 of `bytes`, hex: the one worked out ahead, else worked out now. */
-export function sha256Hex(bytes) { return knownDigest(bytes) ?? hex(DIGESTS['SHA-256'].fn(bytes)); }
+export function sha256Hex(bytes) {
+  const known = knownDigest(bytes);
+  if (known !== null) return known;
+  const digest = hex(DIGESTS['SHA-256'].fn(bytes));
+  noteDigest(bytes, digest);
+  return digest;
+}
 /** Works out the SHA-256 of `bytes` ahead, where WebCrypto exists (a secure context). */
 export async function digestAhead(bytes, subtle = globalThis.crypto?.subtle) {
   if (!subtle) return;

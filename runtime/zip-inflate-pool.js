@@ -5,7 +5,7 @@
 // failed in any way (an error, a crash, no helper left), expands the entry on its own thread, so results and error messages are those of the sequential path.
 // The VM Worker starts the pool when the page opens (src/apk-worker.js warmAssets): the helpers load their two modules and warm crc32 while the user picks an APK.
 
-import { crc32Combine } from './zip-entry.js?v=2c2fcd735e78';
+import { crc32Combine } from './zip-entry.js?v=d33c2fb27420';
 
 /** `create()` makes one helper: an object with postMessage(message, transfer), terminate(), and the onmessage / onerror properties of a Worker. */
 export class InflatePool {
@@ -16,8 +16,10 @@ export class InflatePool {
   /** A pool of module Workers on src/zip-inflate-worker.js, sized by the machine's cores (the VM Worker keeps one); null where Workers or DecompressionStream are missing. */
   static forBrowser({ size = null, url = null } = {}) {
     if (typeof Worker !== 'function' || typeof DecompressionStream !== 'function') return null;
-    const cores = Number(globalThis.navigator?.hardwareConcurrency) || 2, workerURL = url ?? new URL(`./zip-inflate-worker.js${new URL(import.meta.url).search}`, import.meta.url);
-    return new InflatePool({ size: size ?? Math.max(1, Math.min(4, cores - 1)), create: () => new Worker(workerURL, { type: 'module', name: 'apk-zip-inflate' }) });
+    const cores = Number(globalThis.navigator?.hardwareConcurrency) || 2, workerURL = url ?? new URL(`./zip-inflate-worker-bundle.js${new URL(import.meta.url).search}`, import.meta.url);
+    const adopted = !url && Array.isArray(globalThis.__apkBootInflateWorkers) ? globalThis.__apkBootInflateWorkers.splice(0) : [];
+    const targetSize = size ?? (adopted.length || Math.max(1, Math.min(4, cores - 1)));
+    return new InflatePool({ size: targetSize, create: () => adopted.shift() ?? new Worker(workerURL, { type: 'module', name: 'apk-zip-inflate' }) });
   }
   /** Starts the helpers (idempotent). A helper that cannot be created is left out; with none, inflate() rejects and the caller expands on its own thread. */
   start() {
@@ -34,13 +36,13 @@ export class InflatePool {
   }
   get available() { return (this.helpers?.length ?? 0) > 0; }
   /** Expands one entry in the least loaded helper: resolves { bytes, crc } (bytes transferred back), rejects on any helper error. `compressed` is copied, never detached. */
-  inflate({ compressed, name, size, limit }) {
+  inflate({ compressed, name, size, crc, limit }) {
     this.start();
     if (!this.helpers.length) return Promise.reject(new Error('no APK inflate helper'));
     const helper = this.helpers.reduce((best, h) => h.queuedBytes < best.queuedBytes ? h : best), id = this.nextId++, copy = compressed.slice();
     return new Promise((resolve, reject) => {
       helper.jobs.set(id, { resolve, reject, bytes: compressed.length }); helper.queuedBytes += compressed.length; this.stats.jobs++; this.stats.bytes += compressed.length;
-      try { helper.worker.postMessage({ id, compressed: copy.buffer, name, size, limit }, [copy.buffer]); }
+      try { helper.worker.postMessage({ id, compressed: copy.buffer, name, size, crc, limit }, [copy.buffer]); }
       catch (error) { this.crash(helper, error); }
     });
   }
@@ -104,7 +106,7 @@ export class InflatePool {
     if (job.crc) { if (Number.isInteger(data.crc)) job.resolve(data.crc >>> 0); else job.reject(new Error(String(data?.error ?? 'APK helper gave no CRC'))); return; }
     if (job.digest) { if (data.digest instanceof ArrayBuffer) job.resolve(data.digest); else job.reject(new Error(String(data?.error ?? 'APK helper gave no digest'))); return; }
     if (job.image) { if (data.bytes instanceof Uint8Array && typeof data.sum === 'string') job.resolve({ bytes: data.bytes, sum: data.sum, ms: data.ms }); else job.reject(new Error(String(data?.error ?? 'APK helper gave no image file'))); return; }
-    if (data.bytes instanceof Uint8Array && Number.isInteger(data.crc)) job.resolve({ bytes: data.bytes, crc: data.crc >>> 0 });
+    if (data.bytes instanceof Uint8Array && Number.isInteger(data.crc)) job.resolve({ bytes: data.bytes, crc: data.crc >>> 0, ...(data.dexPre ? { dexPre: data.dexPre } : {}) });
     else { this.stats.failed++; job.reject(new Error(String(data?.error ?? 'APK inflate helper gave no result'))); }
   }
   /** A helper that failed outright: its jobs are rejected (their callers expand on their own thread) and it takes no more work. */

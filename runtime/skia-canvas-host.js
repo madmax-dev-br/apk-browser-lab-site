@@ -1,23 +1,23 @@
-import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=2c2fcd735e78';
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
-import {APKError} from './apk-runtime.js?v=2c2fcd735e78';
-import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=2c2fcd735e78';
-import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=2c2fcd735e78';
-import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=2c2fcd735e78';
-import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=2c2fcd735e78';
-import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=2c2fcd735e78';
-import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=2c2fcd735e78';
-import {makeSkiaColorFilter} from './color-filter-native.js?v=2c2fcd735e78';
-import {createBitmapHost} from './bitmap-host.js?v=2c2fcd735e78';
-import { gcRoot, markNoJavaRefs } from './heap-gc.js?v=2c2fcd735e78';
-import {sha256Hex} from './sha256-sync.js?v=2c2fcd735e78';
-import {colorLongToArgb} from './color-long.js?v=2c2fcd735e78';
-import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=2c2fcd735e78';
-import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=2c2fcd735e78';
-import {renderNodeByHandle} from './rendernode-native.js?v=2c2fcd735e78';
-import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=2c2fcd735e78';
-import {BUCKET} from './time-breakdown.js?v=2c2fcd735e78';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=2c2fcd735e78';
+import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=d33c2fb27420';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
+import {APKError} from './apk-runtime.js?v=d33c2fb27420';
+import {getVectorGraphics,preConcatCanvasMatrix} from './vector-native.js?v=d33c2fb27420';
+import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=d33c2fb27420';
+import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=d33c2fb27420';
+import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=d33c2fb27420';
+import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=d33c2fb27420';
+import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=d33c2fb27420';
+import {makeSkiaColorFilter} from './color-filter-native.js?v=d33c2fb27420';
+import {createBitmapHost} from './bitmap-host.js?v=d33c2fb27420';
+import { gcRoot, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=d33c2fb27420';
+import {sha256Hex} from './sha256-sync.js?v=d33c2fb27420';
+import {colorLongToArgb} from './color-long.js?v=d33c2fb27420';
+import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=d33c2fb27420';
+import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=d33c2fb27420';
+import {renderNodeByHandle} from './rendernode-native.js?v=d33c2fb27420';
+import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=d33c2fb27420';
+import {BUCKET} from './time-breakdown.js?v=d33c2fb27420';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=d33c2fb27420';
 const PATH='Landroid/graphics/Path;',CANVAS='Landroid/graphics/Canvas;';
 const isIdentityCommandMatrix=m=>!m||(m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&m[4]===0&&m[5]===0&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1)));
 const isTranslationCommandMatrix=m=>!!m&&m[0]===1&&m[1]===0&&m[2]===0&&m[3]===1&&(m.length<=6||(m[6]===0&&m[7]===0&&m[8]===1));
@@ -991,7 +991,7 @@ export function createSkiaCanvasHost(runtime,backend){
  const matrixHost=createMatrixAllocationHost();
  const CK=backend.CanvasKit,paths=new Map(),pathHandles=new Map(),keys=new Set();
  // The host's state is one object (host.state), so that a snapshot sees it (docs/SNAPSHOT-RESTORE.md stage 4): a closure's own variables are invisible to any walk.
- const S={nextPathHandle:0x620000000n,pathCells:0,clipCells:0,customCount:0,specSeq:0,paths,pathHandles,typefaces:gcRoot(new Map()),faceCache:gcRoot(new Map()),fontFiles:markNoJavaRefs(new Map())};
+ const S=withGcRootOwner(runtime?.platform??null,()=>({nextPathHandle:0x620000000n,pathCells:0,clipCells:0,customCount:0,specSeq:0,paths,pathHandles,typefaces:gcRoot(new Map()),faceCache:gcRoot(new Map()),fontFiles:markNoJavaRefs(new Map())}));
  // on the host object the runtime's tables reach, so the collector's host walk would see these: they keep no Java object alive (a Path's SkPath dies with the Path, by its cleaner), as when they were closure variables; pathHandles maps a native handle to the Path's reference number, not to the Path, so that no walk finds a Java object in it
  markNoJavaRefs(paths);markNoJavaRefs(pathHandles);
  // pathCells only grows between recounts (a reset or a released Path does not subtract): past the limit it is recounted over the live paths, so the guard bounds

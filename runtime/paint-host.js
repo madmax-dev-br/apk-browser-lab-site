@@ -1,8 +1,8 @@
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
-import { addCleaner, defineCleanerKind, snapshotSymbol } from './snapshot-kinds.js?v=2c2fcd735e78';
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { snapshotPaintColorFilter } from './color-filter-native.js?v=2c2fcd735e78';
-import { colorLongToArgb } from './color-long.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
+import { addCleaner, defineCleanerKind, snapshotSymbol } from './snapshot-kinds.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { snapshotPaintColorFilter } from './color-filter-native.js?v=d33c2fb27420';
+import { colorLongToArgb } from './color-long.js?v=d33c2fb27420';
 
 const PAINT = 'Landroid/graphics/Paint;';
 const METRICS = 'Landroid/graphics/Paint$FontMetrics;', METRICS_INT = 'Landroid/graphics/Paint$FontMetricsInt;';
@@ -259,18 +259,23 @@ export function createPaintHost() {
       if(name==='getRunAdvance'){
         if(nullish(args[1]))runtime.throwJava('Ljava/lang/IllegalArgumentException;','text cannot be null');
         const isArray=method.parameters[0]==='[C',text=args[1],start=args[2],end=args[3],contextStart=args[4],contextEnd=args[5],isRtl=!!args[6],offset=args[7];
-        const length=isArray?runtime.array(text).elements.length:typeof text==='string'?text.length:runtime.dispatch({owner:runtime.typeOf(text),name:'length',parameters:[],result:'I',signature:'()I'},[text],'virtual');
+        const stringChars=!isArray?(typeof text==='string'?text:runtime.object(text).type==='Ljava/lang/String;'?runtime.stringCharacters(text):null):null;
+        const length=isArray?runtime.array(text).elements.length:stringChars!==null?stringChars.length:runtime.dispatch({owner:runtime.typeOf(text),name:'length',parameters:[],result:'I',signature:'()I'},[text],'virtual');
         if(contextStart<0||start<contextStart||offset<start||end<offset||contextEnd<end||contextEnd>length)runtime.throwJava('Ljava/lang/IndexOutOfBoundsException;','Invalid Paint run/context range');
         if(start===end)return rawFloat(0);
         if(contextEnd-contextStart>65536)fail('Run context exceeds65536UTF16units');
         pull(runtime,paint,args[0]);if(paint.hyphenEdit)fail('Run advance with Android hyphen editing requires an implemented Minikin backend');
-        let chars;
-        if(isArray){const source=runtime.array(text);if(source.type!=='[C')runtime.throwJava('Ljava/lang/ClassCastException;','Paint run requires char[]');chars=source.elements.slice(contextStart,contextEnd);}
-        else{const buffer=runtime.newArray('[C',contextEnd-contextStart);runtime.dispatch({owner:'Landroid/text/TextUtils;',name:'getChars',parameters:['Ljava/lang/CharSequence;','I','I','[C','I'],result:'V',signature:'(Ljava/lang/CharSequence;II[CI)V'},[text,contextStart,contextEnd,buffer,0],'static');chars=runtime.array(buffer).elements;}
-        let content='';for(let from=0;from<chars.length;from+=16384)content+=String.fromCharCode(...chars.slice(from,from+16384));
+        if(!runtime.skiaHost?.measureRun)fail('Paint run advance requires the verified Skia shaping backend');
+        let content;
+        if(stringChars!==null){content=contextStart===0&&contextEnd===stringChars.length?stringChars:stringChars.slice(contextStart,contextEnd);}
+        else{
+          let chars;
+          if(isArray){const source=runtime.array(text);if(source.type!=='[C')runtime.throwJava('Ljava/lang/ClassCastException;','Paint run requires char[]');chars=source.elements.slice(contextStart,contextEnd);}
+          else{const buffer=runtime.newArray('[C',contextEnd-contextStart);runtime.dispatch({owner:'Landroid/text/TextUtils;',name:'getChars',parameters:['Ljava/lang/CharSequence;','I','I','[C','I'],result:'V',signature:'(Ljava/lang/CharSequence;II[CI)V'},[text,contextStart,contextEnd,buffer,0],'static');chars=runtime.array(buffer).elements;}
+          content='';for(let from=0;from<chars.length;from+=16384)content+=String.fromCharCode(...chars.slice(from,from+16384));
+        }
         // Partial/RTL items: the whole context is shaped (joining and clusters need it) and the advance is the sum of the cluster boxes of [start,offset).
         // Plain Latin partial LTR items stay unsupported: Minikin shapes them as their own run, and cross-boundary kerning would differ.
-        pull(runtime,paint,args[0]);if(!runtime.skiaHost?.measureRun)fail('Paint run advance requires the verified Skia shaping backend');
         // A Latin LTR item inside a larger context (a styled span of a line): Minikin shapes [start, end) as its own run -- the context only matters to contextual scripts and
         // bidi -- so the item is shaped alone and the advance is the clusters of [start, offset), including the kerning that applies inside the item.
         if(!isRtl&&(start!==contextStart||end!==contextEnd)&&/^[\u0020-\u024f]*$/.test(content)){
@@ -287,7 +292,8 @@ export function createPaintHost() {
         // getFontMetricsIntForText): ascent/descent are the extent of every font the run uses (MinikinUtils::getFontExtent), top/bottom are the primary font's widened to them.
         const [, text, start, count, contextStart, contextCount, , out] = args, isArray = method.parameters[0] === '[C', illegal = message => runtime.throwJava('Ljava/lang/IllegalArgumentException;', message);
         if (nullish(text)) illegal('text must not be null');
-        const length = isArray ? runtime.array(text).elements.length : typeof text === 'string' ? text.length : runtime.dispatch({ owner: 'Ljava/lang/CharSequence;', name: 'length', parameters: [], result: 'I', signature: '()I' }, [text], 'virtual');
+        const stringChars = !isArray ? (typeof text === 'string' ? text : runtime.object(text).type === 'Ljava/lang/String;' ? runtime.stringCharacters(text) : null) : null;
+        const length = isArray ? runtime.array(text).elements.length : stringChars !== null ? stringChars.length : runtime.dispatch({ owner: 'Ljava/lang/CharSequence;', name: 'length', parameters: [], result: 'I', signature: '()I' }, [text], 'virtual');
         if (start < 0 || start >= length) illegal('start argument is out of bounds.');
         if (count < 0 || start + count > length) illegal('count argument is out of bounds.');
         if (contextStart < 0 || contextStart >= length) illegal('ctxStart argument is out of bounds.');
@@ -296,7 +302,7 @@ export function createPaintHost() {
         if (count > 65536) fail('Font metrics text exceeds 65536 UTF-16 units');
         if (!runtime.skiaHost?.measureText) fail('Paint font metrics require the verified native Skia font backend');
         let content = '';
-        if (typeof text === 'string') content = text.slice(start, start + count);
+        if (stringChars !== null) content = stringChars.slice(start, start + count);
         else { const units = isArray ? runtime.array(text).elements.slice(start, start + count) : (() => { const ref = runtime.newArray('[C', count); runtime.dispatch({ owner: 'Landroid/text/TextUtils;', name: 'getChars', parameters: ['Ljava/lang/CharSequence;', 'I', 'I', '[C', 'I'], result: 'V', signature: '(Ljava/lang/CharSequence;II[CI)V' }, [text, start, start + count, ref, 0], 'static'); return runtime.array(ref).elements; })(); for (let at = 0; at < units.length; at += 16384) content += String.fromCharCode(...units.slice(at, at + 16384)); }
         const plain = { ...pull(runtime, paint, args[0]), letterSpacing: 0, wordSpacing: 0, hyphenEdit: 0 }, primary = runtime.skiaHost.measureText('', plain).metrics, extent = content ? runtime.skiaHost.measureText(content, plain).metrics : primary;
         const ascent = extent.ascent, descent = extent.descent, top = Math.min(ascent, primary.bounds?.[1]), bottom = Math.max(descent, primary.bounds?.[3]);

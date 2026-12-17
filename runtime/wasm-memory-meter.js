@@ -13,14 +13,36 @@ export function trackWasmMemory(memory, WA = globalThis.WebAssembly) {
 }
 function noteImports(imports, WA) {
   if (!imports || typeof imports !== 'object') return;
-  for (const namespace of Object.values(imports)) { if (namespace instanceof WA.Memory) trackWasmMemory(namespace, WA); else if (namespace && typeof namespace === 'object') for (const value of Object.values(namespace)) if (value instanceof WA.Memory) trackWasmMemory(value, WA); }
+  for (const nsKey in imports) {
+    const namespace = imports[nsKey];
+    if (namespace instanceof WA.Memory) trackWasmMemory(namespace, WA);
+    else if (namespace && typeof namespace === 'object') {
+      if (namespace.memory instanceof WA.Memory) {
+        trackWasmMemory(namespace.memory, WA);
+        if (nsKey === 'env') continue;
+      }
+      for (const key in namespace) {
+        const value = namespace[key];
+        if (value instanceof WA.Memory) trackWasmMemory(value, WA);
+      }
+    }
+  }
 }
-function noteInstance(instance, WA) { try { for (const value of Object.values(instance?.exports ?? {})) if (value instanceof WA.Memory) trackWasmMemory(value, WA); } catch { /* an exports object that cannot be listed holds nothing to add */ } }
+function noteInstance(instance, WA, imports = null) {
+  try {
+    const exports = instance?.exports;
+    if (!exports) return;
+    if (exports.memory instanceof WA.Memory) { trackWasmMemory(exports.memory, WA); return; }
+    // Dynamic-linking side modules (e.g. libc++_shared.so with 7,785 exports) import env.memory and never export a second memory; skip scanning thousands of function/global exports.
+    if (imports?.env?.memory instanceof WA.Memory) return;
+    for (const key in exports) { const value = exports[key]; if (value instanceof WA.Memory) trackWasmMemory(value, WA); }
+  } catch { /* an exports object that cannot be listed holds nothing to add */ }
+}
 
 /** Wraps the three ways an instance is made, once per scope. The wrappers return exactly what the originals return; a failure of the bookkeeping never reaches the caller. */
 export function installWasmMemoryMeter(WA = globalThis.WebAssembly) {
   if (!WA || WA.__apkwebMemoryMeter) return false;
-  const note = (imports, instance) => { try { noteImports(imports, WA); if (instance) noteInstance(instance, WA); } catch { /* bookkeeping only */ } };
+  const note = (imports, instance) => { try { noteImports(imports, WA); if (instance) noteInstance(instance, WA, imports); } catch { /* bookkeeping only */ } };
   const instantiate = WA.instantiate, streaming = WA.instantiateStreaming, Instance = WA.Instance;
   WA.instantiate = function (source, imports, ...rest) { note(imports, null); return instantiate.call(WA, source, imports, ...rest).then(result => { note(null, result instanceof Instance ? result : result?.instance); return result; }); };
   if (typeof streaming === 'function') WA.instantiateStreaming = function (source, imports, ...rest) { note(imports, null); return streaming.call(WA, source, imports, ...rest).then(result => { note(null, result?.instance); return result; }); };

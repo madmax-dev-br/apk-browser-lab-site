@@ -1,6 +1,7 @@
-import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=2c2fcd735e78';
+import { sharedAssetBytes, knownDigest, noteDigest } from './shared-asset-bytes.js?v=d33c2fb27420';
 
 const TYPES = { character: 0, word: 1, line: 2, sentence: 3 };
+const UTF8_DECODER = new TextDecoder();
 // MAX_REGEX_INPUT: the text a Matcher runs over (an app may match a whole JSON or HTML response, which Android does not bound): copied as UTF-16 into the module's 64 MiB, so at
 // most 16 MiB of it; the break iterators keep the 64 Ki units of their wrapper (icu-break-wrapper.cpp).
 const MAX_REGEX_INPUT = 8 * 1024 * 1024;
@@ -19,7 +20,21 @@ async function checked(value, record, maximum, name) {
   if (hex !== record.sha256) fail(`invalid ${name} size/digest`);
   return data;
 }
-function createRegexSessionFactory(api, allocate, errorName) {
+function createMemoryViews(api) {
+  let buf = null, dv = null, u8 = null, u16 = null, i32 = null;
+  return () => {
+    const cur = api.memory.buffer;
+    if (cur !== buf) {
+      buf = cur;
+      dv = new DataView(cur);
+      u8 = new Uint8Array(cur);
+      u16 = new Uint16Array(cur);
+      i32 = new Int32Array(cur);
+    }
+    return { dv, u8, u16, i32 };
+  };
+}
+function createRegexSessionFactory(api, allocate, errorName, views) {
   let sequence = 0, totalHandles = 0;
   const check = () => {
     const code = api.icu_regex_status(); if (code <= 0) return;
@@ -30,9 +45,16 @@ function createRegexSessionFactory(api, allocate, errorName) {
   const limit = message => { const error = new Error(`ICU regex bounded backend: ${message}`); error.name = 'ICURegexLimitError'; throw error; };
   const utf16 = (value, maximum) => {
     if (typeof value !== 'string' || value.length > maximum) limit(`string exceeds ${maximum} UTF-16 units`);
-    const pointer = allocate((value.length + 1) * 2), view = new DataView(api.memory.buffer);
-    for (let i = 0; i < value.length; i++) view.setUint16(pointer + i * 2, value.charCodeAt(i), true);
-    view.setUint16(pointer + value.length * 2, 0, true); return pointer;
+    const len = value.length, pointer = allocate((len + 1) * 2), { dv, u16 } = views();
+    if ((pointer & 1) === 0) {
+      const base = pointer >>> 1;
+      for (let i = 0; i < len; i++) u16[base + i] = value.charCodeAt(i);
+      u16[base + len] = 0;
+    } else {
+      for (let i = 0; i < len; i++) dv.setUint16(pointer + i * 2, value.charCodeAt(i), true);
+      dv.setUint16(pointer + len * 2, 0, true);
+    }
+    return pointer;
   };
   return function createRegexSession() {
     if (typeof api.icu_regex_compile !== 'function') fail('original regex module is unavailable');
@@ -52,7 +74,17 @@ function createRegexSessionFactory(api, allocate, errorName) {
       const value = get(token, 'matcher'), groups = groupCount(token) + 1;
       if (groups > 1025) limit('capture group limit exceeded');
       const pointer = allocate(groups * 2 * 4);
-      try { const count = native('icu_regex_groups', value.pointer, pointer, groups * 2); return Array.from({ length: count }, (_, index) => new DataView(api.memory.buffer).getInt32(pointer + index * 4, true)); }
+      try {
+        const count = native('icu_regex_groups', value.pointer, pointer, groups * 2);
+        const { dv, i32 } = views(), out = new Array(count);
+        if ((pointer & 3) === 0) {
+          const base = pointer >>> 2;
+          for (let i = 0; i < count; i++) out[i] = i32[base + i];
+        } else {
+          for (let i = 0; i < count; i++) out[i] = dv.getInt32(pointer + i * 4, true);
+        }
+        return out;
+      }
       finally { api.free(pointer); }
     };
     const match = (name, token, ...args) => { const found = !!native(name, get(token, 'matcher').pointer, ...args); return { matched: found, offsets: found ? offsets(token) : null }; };
@@ -134,30 +166,47 @@ export class IcuBreakProvider {
     // Common-data pointers live for the backend lifetime, including ICU caches.
     const allocation = allocate(data.length + 15), dataPointer = (allocation + 15) & ~15;
     new Uint8Array(api.memory.buffer, dataPointer, data.length).set(data);
-    const errorName = code => { const pointer = api.icu_error_name(code), raw = new Uint8Array(api.memory.buffer, pointer, 128), end = raw.indexOf(0); return new TextDecoder().decode(raw.subarray(0, end < 0 ? raw.length : end)); };
+    const views = createMemoryViews(api);
+    const errorName = code => { const pointer = api.icu_error_name(code), raw = views().u8.subarray(pointer, pointer + 128), end = raw.indexOf(0); return UTF8_DECODER.decode(raw.subarray(0, end < 0 ? raw.length : end)); };
     const status = api.icu_initialize(dataPointer); if (status > 0) fail(`initialization ${errorName(status)}`);
     const locales = new Set();
     const backend = {
-      createRegexSession: createRegexSessionFactory(api, allocate, errorName),
+      createRegexSession: createRegexSessionFactory(api, allocate, errorName, views),
       metadata: { ...metadata, source: 'original-ICU4C70.1/Wasm', memoryBytes: api.memory.buffer.byteLength, verified: true },
       breaks(text, locale = 'en_US', type = 'line') {
         if (typeof text !== 'string' || text.length > MAX_TEXT) fail('text exceeds 65536 UTF-16 units');
         if (!Object.hasOwn(TYPES, type)) fail('unsupported boundary type');
         if (typeof locale !== 'string' || !/^[A-Za-z0-9_@=;.-]{1,80}$/.test(locale)) fail('invalid explicit locale');
         if (!locales.has(locale) && locales.size >= 256) fail('distinct locale limit exceeded'); locales.add(locale);
-        const pointers = [];
-        const alloc = size => { const pointer = allocate(size); pointers.push(pointer); return pointer; };
+        const len = text.length, lLen = locale.length;
+        let input = 0, language = 0, output = 0;
         try {
-          const input = alloc((text.length + 1) * 2), language = alloc(locale.length + 1), output = alloc((text.length + 1) * 4), view = new DataView(api.memory.buffer);
-          for (let i = 0; i < text.length; i++) view.setUint16(input + i * 2, text.charCodeAt(i), true); view.setUint16(input + text.length * 2, 0, true);
-          new Uint8Array(api.memory.buffer, language, locale.length + 1).set(new TextEncoder().encode(locale + '\0'));
-          const count = api.icu_boundaries(input, text.length, language, TYPES[type], output, text.length + 1);
+          input = allocate((len + 1) * 2); language = allocate(lLen + 1); output = allocate((len + 1) * 4);
+          const { dv, u8, u16, i32 } = views();
+          if ((input & 1) === 0) {
+            const base = input >>> 1;
+            for (let i = 0; i < len; i++) u16[base + i] = text.charCodeAt(i);
+            u16[base + len] = 0;
+          } else {
+            for (let i = 0; i < len; i++) dv.setUint16(input + i * 2, text.charCodeAt(i), true);
+            dv.setUint16(input + len * 2, 0, true);
+          }
+          for (let i = 0; i < lLen; i++) u8[language + i] = locale.charCodeAt(i);
+          u8[language + lLen] = 0;
+          const count = api.icu_boundaries(input, len, language, TYPES[type], output, len + 1);
           if (count < 0) fail(errorName(-count));
-          if (count < 1 || count > text.length + 1) fail('invalid original iterator result count');
-          const result = Array.from({ length: count }, (_, index) => view.getInt32(output + index * 4, true));
-          if (result[0] !== 0 || result.at(-1) !== text.length || result.some((value, index) => value < 0 || value > text.length || index > 0 && value <= result[index - 1])) fail('invalid original iterator UTF-16 offsets');
+          if (count < 1 || count > len + 1) fail('invalid original iterator result count');
+          const result = new Array(count);
+          if ((output & 3) === 0) {
+            const base = output >>> 2;
+            for (let i = 0; i < count; i++) result[i] = i32[base + i];
+          } else {
+            for (let i = 0; i < count; i++) result[i] = dv.getInt32(output + i * 4, true);
+          }
+          if (result[0] !== 0 || result[count - 1] !== len) fail('invalid original iterator UTF-16 offsets');
+          for (let i = 1; i < count; i++) if (result[i] <= result[i - 1] || result[i] > len) fail('invalid original iterator UTF-16 offsets');
           return result;
-        } finally { for (const pointer of pointers) api.free(pointer); }
+        } finally { if (output) api.free(output); if (language) api.free(language); if (input) api.free(input); }
       },
     };
     return backend;

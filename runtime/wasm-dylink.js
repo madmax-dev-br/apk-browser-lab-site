@@ -32,8 +32,9 @@ class Reader {
   }
 }
 
-/** Parses a wasm binary into { dylink, imports, exports, memory } or throws on a malformed module. dylink is null for non-relocatable modules. */
-export function parseWasm(bytes) {
+/** Parses a wasm binary into { dylink, imports, exports, memory } or throws on a malformed module. dylink is null for non-relocatable modules.
+ *  When `forLinker` is true, skips the export section and dylink exportInfo (neither is read by NativeLinker). */
+export function parseWasm(bytes, { forLinker = false } = {}) {
   if (bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) throw new Error('not a WebAssembly binary');
   const r = new Reader(bytes, 8), out = { dylink: null, imports: [], exports: [], memory: null, types: [] };
   while (r.i < bytes.length) {
@@ -46,7 +47,7 @@ export function parseWasm(bytes) {
           const sub = r.u8(), subSize = r.leb(), subEnd = r.i + subSize;
           if (sub === 1) { d.memorySize = r.leb(); d.memoryAlign = r.leb(); d.tableSize = r.leb(); d.tableAlign = r.leb(); }
           else if (sub === 2) { for (let n = r.leb(); n > 0; n--) d.needed.push(r.str()); }
-          else if (sub === 3) { for (let n = r.leb(); n > 0; n--) { const sym = r.str(); d.exportInfo.set(sym, r.leb()); } }
+          else if (sub === 3 && !forLinker) { for (let n = r.leb(); n > 0; n--) { const sym = r.str(); d.exportInfo.set(sym, r.leb()); } }
           else if (sub === 4) { for (let n = r.leb(); n > 0; n--) { const mod = r.str(), field = r.str(); d.importInfo.set(`${mod}.${field}`, r.leb()); } }
           r.i = subEnd;
         }
@@ -71,9 +72,10 @@ export function parseWasm(bytes) {
         else { r.u8(); entry.mutable = !!r.u8(); }
         out.imports.push(entry);
       }
+      if (forLinker && out.dylink) break;   // dylink.0 (custom section 0), types (1) and imports (2) precede code/exports
     } else if (id === 5 && !out.memory) {
       r.leb(); const flags = r.u8(); out.memory = { initial: r.leb(), maximum: flags & 1 ? r.leb() : null };
-    } else if (id === 7) {
+    } else if (id === 7 && !forLinker) {
       for (let n = r.leb(); n > 0; n--) { const name = r.str(), kind = KINDS[r.u8()]; r.leb(); out.exports.push({ name, kind }); }
     }
     r.i = end;

@@ -1,11 +1,11 @@
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
-import { createHostRegistry, parseSignature } from './host-contract.js?v=2c2fcd735e78';
-import { JavaException } from './apk-runtime.js?v=2c2fcd735e78';
-import { bestDateTimePattern } from './date-skeleton.js?v=2c2fcd735e78';
-import { Invoke } from './interpreter.js?v=2c2fcd735e78';
-import { Blocked } from './scheduler.js?v=2c2fcd735e78';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { gcRoot } from './heap-gc.js?v=d33c2fb27420';
+import { createHostRegistry, parseSignature } from './host-contract.js?v=d33c2fb27420';
+import { JavaException } from './apk-runtime.js?v=d33c2fb27420';
+import { bestDateTimePattern } from './date-skeleton.js?v=d33c2fb27420';
+import { Invoke } from './interpreter.js?v=d33c2fb27420';
+import { Blocked } from './scheduler.js?v=d33c2fb27420';
 
 // java.util.Date / java.util.TimeZone / java.text.SimpleDateFormat for the browser VM.
 // Contract reimplementation over JavaScript's Intl (IANA tz database, English month/day names unless the Locale names another language).
@@ -13,6 +13,40 @@ import { Blocked } from './scheduler.js?v=2c2fcd735e78';
 // explicitly. AOSP references: java.util.Date, java.util.SimpleTimeZone/ZoneInfoDB, java.text.SimpleDateFormat (android-13.0.0_r1).
 const DATE = 'Ljava/util/Date;', ZONE = 'Ljava/util/TimeZone;', SDF = 'Ljava/text/SimpleDateFormat;', STRING = 'Ljava/lang/String;', OBJECT = 'Ljava/lang/Object;', LOCALE = 'Ljava/util/Locale;', PARSE = 'Ljava/text/ParseException;';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHARED_DTF = new Map();
+const SHARED_OFFSET = new Map();
+const SHARED_MONTH_NAMES = new Map();
+const SHARED_WEEKDAY_NAMES = new Map();
+const cachedMonthNames = (tag, style) => {
+  const k = `${tag}|${style}`;
+  let arr = SHARED_MONTH_NAMES.get(k);
+  if (arr === undefined) {
+    const f = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', month: style });
+    arr = new Array(12);
+    for (let i = 0; i < 12; i++) arr[i] = f.format(new Date(Date.UTC(2021, i, 15)));
+    if (SHARED_MONTH_NAMES.size >= 128) SHARED_MONTH_NAMES.clear();
+    SHARED_MONTH_NAMES.set(k, arr);
+  }
+  return arr;
+};
+const cachedWeekdayNames = (tag, style) => {
+  const k = `${tag}|${style}`;
+  let arr = SHARED_WEEKDAY_NAMES.get(k);
+  if (arr === undefined) {
+    const f = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', weekday: style });
+    arr = new Array(7);
+    for (let i = 0; i < 7; i++) arr[i] = f.format(new Date(Date.UTC(2021, 7, 1 + i)));
+    if (SHARED_WEEKDAY_NAMES.size >= 128) SHARED_WEEKDAY_NAMES.clear();
+    SHARED_WEEKDAY_NAMES.set(k, arr);
+  }
+  return arr;
+};
+const padNum = (v, n) => {
+  if (n === 2) return v >= 0 && v < 10 ? '0' + v : String(v);
+  if (n === 4) return v >= 1000 ? String(v) : String(v).padStart(4, '0');
+  if (n === 1) return String(v);
+  return String(v).padStart(n, '0');
+};
 
 export function createDateTimeHost(platform) {
   const registry = createHostRegistry(), { def, type } = registry;
@@ -57,16 +91,24 @@ export function createDateTimeHost(platform) {
 
   // ---- time zones ---------------------------------------------------------------------------------------------------------------------------------------
   const two = n => String(n).padStart(2, '0');
-  const formatters = new Map();
-  const dtf = (tz, options) => { const k = tz + JSON.stringify(options); if (!formatters.has(k)) formatters.set(k, new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', ...options })); return formatters.get(k); };
+  const dtf = (tz, options) => { const k = tz + JSON.stringify(options); let f = SHARED_DTF.get(k); if (f === undefined) { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', ...options }); SHARED_DTF.set(k, f); } return f; };
   const validZone = id => { try { new Intl.DateTimeFormat('en-US', { timeZone: id }); return true; } catch { return false; } };
   /** Offset in ms of `id` at instant `t`. Custom ids "GMT+hh:mm" are fixed offsets. */
   function offsetOf(id, t) {
     const rules = platform.customZones?.get(id); if (rules) return rules.offsetAt(t);   // a java.util.SimpleTimeZone (simple-timezone-host.js)
-    const custom = /^GMT([+-])(\d{1,2})(?::?(\d{2}))?$/.exec(id); if (custom) return (custom[1] === '-' ? -1 : 1) * (Number(custom[2]) * 60 + Number(custom[3] ?? 0)) * 60000;
     if (id === 'UTC' || id === 'GMT') return 0;
+    if (id.startsWith('GMT')) {
+      const custom = /^GMT([+-])(\d{1,2})(?::?(\d{2}))?$/.exec(id);
+      if (custom) return (custom[1] === '-' ? -1 : 1) * (Number(custom[2]) * 60 + Number(custom[3] ?? 0)) * 60000;
+    }
+    const bucket = Math.floor(t / 1800000), cacheKey = `${id}|${bucket}`;
+    const cached = SHARED_OFFSET.get(cacheKey);
+    if (cached !== undefined) return cached;
     const name = dtf(id, { timeZoneName: 'longOffset' }).formatToParts(new Date(t)).find(p => p.type === 'timeZoneName').value, m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
-    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60000 : 0;
+    const res = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60000 : 0;
+    if (SHARED_OFFSET.size >= 2048) SHARED_OFFSET.clear();
+    SHARED_OFFSET.set(cacheKey, res);
+    return res;
   }
   // 'z' / 'zzzz': the zone's short / long display name (UTC, GMT, Coordinated Universal Time, Pacific Standard Time ...); a zone the platform data names only by offset prints GMT+hh:mm.
   const zoneName = (f, t, long) => {
@@ -296,21 +338,27 @@ export function createDateTimeHost(platform) {
     return format.format(new Date(t));
   };
   function formatDate(r, f, t) {
-    const p = parts(t, f.zone), o = offsetOf(f.zone, t); let out = '';
-    for (const tok of f.tokens) {
+    const o = offsetOf(f.zone, t), shifted = new Date(t + o);
+    const year = shifted.getUTCFullYear(), month = shifted.getUTCMonth(), day = shifted.getUTCDate();
+    const hour = shifted.getUTCHours(), minute = shifted.getUTCMinutes(), second = shifted.getUTCSeconds();
+    let out = '';
+    const toks = f.tokens;
+    for (let i = 0; i < toks.length; i++) {
+      const tok = toks[i];
       if (tok.literal !== undefined) { out += tok.literal; continue; }
-      const n = tok.count, num = v => String(v).padStart(n, '0');
+      const n = tok.count;
       switch (tok.field) {
-        case 'G': out += p.year > 0 ? 'AD' : 'BC'; break;
-        case 'y': case 'Y': out += n === 2 ? two(p.year % 100) : num(p.year); break;
-        case 'M': case 'L': out += n >= 4 ? intlName(f.tag, f.zone, t, { month: 'long' }) : n === 3 ? intlName(f.tag, f.zone, t, { month: 'short' }) : num(p.month + 1); break;
-        case 'd': out += num(p.day); break; case 'D': out += num(p.dayOfYear); break;
-        case 'H': out += num(p.hour); break; case 'k': out += num(p.hour === 0 ? 24 : p.hour); break;
-        case 'h': out += num(p.hour % 12 === 0 ? 12 : p.hour % 12); break; case 'K': out += num(p.hour % 12); break;
-        case 'm': out += num(p.minute); break; case 's': out += num(p.second); break; case 'S': out += num(p.millis); break;
-        case 'E': out += n >= 4 ? intlName(f.tag, f.zone, t, { weekday: 'long' }) : intlName(f.tag, f.zone, t, { weekday: 'short' }); break;
-        case 'u': out += num(p.dow === 0 ? 7 : p.dow); break;
-        case 'a': out += p.hour < 12 ? 'AM' : 'PM'; break;
+        case 'G': out += year > 0 ? 'AD' : 'BC'; break;
+        case 'y': case 'Y': out += n === 2 ? two(year % 100) : padNum(year, n); break;
+        case 'M': case 'L': out += n >= 4 ? cachedMonthNames(f.tag, 'long')[month] : n === 3 ? cachedMonthNames(f.tag, 'short')[month] : padNum(month + 1, n); break;
+        case 'd': out += padNum(day, n); break;
+        case 'D': out += padNum(Math.floor((Date.UTC(year, month, day) - Date.UTC(year, 0, 0)) / 86400000), n); break;
+        case 'H': out += padNum(hour, n); break; case 'k': out += padNum(hour === 0 ? 24 : hour, n); break;
+        case 'h': out += padNum(hour % 12 === 0 ? 12 : hour % 12, n); break; case 'K': out += padNum(hour % 12, n); break;
+        case 'm': out += padNum(minute, n); break; case 's': out += padNum(second, n); break; case 'S': out += padNum(shifted.getUTCMilliseconds(), n); break;
+        case 'E': out += cachedWeekdayNames(f.tag, n >= 4 ? 'long' : 'short')[shifted.getUTCDay()]; break;
+        case 'u': { const dow = shifted.getUTCDay(); out += padNum(dow === 0 ? 7 : dow, n); break; }
+        case 'a': out += hour < 12 ? 'AM' : 'PM'; break;
         case 'z': out += zoneName(f, t, n >= 4); break;
         case 'Z': { const a = Math.abs(o) / 60000; out += `${o < 0 ? '-' : '+'}${two(Math.floor(a / 60))}${two(a % 60)}`; break; }
         case 'X': { if (o === 0) { out += 'Z'; break; } const a = Math.abs(o) / 60000, h = two(Math.floor(a / 60)), mm = two(a % 60); out += `${o < 0 ? '-' : '+'}${h}${n === 1 ? '' : n === 2 ? mm : ':' + mm}`; break; }

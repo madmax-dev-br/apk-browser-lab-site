@@ -24,12 +24,12 @@
 // instance size, reference map, flags, display, vtable, itable, statics' address, method kinds, flags, slots, registers, code and pool addresses) or computed from the DEX
 // model by the linker's own pure functions (instance fields, statics' offsets, a method's definition and starting kind, a linked method's pool, computed on first read). What
 // the host linking hangs on a record is read back by host-linking.js (materializeHost). A normal run never drops its tables: nothing here runs unless a caller asks.
-import { CLASS, METHOD, MethodInfo } from './linker.js?v=2c2fcd735e78';
-import { methodReference } from './host-linking.js?v=2c2fcd735e78';
-import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=2c2fcd735e78';
+import { CLASS, METHOD, MethodInfo, ClassInfo } from './linker.js?v=d33c2fb27420';
+import { methodReference } from './host-linking.js?v=d33c2fb27420';
+import { STRING_LAYOUT, stringHash, stringText } from './strings.js?v=d33c2fb27420';
 
 const CLASS_ARRAY = 1, CLASS_INTERFACE = 4, CLASS_PRIMITIVE = 8, CLASS_MISSING = 64, M_INTERFACE = 32, ACC_STATIC = 0x8, ACC_PRIVATE = 0x2;
-const TAG_METHODS = 0, TAG_DISPATCH = 1, TAG_CALL = 2, TAG_POLYMORPHIC = 3, TAG_RAW = 4;
+const TAG_METHODS = 0, TAG_DISPATCH = 1, TAG_CALL = 2, TAG_POLYMORPHIC = 3, TAG_RAW = 4, TAG_VTABLE = 5;
 const TABLES = ['classes', 'classList', 'methodList', 'methodsAt', 'strings', 'staticRoots', 'extraRoots', 'polymorphic', 'interfaceRecords', 'hostInterfaces', 'linkErrors'];
 
 /** Why the engine's tables cannot be described by an index now (empty: they can). Cheap: no table is walked. */
@@ -65,10 +65,11 @@ export function captureEngineIndex(engine) {
     let n = nameIds.get(nameSig); if (n === undefined) { n = names.length; names.push(nameSig); nameIds.set(nameSig, n); }
     nameIndex[id] = n;
     if (owner.methods.get(nameSig) === mi) tags[id] = TAG_METHODS;
+    else if (owner.declaredMethod?.(nameSig) === mi) tags[id] = TAG_VTABLE;
     else if (owner.hostDispatch?.get(nameSig) === mi) tags[id] = TAG_DISPATCH;
     else if (owner.hostCalls?.get(nameSig) === mi) tags[id] = TAG_CALL;
     else if (L.polymorphic?.get(`${owner.type}->${nameSig}#polymorphic`) === mi) tags[id] = TAG_POLYMORPHIC;
-    else if (mi.def === null && /^raw\d+$/.test(mi.name) && Array.isArray(mi.pool) && mi.pool.length === 0) { tags[id] = TAG_RAW; raw.push(id, mi.original.length); }
+    else if (!mi.dex && (mi._def === undefined ? mi.def === null : mi._def === null) && /^raw\d+$/.test(mi.name) && Array.isArray(mi.pool) && mi.pool.length === 0) { tags[id] = TAG_RAW; raw.push(id, mi.original.length); }
     else unknown.push(mi.key);
   }
   if (unknown.length) throw new IndexRefused([`${unknown.length} method record(s) of no known table (${unknown.slice(0, 3).join(', ')})`]);
@@ -92,6 +93,7 @@ export function captureEngineIndex(engine) {
 export function dropEngineTables(engine, { poison = false } = {}) {
   const L = engine.linker, records = poison ? [...L.classList, ...L.methodList, ...(engine.patched ?? [])] : [];
   for (const key of TABLES) L[key] = null;
+  L.clearDexCaches?.();
   delete L.view; delete L.view8; delete L.view8Of;
   engine.sites = null; engine.fieldSites = null; engine.methodInfos = null; engine.patched = null; delete engine.classTypes; delete engine.classTypesFor;
   const handles = engine.handles; handles.idByAddress.clear(); handles.handleByAddress.clear(); handles.addressById.chunks = []; handles.addressById.live = []; handles.addressById.size = 0;
@@ -204,9 +206,9 @@ class LinkerTables {
     const cls = dex ? this.r.classes.get(type) : null;
     if (dex && !cls) throw new Error(`vmcore rebuild: ${type} was laid out from the DEX model, which has no such class now`);
     const failure = this.failed.get(id);
-    const info = { id, address, type, failed: null, cls, superInfo: null, interfaces: [], isInterface: false, instanceSize: 0, refs: [], fields: new Map(), statics: new Map(),
-      methods: new LazyMethods(this, this.ownedIds(id, TAG_METHODS)), interfaceMethods: [], vtable: [], vmap: new Map(), allInterfaces: [], display: [], hasDefaults: false };
-    if (dex) info.dex = cls.dex;
+    const info = new ClassInfo(id, address, type, cls, dex ? cls.dex : undefined, null, [], false, 0, [], [], new Map(), undefined);
+    info.methods = new LazyMethods(this, this.ownedIds(id, TAG_METHODS));
+    info.interfaceMethods = []; info.allInterfaces = []; info.display = [];
     this.classArray[id] = info;
     if (failure !== undefined) {   // a layout that failed after its record was registered: the record is not written; whoever asks gets the same error (linker.classOf)
       const error = new Error(failure.message); if (failure.kind !== null) error.kind = failure.kind; info.failed = error;
@@ -226,19 +228,26 @@ class LinkerTables {
       L.layInstanceFields(info, cls);
       if (info.instanceSize !== this.word(at + CLASS.instanceSize)) throw new Error(`vmcore rebuild: ${type}'s fields lay out to ${info.instanceSize} bytes, its record says ${this.word(at + CLASS.instanceSize)}`);
       const { staticFields, offsets } = L.staticLayout(cls); L.layStatics(info, staticFields, offsets, this.word(at + CLASS.statics));
-      if (info.isInterface) info.hasDefaults = [...cls.methods.values()].some(d => d.method.name !== '<clinit>' && !(d.flags & (ACC_STATIC | 0x400 | ACC_PRIVATE)) && d.code);
+      if (info.isInterface) info.hasDefaults = cls.hasDefaultMethod ? cls.hasDefaultMethod() : [...cls.methods.values()].some(d => d.method.name !== '<clinit>' && !(d.flags & (ACC_STATIC | 0x400 | ACC_PRIVATE)) && d.code);
     } else for (let i = index.ifaceStart[id], end = index.ifaceStart[id + 1]; i < end; i++) info.interfaces.push(this.classById(index.ifaceIds[i]));
     const facadeType = this.interfaceRecordOf.get(type); if (facadeType !== undefined) info.facadeType = facadeType;
     const dispatch = this.ownedIds(id, TAG_DISPATCH), calls = this.ownedIds(id, TAG_CALL);
     if (dispatch.length) info.hostDispatch = new LazyMethods(this, dispatch);
     if (calls.length) info.hostCalls = new LazyMethods(this, calls);
-    for (let i = 0, n = this.word(at + CLASS.vtableLength), v = this.word(at + CLASS.vtable); i < n; i++) { const mi = this.methodAt(this.word(v + 4 * i)); info.vtable.push(mi); info.vmap.set(mi.nameSig, i); }
+    const vLen = this.word(at + CLASS.vtableLength), vAt = this.word(at + CLASS.vtable);
+    if (parent && vAt !== 0 && vAt === this.word(parent.address + CLASS.vtable) && vLen === this.word(parent.address + CLASS.vtableLength)) {
+      info.vtable = parent.vtable; info.vmap = parent.vmap;
+    } else {
+      for (let i = 0; i < vLen; i++) { const mi = this.methodAt(this.word(vAt + 4 * i)); info.vtable.push(mi); info.vmap.set(mi.nameSig, i); }
+    }
     for (let i = 0, n = this.word(at + CLASS.itableLength), t = this.word(at + CLASS.itable); i < n; i++) info.allInterfaces.push(this.classAt(this.word(t + 8 * i)));
     for (let i = 0, n = this.word(at + CLASS.depth) + 1, d = this.word(at + CLASS.display); i < n && d; i++) info.display.push(this.word(d + 4 * i));   // the supertypes' Class record addresses (linker.writeClass)
     if (info.isInterface) {
       if (dex) info.interfaceMethods = [...info.methods.values()].filter(mi => !(mi.accessFlags & (ACC_STATIC | ACC_PRIVATE)) && mi.name !== '<clinit>');
       else info.interfaceMethods = info.methods.ids.filter(m => this.word(this.word(L.methodTable + 4 * m) + METHOD.flags) & M_INTERFACE).map(m => this.methodById(m));
     }
+    info.hasClinitInOrder = this.word(at + CLASS.initList) !== 0 || this.word(at + CLASS.clinit) !== 0;
+    info.vtableBuilt = !dex ? true : info.isInterface ? (info.interfaceMethods.length > 0 || cls._rawVirtual === null) : (this.word(at + CLASS.vtableLength) > 0);
     L.materializeHost?.(info);
     return info;
   }
@@ -246,7 +255,7 @@ class LinkerTables {
 
   materializeMethod(id) {
     const L = this.L, at = this.word(L.methodTable + 4 * id), tag = this.index.tags[id], nameSig = this.nameOf(id), paren = nameSig.indexOf('('), name = nameSig.slice(0, paren);
-    const ownerAt = this.word(at + METHOD.owner), ownerId = this.classIdAt(ownerAt), isDex = tag === TAG_METHODS && ownerId >= 0 && this.index.dexClasses[ownerId] === 1;
+    const ownerAt = this.word(at + METHOD.owner), ownerId = this.classIdAt(ownerAt), isDex = (tag === TAG_METHODS || tag === TAG_VTABLE) && ownerId >= 0 && this.index.dexClasses[ownerId] === 1;
     // the record is in the table before its owner is read: materializing the owner reads its vtable, which may name this very record (one object per record, always)
     const accessFlags = this.word(at + METHOD.accessFlags), vtableIndex = this.word(at + METHOD.vtableIndex), poolAddress = this.word(at + METHOD.pool),
       kind = this.word(at + METHOD.kind), flags = this.word(at + METHOD.flags), registers = this.word(at + METHOD.registers), ins = this.word(at + METHOD.ins);
@@ -258,7 +267,7 @@ class LinkerTables {
     const owner = mi.owner = this.classAt(ownerAt);
     if (!isDex) mi.key = `${owner.type}->${nameSig}`;
     if (isDex) {
-      const def = owner.cls.methods.get(nameSig); if (!def) throw new Error(`vmcore rebuild: ${mi.key} is not a method of the DEX class`);
+      const def = owner.cls.getMethod ? owner.cls.getMethod(nameSig, name) : owner.cls.methods.get(nameSig); if (!def) throw new Error(`vmcore rebuild: ${mi.key} is not a method of the DEX class`);
       mi.def = def; mi.kind = L.dexMethodKind(def);   // the record object keeps the kind it was made with (linkCode changes the record's, not the object's)
       if (this.word(at + METHOD.code) !== 0) lazyCode(L, mi);
     } else if (tag === TAG_RAW) {

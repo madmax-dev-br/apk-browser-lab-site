@@ -1,24 +1,25 @@
-import {APKError} from './apk-runtime.js?v=2c2fcd735e78';
-import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=2c2fcd735e78';
-import {PathApproxProvider} from './path-approx-provider.js?v=2c2fcd735e78';
-import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=2c2fcd735e78';
-import {createFontFallback} from './font-fallback.js?v=2c2fcd735e78';
-import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=2c2fcd735e78';
-import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=2c2fcd735e78';
-import {FontShelf,digestAhead} from './font-shelf.js?v=2c2fcd735e78';
-import {loadMinikin} from './minikin-provider.js?v=2c2fcd735e78';
-import {createMinikinText} from './minikin-text.js?v=2c2fcd735e78';
-import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=2c2fcd735e78';
-import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=2c2fcd735e78';
+import {APKError} from './apk-runtime.js?v=d33c2fb27420';
+import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=d33c2fb27420';
+import {PathApproxProvider} from './path-approx-provider.js?v=d33c2fb27420';
+import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=d33c2fb27420';
+import {prewarmSkiaParagraph} from './skia-paragraph.js?v=d33c2fb27420';
+import {createFontFallback} from './font-fallback.js?v=d33c2fb27420';
+import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=d33c2fb27420';
+import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=d33c2fb27420';
+import {FontShelf,digestAhead} from './font-shelf.js?v=d33c2fb27420';
+import {loadMinikin} from './minikin-provider.js?v=d33c2fb27420';
+import {createMinikinText} from './minikin-text.js?v=d33c2fb27420';
+import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=d33c2fb27420';
+import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=d33c2fb27420';
 // A Roboto face of the backend is named by its weight and slant (snapshot restore asks the backend for the same face again; src/snapshot-kinds.js).
 defineSkiaKind('Roboto face',(runtime,{weight,italic})=>runtime.skia.selectTypeface(weight,italic));
 const MAX_WASM=16*1024*1024,MAX_FONT=4*1024*1024,MAX_MODULE=1024*1024;
-const hash=async(bytes,inflatePool=null)=>{
- const pool=typeof inflatePool==='function'?inflatePool():inflatePool;
- if(pool?.available&&bytes.byteLength>=131072){
-  try{return [...new Uint8Array(await pool.digest(bytes,'SHA-256'))].map(v=>v.toString(16).padStart(2,'0')).join('');}catch{/* fall back to calling thread */}
+const hash=async bytes=>{
+ if(bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength){
+  const pre=globalThis.__apkBootstrapDigests?.get(bytes.buffer);
+  if(pre!==undefined){globalThis.__apkBootstrapDigests.delete(bytes.buffer);return pre;}
  }
- return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
+ const d=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));let s='';for(let i=0;i<d.length;i++)s+=(d[i]<16?'0':'')+d[i].toString(16);return s;
 };
 async function read(fetchImpl,url,limit){
  if(new URL(url).protocol==='file:'&&typeof process==='object'&&process.versions?.node){const{readFile}=await import('node:fs/promises');const bytes=new Uint8Array(await readFile(url));if(bytes.length>limit)throw new APKError('Skia asset exceeds VM limit');return bytes;}
@@ -53,17 +54,18 @@ export class SkiaProvider{
   const codecs=this.codecBaseURL();
   for(const[name,limit]of[['provenance.json',1<<20],['lab-codecs.mjs',1<<20],['lab-codecs.wasm',16<<20]]){const url=new URL(name,codecs);const job=read(this.fetch,url,limit);job.catch(()=>{});this.prefetched.bytes.set(url.href,job);}
   const manifest=new URL('manifest.json',this.fallbackBaseURL());
-  read(this.fetch,manifest,2*1024*1024).then(bytes=>{this.prefetched.sync.set(manifest.href,bytes);},()=>{});
+  const manifestJob=read(this.fetch,manifest,2*1024*1024).then(bytes=>{this.prefetched.sync.set(manifest.href,bytes);},()=>{});
   // the text layout module (src/minikin-provider.js), which the launch of nearly every app reads with synchronous requests
   const minikin=new URL('../../minikin/android-13.0.0_r1/',this.baseURL);
-  for(const name of['provenance.json','minikin.wasm','icudt70l-minikin.dat']){const url=new URL(name,minikin);read(this.fetch,url,8*1024*1024).then(async bytes=>{const compiled=name==='minikin.wasm'&&typeof WebAssembly?.compile==='function'?WebAssembly.compile(bytes).catch(()=>null):null;await digestAhead(bytes);if(compiled)compiled.then(module=>{if(module)this.minikinCompiled={bytes,module};});this.prefetched.sync.set(url.href,bytes);},()=>{});}
+  const minikinJobs=['provenance.json','minikin.wasm','icudt70l-minikin.dat'].map(name=>{const url=new URL(name,minikin);return read(this.fetch,url,8*1024*1024).then(async bytes=>{const compiled=name==='minikin.wasm'&&typeof WebAssembly?.compile==='function'?WebAssembly.compile(bytes).catch(()=>null):null;await digestAhead(bytes);if(compiled){const module=await compiled;if(module)this.minikinCompiled={bytes,module};}this.prefetched.sync.set(url.href,bytes);},()=>{});});
   // the fonts earlier visits used (src/font-shelf.js), and the variable Roboto behind sans-serif-medium and the other system families, which the first Material screen asks for inside a tap
   this.shelf??=new FontShelf();
   const roboto=new URL('system/Roboto-Regular.ttf',this.fallbackBaseURL());
-  this.shelf.load(this.prefetched.sync,this.fallbackBaseURL()).then(async()=>{
+  const robotoJob=this.shelf.load(this.prefetched.sync,this.fallbackBaseURL()).then(async()=>{
    if(this.prefetched.sync.has(roboto.href)||this.shelf.kept.has(roboto.href))return;
    const bytes=await read((url,options)=>this.fetch(url,{...options,priority:'low'}),roboto,16*1024*1024);await digestAhead(bytes);if(!this.prefetched.sync.has(roboto.href))this.prefetched.sync.set(roboto.href,bytes);
   }).catch(()=>{});
+  this.prefetched.textReady=Promise.allSettled([manifestJob,...minikinJobs,robotoJob]);
   return this.prefetched;
  }
  /** The files of /system/fonts (src/system-font-image.js) fetched ahead, for an app whose native code opens them all at start: its reads are synchronous and inside the launch. A file that failed is read again by its reader. */
@@ -87,6 +89,7 @@ export class SkiaProvider{
   const eagerWasm=!this.wasmBytes&&typeof this.fetch==='function'?read(this.fetch,new URL('canvaskit.wasm',this.baseURL),MAX_WASM):null;
   const eagerModule=!this.moduleBytes&&typeof this.fetch==='function'?read(this.fetch,new URL('canvaskit.mjs',this.baseURL),MAX_MODULE):null;
   const eagerRegular=!this.fontBytes&&typeof this.fetch==='function'?read(this.fetch,new URL('Roboto-Regular.ttf',this.baseURL),MAX_FONT):null;
+  const eagerFonts=!this.metadata&&typeof this.fetch==='function'?Object.fromEntries(['Roboto-Bold.ttf','Roboto-Italic.ttf','Roboto-BoldItalic.ttf','Roboto-Medium.ttf'].map(name=>{const p=read(this.fetch,new URL(name,this.baseURL),MAX_FONT);p.catch(()=>{});return [name,p];})):{};
   eagerWasm?.catch(()=>{});eagerModule?.catch(()=>{});eagerRegular?.catch(()=>{});
   const metadata=this.metadata??JSON.parse(new TextDecoder().decode(await read(this.fetch,new URL('provenance.json',this.baseURL),1024*1024)));
   if(metadata.package!=='canvaskit-wasm'||metadata.version!=='0.42.0')throw new APKError('Unexpected pinned Skia package metadata');
@@ -94,14 +97,20 @@ export class SkiaProvider{
   const fonts=metadata.fonts??[{file:'Roboto-Regular.ttf',family:'Roboto',style:0,weight:400,italic:false}];if(fonts.length>12||fonts.some(f=>!/^Roboto-[A-Za-z]+\.ttf$/.test(f.file)))throw new APKError('Invalid pinned font manifest');
   const assets={};let totalFontBytes=0;
   // every file at once (one round trip for all of them instead of one each), each checked against its pinned size and SHA-256 before anything uses it
-  const eagerByName={'canvaskit.wasm':eagerWasm,'canvaskit.mjs':eagerModule,'Roboto-Regular.ttf':eagerRegular};
-  const files=[['canvaskit.wasm',this.wasmBytes,MAX_WASM],['canvaskit.mjs',this.moduleBytes,MAX_MODULE],...fonts.map(f=>[f.file,f.file==='Roboto-Regular.ttf'?this.fontBytes:null,MAX_FONT])];
-  const read_=await Promise.all(files.map(async([name,injected,limit])=>{
+  const eagerByName={'canvaskit.wasm':eagerWasm,'canvaskit.mjs':eagerModule,'Roboto-Regular.ttf':eagerRegular,...eagerFonts};
+  const verifyFile=async(name,injected,limit)=>{
    const bytes=injected?new Uint8Array(injected):eagerByName[name]?await eagerByName[name]:await read(this.fetch,new URL(name,this.baseURL),limit);
-   if(bytes.length>limit||bytes.length!==metadata.files[name]?.bytes||await hash(bytes,this.inflatePool)!==metadata.files[name]?.sha256)throw new APKError(`Pinned Skia asset integrity mismatch: ${name}`);
+   if(bytes.length>limit||bytes.length!==metadata.files[name]?.bytes||await hash(bytes)!==metadata.files[name]?.sha256)throw new APKError(`Pinned Skia asset integrity mismatch: ${name}`);
    return bytes;
-  }));
-  files.forEach(([name],i)=>{assets[name]=read_[i];if(name.endsWith('.ttf')){totalFontBytes+=read_[i].length;if(totalFontBytes>16*1024*1024)throw new APKError('Pinned font data exceeds16MiB');}});
+  };
+  // Verify core Wasm + JS loader + fonts in parallel, but start importing & compiling CanvasKit as soon as wasm+mjs are verified (don't wait for the 5 font files).
+  const wasmReady=verifyFile('canvaskit.wasm',this.wasmBytes,MAX_WASM);
+  const modReady=verifyFile('canvaskit.mjs',this.moduleBytes,MAX_MODULE);
+  const fontTasks=fonts.map(f=>verifyFile(f.file,f.file==='Roboto-Regular.ttf'?this.fontBytes:null,MAX_FONT));
+  const fontsReady=Promise.all(fontTasks);
+  fontsReady.catch(()=>{});
+  const [wasmBytesVerified,modBytesVerified]=await Promise.all([wasmReady,modReady]);
+  assets['canvaskit.wasm']=wasmBytesVerified; assets['canvaskit.mjs']=modBytesVerified;
   await onProgress?.({phase:'skia',completed:1,total:3,message:'Initializing Skia CPU rasterizer'});
   const node=typeof globalThis.process==='object'&&!!globalThis.process.versions?.node;
   let init=this.initialize;
@@ -120,7 +129,7 @@ export class SkiaProvider{
   if(node){const {fileURLToPath}=await import('node:url');wasmURL=fileURLToPath(new URL('canvaskit.wasm',this.baseURL));}
   else{wasmURL=URL.createObjectURL(new Blob([assets['canvaskit.wasm']],{type:'application/wasm'}));revoke=true;}
   let CK;
-  try{CK=await init({locateFile:name=>name==='canvaskit.wasm'?wasmURL:new URL(name,this.baseURL).href});}
+  try{[CK]=await Promise.all([init({locateFile:name=>name==='canvaskit.wasm'?wasmURL:new URL(name,this.baseURL).href}),fontsReady.then(list=>{fonts.forEach((f,i)=>{assets[f.file]=list[i];totalFontBytes+=list[i].length;if(totalFontBytes>16*1024*1024)throw new APKError('Pinned font data exceeds16MiB');});})]);}
   finally{if(revoke)URL.revokeObjectURL(wasmURL);}
   const typeface=CK.Typeface.MakeFreeTypeFaceFromData(assets['Roboto-Regular.ttf']);if(!typeface)throw new APKError('Original Roboto font could not be decoded by Skia');
   const fontManager=CK.FontMgr.FromData(...fonts.map(f=>assets[f.file]));if(!fontManager)throw new APKError('Skia FontMgr could not parse pinned fonts');
@@ -152,6 +161,22 @@ export class SkiaProvider{
     minikinTexts.set(policy,createMinikinText(minikinModule,{backendFaces,systemBytes:file=>fallback.readSystemFont(file,systemFontFile(file)),manifest:()=>fallback.manifest(),fallbackBytes:stem=>fallback.readFallbackFont(stem)},{policy}));
    }
    return minikinTexts.get(policy);
+  };
+  /** Pre-warms SkParagraph shaper, Minikin + default Roboto faces, and variable Roboto when their prefetched bytes are already in memory (never triggers sync network XHR). */
+  result.prewarmText=()=>{
+   const sync=this.prefetched?.sync;
+   if(!sync)return;
+   const manifestHref=new URL('manifest.json',this.fallbackBaseURL()).href;
+   if(sync.has(manifestHref))prewarmSkiaParagraph(result);
+   const minikinBase=new URL('../../minikin/android-13.0.0_r1/',this.baseURL),icuBase=new URL('../../icu/70.1/',this.baseURL);
+   const hasIcu=!!sharedAssetBytesIfLoaded(new URL('icudt70l.dat',icuBase));
+   if(!minikinTexts.has('drawing')&&hasIcu&&sync.has(new URL('provenance.json',minikinBase).href)&&sync.has(new URL('minikin.wasm',minikinBase).href)&&sync.has(new URL('icudt70l-minikin.dat',minikinBase).href)){
+    try{result.minikinText('drawing').warmDefault?.();}catch{/* left to first use */}
+   }
+   const robotoHref=new URL('system/Roboto-Regular.ttf',this.fallbackBaseURL()).href;
+   if(sync.has(robotoHref)){
+    try{systemFonts.fileFace('Roboto-Regular.ttf');}catch{/* left to first use */}
+   }
   };
   // JPEG/WebP/AVIF codecs (vendor/lab-codecs) are not part of Skia's own load: apk-loader prepares them when the APK can decode or encode images. The load is bounded; a failure is recorded in codecsError
   // (the hosts that need a codec then fail with that message) instead of blocking the run.

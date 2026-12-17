@@ -1,10 +1,19 @@
 const SIZE = 64, LIMIT = 1024 * 1024;
 const fail = message => { throw new Error(`AOSP resource configuration: ${message}`); };
 export const WEB_DEVICE_CONFIGURATION = Object.freeze({ sdkVersion: 33, density: 160, widthDp: 411, heightDp: 840, smallestWidthDp: 411, orientation: 1, uiMode: 0x11, screenLayout: 0x62, language: 'en', region: 'US', touchscreen: 3, keyboard: 1, navigation: 1, inputFlags: 0x0b, screenLayout2: 1, colorMode: 5 });
-const sha256 = async bytes => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
+const sha256 = async bytes => {
+  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+    const pre = globalThis.__apkBootstrapDigests?.get(bytes.buffer);
+    if (pre !== undefined) { globalThis.__apkBootstrapDigests.delete(bytes.buffer); return pre; }
+  }
+  const d = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes));
+  let s = ''; for (let i = 0; i < d.length; i++) s += (d[i] < 16 ? '0' : '') + d[i].toString(16);
+  return s;
+};
 async function readBounded(fetchImpl, url) {
   const response = await fetchImpl(url); if (!response.ok) fail(`HTTP ${response.status}`);
   if (Number(response.headers?.get('content-length')) > LIMIT) fail('asset exceeds 1 MiB');
+  if (!response.body?.getReader) { const bytes = new Uint8Array(await response.arrayBuffer()); if (bytes.length > LIMIT) fail('asset exceeds 1 MiB'); return bytes; }
   const chunks = [], reader = response.body.getReader(); let length = 0;
   while (true) { const { value, done } = await reader.read(); if (done) break; length += value.length; if (length > LIMIT) { await reader.cancel(); fail('asset exceeds 1 MiB'); } chunks.push(value); }
   const bytes = new Uint8Array(length); let offset = 0;

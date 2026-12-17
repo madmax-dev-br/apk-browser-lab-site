@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=2c2fcd735e78';
-import { buildElfDescriptor } from './native-descriptor.js?v=2c2fcd735e78';
-import { sha256Hex } from './sha256-sync.js?v=2c2fcd735e78';
-import { xhrFetchSync, definePrefetch } from './native-library-fetch.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=d33c2fb27420';
+import { buildElfDescriptor } from './native-descriptor.js?v=d33c2fb27420';
+import { sha256Hex } from './sha256-sync.js?v=d33c2fb27420';
+import { xhrFetchSync, definePrefetch } from './native-library-fetch.js?v=d33c2fb27420';
 
 // The native half of Android's public-key / TLS stack: System.loadLibrary("javacrypto") from the original Conscrypt classes in the framework DEX
 // (com.android.org.conscrypt.NativeCryptoJni) is served by the lab's wasm32 modules libjavacrypto.so, libssl.so and libcrypto.so, built from AOSP's own
@@ -40,7 +40,7 @@ export class JavacryptoProvider {
   }
   #entry(lib, url) {
     if (!/^[0-9a-f]{64}$/.test(lib.sha256 ?? '')) throw new APKError(`Native library ${lib.soname} needs a pinned SHA-256`);
-    const self = this; let bytes = null, module = null;
+    const self = this; let bytes = null, module = null, parsed = null;
     const load = () => {
       if (bytes) return;
       const href = new URL(url + (self.revision ? `?v=${self.revision}` : ''), self.baseURL).href, fetched = self.fetchSync(href), actual = sha256Hex(fetched);
@@ -54,7 +54,8 @@ export class JavacryptoProvider {
     };
     Object.defineProperty(entry, 'bytes', { get() { load(); return bytes; }, enumerable: false });   // lazy fetch: never triggered by walking the entry (see native-library-fetch.js)
     Object.defineProperty(entry, 'module', { get() { load(); return module; }, enumerable: false });
-    definePrefetch(entry, () => new URL(url + (self.revision ? `?v=${self.revision}` : ''), self.baseURL).href, lib.sha256, ready => { if (!bytes) { bytes = ready.bytes; module = ready.module; self.fetched.push(lib.soname); } });
+    Object.defineProperty(entry, 'parsed', { get() { return parsed; }, set(v) { parsed = v; }, enumerable: false });
+    definePrefetch(entry, () => new URL(url + (self.revision ? `?v=${self.revision}` : ''), self.baseURL).href, lib.sha256, ready => { if (!bytes) { bytes = ready.bytes; module = ready.module; parsed = ready.parsed ?? null; self.fetched.push(lib.soname); } });
     return entry;
   }
   /** The entry of `lib`, one per provider: a prefetch fills the same entry the link later reads. */

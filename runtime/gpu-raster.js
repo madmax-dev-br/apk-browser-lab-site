@@ -18,7 +18,7 @@
 // WebGL context with one shared, grow-only drawing buffer and leave as ImageBitmaps the page crops onto a canvas (`{ transport: 'gpu-bitmap' }`: no read-back, no PNG; docs/INTERACTION-PERFORMANCE.md
 // section 32); a layer over SHARED_MAX is read back as raw RGBA (`gpu-rgba`). Without a page (Node, the servers) they are read back and encoded as the PNG of before (`gpu-png`).
 // What stays on the CPU even with GPU selected: Bitmap pixel reads (Bitmap.getPixel/compress, typed surfaces) and the other PNG rasters (shadows, nine-patches, text).
-import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=2c2fcd735e78';
+import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=d33c2fb27420';
 export const RENDERERS = Object.freeze(['cpu', 'gpu']);
 export const DEFAULT_RENDERER = 'cpu';   // what a caller that names no renderer gets (the Worker, Node, the servers): nothing of the GPU path is created
 /** The renderer of the device settings (the lab page and the player) when none was chosen: the GPU replay, which falls back to CPU by itself where WebGL is not available in the Worker. */
@@ -130,6 +130,79 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
     memory() { let cache = null; try { cache = typeof gr._getResourceCacheUsageBytes === 'function' ? gr._getResourceCacheUsageBytes() : null; } catch { cache = null; } return { drawingBufferBytes: width * height * 4, skiaCacheBytes: Number.isFinite(cache) ? cache : null, frames }; },
     /** Purges unlocked GPU textures/buffers from Skia's Ganesh resource cache while preserving active limit. */
     trim() { if (disposed || lost) return; try { gr.setResourceCacheLimitBytes?.(0); gr.setResourceCacheLimitBytes?.(resourceCacheLimitBytes); } catch { /* lost context */ } },
+    /** Pre-compiles Skia Ganesh's common GLSL shader programs (rect, rrect, stroke, image, text) on this GrDirectContext off the first-frame path. */
+    prewarm(typeface = null) {
+      if (disposed || lost) return;
+      let target = null, paint = null, font = null, img = null, path = null, cf = null, mf = null, shader = null, layerPaint = null;
+      try {
+        target = this.begin(16, 16);
+        const c = target.getCanvas();
+        c.clear(CK.TRANSPARENT);
+        paint = new CK.Paint();
+        paint.setAntiAlias(true);
+        paint.setColor(CK.Color(0, 0, 0, 1));
+        paint.setStyle(CK.PaintStyle.Fill);
+        c.drawRect4f(0, 0, 8, 8, paint);
+        const rr = CK.RRectXY(CK.LTRBRect(1, 1, 14, 14), 3, 3);
+        c.drawRRect(rr, paint);
+        c.drawCircle(8, 8, 4, paint);
+        c.save();
+        c.clipRRect(rr, CK.ClipOp.Intersect, true);
+        c.drawRect4f(0, 0, 16, 16, paint);
+        c.restore();
+        if (typeof CK.PathBuilder === 'function') {
+          const pb = new CK.PathBuilder();
+          pb.moveTo(1, 1); pb.lineTo(14, 2); pb.lineTo(7, 14); pb.close();
+          path = pb.detachAndDelete();
+          c.drawPath(path, paint);
+        }
+        paint.setStyle(CK.PaintStyle.Stroke);
+        paint.setStrokeWidth(1);
+        c.drawRRect(rr, paint);
+        paint.setStyle(CK.PaintStyle.Fill);
+        if (typeof CK.Shader?.MakeLinearGradient === 'function') {
+          shader = CK.Shader.MakeLinearGradient([0, 0], [16, 16], [CK.Color4f(0, 0, 0, 1), CK.Color4f(1, 1, 1, 1)], null, CK.TileMode.Clamp);
+          if (shader) { paint.setShader(shader); c.drawRect4f(0, 0, 16, 16, paint); paint.setShader(null); }
+        }
+        if (typeof CK.ColorFilter?.MakeBlend === 'function') {
+          cf = CK.ColorFilter.MakeBlend(CK.Color(0, 0, 0, 1), CK.BlendMode.SrcIn);
+        }
+        layerPaint = new CK.Paint();
+        layerPaint.setAlphaf(0.5);
+        if (cf) layerPaint.setColorFilter(cf);
+        c.saveLayer(layerPaint);
+        c.drawRect4f(2, 2, 10, 10, paint);
+        c.restore();
+        if (typeface) {
+          font = new CK.Font(typeface, 12);
+          c.drawText('H', 1, 12, paint, font);
+        }
+        img = CK.MakeImage({ width: 2, height: 2, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Opaque, colorSpace: CK.ColorSpace.SRGB }, new Uint8Array(16), 8);
+        if (img) {
+          c.drawImage(img, 0, 0, paint);
+          c.drawImageOptions(img, 0, 0, CK.FilterMode.Linear, CK.MipmapMode.None, paint);
+          c.drawImageRect(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), paint);
+          c.drawImageRectOptions(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), CK.FilterMode.Linear, CK.MipmapMode.None, paint);
+          if (typeof CK.ColorFilter?.MakeMatrix === 'function') {
+            mf = CK.ColorFilter.MakeMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
+            if (mf) { paint.setColorFilter(mf); c.drawImage(img, 0, 0, paint); paint.setColorFilter(null); }
+          }
+        }
+        target.flush();
+      } catch { /* best-effort shader warm-up */ }
+      finally {
+        try { img?.delete(); } catch {}
+        try { font?.delete(); } catch {}
+        try { layerPaint?.delete(); } catch {}
+        try { mf?.delete(); } catch {}
+        try { cf?.delete(); } catch {}
+        try { shader?.delete(); } catch {}
+        try { path?.delete(); } catch {}
+        try { paint?.delete(); } catch {}
+        if (target) this.release(target);
+        dropScreen(); width = 0; height = 0;
+      }
+    },
     dispose() {
       if (disposed) return; disposed = true;
       dropScreen();

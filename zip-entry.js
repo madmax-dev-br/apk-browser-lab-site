@@ -1,7 +1,7 @@
 // What expands one deflated (or stored) APK ZIP entry and checks it: CRC-32 and the bounded deflate-raw expansion. Shared by APKArchive (src/apk-loader.js) and by the helper
 // Workers that expand an APK's DEX files in parallel (src/zip-inflate-pool.js, src/zip-inflate-worker.js), so both run the same code. It imports nothing but APKError: a helper
 // Worker loads this module and nothing of the VM.
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
 
 const fail = message => { throw new APKError(message); };
 // CRC-32 (ZIP, reflected 0xEDB88320), slicing-by-8: eight tables, eight bytes per step (an APK's entries are checked as they are extracted; byte at a time this was
@@ -59,6 +59,45 @@ export class ContentSum {
   hex() { return `${(this.a >>> 0).toString(16).padStart(8, '0')}${(this.b >>> 0).toString(16).padStart(8, '0')}-${this.length.toString(16)}`; }
 }
 export const contentSum = bytes => new ContentSum().update(bytes).hex();
+
+const GZIP_HEADER = new Uint8Array([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0]);
+
+/**
+ * Hardware-accelerated deflate-raw expansion + CRC-32 + length verification via DecompressionStream('gzip'):
+ * wraps raw deflate bytes with a 10-byte gzip header and 8-byte (crc32, isize) trailer so native C++/SIMD zlib
+ * verifies CRC-32 and length in one pass without cold JavaScript crc32 overhead. Throws on any mismatch so caller
+ * can fall back to inflateEntryWithCrc for exact error reporting.
+ */
+export async function inflateEntryGzipVerified(compressed, { name, size, crc, limit }) {
+  if (typeof DecompressionStream !== 'function' || !Number.isSafeInteger(size) || size <= 0 || size > limit || size > 64 * 1024 * 1024 || crc === undefined) {
+    return inflateEntryWithCrc(compressed, { name, size, limit });
+  }
+  const trailer = new Uint8Array(8);
+  const dv = new DataView(trailer.buffer);
+  dv.setUint32(0, crc >>> 0, true);
+  dv.setUint32(4, size >>> 0, true);
+  const stream = new ReadableStream({
+    start(controller) { controller.enqueue(GZIP_HEADER); controller.enqueue(compressed); controller.enqueue(trailer); controller.close(); },
+  });
+  const reader = stream.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const out = new Uint8Array(size);
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const next = length + value.length;
+      if (next > size || next > limit) { await reader.cancel(); throw new Error('size exceeded'); }
+      out.set(value, length);
+      length = next;
+    }
+  } catch (error) {
+    // Fall back to exact deflate-raw + JS crc32 path so malformed/corrupt entries produce identical error messages.
+    return inflateEntryWithCrc(compressed, { name, size, limit });
+  }
+  if (length !== size) return inflateEntryWithCrc(compressed, { name, size, limit });
+  return { bytes: out, crc: crc >>> 0 };
+}
 
 /** deflate-raw expansion of `compressed` (one entry's data) with DecompressionStream, computing CRC-32 per chunk while still cache-hot. */
 export async function inflateEntryWithCrc(compressed, { name, size, limit }) {

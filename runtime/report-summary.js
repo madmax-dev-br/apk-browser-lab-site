@@ -1,17 +1,17 @@
 // The compact block at the very top of "Copy diagnostics" and "Screen state": what a person photographing the screen needs first -- memory, who holds it, the one-line uncaught exceptions,
 // the main thread and the busiest methods. The long sections (threads, queue, profile, log) follow it.
-import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=2c2fcd735e78';
-import { staticRetentionLines } from './heap-gc.js?v=2c2fcd735e78';
-import { overrideSummaryLines } from './method-overrides.js?v=2c2fcd735e78';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=2c2fcd735e78';
-import { endpointMockSummaryLines } from './endpoint-mocks.js?v=2c2fcd735e78';
-import { blockedCallSummaryLines } from './blocked-calls.js?v=2c2fcd735e78';
-import { configImportSummaryLines } from './config-import-note.js?v=2c2fcd735e78';
-import { networkRouteSummaryLines } from './network-routes.js?v=2c2fcd735e78';
-import { hostMapSummaryLines } from './host-map.js?v=2c2fcd735e78';
-import { attributeGap } from './worker-task-log.js?v=2c2fcd735e78';
-import { loadImageText } from './load-image.js?v=2c2fcd735e78';
-import { identityText } from './device-identity.js?v=2c2fcd735e78';
+import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=d33c2fb27420';
+import { staticRetentionLines } from './heap-gc.js?v=d33c2fb27420';
+import { overrideSummaryLines } from './method-overrides.js?v=d33c2fb27420';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=d33c2fb27420';
+import { endpointMockSummaryLines } from './endpoint-mocks.js?v=d33c2fb27420';
+import { blockedCallSummaryLines } from './blocked-calls.js?v=d33c2fb27420';
+import { configImportSummaryLines } from './config-import-note.js?v=d33c2fb27420';
+import { networkRouteSummaryLines } from './network-routes.js?v=d33c2fb27420';
+import { hostMapSummaryLines } from './host-map.js?v=d33c2fb27420';
+import { attributeGap } from './worker-task-log.js?v=d33c2fb27420';
+import { loadImageText } from './load-image.js?v=d33c2fb27420';
+import { identityText } from './device-identity.js?v=d33c2fb27420';
 const dotted = type => String(type ?? '?').replace(/^L|;$/g, '').replaceAll('/', '.');
 const MiB = 1048576, BYTES_PER_OBJECT = 1600;
 

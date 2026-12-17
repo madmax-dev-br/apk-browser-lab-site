@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=2c2fcd735e78';
-import { breakParagraphs } from './text-layout-native.js?v=2c2fcd735e78';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=2c2fcd735e78';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=2c2fcd735e78';
-import { getVectorGraphics } from './vector-native.js?v=2c2fcd735e78';
+import { APKError } from './apk-runtime.js?v=d33c2fb27420';
+import { breakParagraphs } from './text-layout-native.js?v=d33c2fb27420';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=d33c2fb27420';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=d33c2fb27420';
+import { getVectorGraphics } from './vector-native.js?v=d33c2fb27420';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -436,7 +436,7 @@ export function createViewLayoutHost(platform) {
   };
   return {
     supports: key => keys.has(key),
-    rootReady(runtime, root) { if (!root) return; let type = runtime.object(root).type, source = runtime.dex.classes.has(type); const seen = new Set(); while (type && !seen.has(type)) { seen.add(type); if (runtime.classes.get(type)?.methods.has('onMeasure(II)V')) { source = true; break; } type = runtime.parent(type); } if (source || runtime.skia) request(runtime, root); },
+    rootReady(runtime, root) { if (!root) return; let type = runtime.object(root).type, source = runtime.dex.classes.has(type); const seen = new Set(); while (type && !seen.has(type)) { seen.add(type); const cls = runtime.classes.get(type); if (cls && (cls.hasMethod ? cls.hasMethod('onMeasure(II)V', 'onMeasure') : cls.methods.has('onMeasure(II)V'))) { source = true; break; } type = runtime.parent(type); } if (source || runtime.skia) request(runtime, root); },
     afterAttach(runtime, receiver, attached) { if(!attached&&pendingRoots.has(receiver.ref)){pendingRoots.delete(receiver.ref);pending=pendingRoots.size>0;} if (attached && (pending || detachedRoots.size)) { const root=rootFor(runtime,receiver); if(root&&detachedRoots.has(root.ref)){detachedRoots.delete(root.ref);pendingRoots.set(root.ref,root);pending=true;} if(root&&pendingRoots.has(root.ref))schedule(runtime,root); } },
     state: () => ({ pending, queued }),
     /** Which roots still wait for a measure/layout pass, whether the pass is queued as a task (the performTraversals of this VM) and whether the root is attached to a window. */
@@ -513,7 +513,7 @@ export function createViewLayoutHost(platform) {
       if (name === 'getPaddingStart' || name === 'getPaddingEnd') return view.padding?.[name === 'getPaddingStart' ? view.layoutDirection === 1 ? 'right' : 'left' : view.layoutDirection === 1 ? 'left' : 'right'] || 0;
       if (name === 'addOnLayoutChangeListener') { const list = view.layoutListeners ||= []; if (!list.some(ref => ref.ref === args[1]?.ref)) list.push(args[1]); return; }
       if (name === 'removeOnLayoutChangeListener') { view.layoutListeners = (view.layoutListeners || []).filter(ref => ref.ref !== args[1]?.ref); return; }
-      if (name === 'getBaseline') { if (runtime.isSubtype(view.type, 'Landroid/widget/ImageView;') && !runtime.classes.get('Landroid/widget/ImageView;')?.methods.has('getBaseline()I')) { const state = platform.imageViewApi.state(runtime, receiver); return state.baselineAlignBottom ? (view.measuredHeight || 0) & SIZE : state.baseline; /* ImageView.getBaseline */ } if (runtime.isSubtype(view.type, 'Landroid/widget/TextView;')) { return view.textBaseline == null ? -1 : view.textBaseline + textVerticalOffset(runtime, receiver); /* TextView.getBaseline: getBaselineOffset() (the padding plus the vertical gravity offset in the measured box) + the first line's baseline; with no Layout yet (not measured) it is View.getBaseline(), -1; ConstraintLayout/LinearLayout ask before the child's first measure */ } return -1; }
+      if (name === 'getBaseline') { const imgCls = runtime.classes.get('Landroid/widget/ImageView;'); if (runtime.isSubtype(view.type, 'Landroid/widget/ImageView;') && !(imgCls && (imgCls.hasMethod ? imgCls.hasMethod('getBaseline()I', 'getBaseline') : imgCls.methods.has('getBaseline()I')))) { const state = platform.imageViewApi.state(runtime, receiver); return state.baselineAlignBottom ? (view.measuredHeight || 0) & SIZE : state.baseline; /* ImageView.getBaseline */ } if (runtime.isSubtype(view.type, 'Landroid/widget/TextView;')) { return view.textBaseline == null ? -1 : view.textBaseline + textVerticalOffset(runtime, receiver); /* TextView.getBaseline: getBaselineOffset() (the padding plus the vertical gravity offset in the measured box) + the first line's baseline; with no Layout yet (not measured) it is View.getBaseline(), -1; ConstraintLayout/LinearLayout ask before the child's first measure */ } return -1; }
       if (name.startsWith('getMeasured')) { if (name === 'getMeasuredState') return ((view.measuredWidth || 0) & STATE) | (((view.measuredHeight || 0) >> 16) & (STATE >> 16)); const value = name.includes('Width') ? view.measuredWidth || 0 : view.measuredHeight || 0; return name.endsWith('AndState') ? value : value & SIZE; }
       if (['setLeft', 'setTop', 'setRight', 'setBottom'].includes(name)) {   // View.setLeft/..: move one edge of the frame (Compose's ripple host view), invalidate, notify a size change
         const bounds = view.bounds ||= { left: 0, top: 0, right: 0, bottom: 0 }, edge = name.slice(3).toLowerCase(), value = args[1] | 0;
@@ -529,9 +529,10 @@ export function createViewLayoutHost(platform) {
       if (name === 'setMeasuredDimension') { measured(runtime, receiver, args[1], args[2]); return; }
       if (name === 'onMeasure') {
         if (runtime.isSubtype(view.type, 'Landroid/widget/TextView;')) return nativeTextMeasure(runtime, receiver, args[1], args[2]);
-        if (runtime.isSubtype(view.type, 'Landroid/widget/ImageView;') && !runtime.classes.get('Landroid/widget/ImageView;')?.methods.has('onMeasure(II)V')) return imageMeasure(runtime, receiver, args[1], args[2]);
-        if (runtime.isSubtype(view.type, 'Landroid/widget/ProgressBar;') && !runtime.classes.get('Landroid/widget/ProgressBar;')?.methods.has('onMeasure(II)V')) return progressMeasure(runtime, receiver, args[1], args[2]);
-        for (const native of ['TextView', 'FrameLayout', 'LinearLayout', 'ScrollView', 'ImageView', 'ProgressBar']) if (runtime.isSubtype(view.type, `Landroid/widget/${native};`) && !runtime.classes.get(`Landroid/widget/${native};`)?.methods.has('onMeasure(II)V')) fail(`Original ${native}.onMeasure or its native text/graphics boundary is not installed`, { type: view.type });
+        const hasClsMethod = (desc, sig, mname) => { const c = runtime.classes.get(desc); return !!(c && (c.hasMethod ? c.hasMethod(sig, mname) : c.methods.has(sig))); };
+        if (runtime.isSubtype(view.type, 'Landroid/widget/ImageView;') && !hasClsMethod('Landroid/widget/ImageView;', 'onMeasure(II)V', 'onMeasure')) return imageMeasure(runtime, receiver, args[1], args[2]);
+        if (runtime.isSubtype(view.type, 'Landroid/widget/ProgressBar;') && !hasClsMethod('Landroid/widget/ProgressBar;', 'onMeasure(II)V', 'onMeasure')) return progressMeasure(runtime, receiver, args[1], args[2]);
+        for (const native of ['TextView', 'FrameLayout', 'LinearLayout', 'ScrollView', 'ImageView', 'ProgressBar']) if (runtime.isSubtype(view.type, `Landroid/widget/${native};`) && !hasClsMethod(`Landroid/widget/${native};`, 'onMeasure(II)V', 'onMeasure')) fail(`Original ${native}.onMeasure or its native text/graphics boundary is not installed`, { type: view.type });
         const width = call(runtime, receiver, VIEW, 'getSuggestedMinimumWidth', '()I'), height = call(runtime, receiver, VIEW, 'getSuggestedMinimumHeight', '()I');
         measured(runtime, receiver, algorithm(runtime, ALGORITHMS, 'getDefaultSize', '(II)I', [width, args[1]]), algorithm(runtime, ALGORITHMS, 'getDefaultSize', '(II)I', [height, args[2]])); return;
       }
@@ -556,7 +557,7 @@ export function createViewLayoutHost(platform) {
       if (name === 'measureChild') return measureChild(runtime, receiver, args[1], args[2], 0, args[3], 0, false);
       if (name === 'measureChildWithMargins') return measureChild(runtime, receiver, args[1], args[2], args[3], args[4], args[5], true);
       if (name === 'measureChildren') { for (const child of view.children || []) if (runtime.object(child).visibility !== 8) measureChild(runtime, receiver, child, args[1], 0, args[2], 0, false); return; }
-      if (name === 'onLayout') { for (const native of ['FrameLayout', 'LinearLayout', 'ScrollView']) if (runtime.isSubtype(view.type, `Landroid/widget/${native};`) && !runtime.classes.get(`Landroid/widget/${native};`)?.methods.has('onLayout(ZIIII)V')) fail(`Original ${native}.onLayout is not installed`); return; }
+      if (name === 'onLayout') { for (const native of ['FrameLayout', 'LinearLayout', 'ScrollView']) { const c = runtime.classes.get(`Landroid/widget/${native};`); if (runtime.isSubtype(view.type, `Landroid/widget/${native};`) && !(c && (c.hasMethod ? c.hasMethod('onLayout(ZIIII)V', 'onLayout') : c.methods.has('onLayout(ZIIII)V')))) fail(`Original ${native}.onLayout is not installed`); } return; }
       if (name === 'onSizeChanged') return; // Original View base callback bodies are empty.
       if (name === 'layout') {
         if (runtime.isSubtype(view.type, GROUP) && platform.viewGroupApi.layoutSuppressed(runtime, receiver)) return;   // ViewGroup.layout while suppressLayout(true)

@@ -1,13 +1,13 @@
-import { gcRoot } from './heap-gc.js?v=2c2fcd735e78';
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { createHostRegistry } from './host-contract.js?v=2c2fcd735e78';
-import { getVectorGraphics } from './vector-native.js?v=2c2fcd735e78';
-import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=2c2fcd735e78';
-import { createBitmapOps } from './bitmap-ops-host.js?v=2c2fcd735e78';
-import { encodeOpaqueStoredPng } from './png-store.js?v=2c2fcd735e78';
-import { requireBitmapExtent } from './bitmap-extent.js?v=2c2fcd735e78';
-import { primeDecodedImage } from './skia-canvas-host.js?v=2c2fcd735e78';
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
+import { gcRoot } from './heap-gc.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { createHostRegistry } from './host-contract.js?v=d33c2fb27420';
+import { getVectorGraphics } from './vector-native.js?v=d33c2fb27420';
+import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=d33c2fb27420';
+import { createBitmapOps } from './bitmap-ops-host.js?v=d33c2fb27420';
+import { encodeOpaqueStoredPng } from './png-store.js?v=d33c2fb27420';
+import { requireBitmapExtent } from './bitmap-extent.js?v=d33c2fb27420';
+import { primeDecodedImage } from './skia-canvas-host.js?v=d33c2fb27420';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
 
 const DECODE_CACHE_MAX = 256, DECODE_CACHE_BYTES = 64 * 1024 * 1024;
 const decodeCaches = runtimeStateMap('src/bitmap-codec-host.js decode cache');
@@ -343,6 +343,23 @@ export function createBitmapCodecHost(platform) {
     return copyBytes(e, offset, length);
   };
   function readAll(r, stream) {
+    // Fast path for exact java.io.ByteArrayInputStream (no subclass override): read remaining bytes directly from buf[pos..count] and advance pos.
+    const so = r.object(stream);
+    if (so.type === 'Ljava/io/ByteArrayInputStream;') {
+      const bufRef = so.fields.get('Ljava/io/ByteArrayInputStream;->buf:[B');
+      if (bufRef) {
+        const pos = so.fields.get('Ljava/io/ByteArrayInputStream;->pos:I') | 0;
+        const count = so.fields.get('Ljava/io/ByteArrayInputStream;->count:I') | 0;
+        const e = r.array(bufRef).elements;
+        const end = Math.min(count, e.length);
+        if (pos >= 0 && pos <= end) {
+          const len = end - pos;
+          if (len > MAX_ENCODED) fail('Encoded image exceeds 64 MiB');
+          r.storeField(so.fields, 'Ljava/io/ByteArrayInputStream;->pos:I', end);
+          return len === 0 ? new Uint8Array(0) : copyBytes(e, pos, len);
+        }
+      }
+    }
     const chunks = []; let total = 0;
     const buffer = r.newArray('[B', 16384);   // one read buffer for the whole stream, as the native decoder reuses its own
     for (;;) {

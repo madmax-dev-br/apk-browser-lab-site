@@ -64,27 +64,28 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=2c2fcd735e78';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS } from './natives.js?v=2c2fcd735e78';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=2c2fcd735e78';
-import { HandleTable } from './handles.js?v=2c2fcd735e78';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=2c2fcd735e78';
-import { coreImports } from './boundary-imports.js?v=2c2fcd735e78';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT } from './host-linking.js?v=2c2fcd735e78';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=2c2fcd735e78';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=2c2fcd735e78';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=2c2fcd735e78';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=2c2fcd735e78';
-import { timedExports, timedBridge } from './core-timing.js?v=2c2fcd735e78';
-import { HostFreeStretches } from './host-free-stretches.js?v=2c2fcd735e78';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=2c2fcd735e78';
-import { Blocked } from '../../runtime/scheduler.js?v=2c2fcd735e78';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=2c2fcd735e78';
-import { RealThreadPool } from './real-threads.js?v=2c2fcd735e78';
-import { CoreDebugAdapter } from './core-debug.js?v=2c2fcd735e78';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=2c2fcd735e78';
-import { PaintRecords } from './paint-record.js?v=2c2fcd735e78';
-import { CanvasRecords } from './canvas-record.js?v=2c2fcd735e78';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=d33c2fb27420';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS, NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY } from './natives.js?v=d33c2fb27420';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=d33c2fb27420';
+import { HandleTable } from './handles.js?v=d33c2fb27420';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=d33c2fb27420';
+import { coreImports } from './boundary-imports.js?v=d33c2fb27420';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT, HOST_STATE_INTERN_TABLE, INTERN_TABLE_SLOTS, HOST_STATE_SAFE_LOCALES } from './host-linking.js?v=d33c2fb27420';
+import { setFastSha256, clearFastSha256 } from '../../runtime/crypto-host.js?v=d33c2fb27420';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=d33c2fb27420';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=d33c2fb27420';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=d33c2fb27420';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=d33c2fb27420';
+import { timedExports, timedBridge } from './core-timing.js?v=d33c2fb27420';
+import { HostFreeStretches } from './host-free-stretches.js?v=d33c2fb27420';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=d33c2fb27420';
+import { Blocked } from '../../runtime/scheduler.js?v=d33c2fb27420';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=d33c2fb27420';
+import { RealThreadPool } from './real-threads.js?v=d33c2fb27420';
+import { CoreDebugAdapter } from './core-debug.js?v=d33c2fb27420';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=d33c2fb27420';
+import { PaintRecords } from './paint-record.js?v=d33c2fb27420';
+import { CanvasRecords } from './canvas-record.js?v=d33c2fb27420';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -133,26 +134,30 @@ export class CoreStop extends APKError {
  * `shared`: false for an unshared memory (one Worker, green threads: the page; `module` is then compiled from unsharedCore's bytes).
  * `trigger`: a fixed pacing threshold in bytes. `maxDepth`: Thread.maxDepth. Returns the engine (also runtime.wasm, not enumerable).
  */
-export async function attachWasmEngine(runtime, { module, shared = true, memory = null, pages = null, stress = false, stressHost = false, trigger, maxDepth = (runtime.maxCallDepth ?? 2048) - 1, natives = CORE_NATIVES, hostFreeStretches = globalThis.__apkwebHostFreeStretches === true, realThreads = false, realThreadWorkers = null, onRealThreadActivity = null } = {}) {   // maxDepth: the JavaScript VM's maxCallDepth counts the frames below the call it refuses
+export async function attachWasmEngine(runtime, { module, shared = true, memory = null, pages = null, preallocatedMemory = null, stress = false, stressHost = false, trigger, maxDepth = (runtime.maxCallDepth ?? 2048) - 1, natives = CORE_NATIVES, hostFreeStretches = globalThis.__apkwebHostFreeStretches === true, realThreads = false, realThreadWorkers = null, onRealThreadActivity = null } = {}) {   // maxDepth: the JavaScript VM's maxCallDepth counts the frames below the call it refuses
   if (runtime.engine !== 'wasm') throw new Error(`vmcore: attachWasmEngine needs a runtime created with engine 'wasm' (this one has '${runtime.engine}')`);
   if (runtime.wasm) throw new Error('vmcore: a core is attached to this runtime already');
   if (runtime.heap.size !== 0) throw new Error(`vmcore: the runtime already has ${runtime.heap.size} objects on the JavaScript heap; attach the core before anything runs`);
   if (realThreads && !shared) throw new Error('vmcore: realThreads requires shared WebAssembly memory (SharedArrayBuffer)');
-  const engine = new WasmEngine(runtime, { shared, memory, pages, stress, stressHost, trigger, maxDepth, natives, hostFreeStretches, realThreads, realThreadWorkers, onRealThreadActivity });
+  const engine = new WasmEngine(runtime, { shared, memory, pages, preallocatedMemory, stress, stressHost, trigger, maxDepth, natives, hostFreeStretches, realThreads, realThreadWorkers, onRealThreadActivity });
   await engine.instantiate(module);
   return engine;
 }
 
 export class WasmEngine {
-  constructor(runtime, { shared = true, memory = null, pages = null, stress, stressHost, trigger, maxDepth, natives, hostFreeStretches = false, realThreads = false, realThreadWorkers = null, onRealThreadActivity = null }) {
+  constructor(runtime, { shared = true, memory = null, pages = null, preallocatedMemory = null, stress, stressHost, trigger, maxDepth, natives, hostFreeStretches = false, realThreads = false, realThreadWorkers = null, onRealThreadActivity = null }) {
     this.runtime = runtime; this.stressHost = stressHost; this.fixedTrigger = trigger; this.shared = shared === true;
     this.realThreadsRequested = realThreads === true; this.realThreadWorkers = realThreadWorkers; this.onRealThreadActivity = onRealThreadActivity; this.realThreads = null; this.contextThread = null;
     this.stretches = hostFreeStretches ? new HostFreeStretches(this) : null;   // the host-free stretch measurement (host-free-stretches.js): off unless asked for; instantiate() wraps the imports and the runs only then
     // `pages` given: a memory of exactly that size, laid out in the fixed mode (the default sizes unless `memory` says otherwise). Else the caller's mode, 'dynamic' by default.
     const layout = this.layout = coreLayout(pages != null ? { ...(memory ?? CORE_MEMORY_DEFAULT), mode: 'fixed' } : memory ?? CORE_MEMORY_DEFAULT), LAYOUT = layout; pages ??= layout.pages;
     this.dynamic = layout.dynamic && pages === layout.pages;
-    try { this.memory = new WebAssembly.Memory({ initial: Math.min(pages, 2048), maximum: 32768, shared }); if (pages > 2048) this.memory.grow(pages - 2048); }
-    catch (error) { throw new APKError(`vmcore: the browser refused ${Math.round(pages / 16)} MiB of memory for the Wasm core (${String(error?.message ?? error).slice(0, 120)}); ${layout.dynamic ? 'use fixed mode with smaller sizes' : 'reduce heap, metaspace or threads'} in Controls › Execution`, { kind: 'vmcore-memory' }); }   // `shared: false` needs the module of vmcore/js/unshared.js; the memory only grows here, before any view of it exists
+    if (preallocatedMemory && preallocatedMemory.shared === this.shared && preallocatedMemory.pages === pages && preallocatedMemory.memory?.buffer?.byteLength === pages * 65536) {
+      this.memory = preallocatedMemory.memory;
+    } else {
+      try { this.memory = new WebAssembly.Memory({ initial: Math.min(pages, 2048), maximum: 32768, shared }); if (pages > 2048) this.memory.grow(pages - 2048); }
+      catch (error) { throw new APKError(`vmcore: the browser refused ${Math.round(pages / 16)} MiB of memory for the Wasm core (${String(error?.message ?? error).slice(0, 120)}); ${layout.dynamic ? 'use fixed mode with smaller sizes' : 'reduce heap, metaspace or threads'} in Controls › Execution`, { kind: 'vmcore-memory' }); }   // `shared: false` needs the module of vmcore/js/unshared.js; the memory only grows here, before any view of it exists
+    }
     this.pages = pages; this.maxDepth = maxDepth; this.stress = stress; this.guestNext = this.guestBlockEnd = 0;
     if (pages * 65536 <= LAYOUT.HEAP + 16 * MiB) throw new Error(`vmcore: ${pages} pages leave no heap above the ${LAYOUT.HEAP / MiB} MiB of metaspace and thread records`);
     this.linker = new Linker(runtime, { memory: this.memory, metaStart: LAYOUT.META, metaEnd: LAYOUT.META_END, natives, ...LINKER_LIMITS });
@@ -172,14 +177,18 @@ export class WasmEngine {
   // hook's value or hands back the body (HOST_FRAME). The body runs from a twin record with the same DEX code, made when first needed (bodyInfo); the original record keeps its id,
   // address and vtable slots. Unhooked again, the record gets its kind back. Nothing is routed while no hook exists: the cost is one size test per laid-out class.
   installRouting() {
-    const engine = this, linker = this.linker, rt = this.runtime, dexClass = linker.dexClass.bind(linker);
+    const engine = this, linker = this.linker, rt = this.runtime;
     this.routedKeys = new Set(); this.routedRecords = new Map(); this.routedByOwner = new Map();
-    linker.dexClass = (type, cls) => {
-      const info = dexClass(type, cls);
-      const subs = engine.routedByOwner.get(type);
-      if (subs !== undefined) for (const sub of subs) { const mi = info.methods.get(sub); if (mi !== undefined) engine.route(mi); }
-      return info;
+    const checkRouted = info => {
+      const subs = engine.routedByOwner.get(info.type);
+      if (subs !== undefined) for (const sub of subs) { const mi = linker.getDeclaredMethod(info, sub); if (mi !== undefined) engine.route(mi); }
     };
+    const checkCreated = mi => {
+      const subs = engine.routedByOwner.get(mi.owner.type);
+      if (subs !== undefined && subs.has(mi.nameSig)) engine.route(mi);
+    };
+    this._checkRouted = checkRouted;
+    this._checkCreated = checkCreated;
     rt.onMethodHooksChanged = () => engine.syncRouting();
     this.syncRouting();   // hooks installed before the core attached (an interceptor the runtime set while loading the APK: src/direct-buffers.js) are routed too
   }
@@ -196,15 +205,18 @@ export class WasmEngine {
         let subs = byOwner.get(owner); if (subs === undefined) byOwner.set(owner, subs = new Set());
         subs.add(sub);
         if (!this.routedRecords.has(key)) {
-          const info = this.linker.classes.get(owner), mi = info?.methods?.get(sub);
+          const info = this.linker.classes.get(owner), mi = info ? this.linker.getDeclaredMethod(info, sub) : undefined;
           if (mi !== undefined) this.route(mi);
         }
       }
     }
     this.routedByOwner = byOwner;
+    this.linker.onRoutedDexClass = byOwner.size > 0 ? this._checkRouted : null;
+    this.linker.onMethodCreated = wanted.size > 0 ? this._checkCreated : null;
+    this.linker.clearDexCaches?.();
   }
   route(mi) {
-    if (mi.routed === true || !mi.def?.code) return;   // only a method with DEX code has a body to hand back (a native or abstract one keeps its own path)
+    if (mi.routed === true || !(mi.hasCode || (mi.dex === undefined && mi.def?.code))) return;   // only a method with DEX code has a body to hand back (a native or abstract one keeps its own path)
     mi.routed = true; mi.routedKind = this.r32(mi.address + METHOD.kind); this.routedRecords.set(mi.key, mi);
     Atomics.store(this.u32, (mi.address + METHOD.kind) >>> 2, METHOD_KIND_UNBOUND);
   }
@@ -242,16 +254,16 @@ export class WasmEngine {
   async instantiate(module) {
     const { linker, exceptions, memory } = this;
     // the linker's work (a method's code copied and its constants resolved the first time they are used) is first-time work: sampled 1-in-8 (every call in precise mode) like host crossings
-    const tbLink = this.runtime.tb, resolveCore = linker.imports.resolve;
+    const tbLink = this.runtime.tb, DECODE = BUCKET.DECODE, tbCounts = tbLink.counts;
     const resolve = (t, method, what) => {
-      if (tbLink.precise !== true && (++tbLink.resolveCount & 7) !== 0) {
-        tbLink.counts[BUCKET.DECODE]++;
+      if (tbLink.precise !== true && (++tbLink.resolveCount & 127) !== 0) {
+        tbCounts[DECODE]++;
         tbLink.resolveUntimed++;
-        return resolveCore(t, method, what);
+        return linker.resolve(t >>> 0, method >>> 0, what >>> 0);
       }
-      const previous = tbLink.enter(BUCKET.DECODE), at = tbLink.depth & 63;
+      const previous = tbLink.enter(DECODE), at = tbLink.depth & 63;
       tbLink.exclAt[at] = tbLink.excl[at];
-      try { return resolveCore(t, method, what); } finally { tbLink.resolveLeave(previous); }
+      try { return linker.resolve(t >>> 0, method >>> 0, what >>> 0); } finally { tbLink.resolveLeave(previous); }
     };
     this.resolveImport = resolve;
     this.runtime.tb.setBase(BUCKET.OTHER);   // outside the core's runs the Worker runs host code and scheduler JavaScript (src/time-breakdown.js)
@@ -280,6 +292,46 @@ export class WasmEngine {
     // the busy-wait check of the atomic natives (natives.h SPIN; OperationMonitor.spinSampled): they hand the host a sample only while a main-thread event runs
     { const watch = (this.mainRecord + THREAD.spinWatch) >>> 2; this.runtime.monitor.nativeSpinWatch = on => { this.u32[watch] = on ? 1 : 0; }; }
     this.stackScratch = linker.alloc(8 * 1024);
+    const shaBlocks = rawExports.vm_sha256_blocks;
+    if (typeof shaBlocks === 'function') {
+      const scratch = this.stackScratch, stateWord = scratch >>> 2, dataPtr = scratch + 64, maxChunk = 127 * 64;
+      const tailBuf = new Uint8Array(128);
+      const fastSha = (data, is224) => {
+        if (!(data instanceof Uint8Array) || this.memory === null || this.linker === null || this.linker.memory === null) return null;
+        const u32 = this.u32, u8 = this.linker.u8;
+        if (is224) {
+          u32[stateWord] = 0xc1059ed8; u32[stateWord + 1] = 0x367cd507; u32[stateWord + 2] = 0x3070dd17; u32[stateWord + 3] = 0xf70e5939;
+          u32[stateWord + 4] = 0xffc00b31; u32[stateWord + 5] = 0x68581511; u32[stateWord + 6] = 0x64f98fa7; u32[stateWord + 7] = 0xbefa4fa4;
+        } else {
+          u32[stateWord] = 0x6a09e667; u32[stateWord + 1] = 0xbb67ae85; u32[stateWord + 2] = 0x3c6ef372; u32[stateWord + 3] = 0xa54ff53a;
+          u32[stateWord + 4] = 0x510e527f; u32[stateWord + 5] = 0x9b05688c; u32[stateWord + 6] = 0x1f83d9ab; u32[stateWord + 7] = 0x5be0cd19;
+        }
+        const len = data.length, fullEnd = len & ~63;
+        for (let off = 0; off < fullEnd; off += maxChunk) {
+          const n = Math.min(maxChunk, fullEnd - off);
+          u8.set(data.subarray(off, off + n), dataPtr);
+          shaBlocks(scratch, dataPtr, n >>> 6);
+        }
+        const rem = len - fullEnd, tailLen = rem + 9 <= 64 ? 64 : 128;
+        tailBuf.fill(0, 0, tailLen);
+        if (rem > 0) tailBuf.set(data.subarray(fullEnd, len), 0);
+        tailBuf[rem] = 0x80;
+        const bitHi = Math.floor(len / 0x20000000), bitLo = (len << 3) >>> 0;
+        tailBuf[tailLen - 8] = (bitHi >>> 24) & 255; tailBuf[tailLen - 7] = (bitHi >>> 16) & 255; tailBuf[tailLen - 6] = (bitHi >>> 8) & 255; tailBuf[tailLen - 5] = bitHi & 255;
+        tailBuf[tailLen - 4] = (bitLo >>> 24) & 255; tailBuf[tailLen - 3] = (bitLo >>> 16) & 255; tailBuf[tailLen - 2] = (bitLo >>> 8) & 255; tailBuf[tailLen - 1] = bitLo & 255;
+        u8.set(tailBuf.subarray(0, tailLen), dataPtr);
+        shaBlocks(scratch, dataPtr, tailLen >>> 6);
+        const out = new Uint8Array(is224 ? 28 : 32);
+        const words = is224 ? 7 : 8;
+        for (let i = 0; i < words; i++) {
+          const h = u32[stateWord + i];
+          out[i * 4] = (h >>> 24) & 255; out[i * 4 + 1] = (h >>> 16) & 255; out[i * 4 + 2] = (h >>> 8) & 255; out[i * 4 + 3] = h & 255;
+        }
+        return out;
+      };
+      this._fastSha256 = fastSha;
+      setFastSha256(fastSha);
+    }
     // handles: every record that gets an id is exported (the sweep reports its death); every handle made while host code runs is pinned (see the header)
     const engine = this, handles = this.handles = new HandleTable();
     handles.collectAfter = HANDLE_PACE_MIN; handles.onCollectDue = () => this.requestCollection('handles');
@@ -316,6 +368,7 @@ export class WasmEngine {
 
   /** Releases all native and JS references held by this engine (called when closing or reopening an APK). */
   dispose() {
+    if (this._fastSha256) { clearFastSha256(this._fastSha256); this._fastSha256 = null; }
     if (this.realThreads !== null) { this.realThreads.close(); this.realThreads = null; }
     this.pins.length = 0; this.patched.length = 0;
     this.sites?.clear(); this.fieldSites?.clear();
@@ -551,6 +604,7 @@ export class WasmEngine {
       let info = linker.classOf(type);
       if (type === STRING) throw new APKError('vmcore: a java.lang.String record is made from its text (the string boundary), not by makeObject');
       if (info.isInterface) info = linker.interfaceRecordClass(type);   // an annotation instance: a record typed as its interface (linker.js interfaceRecordClass)
+      if (!info.vtableBuilt) linker.ensureVtable(info);
       const at = engine.alloc(engine.r32(info.address + CLASS.instanceSize)); engine.w32(at, info.address);
       return handles.handleOf(at);
     };
@@ -667,7 +721,7 @@ export class WasmEngine {
     let mi = this.methodInfos.get(method);
     if (mi === undefined) {
       const info = this.linker.classOf(method.owner);
-      mi = info.methods.get(method.name + method.signature) ?? null;
+      mi = this.linker.getDeclaredMethod(info, method.name + method.signature, method.name) ?? null;
       this.methodInfos.set(method, mi);
     }
     return mi;
@@ -686,11 +740,21 @@ export class WasmEngine {
     if (!this.runtime.classes.has(type)) return;
     const info = this.linker.classOf(type);
     if (this.r32(info.address + CLASS.initState) === INITIALIZED) return;
+    if (info.hasClinitInOrder === false && this.r32(info.address + CLASS.initList) === 0) {
+      if (this.linker.unsharedMemory) this.u32[(info.address + CLASS.initState) >>> 2] = INITIALIZED;
+      else Atomics.store(this.u32, (info.address + CLASS.initState) >>> 2, INITIALIZED);
+      return;
+    }
     // Another thread runs its <clinit> (Method.invoke of a static method, a host read of a static): this thread waits for it on the JavaScript stack of the host call, as a
     // thread at an invoke-static waits in the core (INIT_BLOCKED); the nested run below would stop with the thread blocked instead. A failed initializer is the nested run's
     // NoClassDefFoundError, as before.
     if (this.initPendingElsewhere(type) && this.runtime.scheduler?.resolveNested) this.runtime.scheduler.resolveNested(Object.assign(new Blocked({ ready: () => !this.initPendingElsewhere(type), reason: `class initialization of ${type}` }), { holder: () => this.threads.initializer(info.address) }));
     if (this.r32(info.address + CLASS.initState) === INITIALIZED) return;
+    if (info.hasClinitInOrder === false && this.r32(info.address + CLASS.initList) === 0) {
+      if (this.linker.unsharedMemory) this.u32[(info.address + CLASS.initState) >>> 2] = INITIALIZED;
+      else Atomics.store(this.u32, (info.address + CLASS.initState) >>> 2, INITIALIZED);
+      return;
+    }
     this.initMethod ??= this.linker.rawMethod(Uint16Array.of(0x000e), { registers: 0 });
     this.runNested(this.initMethod, [], 'V', info.address, 1);
   }
@@ -1017,11 +1081,23 @@ export class WasmEngine {
       const mi = this.linker.methodsAt.get(caller), entry = mi?.pool?.[constant];
       if (entry === undefined) throw new APKError(`vmcore: no call site at method ${mi?.key ?? caller} constant ${constant}`);
       const isNum = typeof entry === 'number';
-      const dex = mi.def.method.dex, declared = dex.method(isNum ? Math.trunc(entry / 16) : entry.index), mode = MODE(op);
+      const dex = mi.dex ?? mi.def.method.dex, declared = dex.method(isNum ? Math.trunc(entry / 16) : entry.index), mode = MODE(op);
       // invoke-polymorphic: the call site's proto is the signature of the call (the JavaScript interpreter's site.target, src/interpreter.js)
       const proto = isNum || entry.proto === undefined ? null : dex.proto(entry.proto);
       const reference = proto === null ? declared : { owner: declared.owner, name: declared.name, parameters: proto.parameters, result: proto.result, signature: proto.signature, key: `${declared.owner}->${declared.name}${proto.signature}`, declared };
-      site = { reference, mode, callerOwner: mi.owner.type, kinds: reference.parameters.map(kindOf), result: reference.result, resultKind: kindOf(reference.result), isStatic: mode === 'static', key: `${reference.owner}->${reference.name}${reference.signature}`,
+      const kinds = reference.parameters.map(kindOf), isStatic = mode === 'static', klen = kinds.length;
+      let fastDecode = 0;
+      if (klen === 0) fastDecode = isStatic ? 1 : 2;
+      else if (klen === 1) {
+        const k0 = kinds[0];
+        if (!isStatic) fastDecode = k0 === 'L' ? 3 : k0 === 'W' ? 5 : 4;
+        else fastDecode = k0 === 'L' ? 8 : k0 === 'W' ? 0 : 9;
+      } else if (klen === 2) {
+        const k0 = kinds[0], k1 = kinds[1];
+        if (!isStatic) fastDecode = k0 === 'L' && k1 === 'L' ? 6 : k0 !== 'W' && k1 !== 'W' && k0 !== 'L' && k1 !== 'L' ? 7 : 0;
+        else if (k0 === 'L' && k1 === 'L') fastDecode = 10;
+      }
+      site = { reference, mode, callerOwner: mi.owner.type, kinds, fastDecode, result: reference.result, resultKind: kindOf(reference.result), isStatic, key: `${reference.owner}->${reference.name}${reference.signature}`,
         bridge: null, bridgeEpoch: -1, bridgeType: null, bridgePoly: null, native: null, nativeEpoch: -1, nativeType: null, stringInit: reference.owner === STRING && reference.name === '<init>',
         plumbing: LOOPER_PLUMBING.test(mi.owner.type),   // the caller is Looper/MessageQueue/Handler plumbing: its bridged calls leave no trace entry (APKRuntime.record)
         identity: reference.owner === 'Ljava/lang/Thread;' && (reference.name === 'currentThread' || reference.name === 'getId') };   // its bridge's answer fills the thread identity
@@ -1032,17 +1108,23 @@ export class WasmEngine {
   }
   /** The JavaScript interpreter's argument registers of a call: the receiver, then each parameter (a long or double followed by WIDE_HIGH). */
   decodeArguments(site, at, count) {
-    const u32 = this.u32, kinds = site.kinds, klen = kinds.length;
+    const u32 = this.u32, fd = site.fastDecode;
     let w = at >>> 2;
-    if (klen === 0) {
-      if (site.isStatic) {
-        if (count !== 0) throw new APKError(`vmcore: the call of ${site.key} has ${count} argument words, its reference 0`);
-        return [];
+    if (fd !== 0) {
+      switch (fd) {
+        case 1: if (count === 0) return []; break;
+        case 2: if (count === 1) return [this.refValue(u32[w])]; break;
+        case 3: if (count === 2) return [this.refValue(u32[w]), this.refValue(u32[w + 1])]; break;
+        case 4: if (count === 2) return [this.refValue(u32[w]), u32[w + 1] | 0]; break;
+        case 5: if (count === 3) return [this.refValue(u32[w]), BigInt.asIntN(64, (BigInt(u32[w + 2]) << 32n) | BigInt(u32[w + 1])), this.WIDE_HIGH]; break;
+        case 6: if (count === 3) return [this.refValue(u32[w]), this.refValue(u32[w + 1]), this.refValue(u32[w + 2])]; break;
+        case 7: if (count === 3) return [this.refValue(u32[w]), u32[w + 1] | 0, u32[w + 2] | 0]; break;
+        case 8: if (count === 1) return [this.refValue(u32[w])]; break;
+        case 9: if (count === 1) return [u32[w] | 0]; break;
+        case 10: if (count === 2) return [this.refValue(u32[w]), this.refValue(u32[w + 1])]; break;
       }
-      if (count !== 1) throw new APKError(`vmcore: the call of ${site.key} has ${count} argument words, its reference 1`);
-      return [this.refValue(u32[w])];
     }
-    const out = [];
+    const kinds = site.kinds, klen = kinds.length, out = [];
     if (!site.isStatic) out.push(this.refValue(u32[w++]));
     for (let i = 0; i < klen; i++) {
       const kind = kinds[i];
@@ -1069,16 +1151,28 @@ export class WasmEngine {
         const used = this.usedBridge; this.usedBridge = null;
         if (used.vmNative !== 0) this.bindNative(methodId, site, args, used);
         let post = used.vmPost;
-        if (post === undefined) post = used.vmPost = (used.key === CURRENT_THREAD_KEY || used.key === THREAD_GET_ID_KEY) ? 1 : used.key === 'Ljava/lang/Class;->getName()Ljava/lang/String;' ? 2 : (used.key === 'Ljava/lang/ThreadLocal;->get()Ljava/lang/Object;' || used.key === 'Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V' || used.key === 'Ljava/lang/ThreadLocal;->remove()V') ? 3 : 0;
+        if (post === undefined) post = used.vmPost = (used.key === CURRENT_THREAD_KEY || used.key === THREAD_GET_ID_KEY) ? 1 : used.key === 'Ljava/lang/Class;->getName()Ljava/lang/String;' ? 2 : (used.key === 'Ljava/lang/ThreadLocal;->get()Ljava/lang/Object;' || used.key === 'Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V' || used.key === 'Ljava/lang/ThreadLocal;->remove()V') ? 3 : used.key === 'Ljava/lang/String;->intern()Ljava/lang/String;' ? 4 : (used.key === 'Ljava/lang/String;->toUpperCase(Ljava/util/Locale;)Ljava/lang/String;' || used.key === 'Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;') ? 5 : 0;
         if (post !== 0 && !(outcome instanceof PendingCall || outcome instanceof Invoke || outcome instanceof Blocked)) this.noteIdentity(used, args, outcome, t, post);
       }
-      else if (site.native !== null && site.native.definition?.method?.key === 'Landroid/os/Trace;->nativeGetEnabledTags()J' && this.runtime.methodOverrides === null) {
-        const binding = this.runtime.nativeBindings.get('Landroid/os/Trace;->nativeGetEnabledTags()J');
-        if (binding?.isDefaultTraceEnabledTags === true) {
-          const mi = this.linker.methodList[methodId];
-          if (mi !== undefined && mi.kind === METHOD_KIND_UNBOUND && mi.def?.method?.key === 'Landroid/os/Trace;->nativeGetEnabledTags()J' && !mi.hostDispatch && (mi.flags & 1)) {
-            mi.kind = NATIVE_TRACE_GET_ENABLED_TAGS; this.w32(mi.address + METHOD.kind, NATIVE_TRACE_GET_ENABLED_TAGS);
-            this.patched.push(mi); this.patchEpoch = this.runtime.dex.dynamicFiles?.length ?? 0;
+      else if (site.native !== null && this.runtime.methodOverrides === null) {
+        const nativeKey = site.native.definition?.method?.key;
+        if (nativeKey === 'Landroid/os/Trace;->nativeGetEnabledTags()J') {
+          const binding = this.runtime.nativeBindings.get(nativeKey);
+          if (binding?.isDefaultTraceEnabledTags === true) {
+            const mi = this.linker.methodList[methodId];
+            if (mi !== undefined && mi.kind === METHOD_KIND_UNBOUND && (mi.dex !== null || mi._def !== null) && mi.key === nativeKey && !mi.hostDispatch && (mi.flags & 1)) {
+              mi.kind = NATIVE_TRACE_GET_ENABLED_TAGS; this.w32(mi.address + METHOD.kind, NATIVE_TRACE_GET_ENABLED_TAGS);
+              this.patched.push(mi); this.patchEpoch = this.runtime.dex.dynamicFiles?.length ?? 0;
+            }
+          }
+        } else if (nativeKey === 'Ldalvik/system/VMRuntime;->newUnpaddedArray(Ljava/lang/Class;I)Ljava/lang/Object;') {
+          const binding = this.runtime.nativeBindings.get(nativeKey);
+          if (binding?.isDefaultNewUnpaddedArray === true) {
+            const mi = this.linker.methodList[methodId];
+            if (mi !== undefined && mi.kind === METHOD_KIND_UNBOUND && (mi.dex !== null || mi._def !== null) && mi.key === nativeKey && !mi.hostDispatch && !(mi.flags & 1)) {
+              mi.kind = NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY; this.w32(mi.address + METHOD.kind, NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY);
+              this.patched.push(mi); this.patchEpoch = this.runtime.dex.dynamicFiles?.length ?? 0;
+            }
           }
         }
       }
@@ -1204,7 +1298,7 @@ export class WasmEngine {
   }
   runBridge(rt, bridge, args, mode) {
     if (rt.fastCallPaths !== false) {
-      let direct = bridge.direct; if (direct === undefined) direct = bridge.direct = rt.directBridge(bridge.key);
+      let direct = bridge.direct; if (direct === undefined) direct = bridge.direct = rt.directBridge(bridge.key, bridge.selected, mode);
       if (direct !== null && args.length === (bridge.wordCount ??= wordCount(bridge.selected.parameters) + (mode === 'static' ? 0 : 1))) return direct(rt, args);
     }
     return rt.bridgeCore(bridge.selected, args, mode, bridge.key, bridge);
@@ -1223,7 +1317,7 @@ export class WasmEngine {
       if (clock && (Object.hasOwn(clock, 'now') || Object.hasOwn(clock, 'nanos') || Object.hasOwn(clock, 'wall'))) { this.syncClockState(); return; }
     }
     if (this.runtime.atomicNatives === false && bridge.key.includes('java/util/concurrent/atomic/')) return;   // "Scheduling of 25/11" (src/apk-worker.js): the atomics stay host calls
-    const mi = this.linker.methodList[methodId]; if (mi === undefined || mi.kind !== METHOD_KIND_UNBOUND || mi.def) return;
+    const mi = this.linker.methodList[methodId]; if (mi === undefined || mi.kind !== METHOD_KIND_UNBOUND || mi.dex || mi._def || (mi._def === undefined && mi.def)) return;
     if (site.isStatic) { if (mi.hostDispatch || !(mi.flags & 1)) return; }
     else {
       // a super or direct call (entry.superCalls / entry.directCalls) through a host-method record: no dispatch record, no static; for directCalls (constructors of final classes like
@@ -1250,6 +1344,42 @@ export class WasmEngine {
    */
   noteIdentity(used, args, outcome, t, post = 1) {
     const base = this.linker.hostState;
+    if (post === 5) {
+      const loc = args[1];
+      if (loc !== null && typeof loc === 'object') {
+        const rec = this.space.objectById(loc.ref);
+        const lang = rec?.localeData?.language;
+        if (rec?.localeData && lang !== 'tr' && lang !== 'az' && lang !== 'lt') {
+          const addr = this.handles.addressById.get(loc.ref);
+          if (addr) {
+            const w = (base + HOST_STATE_SAFE_LOCALES) >>> 2, u32 = this.u32;
+            if (u32[w] !== addr && u32[w + 1] !== addr && u32[w + 2] !== addr && u32[w + 3] !== addr) {
+              const slot = u32[w] === 0 ? 0 : u32[w + 1] === 0 ? 1 : u32[w + 2] === 0 ? 2 : u32[w + 3] === 0 ? 3 : (this._safeLocaleRr = ((this._safeLocaleRr ?? 0) + 1) & 3);
+              if (this.linker.unsharedMemory) u32[w + slot] = addr >>> 0;
+              else Atomics.store(this.i32, w + slot, addr | 0);
+            }
+          }
+        }
+      }
+      return;
+    }
+    if (post === 4) {
+      if (typeof outcome === 'string') {
+        const internTab = this.r32(base + HOST_STATE_INTERN_TABLE);
+        if (internTab) {
+          const strAddr = this.space.strings.byText.get(outcome);
+          if (strAddr) {
+            const h = this.x.vm_string_hash(strAddr) >>> 0;
+            const slot0 = (internTab >>> 2) + ((h & 511) << 1), slot1 = slot0 + 1;
+            const u32 = this.u32, cur0 = u32[slot0], cur1 = u32[slot1];
+            const dst = (cur0 === 0 || cur0 === strAddr) ? slot0 : (cur1 === 0 || cur1 === strAddr) ? slot1 : (slot0 + ((h >>> 9) & 1));
+            if (this.linker.unsharedMemory) u32[dst] = strAddr >>> 0;
+            else Atomics.store(this.i32, dst, strAddr | 0);
+          }
+        }
+      }
+      return;
+    }
     if (post === 2) {
       if (typeof outcome === 'string' && args[0] !== null && typeof args[0] === 'object') {
         const clsAddr = this.handles.addressById.get(args[0].ref);
@@ -1309,7 +1439,7 @@ export class WasmEngine {
       const key = caller * 65536 + constant; let site = this.fieldSites.get(key);
       if (site === undefined) {
         const mi = this.linker.methodsAt.get(caller), entry = mi?.pool?.[constant]; if (entry === undefined) throw new APKError(`vmcore: no field site at method ${mi?.key ?? caller} constant ${constant}`);
-        const reference = mi.def.method.dex.field(typeof entry === 'number' ? Math.trunc(entry / 16) : entry.index), field = this.runtime.resolveField(reference);
+        const reference = (mi.dex ?? mi.def.method.dex).field(typeof entry === 'number' ? Math.trunc(entry / 16) : entry.index), field = this.runtime.resolveField(reference);
         site = { key: field.key, type: reference.type };
         this.fieldSites.set(key, site);
       }
@@ -1474,6 +1604,10 @@ export class WasmEngine {
     const release = () => { const freed = this.r32(h + GC.freed) >>> 2, count = this.r32(h + GC.freedCount); for (let i = 0; i < count; i++) { const address = this.u32[freed + i]; space.release(address); this.exceptions.records.delete(address); } };
     while (x.gc_sweep(h)) { release(); x.gc_freed_clear(h); }
     release(); x.gc_freed_clear(h);
+    const internTab = this.r32(this.linker.hostState + HOST_STATE_INTERN_TABLE);
+    if (internTab) this.u32.fill(0, internTab >>> 2, (internTab >>> 2) + INTERN_TABLE_SLOTS);
+    const safeLoc = (this.linker.hostState + HOST_STATE_SAFE_LOCALES) >>> 2;
+    this.u32[safeLoc] = this.u32[safeLoc + 1] = this.u32[safeLoc + 2] = this.u32[safeLoc + 3] = 0;
     this.stats.freedObjects += this.r32(h + GC.freedObjects); this.stats.freedBytes += this.r32(h + GC.freedBytes);   // the sweep's results (gc.c sweep), for VMDebug's runtime stats (src/vm-debug-host.js)
     for (const map of ephemeronMaps) for (const key of [...map.keys()]) if (typeof key === 'number' && !handles.addressById.has(key)) map.delete(key);   // the key died: so does the entry
     const rt = this.runtime;   // an array's native address is valid only while the array is alive (as src/heap-gc.js pruneAfterMark does on the JavaScript VM)
@@ -1870,6 +2004,38 @@ function threadLocalFacade() {
   return threadLocalFacadeClass;
 }
 
+let randomFacadeClass = null;
+function randomFacade() {
+  if (randomFacadeClass !== null) return randomFacadeClass;
+  randomFacadeClass = class RandomFacade extends ObjectFacade {};
+  Object.defineProperty(randomFacadeClass.prototype, 'seed', {
+    get() {
+      const space = this.space, at = this.address, state = space.u32[(at + 16) >> 2];
+      if (state === 0) return undefined;
+      return BigInt(space.u32[(at + 8) >> 2]) | (BigInt(space.u32[(at + 12) >> 2]) << 32n);
+    },
+    set(value) {
+      const space = this.space, at = this.address;
+      if (value === undefined) { space.u32[(at + 16) >> 2] = 0; return; }
+      const v = BigInt.asUintN(64, BigInt(value));
+      space.u32[(at + 8) >> 2] = Number(v & 0xffffffffn);
+      space.u32[(at + 12) >> 2] = Number((v >> 32n) & 0xffffffffn);
+      space.u32[(at + 16) >> 2] = this._haveNextNextGaussian ? 2 : 1;
+    },
+    configurable: true,
+  });
+  Object.defineProperty(randomFacadeClass.prototype, 'haveNextNextGaussian', {
+    get() { return this._haveNextNextGaussian; },
+    set(value) {
+      this._haveNextNextGaussian = value;
+      const space = this.space, at = this.address, state = space.u32[(at + 16) >> 2];
+      if (state !== 0) space.u32[(at + 16) >> 2] = value ? 2 : 1;
+    },
+    configurable: true,
+  });
+  return randomFacadeClass;
+}
+
 const VALUE_PAYLOADS = new Set(['atomicValue', 'atomicLong', 'atomicBoolean', 'atomicReference', 'enumOrdinal', 'threadLocal']);
 
 /** Class layouts for the record facades, made from the linker's records on first use (a Map whose get() lays the layout out). */
@@ -1895,6 +2061,7 @@ export class LazyLayouts extends Map {
     else if (info.memoryProperty === 'atomicArray') layout.facadeClass = referenceFacade('atomicArray');
     else if (info.memoryProperty === 'updater') layout.facadeClass = updaterFacade(this.engine);
     else if (info.memoryProperty === 'stringBuilder') layout.facadeClass = stringBuilderFacade(this.engine);
+    else if (info.memoryProperty === 'random') layout.facadeClass = randomFacade();
     return layout;
   }
   /** The descriptor of the class whose Class record is at `address`. */

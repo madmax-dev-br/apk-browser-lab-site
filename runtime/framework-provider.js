@@ -1,36 +1,36 @@
-import { APKError, DexFile } from './apk-runtime.js?v=2c2fcd735e78';
-import { createVectorNativeBindings } from './vector-native.js?v=2c2fcd735e78';
-import { createMatrixNativeBindings } from './matrix-native.js?v=2c2fcd735e78';
-import { createCharsetNativeBindings } from './charset-native.js?v=2c2fcd735e78';
-import { createSqliteNativeBindings } from './sqlite-native.js?v=2c2fcd735e78';
-import { createJavaTimeNativeBindings } from './java-time-native.js?v=2c2fcd735e78';
-import { createMathNativeBindings } from './math-native.js?v=2c2fcd735e78';
-import { createUnsafeNativeBindings } from './unsafe-native.js?v=2c2fcd735e78';
-import { createZipNativeBindings } from './zip-native.js?v=2c2fcd735e78';
-import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=2c2fcd735e78';
-import { createNetworkNativeBindings } from './network-native.js?v=2c2fcd735e78';
-import { createServicesNativeBindings } from './services-native.js?v=2c2fcd735e78';
-import { createParcelNativeBindings } from './parcel-native.js?v=2c2fcd735e78';
-import { createInputNativeBindings } from './input-native.js?v=2c2fcd735e78';
-import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=2c2fcd735e78';
-import { createAudioNativeBindings } from './audio-native.js?v=2c2fcd735e78';
-import { createFileObserverNativeBindings } from './file-observer-native.js?v=2c2fcd735e78';
-import { createRegionNativeBindings } from './region-native.js?v=2c2fcd735e78';
-import { createRenderThreadAnimators } from './rt-animators.js?v=2c2fcd735e78';
-import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=2c2fcd735e78';
-import { createCoreApiNativeBindings } from './core-api-natives.js?v=2c2fcd735e78';
-import { createMessageQueueNativeBindings } from './message-queue-native.js?v=2c2fcd735e78';
-import { createProcessNativeBindings } from './process-native.js?v=2c2fcd735e78';
-import { createTextLayoutNativeBindings } from './text-layout-native.js?v=2c2fcd735e78';
-import { createColorFilterNativeBindings } from './color-filter-native.js?v=2c2fcd735e78';
-import { createRenderNodeNativeBindings } from './rendernode-native.js?v=2c2fcd735e78';
-import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=2c2fcd735e78';
-import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=2c2fcd735e78';
-import { createRegexNativeBindings } from './regex-native.js?v=2c2fcd735e78';
-import { createMemoryFileNativeBindings } from './memory-file-native.js?v=2c2fcd735e78';
-import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=2c2fcd735e78';
-import { methodHandleNativeBindings } from './method-handles.js?v=2c2fcd735e78';
-import { noteDigest } from './shared-asset-bytes.js?v=2c2fcd735e78';
+import { APKError, DexFile } from './apk-runtime.js?v=d33c2fb27420';
+import { createVectorNativeBindings } from './vector-native.js?v=d33c2fb27420';
+import { createMatrixNativeBindings } from './matrix-native.js?v=d33c2fb27420';
+import { createCharsetNativeBindings } from './charset-native.js?v=d33c2fb27420';
+import { createSqliteNativeBindings } from './sqlite-native.js?v=d33c2fb27420';
+import { createJavaTimeNativeBindings } from './java-time-native.js?v=d33c2fb27420';
+import { createMathNativeBindings } from './math-native.js?v=d33c2fb27420';
+import { createUnsafeNativeBindings } from './unsafe-native.js?v=d33c2fb27420';
+import { createZipNativeBindings } from './zip-native.js?v=d33c2fb27420';
+import { createLibcoreIoNativeBindings } from './libcore-io-native.js?v=d33c2fb27420';
+import { createNetworkNativeBindings } from './network-native.js?v=d33c2fb27420';
+import { createServicesNativeBindings } from './services-native.js?v=d33c2fb27420';
+import { createParcelNativeBindings } from './parcel-native.js?v=d33c2fb27420';
+import { createInputNativeBindings } from './input-native.js?v=d33c2fb27420';
+import { createViewHiddenNativeBindings } from './view-hidden-native.js?v=d33c2fb27420';
+import { createAudioNativeBindings } from './audio-native.js?v=d33c2fb27420';
+import { createFileObserverNativeBindings } from './file-observer-native.js?v=d33c2fb27420';
+import { createRegionNativeBindings } from './region-native.js?v=d33c2fb27420';
+import { createRenderThreadAnimators } from './rt-animators.js?v=d33c2fb27420';
+import { createIcuConverterNativeBindings } from './icu-converter-native.js?v=d33c2fb27420';
+import { createCoreApiNativeBindings } from './core-api-natives.js?v=d33c2fb27420';
+import { createMessageQueueNativeBindings } from './message-queue-native.js?v=d33c2fb27420';
+import { createProcessNativeBindings } from './process-native.js?v=d33c2fb27420';
+import { createTextLayoutNativeBindings } from './text-layout-native.js?v=d33c2fb27420';
+import { createColorFilterNativeBindings } from './color-filter-native.js?v=d33c2fb27420';
+import { createRenderNodeNativeBindings } from './rendernode-native.js?v=d33c2fb27420';
+import { createHardwareBufferNativeBindings } from './hardware-buffer-native.js?v=d33c2fb27420';
+import { createAnimatedVectorNativeBindings } from './animated-vector-native.js?v=d33c2fb27420';
+import { createRegexNativeBindings } from './regex-native.js?v=d33c2fb27420';
+import { createMemoryFileNativeBindings } from './memory-file-native.js?v=d33c2fb27420';
+import { IDENTITY_PROPERTIES, deviceProperty } from './device-identity.js?v=d33c2fb27420';
+import { methodHandleNativeBindings } from './method-handles.js?v=d33c2fb27420';
+import { noteDigest } from './shared-asset-bytes.js?v=d33c2fb27420';
 
 const MAX_FRAMEWORK_BYTES = 64 * 1024 * 1024;
 const NATIVE_GET_INT = 'Landroid/os/SystemProperties;->native_get_int(Ljava/lang/String;I)I';
@@ -109,14 +109,17 @@ export function createFrameworkNativeBindings({ properties = {}, onBoundary = nu
     const stored = lookup(runtime, key), found = stored !== null && stored !== '', value = found ? stored : hasDefault ? args[1] : '';
     onBoundary?.({ key: method.key, property: key, value, source: 'explicit-web-device-properties' }); runtime.record(`PROPERTY ${key}=${found ? value : '<unset>'} [web-device-model]`); return value;
   });
-  for (const name of ['newUnpaddedArray', 'newNonMovableArray']) bindings.set(
-    `Ldalvik/system/VMRuntime;->${name}(Ljava/lang/Class;I)Ljava/lang/Object;`, (runtime, args) => {
+  for (const name of ['newUnpaddedArray', 'newNonMovableArray']) {
+    const fn = (runtime, args) => {
       runtime.object(args[0]); const component = runtime.object(args[1]).classType;
       if (!component || component === 'V') runtime.throwJava('Ljava/lang/IllegalArgumentException;', 'Invalid array component type');
       const value = runtime.newArray('[' + component, args[2]);
       runtime.object(value).nonMovable = name === 'newNonMovableArray';
       return value;
-    });
+    };
+    if (name === 'newUnpaddedArray') fn.isDefaultNewUnpaddedArray = true;
+    bindings.set(`Ldalvik/system/VMRuntime;->${name}(Ljava/lang/Class;I)Ljava/lang/Object;`, fn);
+  }
   bindings.set('Ldalvik/system/VMRuntime;->addressOf(Ljava/lang/Object;)J', (runtime, args) => {
     runtime.object(args[0]); const value = args[1];
     if (value === null || value === 0) return 0n;
@@ -170,18 +173,17 @@ export function createFrameworkNativeBindings({ properties = {}, onBoundary = nu
   return bindings;
 }
 
-async function sha256(bytes, inflatePool = null) {
+async function sha256(bytes) {
   if (!globalThis.crypto?.subtle) return null;
-  const pool = typeof inflatePool === 'function' ? inflatePool() : inflatePool;
-  if (pool?.available && bytes.byteLength >= 131072) {
-    try {
-      const digest = new Uint8Array(await pool.digest(bytes, 'SHA-256'));
-      return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    } catch { /* fall back to calling thread */ }
+  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+    const pre = globalThis.__apkBootstrapDigests?.get(bytes.buffer);
+    if (pre !== undefined) { globalThis.__apkBootstrapDigests.delete(bytes.buffer); return pre; }
   }
   const input = typeof SharedArrayBuffer === 'function' && bytes.buffer instanceof SharedArrayBuffer ? bytes.slice() : bytes;
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
-  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  let hex = '';
+  for (let i = 0; i < digest.length; i++) hex += (digest[i] < 16 ? '0' : '') + digest[i].toString(16);
+  return hex;
 }
 
 async function responseBytes(response, limit, label) {

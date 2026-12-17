@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { getVectorGraphics } from './vector-native.js?v=2c2fcd735e78';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { getVectorGraphics } from './vector-native.js?v=d33c2fb27420';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=d33c2fb27420';
 
 // The RenderThread animation system behind android.graphics.animation.RenderNodeAnimator (hwui BaseRenderNodeAnimator / CanvasPropertyPrimitiveAnimator /
 // CanvasPropertyPaintAnimator / RenderPropertyAnimator and the NativeInterpolatorFactory interpolators). The original Java (RenderNodeAnimator, FallbackLUTInterpolator,

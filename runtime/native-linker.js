@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=2c2fcd735e78';
-import { hostFunction, indirectStub } from './wasm-host-function.js?v=2c2fcd735e78';
-import { markNoJavaRefs } from './heap-gc.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=d33c2fb27420';
+import { hostFunction, hostFunctions, indirectStubs } from './wasm-host-function.js?v=d33c2fb27420';
+import { markNoJavaRefs } from './heap-gc.js?v=d33c2fb27420';
 
 // The lab's dynamic linker for wasm32 native libraries: one linear memory, one function table, one stack pointer and one C++ exception tag per
 // process, shared by every library -- the same arrangement Android's linker gives a process, which is what lets libreactnative, libfbjni, libjsi
@@ -39,7 +39,10 @@ export class NativeLinker {
   constructor({ hostImport = () => undefined, override = () => undefined, base = 'libc++_shared.so', stackBytes = 8 << 20, initialPages = 256, maxPages = 32768 } = {}) {
     this.hostImport = hostImport; this.override = override; this.baseSoname = base; this.stackBytes = stackBytes;
     this.memory = new WebAssembly.Memory({ initial: initialPages, maximum: maxPages });
+    this._buf = null; this._u8 = null; this._dv = null;
     this.table = new WebAssembly.Table({ element: 'anyfunc', initial: 1 }); // slot 0 stays null
+    this.tableUsed = 1;
+    this.pendingTableRanges = []; // [start, end, ...] table ranges not yet indexed into functionIndex
     this.stackPointer = new WebAssembly.Global({ value: 'i32', mutable: true }, 0);
     this.tags = { __cpp_exception: new WebAssembly.Tag({ parameters: ['i32'] }), __c_longjmp: new WebAssembly.Tag({ parameters: ['i32'] }) };
     this.registry = new Map();  // soname -> { module, dylink, bytes } | { alias }
@@ -53,17 +56,17 @@ export class NativeLinker {
   }
 
   /** Makes a library available under `soname`. `wasm` is the module (compiled) and `bytes` its binary (for the dylink.0 section). */
-  register(soname, { module = null, bytes = null, needed = null, load = null }) {
-    // Lazy form: `load()` returns { module, bytes } the first time the library is actually linked (the browser fetches the module then); `needed` is
+  register(soname, { module = null, bytes = null, parsed = null, needed = null, load = null }) {
+    // Lazy form: `load()` returns { module, bytes, parsed? } the first time the library is actually linked (the browser fetches the module then); `needed` is
     // the DT_NEEDED the provenance records, checked against the module's own dylink.0 when it arrives.
     const entry = { soname, module, parsed: null, needed, load };
-    if (!load) this.#realize(entry, { module, bytes });
+    if (!load) this.#realize(entry, { module, bytes, parsed });
     this.registry.set(soname, entry);
   }
   #realize(entry, loaded = null) {
     if (entry.parsed) return;
-    const { module, bytes } = loaded ?? entry.load();
-    const parsed = parseWasm(bytes);
+    const { module, bytes, parsed: preParsed = null } = loaded ?? entry.load();
+    const parsed = preParsed ?? parseWasm(bytes, { forLinker: true });
     if (!parsed.dylink) throw new LinkError(`${entry.soname} is not a relocatable module (no dylink.0 section)`, { soname: entry.soname });
     if (entry.needed && JSON.stringify(entry.needed) !== JSON.stringify(parsed.dylink.needed)) throw new LinkError(`${entry.soname}: DT_NEEDED ${JSON.stringify(parsed.dylink.needed)} differs from the provenance ${JSON.stringify(entry.needed)}`, { soname: entry.soname });
     entry.module = module; entry.parsed = parsed;
@@ -75,8 +78,24 @@ export class NativeLinker {
   /** Libraries (by canonical soname) the given soname needs, from its dylink.0 DT_NEEDED list. */
   neededOf(soname) { const canonical = this.canonical(soname), entry = canonical && this.registry.get(canonical); return entry ? (entry.needed ?? entry.parsed.dylink.needed) : []; }
 
-  view() { return new DataView(this.memory.buffer); }
-  bytes() { return new Uint8Array(this.memory.buffer); }
+  #refreshMemory() {
+    const buf = this.memory.buffer;
+    if (buf !== this._buf) { this._buf = buf; this._u8 = new Uint8Array(buf); this._dv = new DataView(buf); }
+  }
+  view() { this.#refreshMemory(); return this._dv; }
+  bytes() { this.#refreshMemory(); return this._u8; }
+
+  #ensureTable(needed) {
+    const cur = this.table.length;
+    if (needed > cur) this.table.grow(Math.max(needed - cur, 64));
+  }
+  /** Reserves `count` contiguous slots in the shared indirect function table and returns the starting index. */
+  allocTableSlots(count) {
+    const base = this.tableUsed;
+    this.tableUsed = base + count;
+    this.#ensureTable(this.tableUsed);
+    return base;
+  }
 
   // ---- loading ---------------------------------------------------------------------------------------------------------------------------
   /** dlopen: loads `soname` and its DT_NEEDED closure (once each) and returns the Library. Throws LinkError when something cannot be resolved. */
@@ -111,9 +130,22 @@ export class NativeLinker {
       const raw = this.malloc(memorySize + alignment); memoryBase = align(raw, alignment); // never freed: there is no dlclose
       this.bytes().fill(0, memoryBase, memoryBase + memorySize);
     }
-    const tableAlignment = 2 ** tableAlign, tableBase = align(this.table.length, tableAlignment);
-    if (tableSize) this.table.grow(tableBase + tableSize - this.table.length);
+    const tableAlignment = 2 ** tableAlign, tableBase = align(this.tableUsed, tableAlignment);
+    if (tableSize) { this.tableUsed = tableBase + tableSize; this.#ensureTable(this.tableUsed); }
     return { memoryBase, tableBase };
+  }
+
+  #libSymbol(lib, name) {
+    const cached = lib.symbols.get(name);
+    if (cached !== undefined) return cached;
+    const exports = lib.exports;
+    if (!exports || !Object.hasOwn(exports, name)) { lib.symbols.set(name, null); return null; }
+    const value = exports[name];
+    let sym = null;
+    if (typeof value === 'function') sym = { kind: 'function', fn: value };
+    else if (value instanceof WebAssembly.Global) sym = { kind: 'data', address: value.value + lib.memoryBase };
+    lib.symbols.set(name, sym);
+    return sym;
   }
 
   #link(entry, deps) {
@@ -126,10 +158,13 @@ export class NativeLinker {
     if (isBase) for (const [name, address] of [['__heap_base', align(this.nextStatic, 16)], ['__stack_high', this.stackTop], ['__stack_low', this.stackBase]]) this.linkerSymbols.set(name, { kind: 'data', address });
     const gotPending = []; // GOT globals to be satisfied from the library's own exports once it is instantiated
     const stubs = []; // function imports to be satisfied from the library's own exports once it is instantiated
+    const missingHostImports = [];
     const imports = {};
     const put = (mod, name, value) => { (imports[mod] ??= {})[name] = value; };
-    const weak = (mod, name) => ((parsed.dylink.importInfo.get(`${mod}.${name}`) ?? 0) & WASM_SYMBOL_BINDING_WEAK) !== 0;
-    for (const { module: mod, name, kind } of WebAssembly.Module.imports(module)) {
+    const importInfo = parsed.dylink.importInfo;
+    const weak = (mod, name) => ((importInfo.get(`${mod}.${name}`) ?? 0) & WASM_SYMBOL_BINDING_WEAK) !== 0;
+    for (const imp of parsed.imports) {
+      const mod = imp.module, name = imp.name, kind = imp.kind;
       if (mod === 'env') {
         if (name === 'memory') { put(mod, name, this.memory); continue; }
         if (name === '__indirect_function_table') { put(mod, name, this.table); continue; }
@@ -137,7 +172,11 @@ export class NativeLinker {
         if (name === '__memory_base') { put(mod, name, new WebAssembly.Global({ value: 'i32', mutable: false }, memoryBase)); continue; }
         if (name === '__table_base') { put(mod, name, new WebAssembly.Global({ value: 'i32', mutable: false }, tableBase)); continue; }
         if (kind === 'tag') { const tag = this.tags[name]; if (!tag) throw new LinkError(`${soname} imports unknown exception tag env.${name}`, { soname }); put(mod, name, tag); continue; }
-        if (kind === 'function') { put(mod, name, this.#bindFunction(lib, name, parsed.imports.find(i => i.module === 'env' && i.name === name)?.type, stubs)); continue; }
+        if (kind === 'function') {
+          const bound = this.#bindFunction(lib, name, imp.type, stubs);
+          if (bound !== null) put(mod, name, bound);
+          continue;
+        }
         throw new LinkError(`${soname} imports env.${name} (${kind}), which the linker does not provide`, { soname });
       }
       if (mod === 'GOT.mem' || mod === 'GOT.func') {
@@ -148,29 +187,47 @@ export class NativeLinker {
         put(mod, name, global); continue;
       }
       if (kind === 'function') { // e.g. wasi_snapshot_preview1: host functions only; a missing one fails when called
-        const fn = this.hostImport(mod, name, soname), type = parsed.imports.find(i => i.module === mod && i.name === name)?.type;
-        put(mod, name, fn ?? hostFunction(type.params, type.results[0] ?? null, () => { throw new APKError(`${soname} called unsupported host import ${mod}.${name}`, { kind: 'native-library-import', symbol: name }); })); continue;
+        const fn = this.hostImport(mod, name, soname);
+        if (fn) { put(mod, name, fn); continue; }
+        const type = imp.type;
+        missingHostImports.push({ mod, name, params: type.params, result: type.results[0] ?? null, fn: () => { throw new APKError(`${soname} called unsupported host import ${mod}.${name}`, { kind: 'native-library-import', symbol: name }); } });
+        continue;
       }
       throw new LinkError(`${soname} imports ${mod}.${name} (${kind}), which the linker does not provide`, { soname });
+    }
+    if (missingHostImports.length > 0) {
+      const fns = hostFunctions(missingHostImports);
+      for (let i = 0; i < missingHostImports.length; i++) put(missingHostImports[i].mod, missingHostImports[i].name, fns[i]);
+    }
+    if (stubs.length > 0) {
+      const stubBase = this.allocTableSlots(stubs.length);
+      for (let i = 0; i < stubs.length; i++) stubs[i].slot = stubBase + i;
+      const stubFns = indirectStubs(this.table, stubs);
+      for (let i = 0; i < stubs.length; i++) put('env', stubs[i].name, stubFns[i]);
     }
     let instance;
     try { instance = new WebAssembly.Instance(module, imports); }
     catch (error) { throw new LinkError(`${soname}: ${error.message}`, { soname, cause: error.message }); }
     lib.instance = instance; lib.exports = instance.exports;
-    for (const [name, value] of Object.entries(instance.exports)) {
-      if (typeof value === 'function') lib.symbols.set(name, { kind: 'function', fn: value });
-      else if (value instanceof WebAssembly.Global) lib.symbols.set(name, { kind: 'data', address: value.value + memoryBase });
+    // canonical function pointers: defer table scanning until a function address is actually taken (same precedence: module table slots first, then own-export stubs)
+    if (parsed.dylink.tableSize > 0) this.pendingTableRanges.push(tableBase, tableBase + parsed.dylink.tableSize);
+    const unresolvedStubs = [];
+    for (let i = 0; i < stubs.length; i++) {
+      const stub = stubs[i], own = this.#libSymbol(lib, stub.name);
+      if (own?.kind === 'function') {
+        this.table.set(stub.slot, own.fn);
+        this.pendingTableRanges.push(stub.slot, stub.slot + 1);
+      } else {
+        unresolvedStubs.push({ slot: stub.slot, params: stub.params, result: stub.result, fn: () => { throw new APKError(`${soname}: undefined native symbol ${stub.name} (cannot locate symbol: no loaded library defines it)`, { kind: 'native-library-import', symbol: stub.name }); } });
+      }
     }
-    // canonical function pointers: remember which table slots hold which function
-    for (let i = tableBase; i < tableBase + parsed.dylink.tableSize; i++) { const fn = this.table.get(i); if (fn && !this.functionIndex.has(fn)) this.functionIndex.set(fn, i); }
-    for (const stub of stubs) {
-      const own = lib.symbols.get(stub.name);
-      const fn = own?.kind === 'function' ? own.fn : hostFunction(stub.type.params, stub.type.results[0] ?? null, () => { throw new APKError(`${soname}: undefined native symbol ${stub.name} (cannot locate symbol: no loaded library defines it)`, { kind: 'native-library-import', symbol: stub.name }); });
-      this.table.set(stub.slot, fn); if (own && !this.functionIndex.has(fn)) this.functionIndex.set(fn, stub.slot);
+    if (unresolvedStubs.length > 0) {
+      const errFns = hostFunctions(unresolvedStubs);
+      for (let i = 0; i < unresolvedStubs.length; i++) this.table.set(unresolvedStubs[i].slot, errFns[i]);
     }
     // GOT entries for symbols nobody else defines: the library's own exports, else weak null, else the load fails like a missing symbol does on Android
     for (const pending of gotPending) {
-      const own = lib.symbols.get(pending.name);
+      const own = this.#libSymbol(lib, pending.name);
       if (own && pending.data && own.kind === 'data') pending.global.value = own.address;
       else if (own && !pending.data && own.kind === 'function') pending.global.value = this.#tableIndex(own.fn);
       else if (!pending.weak) throw new LinkError(`dlopen failed: cannot locate symbol "${pending.name}" referenced by "${soname}"`, { soname, symbol: pending.name });
@@ -188,22 +245,41 @@ export class NativeLinker {
     return lib;
   }
 
-  /** Function imports: a loaded dependency's export when there is one, else a host import, else a stub filled after instantiation (own export) or failing when called. */
+  /** Function imports: a loaded dependency's export when there is one, else a host import, else queued as a stub filled after instantiation (own export) or failing when called. */
   #bindFunction(lib, name, type, stubs) {
     // the lab may replace a function for the libraries that import it (never for the base module itself): file-backed mmap and friends, which musl cannot do over the VM's files
     if (lib.soname !== this.baseSoname) { const replacement = this.override(name, lib.soname, type); if (replacement) return replacement; }
-    for (const dep of lib.scope) { const s = dep.symbols.get(name); if (s?.kind === 'function') return s.fn; }
+    const scope = lib.scope;
+    for (let i = 0; i < scope.length; i++) { const s = this.#libSymbol(scope[i], name); if (s?.kind === 'function') return s.fn; }
     const host = this.hostImport('env', name, lib.soname); if (host) return host;
-    const slot = this.table.length; this.table.grow(1);
-    stubs.push({ name, slot, type });
-    return indirectStub(this.table, type.params, type.results[0] ?? null, slot);
+    stubs.push({ name, slot: 0, params: type.params, result: type.results[0] ?? null });
+    return null;
   }
-  #lookupIn(scope, name) { for (const dep of scope) { const s = dep.symbols.get(name); if (s) return s; } return this.linkerSymbols.get(name); }
+  #lookupIn(scope, name) { for (let i = 0; i < scope.length; i++) { const s = this.#libSymbol(scope[i], name); if (s) return s; } return this.linkerSymbols.get(name); }
   #findData(scope, name) { const s = this.#lookupIn(scope, name); return s?.kind === 'data' ? s.address : undefined; }
   #findFunctionAddress(scope, name) { const s = this.#lookupIn(scope, name); return s?.kind === 'function' ? this.#tableIndex(s.fn) : undefined; }
+  #drainTableIndex() {
+    const ranges = this.pendingTableRanges;
+    if (ranges.length === 0) return;
+    for (let r = 0; r < ranges.length; r += 2) {
+      for (let i = ranges[r], end = ranges[r + 1]; i < end; i++) {
+        const fn = this.table.get(i);
+        if (fn && !this.functionIndex.has(fn)) this.functionIndex.set(fn, i);
+      }
+    }
+    ranges.length = 0;
+  }
   #tableIndex(fn) {
     let index = this.functionIndex.get(fn);
-    if (index === undefined) { index = this.table.length; this.table.grow(1); this.table.set(index, fn); this.functionIndex.set(fn, index); }
+    if (index === undefined && this.pendingTableRanges.length > 0) {
+      this.#drainTableIndex();
+      index = this.functionIndex.get(fn);
+    }
+    if (index === undefined) {
+      index = this.allocTableSlots(1);
+      this.table.set(index, fn);
+      this.functionIndex.set(fn, index);
+    }
     return index;
   }
   /** Table index for a wasm function (canonical across libraries). Host functions must be real wasm functions (see hostFunction in jni-host). */
@@ -216,7 +292,7 @@ export class NativeLinker {
     return this.#lookupIn([lib, ...lib.scope], name);
   }
   /** dlsym(RTLD_DEFAULT, name): every loaded library, in load order. */
-  symbolGlobal(name) { for (const lib of this.libraries.values()) { const s = lib.symbols.get(name); if (s) return s; } return this.linkerSymbols.get(name); }
+  symbolGlobal(name) { for (const lib of this.libraries.values()) { const s = this.#libSymbol(lib, name); if (s) return s; } return this.linkerSymbols.get(name); }
 }
 
 export const MEMORY_PAGE = PAGE;

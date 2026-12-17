@@ -1,22 +1,22 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=2c2fcd735e78';
-import { constantField, nonConstantField } from './framework-constants.js?v=2c2fcd735e78';
-import { JavaException } from './apk-runtime.js?v=2c2fcd735e78';
-import { JNI_FUNCTIONS } from './jni-function-table.js?v=2c2fcd735e78';
-import { buildElfDescriptor } from './native-descriptor.js?v=2c2fcd735e78';
-import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=2c2fcd735e78';
-import { NativeLinker, LinkError } from './native-linker.js?v=2c2fcd735e78';
-import { hostFunction } from './wasm-host-function.js?v=2c2fcd735e78';
-import { parseWasm } from './wasm-dylink.js?v=2c2fcd735e78';
-import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=2c2fcd735e78';
-import { BUCKET, inBucket } from './time-breakdown.js?v=2c2fcd735e78';
-import { Blocked } from './scheduler.js?v=2c2fcd735e78';
-import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=2c2fcd735e78';
-import { installDirectBuffers } from './direct-buffers.js?v=2c2fcd735e78';
-import { writeSkPath } from './skia-path-layout.js?v=2c2fcd735e78';
-import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=2c2fcd735e78';
-import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=2c2fcd735e78';
-import { withVariants } from './native-provider-variants.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { ACCESSORS as HIDDEN_ACCESSORS, hiddenReflection } from './hidden-members.js?v=d33c2fb27420';
+import { constantField, nonConstantField } from './framework-constants.js?v=d33c2fb27420';
+import { JavaException } from './apk-runtime.js?v=d33c2fb27420';
+import { JNI_FUNCTIONS } from './jni-function-table.js?v=d33c2fb27420';
+import { buildElfDescriptor } from './native-descriptor.js?v=d33c2fb27420';
+import { parseSignature, bitsDouble, bitsFloat, doubleBits, floatBits } from './host-contract.js?v=d33c2fb27420';
+import { NativeLinker, LinkError } from './native-linker.js?v=d33c2fb27420';
+import { hostFunction, hostFunctions } from './wasm-host-function.js?v=d33c2fb27420';
+import { parseWasm } from './wasm-dylink.js?v=d33c2fb27420';
+import { formatVersion, isUnreleased, nightlyCommit } from './rn-version.js?v=d33c2fb27420';
+import { BUCKET, inBucket } from './time-breakdown.js?v=d33c2fb27420';
+import { Blocked } from './scheduler.js?v=d33c2fb27420';
+import { registerWasmMemory, registerNativeHeap } from './unsafe-native.js?v=d33c2fb27420';
+import { installDirectBuffers } from './direct-buffers.js?v=d33c2fb27420';
+import { writeSkPath } from './skia-path-layout.js?v=d33c2fb27420';
+import { createFileSyscalls, SYSCALLS } from './native-file-syscalls.js?v=d33c2fb27420';
+import { createPosixFileSyscalls, POSIX_SYSCALLS } from './native-posix-files.js?v=d33c2fb27420';
+import { withVariants } from './native-provider-variants.js?v=d33c2fb27420';
 
 // JNI -> WebAssembly bridge.
 //
@@ -78,14 +78,14 @@ export class NativeLibraryProvider {
     const bytes = wasm instanceof Uint8Array ? wasm : new Uint8Array(wasm);
     const actual = [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
     if (actual !== sha256.toLowerCase()) throw new APKError(`Native library ${soname} does not match its pinned SHA-256 (expected ${sha256}, got ${actual})`, { kind: 'native-library-hash-mismatch' });
-    const parsed = parseWasm(bytes);
+    const parsed = parseWasm(bytes, { forLinker: true });
     if (!parsed.dylink) throw new APKError(`Native library ${soname} is not a relocatable wasm32 shared library (no dylink.0 section)`, { kind: 'native-library-format' });
     // DT_NEEDED is what the module's own dylink.0 section says (link order); a provenance record that disagrees is stale
     if (needed && JSON.stringify(needed) !== JSON.stringify(parsed.dylink.needed)) throw new APKError(`Native library ${soname}: provenance DT_NEEDED ${JSON.stringify(needed)} differs from the module's ${JSON.stringify(parsed.dylink.needed)}`, { kind: 'native-library-format' });
     needed = parsed.dylink.needed;
     const module = await WebAssembly.compile(bytes);
     this.unavailable.delete(soname);
-    this.modules.set(soname, withVariants(this.modules.get(soname), { soname, abi: this.abi, bytes, sha256: actual, module, needed, provenance, hostImports, apkSha256, requires: provenance?.requires ?? null, descriptor: buildElfDescriptor({ soname, needed, wasmSha256: actual }) }));
+    this.modules.set(soname, withVariants(this.modules.get(soname), { soname, abi: this.abi, bytes, sha256: actual, module, parsed, needed, provenance, hostImports, apkSha256, requires: provenance?.requires ?? null, descriptor: buildElfDescriptor({ soname, needed, wasmSha256: actual }) }));
     return this;
   }
   has(soname) { return this.modules.has(soname); }
@@ -96,9 +96,135 @@ export class NativeLibraryProvider {
 
 const ENOSYS = 38, EBADF = 8;
 
+function createHostImport(owner, fallbackProvider, linker, module, name, soname) {
+  const memory = () => linker.memory.buffer;
+  const prov = owner.bridge?.provider ?? fallbackProvider;
+  const owned = prov?.get(soname)?.hostImports;
+  if (owned) {
+    const cache = owner.hostImportsOf ??= new Map();
+    const own = cache.get(soname) ?? (cache.set(soname, owned(owner.bridge ?? { linker }, soname)), cache.get(soname));
+    if (own[module]?.[name]) return own[module][name];
+  }
+  if (module === 'apkweb_android' && name === 'api_level') return () => owner.bridge.runtime.apiLevel;   // android_get_device_api_level() of lab-built libraries (scripts/wasm/androidx/api-level-compat.c)
+  if (module === 'wasi_snapshot_preview1') {
+    switch (name) {
+      case 'proc_exit': return code => { throw new APKError(`${soname} called exit(${code})`, { kind: 'native-exit', code }); };
+      case 'environ_sizes_get': return (count, size) => { const v = new DataView(memory()); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; };
+      case 'environ_get': return () => 0;
+      case 'args_sizes_get': return (count, size) => { const v = new DataView(memory()); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; };
+      case 'args_get': return () => 0;
+      case 'clock_time_get': return (_id, _precision, out) => { new DataView(memory()).setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; };
+      case 'clock_res_get': return (_id, out) => { new DataView(memory()).setBigUint64(out, 1000n, true); return 0; };
+      case 'random_get': return (ptr, length) => { for (let done = 0; done < length; done += 65536) globalThis.crypto.getRandomValues(new Uint8Array(memory(), ptr + done, Math.min(65536, length - done))); return 0; };
+      case 'fd_close': return () => 0;
+      case 'fd_seek': return () => 70;
+      case 'fd_fdstat_get': case 'fd_read': case 'fd_sync': return () => EBADF;
+      case 'fd_write': return (fd, iovs, count, written) => {
+        if (fd !== 1 && fd !== 2) return EBADF;
+        const v = new DataView(memory()), bytes = new Uint8Array(memory()); let total = 0, text = '';
+        for (let i = 0; i < count; i++) { const at = v.getUint32(iovs + i * 8, true), len = v.getUint32(iovs + i * 8 + 4, true); text += new TextDecoder().decode(bytes.subarray(at, at + len)); total += len; }
+        v.setUint32(written, total, true); text = text.trimEnd();
+        const logged = fd === 2 ? /^([VDIWEF])\/([^:\n]*): ([\s\S]*)$/.exec(text) : null;
+        owner.bridge?.runtime?.record(logged ? `LOG ${logged[1]} ${logged[2]}: ${logged[3]}` : `NATIVE ${fd === 1 ? 'stdout' : 'stderr'}: ${text}`); return 0;
+      };
+      default: return undefined;
+    }
+  }
+  if (module === 'GOT.func') { // functions whose *address* the base takes
+    if (name === 'emscripten_console_trace') return hostFunction(['i32'], null, ptr => { const b = new Uint8Array(memory()); let end = ptr; while (b[end]) end++; owner.bridge?.runtime?.record(`LOG E native: ${decodeModifiedUtf8(b.subarray(ptr, end))}`); });
+    return undefined;
+  }
+  if (module === 'env') {
+    // Emscripten runtime hooks of the base module. There is no stack unwinder in WebAssembly, so _Unwind_Backtrace reports an empty stack.
+    if (name === 'emscripten_notify_memory_growth') return () => {};
+    if (name === '_Unwind_Backtrace') return () => 5; // _URC_END_OF_STACK: no frames are available
+    if (name === '_dlopen_js' || name === '_dlsym_js') return () => 0; // dlopen/dlsym from native code: no library is loadable by name at run time (the process links its libraries up front), so they fail, as dlopen of a missing library does (Conscrypt probes libandroidio.so this way)
+    if (name.startsWith('__syscall_')) return () => -ENOSYS; // an honest "function not implemented", never a made-up success
+  }
+  return undefined;
+}
+function createOverride(owner, name, type) {
+  const isFile = SYSCALLS[name] !== undefined, wanted = isFile ? SYSCALLS[name] : POSIX_SYSCALLS[name];
+  if (!wanted || !type) return undefined;
+  if (wanted.params.join() !== type.params.join() || wanted.result !== (type.results[0] ?? null)) return undefined;   // a different signature is not the libc function
+  if (isFile) { owner.needsFileSyscalls = true; if (owner.bridge !== null) owner.bridge._ensureFileSyscalls(); }
+  return hostFunction(type.params, type.results[0] ?? null, (...args) => owner.bridge._callOverride(name, isFile, args));
+}
+function installEnvTable(owner, linker, lib) {
+  const slots = JNI_FUNCTIONS.length, base = linker.allocTableSlots(slots);
+  const tablePtr = lib.malloc(slots * 4), envPtr = lib.malloc(4), invokePtr = lib.malloc(9 * 4), vmPtr = lib.malloc(4);
+  const view = () => new DataView(lib.memory.buffer);
+  const specs = [], specTargets = [];
+  let v = view();
+  for (let slot = 0; slot < slots; slot++) {
+    const [name, params, result] = JNI_FUNCTIONS[slot];
+    if (name === 'reserved') { v.setUint32(tablePtr + slot * 4, 0, true); continue; }
+    const fn = (...args) => {
+      const h = lib.jniHandlers?.[name];
+      if (!h) throw new APKError(`JNI function ${name} is not implemented by this bridge`, { kind: 'jni-unimplemented', function: name });
+      return owner.bridge._guardCall(name, () => h(...args));
+    };
+    specs.push({ params, result, fn });
+    specTargets.push(base + slot);
+    v.setUint32(tablePtr + slot * 4, base + slot, true);
+  }
+  v.setUint32(envPtr, tablePtr, true);
+  // JavaVM invoke interface: reserved x3, DestroyJavaVM, AttachCurrentThread, DetachCurrentThread, GetEnv, AttachCurrentThreadAsDaemon
+  const invokeEntries = [
+    [3, ['i32'], 'i32', () => JNI_ERR],
+    [4, ['i32', 'i32', 'i32'], 'i32', (_vm, penv) => { view().setUint32(penv, envPtr, true); return JNI_OK; }],
+    [5, ['i32'], 'i32', () => JNI_OK],
+    [6, ['i32', 'i32', 'i32'], 'i32', (_vm, penv, version) => { if (!VERSIONS.has(version)) { view().setUint32(penv, 0, true); return JNI_EVERSION; } view().setUint32(penv, envPtr, true); return JNI_OK; }],
+    [7, ['i32', 'i32', 'i32'], 'i32', (_vm, penv) => { view().setUint32(penv, envPtr, true); return JNI_OK; }],
+  ];
+  const invokeBase = linker.allocTableSlots(invokeEntries.length);
+  for (let i = 0; i < invokeEntries.length; i++) {
+    const [slot, params, result, fn] = invokeEntries[i];
+    specs.push({ params, result, fn });
+    specTargets.push(invokeBase + i);
+    v.setUint32(invokePtr + slot * 4, invokeBase + i, true);
+  }
+  const wrapped = hostFunctions(specs);
+  for (let i = 0; i < wrapped.length; i++) lib.table.set(specTargets[i], wrapped[i]);
+  v.setUint32(vmPtr, invokePtr, true);
+  Object.assign(lib, { envPtr, vmPtr });
+}
+
 export class JniBridge {
-  constructor(runtime, provider, platform) {
-    this.runtime = runtime; this.provider = provider; this.platform = platform;
+  /**
+   * Pre-links a single-use fresh NativeLinker process with platform wasm32 libraries (e.g. libc++_shared.so + libjavacrypto.so closure)
+   * and its JNIEnv/JavaVM table during Worker idle time, without calling JNI_OnLoad. Consumed at most once by one JniBridge.
+   */
+  static prewarmProcess(provider, preload = ['libjavacrypto.so']) {
+    if (!provider?.has?.(BASE_SONAME)) return null;
+    const closure = new Set([BASE_SONAME]);
+    const queue = [BASE_SONAME, ...preload];
+    while (queue.length) {
+      const so = queue.shift(), entry = provider.get(so);
+      if (!entry || entry.apkSha256 || entry.requires) return null;
+      closure.add(so);
+      for (const dep of entry.needed ?? []) if (!closure.has(dep)) queue.push(dep);
+    }
+    const owner = { bridge: null, hostImportsOf: null };
+    const linker = new NativeLinker({
+      base: BASE_SONAME,
+      hostImport: (module, name, soname) => createHostImport(owner, provider, linker, module, name, soname),
+      override: (name, _soname, type) => createOverride(owner, name, type),
+    });
+    for (const so of closure) {
+      const entry = provider.get(so);
+      linker.register(so, { needed: entry.needed, load: () => ({ module: entry.module, bytes: entry.bytes, parsed: entry.parsed ?? null }) });
+    }
+    linker.load(BASE_SONAME);
+    const proc = { memory: linker.memory, table: linker.table, malloc: linker.malloc, free: linker.free, allocations: new Map(), envPtr: 0, vmPtr: 0, jniHandlers: null };
+    installEnvTable(owner, linker, proc);
+    for (const so of preload) linker.load(so);
+    const sha256s = new Map();
+    for (const so of linker.libraries.keys()) sha256s.set(so, provider.get(so).sha256);
+    return { owner, linker, proc, sha256s };
+  }
+  constructor(runtime, provider, platform, prewarmed = null) {
+    this.runtime = runtime; this.provider = provider; this.platform = platform; this.prewarmed = prewarmed;
     this.libraries = new Map(); // soname -> linked library, for the libraries the app loaded with System.load*/loadLibrary (their JNI_OnLoad ran, natives bind to them)
     this.linker = null; this.proc = null; // the process-wide linker and JNIEnv/JavaVM are created by the first load
     this.registered = new Map(); // "Lowner;->name(sig)" -> { lib, fn, symbol }
@@ -203,16 +329,46 @@ export class JniBridge {
     if (this.proc) return this.proc;
     const r = this.runtime;
     if (!this.provider.has(BASE_SONAME)) r.throwJava('Ljava/lang/UnsatisfiedLinkError;', `dlopen failed: the native library provider has no ${BASE_SONAME} (libc/libc++ base module)`, { kind: 'native-library-base' });
-    const linker = new NativeLinker({ base: BASE_SONAME, hostImport: (module, name, soname) => this.#hostImport(module, name, soname), override: (name, soname, type) => this.#override(name, soname, type) });
-    for (const [soname, entry] of this.provider.modules) if (this.#provides(soname)) linker.register(soname, { needed: entry.needed, load: () => ({ module: entry.module, bytes: entry.bytes }) }); // entry.module/bytes may be fetched on first use
+    const pre = this.prewarmed;
+    this.prewarmed = null;
+    if (pre && pre.owner.bridge === null) {
+      let ok = true;
+      for (const [so, sha] of pre.sha256s) {
+        if (!this.#provides(so) || this.provider.get(so)?.sha256 !== sha) { ok = false; break; }
+      }
+      if (ok) {
+        pre.owner.bridge = this;
+        this.linker = pre.linker;
+        this.proc = pre.proc;
+        for (const [soname, entry] of this.provider.modules) {
+          if (this.#provides(soname) && !this.linker.has(soname)) {
+            this.linker.register(soname, { needed: entry.needed, load: () => ({ module: entry.module, bytes: entry.bytes, parsed: entry.parsed ?? null }) });
+          }
+        }
+        this.proc.jniHandlers = this.#handlers(this.proc);
+        registerWasmMemory(this.runtime, this.linker.memory);
+        registerNativeHeap(this.runtime, { kind: 'wasm32', malloc: bytes => this.linker.malloc(bytes), free: address => this.linker.free(address), map: bytes => this.linker.malloc(bytes), unmap: address => this.linker.free(address), owns: address => address > 0 && address < 0x100000000 });
+        installDirectBuffers(this.runtime);
+        if (pre.owner.needsFileSyscalls) this._ensureFileSyscalls();
+        return this.proc;
+      }
+    }
+    const owner = { bridge: this, hostImportsOf: null };
+    const linker = new NativeLinker({
+      base: BASE_SONAME,
+      hostImport: (module, name, soname) => createHostImport(owner, this.provider, linker, module, name, soname),
+      override: (name, _soname, type) => createOverride(owner, name, type),
+    });
+    for (const [soname, entry] of this.provider.modules) if (this.#provides(soname)) linker.register(soname, { needed: entry.needed, load: () => ({ module: entry.module, bytes: entry.bytes, parsed: entry.parsed ?? null }) }); // entry.module/bytes may be fetched on first use
     this.linker = linker;
     try { linker.load(BASE_SONAME); } catch (error) { this.linker = null; r.throwJava('Ljava/lang/UnsatisfiedLinkError;', `dlopen failed: ${BASE_SONAME}: ${error.message}`, { kind: 'native-library-instantiate' }); }
     registerWasmMemory(this.runtime, linker.memory);
     // the wasm32 libraries' heap is the process's native memory when the app has no ARM64 process (src/unsafe-native.js nativeHeap): direct buffers and Unsafe memory live there
     registerNativeHeap(this.runtime, { kind: 'wasm32', malloc: bytes => linker.malloc(bytes), free: address => linker.free(address), map: bytes => linker.malloc(bytes), unmap: address => linker.free(address), owns: address => address > 0 && address < 0x100000000 });
     installDirectBuffers(this.runtime);
-    this.proc = { memory: linker.memory, table: linker.table, malloc: linker.malloc, free: linker.free, allocations: new Map(), envPtr: 0, vmPtr: 0 };
-    this.#installEnv(this.proc);
+    this.proc = { memory: linker.memory, table: linker.table, malloc: linker.malloc, free: linker.free, allocations: new Map(), envPtr: 0, vmPtr: 0, jniHandlers: null };
+    this.proc.jniHandlers = this.#handlers(this.proc);
+    installEnvTable(owner, linker, this.proc);
     return this.proc;
   }
   #load(soname, via) {
@@ -232,89 +388,20 @@ export class JniBridge {
     }
     lib.loaded = true;
   }
-  /** Functions the linker cannot take from a library: WASI, the few Emscripten runtime hooks, and syscalls (which report ENOSYS: there is no kernel). */
-  /** Lab implementations of libc functions a library imports (src/native-file-syscalls.js): file-backed mmap/munmap/msync/mprotect and ftruncate over the VM's file system. */
-  #override(name, soname, type) {
-    const wanted = SYSCALLS[name] ?? POSIX_SYSCALLS[name]; if (!wanted || !type) return undefined;
-    if (wanted.params.join() !== type.params.join() || wanted.result !== (type.results[0] ?? null)) return undefined;   // a different signature is not the libc function
-    const base = new Proxy({}, { get: (_target, key) => this.linker.symbol(BASE_SONAME, key)?.fn });
-    const implementation = SYSCALLS[name]
-      ? (this.fileSyscalls ??= createFileSyscalls({ runtime: this.runtime, memory: this.linker.memory, base })).implementations[name]
-      : (this.posixFiles ??= createPosixFileSyscalls({ runtime: this.runtime, memory: this.linker.memory, base })).implementations[name];
-    return hostFunction(type.params, type.results[0] ?? null, (...args) => implementation(...args));
+  _ensureFileSyscalls() {
+    if (this.fileSyscalls) return this.fileSyscalls;
+    const base = this._overrideBase ??= new Proxy({}, { get: (_target, key) => this.linker.symbol(BASE_SONAME, key)?.fn });
+    return this.fileSyscalls = createFileSyscalls({ runtime: this.runtime, memory: this.linker.memory, base });
   }
-  #hostImport(module, name, soname) {
-    const r = this.runtime, memory = () => this.linker.memory.buffer;
-    // a library's own host module (entry.hostImports), created once per library and bound to the shared process memory
-    const owned = this.provider.get(soname)?.hostImports;
-    if (owned) { const own = (this.hostImportsOf ??= new Map()).get(soname) ?? (this.hostImportsOf.set(soname, owned(this, soname)), this.hostImportsOf.get(soname)); if (own[module]?.[name]) return own[module][name]; }
-    if (module === 'apkweb_android' && name === 'api_level') return () => r.apiLevel;   // android_get_device_api_level() of lab-built libraries (scripts/wasm/androidx/api-level-compat.c)
-    if (module === 'wasi_snapshot_preview1') {
-      const table = {
-        proc_exit: code => { throw new APKError(`${soname} called exit(${code})`, { kind: 'native-exit', code }); },
-        environ_sizes_get: (count, size) => { const v = new DataView(memory()); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; },
-        environ_get: () => 0, args_sizes_get: (count, size) => { const v = new DataView(memory()); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; }, args_get: () => 0,
-        clock_time_get: (_id, _precision, out) => { new DataView(memory()).setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
-        clock_res_get: (_id, out) => { new DataView(memory()).setBigUint64(out, 1000n, true); return 0; },
-        random_get: (ptr, length) => { for (let done = 0; done < length; done += 65536) globalThis.crypto.getRandomValues(new Uint8Array(memory(), ptr + done, Math.min(65536, length - done))); return 0; },
-        fd_close: () => 0, fd_seek: () => 70, fd_fdstat_get: () => EBADF, fd_read: () => EBADF, fd_sync: () => EBADF,
-        // stdout/stderr are routed to the VM trace; other descriptors do not exist. An Android app process has no terminal: what a library prints there is discarded
-        // (it is /dev/null), so it is not logcat and is recorded as "NATIVE stdout|stderr: ...". The lab's liblog port (scripts/wasm/ports/liblog.c) has no logd socket and
-        // writes each __android_log_* record to stderr as "<priority letter>/<tag>: <text>": that one is the app's logcat record, with the priority and tag the library gave it.
-        fd_write: (fd, iovs, count, written) => {
-          if (fd !== 1 && fd !== 2) return EBADF;
-          const v = new DataView(memory()), bytes = new Uint8Array(memory()); let total = 0, text = '';
-          for (let i = 0; i < count; i++) { const at = v.getUint32(iovs + i * 8, true), len = v.getUint32(iovs + i * 8 + 4, true); text += new TextDecoder().decode(bytes.subarray(at, at + len)); total += len; }
-          v.setUint32(written, total, true); text = text.trimEnd();
-          const logged = fd === 2 ? /^([VDIWEF])\/([^:\n]*): ([\s\S]*)$/.exec(text) : null;
-          r.record(logged ? `LOG ${logged[1]} ${logged[2]}: ${logged[3]}` : `NATIVE ${fd === 1 ? 'stdout' : 'stderr'}: ${text}`); return 0;
-        },
-      };
-      return table[name];
-    }
-    if (module === 'GOT.func') { // functions whose *address* the base takes
-      if (name === 'emscripten_console_trace') return hostFunction(['i32'], null, ptr => { const b = new Uint8Array(memory()); let end = ptr; while (b[end]) end++; r.record(`LOG E native: ${decodeModifiedUtf8(b.subarray(ptr, end))}`); });
-      return undefined;
-    }
-    if (module === 'env') {
-      // Emscripten runtime hooks of the base module. There is no stack unwinder in WebAssembly, so _Unwind_Backtrace reports an empty stack.
-      if (name === 'emscripten_notify_memory_growth') return () => {};
-      if (name === '_Unwind_Backtrace') return () => 5; // _URC_END_OF_STACK: no frames are available
-      if (name === '_dlopen_js' || name === '_dlsym_js') return () => 0; // dlopen/dlsym from native code: no library is loadable by name at run time (the process links its libraries up front), so they fail, as dlopen of a missing library does (Conscrypt probes libandroidio.so this way)
-      if (name.startsWith('__syscall_')) return () => -ENOSYS; // an honest "function not implemented", never a made-up success
-    }
-    return undefined;
+  /** Dispatches a libc/POSIX syscall override lazily against the live runtime and memory. */
+  _callOverride(name, isFile, args) {
+    const base = this._overrideBase ??= new Proxy({}, { get: (_target, key) => this.linker.symbol(BASE_SONAME, key)?.fn });
+    const table = isFile
+      ? this._ensureFileSyscalls().implementations
+      : (this.posixFiles ??= createPosixFileSyscalls({ runtime: this.runtime, memory: this.linker.memory, base })).implementations;
+    return table[name](...args);
   }
-
-  // ---- JNIEnv / JavaVM -------------------------------------------------------------------------------------------------------------------
-  #installEnv(lib) {
-    const slots = JNI_FUNCTIONS.length, base = lib.table.length;
-    lib.table.grow(slots);
-    const tablePtr = lib.malloc(slots * 4), envPtr = lib.malloc(4), invokePtr = lib.malloc(9 * 4), vmPtr = lib.malloc(4);
-    const view = () => new DataView(lib.memory.buffer);
-    const handlers = lib.jniHandlers = this.#handlers(lib);   // read at each call: rebind() gives the library the handlers of another runtime (a snapshot restore)
-    JNI_FUNCTIONS.forEach(([name, params, result], slot) => {
-      let fn;
-      if (name === 'reserved') { view().setUint32(tablePtr + slot * 4, 0, true); return; }
-      const handler = handlers[name];
-      fn = handler ? (...args) => this.#guard(name, () => lib.jniHandlers[name](...args)) : () => { throw new APKError(`JNI function ${name} is not implemented by this bridge`, { kind: 'jni-unimplemented', function: name }); };
-      lib.table.set(base + slot, hostFunction(params, result, fn));
-      view().setUint32(tablePtr + slot * 4, base + slot, true);
-    });
-    view().setUint32(envPtr, tablePtr, true);
-    // JavaVM invoke interface: reserved x3, DestroyJavaVM, AttachCurrentThread, DetachCurrentThread, GetEnv, AttachCurrentThreadAsDaemon
-    const invoke = {
-      3: [['i32'], 'i32', () => JNI_ERR],
-      4: [['i32', 'i32', 'i32'], 'i32', (_vm, penv) => { view().setUint32(penv, envPtr, true); return JNI_OK; }],
-      5: [['i32'], 'i32', () => JNI_OK],
-      6: [['i32', 'i32', 'i32'], 'i32', (_vm, penv, version) => { if (!VERSIONS.has(version)) { view().setUint32(penv, 0, true); return JNI_EVERSION; } view().setUint32(penv, envPtr, true); return JNI_OK; }],
-      7: [['i32', 'i32', 'i32'], 'i32', (_vm, penv) => { view().setUint32(penv, envPtr, true); return JNI_OK; }],
-    };
-    const invokeBase = lib.table.length; lib.table.grow(Object.keys(invoke).length);
-    Object.entries(invoke).forEach(([slot, [params, result, fn]], i) => { lib.table.set(invokeBase + i, hostFunction(params, result, fn)); view().setUint32(invokePtr + Number(slot) * 4, invokeBase + i, true); });
-    view().setUint32(vmPtr, invokePtr, true);
-    Object.assign(lib, { envPtr, vmPtr });
-  }
+  _guardCall(name, body) { return this.#guard(name, body); }
 
   /** Runs a JNI function body; Java exceptions raised by callbacks become the pending exception (JNI semantics), everything else propagates. */
   #guard(name, body) {
@@ -527,8 +614,24 @@ export class JniBridge {
   #handlers(lib) {
     const r = this.runtime, self = this;
     // Pointers are the native code's own addresses; the memory's buffer holds them at address - addressBase (0 for the wasm32 libraries, the ARM64 process's window for 64-bit code)
-    const view = () => new DataView(lib.memory.buffer), bytes = () => new Uint8Array(lib.memory.buffer), addressBase = lib.addressBase ?? 0, offset = ptr => ptr - addressBase;
-    const cString = ptr => { const b = bytes(), start = offset(ptr); let end = start; while (b[end]) end++; return decodeModifiedUtf8(b.subarray(start, end)); };
+    let memBuf = null, memView = null, memBytes = null;
+    const refreshMem = () => { const b = lib.memory.buffer; if (b !== memBuf) { memBuf = b; memView = new DataView(b); memBytes = new Uint8Array(b); } };
+    const view = () => { refreshMem(); return memView; }, bytes = () => { refreshMem(); return memBytes; }, addressBase = lib.addressBase ?? 0, offset = ptr => ptr - addressBase;
+    const cString = ptr => {
+      const b = bytes(), start = offset(ptr);
+      let end = start, ascii = true;
+      for (;;) { const c = b[end]; if (c === 0) break; if (c >= 0x80) ascii = false; end++; }
+      if (ascii) {
+        const len = end - start;
+        if (len === 0) return '';
+        let s = '', k = start;
+        const end4 = end - 3;
+        for (; k < end4; k += 4) s += String.fromCharCode(b[k], b[k + 1], b[k + 2], b[k + 3]);
+        for (; k < end; k++) s += String.fromCharCode(b[k]);
+        return s;
+      }
+      return decodeModifiedUtf8(b.subarray(start, end));
+    };
     const putCString = (text) => { const encoded = encodeModifiedUtf8(text), ptr = lib.malloc(encoded.length + 1); bytes().set(encoded, offset(ptr)); bytes()[offset(ptr) + encoded.length] = 0; return ptr; };
     const stringOf = handle => { const v = self.#value(handle); return v === null ? null : r.stringCharacters(v); };
     const arrayOf = handle => { const v = self.#value(handle); if (v === null) throw new APKError('JNI array argument is null', { kind: 'jni-null' }); return r.array(v); };
@@ -761,14 +864,24 @@ export class JniBridge {
     // -- natives
     h.RegisterNatives = (_env, cls, methods, count) => {
       const type = self.#classType(cls), v = view(), wide = lib.nativeMethods ? lib.nativeMethods(methods, count) : null;   // 64-bit code: JNINativeMethod is three 8-byte pointers
+      const ownClass = r.classes.get(type), ownMethods = ownClass?.methods ?? null;
       for (let i = 0; i < count; i++) {
-        const name = wide ? wide[i].name : cString(v.getUint32(methods + i * 12, true)), signature = (wide ? wide[i].signature : cString(v.getUint32(methods + i * 12 + 4, true))).replace(/^[!]/, ''), index = wide ? wide[i].address : v.getUint32(methods + i * 12 + 8, true);
+        const name = wide ? wide[i].name : cString(v.getUint32(methods + i * 12, true));
+        let signature = wide ? wide[i].signature : cString(v.getUint32(methods + i * 12 + 4, true));
+        if (signature.charCodeAt(0) === 33) signature = signature.slice(1);
+        const index = wide ? wide[i].address : v.getUint32(methods + i * 12 + 8, true);
         // ART's RegisterNatives finds the method in the class or, through FindVirtualMethod, in a superclass (reanimated registers NativeProxyCommon.installJSIBindings on NativeProxy); the binding belongs to the declaring class
-        const info = self.#findMethod(type, name, signature), owner = info && !info.host ? info.owner : type, def = r.classes.get(owner)?.methods.get(name + signature);
+        const memberKey = name + signature;
+        let owner = type, def = ownMethods?.get(memberKey);
+        if (!def) {
+          const info = self.#findMethod(type, name, signature);
+          owner = info && !info.host ? info.owner : type;
+          def = r.classes.get(owner)?.methods.get(memberKey);
+        }
         if (!def || !(def.flags & 0x100)) { self.#throwNew('Ljava/lang/NoSuchMethodError;', name); return JNI_ERR; }
-        if (wide) { if (!index) { self.#throwNew('Ljava/lang/NoSuchMethodError;', `${name}: null function pointer`); return JNI_ERR; } self.registered.set(`${owner}->${name}${signature}`, { lib, address: index, symbol: `<RegisterNatives ${name}${signature} 0x${index.toString(16)}>` }); lib.jniIds?.nativeBound(owner, name, signature, index); continue; }
+        if (wide) { if (!index) { self.#throwNew('Ljava/lang/NoSuchMethodError;', `${name}: null function pointer`); return JNI_ERR; } self.registered.set(`${owner}->${memberKey}`, { lib, address: index, symbol: `<RegisterNatives ${memberKey} 0x${index.toString(16)}>` }); lib.jniIds?.nativeBound(owner, name, signature, index); continue; }
         const fn = lib.table.get(index); if (typeof fn !== 'function') { self.#throwNew('Ljava/lang/NoSuchMethodError;', `${name}: null function pointer`); return JNI_ERR; }
-        self.registered.set(`${owner}->${name}${signature}`, { lib, fn, symbol: `<RegisterNatives ${name}${signature}>` });
+        self.registered.set(`${owner}->${memberKey}`, { lib, fn, symbol: `<RegisterNatives ${memberKey}>` });
       }
       return JNI_OK;
     };

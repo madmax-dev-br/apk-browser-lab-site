@@ -1,7 +1,8 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { buildElfDescriptor } from './native-descriptor.js?v=2c2fcd735e78';
-import { sha256Hex } from './sha256-sync.js?v=2c2fcd735e78';
-import { withVariants } from './native-provider-variants.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { buildElfDescriptor } from './native-descriptor.js?v=d33c2fb27420';
+import { sha256Hex } from './sha256-sync.js?v=d33c2fb27420';
+import { withVariants } from './native-provider-variants.js?v=d33c2fb27420';
+import { parseWasm } from './wasm-dylink.js?v=d33c2fb27420';
 
 // Browser-side provider of the lab's wasm32 native libraries (vendor/native-libs/wasm32, published next to the page by scripts/build-web.mjs).
 //
@@ -24,12 +25,15 @@ export function xhrFetchSync(url) {
 }
 
 /** The asynchronous way to the same verified module, for a library known to be linked soon (prefetch): fetch, SHA-256 by Web Crypto, compile off the interpreter's path. */
-export async function fetchVerifiedModule(url, sha256, fetchImpl = globalThis.fetch.bind(globalThis)) {
+export async function fetchVerifiedModule(url, sha256, fetchImpl = typeof globalThis.__apkBootstrapFetch === 'function' ? globalThis.__apkBootstrapFetch : globalThis.fetch.bind(globalThis)) {
   const response = await fetchImpl(url);
   if (!response.ok) throw new APKError(`Native library fetch failed: ${url} -> HTTP ${response.status}`, { kind: 'native-library-fetch' });
   const bytes = new Uint8Array(await response.arrayBuffer()), actual = [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
   if (actual !== sha256) throw new APKError(`Native library at ${url} does not match its pinned SHA-256 (expected ${sha256}, got ${actual})`, { kind: 'native-library-hash-mismatch' });
-  return { bytes, module: await WebAssembly.compile(bytes) };
+  const module = await WebAssembly.compile(bytes);
+  let parsed = null;
+  try { parsed = parseWasm(bytes, { forLinker: true }); } catch { parsed = null; }
+  return { bytes, module, parsed };
 }
 
 /** Gives `entry` a non-enumerable prefetch(): the asynchronous load of fetchVerifiedModule, whose result the synchronous load at link time takes if it is there by then. A prefetch
@@ -67,7 +71,7 @@ export class LazyNativeLibraryProvider {
   #entry(lib, baseURL, revision, fetchSync) {
     if (!/^[0-9a-f]{64}$/.test(lib.sha256 ?? '')) throw new APKError(`Native library ${lib.soname} needs a pinned SHA-256`);
     const provider = this;
-    let bytes = null, module = null;
+    let bytes = null, module = null, parsed = null;
     const load = () => {
       if (bytes) return;
       const url = new URL(lib.file + (revision ? `?v=${revision}` : ''), baseURL).href, fetched = fetchSync(url), actual = sha256Hex(fetched);
@@ -82,7 +86,8 @@ export class LazyNativeLibraryProvider {
     // hashed and compiled every wasm module on the first collection, ~0.5 s in the browser Worker and the memory of all of them).
     Object.defineProperty(entry, 'bytes', { get() { load(); return bytes; }, enumerable: false });
     Object.defineProperty(entry, 'module', { get() { load(); return module; }, enumerable: false });
-    definePrefetch(entry, () => new URL(lib.file + (revision ? `?v=${revision}` : ''), baseURL).href, lib.sha256, ready => { if (!bytes) { bytes = ready.bytes; module = ready.module; provider.fetched.push(lib.soname); } });
+    Object.defineProperty(entry, 'parsed', { get() { return parsed; }, set(v) { parsed = v; }, enumerable: false });
+    definePrefetch(entry, () => new URL(lib.file + (revision ? `?v=${revision}` : ''), baseURL).href, lib.sha256, ready => { if (!bytes) { bytes = ready.bytes; module = ready.module; parsed = ready.parsed ?? null; provider.fetched.push(lib.soname); } });
     return entry;
   }
   has(soname) { return this.modules.has(soname); }

@@ -1,7 +1,13 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
 const LIMIT=1024*1024;
 const defaultAssetURL=()=>new URL('../framework-aosp/native-path-approx/path-approx.wasm'+new URL(import.meta.url).search,import.meta.url);
-const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+const digest=async bytes=>{
+ if(bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength){
+  const pre=globalThis.__apkBootstrapDigests?.get(bytes.buffer);
+  if(pre!==undefined){globalThis.__apkBootstrapDigests.delete(bytes.buffer);return pre;}
+ }
+ const d=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));let s='';for(let i=0;i<d.length;i++)s+=(d[i]<16?'0':'')+d[i].toString(16);return s;
+};
 async function read(fetchImpl,url){
  if(new URL(url).protocol==='file:'&&typeof process==='object'&&process.versions?.node){const{readFile}=await import('node:fs/promises');const data=new Uint8Array(await readFile(url));if(data.length>LIMIT)throw new APKError('AOSP Path asset exceeds 1 MiB');return data;}
  if(typeof fetchImpl!=='function')throw new APKError('AOSP Path assets require static fetch or injected bytes');
@@ -15,7 +21,10 @@ export class PathApproxProvider{
  load(){return this.pending??=this.loadOnce().catch(error=>{this.pending=null;throw error;});}
  async loadOnce(){
   if(!globalThis.crypto?.subtle)throw new APKError('AOSP Path Wasm integrity requires Web Crypto');
-  const metadata=this.metadata??JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await read(this.fetch,this.provenanceURL))),bytes=this.bytes?new Uint8Array(this.bytes):await read(this.fetch,this.url);
+  const [metadata,bytes]=await Promise.all([
+   this.metadata?Promise.resolve(this.metadata):read(this.fetch,this.provenanceURL).then(raw=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))),
+   this.bytes?Promise.resolve(new Uint8Array(this.bytes)):read(this.fetch,this.url),
+  ]);
   if(metadata.source!=='original-AOSP-Path-approximation-C++/Skia-point-math'||bytes.length>LIMIT||bytes.length!==metadata.bytes||await digest(bytes)!==metadata.sha256)throw new APKError('AOSP Path approximation integrity mismatch');
   const module=await WebAssembly.compile(bytes);if(WebAssembly.Module.imports(module).length)throw new APKError('AOSP Path approximation requires an import-free Wasm module');
   let api=null,calls=0;

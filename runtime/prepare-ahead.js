@@ -21,7 +21,7 @@ export function firstUseProfile(runtime) {
   const linker = runtime?.wasm?.linker; if (!linker) return null;
   const classes = [], index = new Map(), methods = [];
   for (const info of linker.classList) if (info.cls && info.type[0] === 'L') { index.set(info, classes.length); classes.push(info.type); }   // classes with DEX code; arrays and host classes come with their users
-  for (const mi of linker.methodList) { if (!mi.pool || !mi.def?.code) continue; const at = index.get(mi.owner); if (at !== undefined && mi.owner.methods.get(mi.nameSig) === mi) methods.push([at, mi.nameSig]); }
+  for (const mi of linker.methodList) { if (!mi.pool || !mi.def?.code) continue; const at = index.get(mi.owner); if (at !== undefined && (mi.owner.declaredMethod ? mi.owner.declaredMethod(mi.nameSig) === mi : mi.owner.methods.get(mi.nameSig) === mi)) methods.push([at, mi.nameSig]); }
   return { classes, methods };
 }
 
@@ -55,9 +55,9 @@ export class PrepareAhead {
       }
       for (; this.methodAt < this.methods.length; this.methodAt++) {
         if ((this.methodAt & 15) === 0 && performance.now() >= deadline) return false;
-        const entry = this.methods[this.methodAt], info = Array.isArray(entry) ? linker.classes.get(this.classes[entry[0]]) : undefined, mi = info?.methods?.get(entry[1]);
+        const entry = this.methods[this.methodAt], info = Array.isArray(entry) ? linker.classes.get(this.classes[entry[0]]) : undefined, mi = info ? linker.getDeclaredMethod(info, entry[1]) : undefined;
         if (!mi?.def?.code || mi.pool || info.failed !== null) { stats.methodsSkipped++; continue; }
-        try { linker.linkCode(mi); if (mi.pool) stats.methods++; else stats.methodsSkipped++; } catch { stats.methodsSkipped++; }   // an unlinked method stays unlinked: its first call links it again and reports
+        try { linker.linkCode(mi, false); if (mi.pool) stats.methods++; else stats.methodsSkipped++; } catch { stats.methodsSkipped++; }   // an unlinked method stays unlinked: its first call links it again and reports
       }
       stats.done = true; return true;
     } finally { linker.error = savedError; linker.thread = savedThread; stats.ms += performance.now() - started; stats.metaBytes += linker.top - top; }

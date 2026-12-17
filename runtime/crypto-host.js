@@ -78,7 +78,15 @@ const K256 = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 const SHA256_TAIL = new Uint8Array(128);
+let fastSha256 = null;
+/** Registers an optional Wasm-backed synchronous SHA-256 accelerator; pure-JS SHA-256 remains the fallback. */
+export function setFastSha256(fn) { fastSha256 = fn; }
+export function clearFastSha256(fn) { if (fastSha256 === fn) fastSha256 = null; }
 function sha256(data, is224) {
+  if (fastSha256 !== null && data.length >= 256) {
+    const fast = fastSha256(data, is224);
+    if (fast !== null) return fast;
+  }
   let h0 = is224 ? 0xc1059ed8 : 0x6a09e667, h1 = is224 ? 0x367cd507 : 0xbb67ae85, h2 = is224 ? 0x3070dd17 : 0x3c6ef372, h3 = is224 ? 0xf70e5939 : 0xa54ff53a;
   let h4 = is224 ? 0xffc00b31 : 0x510e527f, h5 = is224 ? 0x68581511 : 0x9b05688c, h6 = is224 ? 0x64f98fa7 : 0x1f83d9ab, h7 = is224 ? 0xbefa4fa4 : 0x5be0cd19;
   const w = W256, k = K256, len = data.length, fullEnd = len & ~63;

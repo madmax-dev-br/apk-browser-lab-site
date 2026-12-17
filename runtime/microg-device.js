@@ -1,10 +1,10 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=2c2fcd735e78';
-import { MICROG_ENTRY_POINTS, microgEntryMethodSmali } from './microg-entry-points.js?v=2c2fcd735e78';
-import { parseReturnValue } from './method-overrides.js?v=2c2fcd735e78';
-import { MICROG_STUBS, microgStubMethodSmali, MICROG_STUB_ANSWERS } from './microg-stubs.js?v=2c2fcd735e78';
-import { MICROG_ROM_DEFAULTS, MICROG_NO_TELEMETRY_KEYS, MICROG_SERVICES, sanitizeMicrogServices, microgSettingRefusal, serviceOfKey } from './microg-services.js?v=2c2fcd735e78';
-import { installDroidGuard, droidGuardNativeUnavailable } from './microg-droidguard.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=d33c2fb27420';
+import { MICROG_ENTRY_POINTS, microgEntryMethodSmali } from './microg-entry-points.js?v=d33c2fb27420';
+import { parseReturnValue } from './method-overrides.js?v=d33c2fb27420';
+import { MICROG_STUBS, microgStubMethodSmali, MICROG_STUB_ANSWERS } from './microg-stubs.js?v=d33c2fb27420';
+import { MICROG_ROM_DEFAULTS, MICROG_NO_TELEMETRY_KEYS, MICROG_SERVICES, sanitizeMicrogServices, microgSettingRefusal, serviceOfKey } from './microg-services.js?v=d33c2fb27420';
+import { installDroidGuard, droidGuardNativeUnavailable } from './microg-droidguard.js?v=d33c2fb27420';
 
 const DEALIAS = /\$\$ldr\d+;/g;   // a companion package's classes are defined under a loader alias (Lfoo/Bar$$ldrN;): the de-aliased form matches the table's plain descriptors
 const dealias = text => String(text).replace(DEALIAS, ';');
@@ -139,7 +139,8 @@ export function enableMicrog(runtime, { version, services = null }) {
   // every write that reaches microG's SettingsProvider (the guard below sees them all).
   const settings = { ...MICROG_ROM_DEFAULTS }; for (const service of MICROG_SERVICES) for (const key of service.keys) settings[key] = false;
   const microg = platform.microg = { version, packages: names, failures: [], refusedPermissions: [...MICROG_REFUSED_PERMISSIONS], defaultGrants: [...MICROG_DEFAULT_GRANTS], settings, fixed: { ...MICROG_ROM_DEFAULTS },
-    services: sanitizeMicrogServices(services), refusedWrites: [], writer: null, mocks: new Map(), entries: new Map(), stubs: new Map() };
+    services: sanitizeMicrogServices(services), refusedWrites: [], writer: null, mocks: new Map(), entries: new Map(), stubs: new Map(),
+    _describe: () => ({ entryPoints: describeMicrogEntryPoints(microg), unimplemented: describeMicrogStubs(microg), services: describeMicrogServices(microg) }) };
   installMicrogEntryPoints(runtime, microg, registry);
   installDroidGuard(runtime, microg, registry);
   installSettingsGuard(platform, microg, registry);

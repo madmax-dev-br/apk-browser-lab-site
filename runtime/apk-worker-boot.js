@@ -1,19 +1,28 @@
-const prefetched = new Map(), queue = [];
+const queue = [];
 self.onmessage = event => { queue.push(event); };
-const start = rel => { const url = new URL(rel, import.meta.url).href; const p = fetch(url); p.catch(() => {}); prefetched.set(url, p); return p; };
-self.__apkBootstrapFetch = (input, init) => {
-  if (!init) {
-    try {
-      const key = new URL(input instanceof Request ? input.url : String(input), import.meta.url).href;
-      const hit = prefetched.get(key);
-      if (hit) { prefetched.delete(key); return hit; }
-    } catch {}
+self.__apkDataCache = new Map();
+const ready = import('./apk-worker.js?v=d33c2fb27420');
+try {
+  if (typeof Worker === "function" && typeof DecompressionStream === "function") {
+    const n = Math.max(1, Math.min(4, (Number(navigator?.hardwareConcurrency) || 2) - 1));
+    const wUrl = new URL('./zip-inflate-worker-bundle.js?v=d33c2fb27420', import.meta.url);
+    self.__apkBootInflateWorkers = Array.from({ length: n }, () => new Worker(wUrl, { type: "module", name: "apk-zip-inflate" }));
   }
-  return fetch(input, init);
-};
-const ready = import('./apk-worker.js?v=2c2fcd735e78');
-const coreResp = fetch(new URL('../vmcore/core.wasm?v=2c2fcd735e78', import.meta.url).href);
+} catch {}
+const coreResp = fetch(new URL('../vmcore/core.wasm?v=d33c2fb27420', import.meta.url).href);
 self.__apkBootstrapCoreWasm = coreResp.then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); });
 self.__apkBootstrapCoreWasm.catch(() => {});
-for (const rel of ["../framework-aosp/framework.dex?v=2c2fcd735e78","../framework-aosp/runtime-provenance.json?v=2c2fcd735e78","../vendor/canvaskit/0.42.0/provenance.json","../vendor/canvaskit/0.42.0/canvaskit.wasm","../vendor/canvaskit/0.42.0/canvaskit.mjs","../vendor/canvaskit/0.42.0/Roboto-Regular.ttf","../framework-resources/framework-resources.json.gz?v=2c2fcd735e78","../framework-resources/provenance.json?v=2c2fcd735e78","../framework-resources/framework-xml-index.json?v=2c2fcd735e78","../framework-resources/framework-xml.bin.gz?v=2c2fcd735e78","../framework-resources/framework-ninepatch.json.gz","../framework-aosp/native-config/resource-config.wasm?v=2c2fcd735e78","../framework-aosp/native-config/provenance.json?v=2c2fcd735e78","../framework-aosp/profiles/layouts/framework.dex?v=2c2fcd735e78","../framework-aosp/profiles/layouts/runtime-provenance.json?v=2c2fcd735e78","../vendor/native-libs/wasm32/provenance.json?v=2c2fcd735e78"]) start(rel);
-ready.then(() => { const pending = queue.splice(0); for (const event of pending) self.onmessage?.(event); });
+self.__apkBootstrapCoreCompiled = self.__apkBootstrapCoreWasm.then(buf => {
+  const b = new Uint8Array(buf.slice(0)), n = [3,0x65,0x6e,0x76,6,0x6d,0x65,0x6d,0x6f,0x72,0x79];
+  let at = -1; for (let i = 0; i + 13 <= b.length && at < 0; i++) { let j = 0; while (j < 11 && b[i + j] === n[j]) j++; if (j === 11) at = i; }
+  if (at < 0 || b[at + 11] !== 2 || b[at + 12] !== 3) throw new Error("unshared patch mismatch");
+  b[at + 12] = 1; return WebAssembly.compile(b);
+});
+self.__apkBootstrapCoreCompiled.catch(() => {});
+ready.then(() => {
+  const pending = queue.splice(0); for (const event of pending) self.onmessage?.(event);
+  for (const d of ['./data/framework-constants.json?v=d33c2fb27420', './data/hidden-member-tables.json?v=d33c2fb27420']) {
+    const u = new URL(d, import.meta.url).href;
+    fetch(u, { priority: "low" }).then(r => r.ok ? r.json() : null).then(j => { if (j) self.__apkDataCache.set(u, j); }).catch(() => {});
+  }
+});

@@ -8,7 +8,7 @@
 // vmcore/js/core-threads.js advance() hands the three to coreStop (park the thread, or go on) and continueFrom (resume past the stop). Frames are read from the thread record's
 // stack in linear memory (abi.h: frame[0] caller, frame[1] return pc, frame[2] Method, then the registers); the runs nested below the innermost one (host steps on the record,
 // runs host code waits for on the JavaScript stack) are found from what their callers kept (thread.core.steps 'run' entries, thread.debugOuter).
-import { METHOD } from './linker.js?v=2c2fcd735e78';
+import { METHOD } from './linker.js?v=d33c2fb27420';
 
 const T = { steps: 32, maxSteps: 40, result: 48, frame: 2132, pc: 2136, depth: 2140, debugFlags: 2208, debugPc: 2212, debugWord: 2216, debugThrown: 2220 };
 const M_CLINIT = 4, OPCODE = 0x73, DEBUG_STEP = 1, DEBUG_EXCEPTIONS = 2, NO_BUDGET = 1n << 60n;
@@ -31,8 +31,8 @@ export class CoreDebugAdapter {
   siteKey(mi, pc) { return `m${mi.id}@${pc}`; }
   /** The laid-out method of a definition when its code is linked (null: pending until linker.linkCode). Never lays out a class (that is the app's code reaching it). */
   targetOf(definition) {
-    const info = this.linker.classes.get(definition.method.owner), mi = info?.methods?.get(definition.method.name + definition.method.signature);
-    return mi && mi.def === definition && this.linkedCode(mi) ? mi : null;
+    const info = this.linker.classes.get(definition.method.owner), ns = definition.method.name + definition.method.signature, mi = info?.declaredMethod ? info.declaredMethod(ns) : info?.methods?.get(ns);
+    return mi && (mi.def === definition || (mi.dex === definition.method.dex && mi.midx === definition.method.index)) && this.linkedCode(mi) ? mi : null;
   }
   linked(mi) { const dbg = this.dbg; if (mi.def?.code && ((dbg.pendingByOwner.get(mi.def.method.owner)?.size ?? 0) > 0 || dbg.fieldWatches.size)) dbg.methodReady(mi.key, mi.def, mi); }
   originalUnits(definition) {

@@ -1,47 +1,47 @@
-import { procFdFile } from './libcore-io-native.js?v=2c2fcd735e78';
-import { snapshotSymbol } from './snapshot-kinds.js?v=2c2fcd735e78';
-import { runtimeStateMap } from './runtime-state.js?v=2c2fcd735e78';
-import STATIC_SHIMS from './shim-static-methods.js?v=2c2fcd735e78';
-import { VMClock } from './vm-clock.js?v=2c2fcd735e78';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=2c2fcd735e78';
-import { OperationMonitor } from './operation-monitor.js?v=2c2fcd735e78';
-import { ExecutionProfile } from './execution-profile.js?v=2c2fcd735e78';
-import { SamplingProfiler } from './sampling-profiler.js?v=2c2fcd735e78';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=2c2fcd735e78';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=2c2fcd735e78';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=2c2fcd735e78';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=2c2fcd735e78';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=2c2fcd735e78';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=2c2fcd735e78';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=2c2fcd735e78';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=2c2fcd735e78';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=2c2fcd735e78';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=2c2fcd735e78';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=2c2fcd735e78';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=2c2fcd735e78';
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { invokePolymorphic } from './method-handles.js?v=2c2fcd735e78';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=2c2fcd735e78';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=2c2fcd735e78';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=2c2fcd735e78';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=2c2fcd735e78';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=2c2fcd735e78';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=2c2fcd735e78';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=2c2fcd735e78';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=2c2fcd735e78';
+import { procFdFile } from './libcore-io-native.js?v=d33c2fb27420';
+import { snapshotSymbol } from './snapshot-kinds.js?v=d33c2fb27420';
+import { runtimeStateMap } from './runtime-state.js?v=d33c2fb27420';
+import STATIC_SHIMS from './shim-static-methods.js?v=d33c2fb27420';
+import { VMClock } from './vm-clock.js?v=d33c2fb27420';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=d33c2fb27420';
+import { OperationMonitor } from './operation-monitor.js?v=d33c2fb27420';
+import { ExecutionProfile } from './execution-profile.js?v=d33c2fb27420';
+import { SamplingProfiler } from './sampling-profiler.js?v=d33c2fb27420';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=d33c2fb27420';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=d33c2fb27420';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=d33c2fb27420';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=d33c2fb27420';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=d33c2fb27420';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=d33c2fb27420';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=d33c2fb27420';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=d33c2fb27420';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=d33c2fb27420';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=d33c2fb27420';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=d33c2fb27420';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { invokePolymorphic } from './method-handles.js?v=d33c2fb27420';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=d33c2fb27420';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=d33c2fb27420';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=d33c2fb27420';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=d33c2fb27420';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=d33c2fb27420';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=d33c2fb27420';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=d33c2fb27420';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=d33c2fb27420';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=2c2fcd735e78';
-import { ProcessStartPending } from './package-registry.js?v=2c2fcd735e78';
-import { bootClassLacksMember } from './boot-class-members.js?v=2c2fcd735e78';
-export { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { BinaryReader } from './binary-reader.js?v=2c2fcd735e78';
-import { recordCollection } from './runtime-stats.js?v=2c2fcd735e78';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=2c2fcd735e78';
-import { scrollsItself } from './scrolling-view.js?v=2c2fcd735e78';
-import { drawsItself } from './pointer-input-host.js?v=2c2fcd735e78';
+import { Scheduler, Blocked } from './scheduler.js?v=d33c2fb27420';
+import { ProcessStartPending } from './package-registry.js?v=d33c2fb27420';
+import { bootClassLacksMember } from './boot-class-members.js?v=d33c2fb27420';
+export { APKError } from './apk-error.js?v=d33c2fb27420';
+import { BinaryReader } from './binary-reader.js?v=d33c2fb27420';
+import { recordCollection } from './runtime-stats.js?v=d33c2fb27420';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=d33c2fb27420';
+import { scrollsItself } from './scrolling-view.js?v=d33c2fb27420';
+import { drawsItself } from './pointer-input-host.js?v=d33c2fb27420';
 const ZERO_INSETS = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
 const SNAP_VIEW_TYPE_CACHE = runtimeStateMap('src/apk-runtime.js snap view types');
-import { deviceCpuCount } from './device-identity.js?v=2c2fcd735e78';
+import { deviceCpuCount } from './device-identity.js?v=d33c2fb27420';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -72,7 +72,7 @@ const layerCopy = raster => (raster && typeof raster === 'object' ? { ...raster 
 const methodKey = m => `${m.owner}->${m.name}${m.signature}`;
 /** A dense array of `n` nulls: the "not decoded yet" cache of a lazy table. Built by pushing so it is a packed array; `new Array(n)` above a few
  *  thousand elements is dictionary-mode in V8 and every index read on the interpreter's path would pay for it. */
-const nulls = n => { const a = []; for (let i = 0; i < n; i++) a.push(null); return a; };
+const nulls = n => new Array(n).fill(null);
 const dataProperty = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }); return v; };
 // A method id's `owner->name(sig)` key is an own accessor that replaces itself with a data property on first read (docs/MEMORY-ON-DEMAND.md, A.4): a method id
 // that is only ever compared by owner/name/signature never pays for it (on a large app's launch 2 % of the decoded method ids had their key read). It stays enumerable so
@@ -81,6 +81,23 @@ const dataProperty = (o, k, v) => { Object.defineProperty(o, k, { value: v, writ
 // leaves V8 with a slow (dictionary) object, which was ~3 % of a large app's launch.
 const LAZY_METHOD_KEY = { enumerable: true, configurable: true, get() { return dataProperty(this, 'key', this.dex.intern(methodKey(this))); }, set(v) { dataProperty(this, 'key', v); } };
 const EMPTY_PARAMS = Object.freeze([]);
+let _ulebPos = 0;
+function decodeUlebSlow(bytes, pos, blen, v0) {
+  let v = v0 & 0x7f;
+  if (pos >= blen) fail('Unexpected end of DEX data');
+  const b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7;
+  if (b1 < 0x80) { _ulebPos = pos; return v; }
+  if (pos >= blen) fail('Unexpected end of DEX data');
+  const b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14;
+  if (b2 < 0x80) { _ulebPos = pos; return v; }
+  if (pos >= blen) fail('Unexpected end of DEX data');
+  const b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21;
+  if (b3 < 0x80) { _ulebPos = pos; return v; }
+  if (pos >= blen) fail('Unexpected end of DEX data');
+  const b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128');
+  _ulebPos = pos;
+  return (v | ((b4 & 0x7f) << 28)) >>> 0;
+}
 class DexProto {
   constructor(dex, parameters, result, signature) {
     this.dex = dex; this.parameters = parameters; this.result = result; this.signature = signature;
@@ -88,26 +105,220 @@ class DexProto {
 }
 class DexField {
   constructor(dex, index, owner, type, name) {
-    this.dex = dex; this.index = index; this.owner = owner; this.type = type; this.name = name;
-    this.key = `${owner}->${name}:${type}`; this._nt = undefined;
+    this.owner = owner; this.type = type; this.name = name;
+    this.key = dex.intern(`${owner}->${name}:${type}`);
+    Object.defineProperties(this, {
+      dex: { value: dex, writable: true, configurable: true },
+      index: { value: index, writable: true, configurable: true },
+      _nt: { value: undefined, writable: true, configurable: true },
+    });
   }
   get nameType() { return this._nt ??= `${this.name}:${this.type}`; }
 }
 class DexMethod {
   constructor(dex, index, owner, name, parameters, result, signature) {
-    this.dex = dex; this.index = index; this.owner = owner; this.name = name;
+    this.owner = owner; this.name = name;
     this.parameters = parameters; this.result = result; this.signature = signature;
-    this._key = undefined; this._ns = undefined;
+    Object.defineProperties(this, {
+      key: LAZY_METHOD_KEY,
+      dex: { value: dex, writable: true, configurable: true },
+      index: { value: index, writable: true, configurable: true },
+      _ns: { value: undefined, writable: true, configurable: true },
+    });
   }
-  get key() { return this._key ??= this.dex.intern(methodKey(this)); }
-  set key(v) { this._key = v; }
   get nameSig() { return this._ns ??= this.name + this.signature; }
 }
 class DexClass {
   constructor(dex, name, superclass, interfaces, staticValuesOffset, annotationsOffset, flags) {
-    this.dex = dex; this.name = name; this.superclass = superclass; this.interfaces = interfaces;
+    Object.defineProperty(this, 'dex', { value: dex, writable: true, configurable: true });
+    this.name = name; this.superclass = superclass; this.interfaces = interfaces;
     this.staticValuesOffset = staticValuesOffset; this.annotationsOffset = annotationsOffset;
-    this.staticFields = []; this.fields = []; this.methods = new Map(); this.flags = flags;
+    this.flags = flags;
+    this._staticFields = null; this._fields = null;
+    this._rawStaticFields = null; this._rawFields = null;
+    this._rawDirect = null; this._rawVirtual = null;
+    this._clinitRow = -1;
+    this._allMethods = null;
+    this._methodCache = null;
+  }
+  get fields() {
+    let arr = this._fields;
+    if (arr !== null) return arr;
+    const raw = this._rawFields;
+    if (raw === null) return this._fields = [];
+    const n = raw.length >>> 1;
+    arr = new Array(n);
+    for (let i = 0, k = 0; i < n; i++, k += 2) arr[i] = { index: raw[k], flags: raw[k + 1] };
+    return this._fields = arr;
+  }
+  set fields(v) { this._fields = v; this._rawFields = undefined; }
+  get staticFields() {
+    let arr = this._staticFields;
+    if (arr !== null) return arr;
+    const raw = this._rawStaticFields;
+    if (raw === null) return this._staticFields = [];
+    const n = raw.length >>> 1;
+    arr = new Array(n);
+    for (let i = 0, k = 0; i < n; i++, k += 2) arr[i] = { index: raw[k], flags: raw[k + 1] };
+    return this._staticFields = arr;
+  }
+  set staticFields(v) { this._staticFields = v; this._rawStaticFields = undefined; }
+  get methods() {
+    if (this._allMethods !== null) return this._allMethods;
+    const dex = this.dex, methodsArr = dex.methods, view = dex.reader.view;
+    const map = new Map();
+    const rawD = this._rawDirect;
+    if (rawD !== null) {
+      for (let k = 0; k < rawD.length; k += 3) {
+        const midx = rawD[k], flags = rawD[k + 1], offset = rawD[k + 2];
+        const m = methodsArr[midx] ?? dex.decodeMethod(midx);
+        const key = m.nameSig;
+        const prevSize = map.size;
+        map.set(key, { method: m, flags, code: offset ? dex._decodeCodeHeader(view, offset) : null });
+        if (map.size === prevSize) fail(`Duplicate DEX method ${m.key}`);
+      }
+    }
+    const rawV = this._rawVirtual;
+    if (rawV !== null) {
+      for (let k = 0; k < rawV.length; k += 3) {
+        const midx = rawV[k], flags = rawV[k + 1], offset = rawV[k + 2];
+        const m = methodsArr[midx] ?? dex.decodeMethod(midx);
+        const key = m.nameSig;
+        const prevSize = map.size;
+        map.set(key, { method: m, flags, code: offset ? dex._decodeCodeHeader(view, offset) : null });
+        if (map.size === prevSize) fail(`Duplicate DEX method ${m.key}`);
+      }
+    }
+    return this._allMethods = map;
+  }
+  set methods(v) { this._allMethods = v; this._rawDirect = null; this._rawVirtual = undefined; this._clinitRow = -1; this._methodCache = null; }
+  _findRowIn(raw, nameSig, name = null, refDex = null, refMidx = -1, refOwnerMatch = false) {
+    if (raw === null || raw === undefined) return -1;
+    const dex = this.dex, nd = (raw.length / 3) | 0;
+    if (refDex === dex && refOwnerMatch && refMidx >= 0 && !dex.typeRename) {
+      let lo = 0, hi = nd - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1, k = mid * 3, cur = raw[k];
+        if (cur === refMidx) return k;
+        if (cur < refMidx) lo = mid + 1; else hi = mid - 1;
+      }
+      return -1;
+    }
+    const wantedName = name ?? nameSig.slice(0, nameSig.indexOf('('));
+    const view = dex.reader.view, mo = dex.methodIdsOffset;
+    if (nd <= 6) {
+      for (let k = 0; k < raw.length; k += 3) {
+        const midx = raw[k];
+        if (dex.compareStringBytes(view.getUint32(mo + midx * 8 + 4, true), wantedName) !== 0) continue;
+        if (dex.methodNameSig(midx) === nameSig) return k;
+      }
+      return -1;
+    }
+    if (dex.typesSorted && !dex.typeRename) {
+      let lo = 0, hi = nd - 1, hit = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const cmp = dex.compareStringBytes(view.getUint32(mo + raw[mid * 3] * 8 + 4, true), wantedName);
+        if (cmp === 0) { hit = mid; break; }
+        if (cmp < 0) lo = mid + 1; else hi = mid - 1;
+      }
+      if (hit >= 0) {
+        const targetSi = view.getUint32(mo + raw[hit * 3] * 8 + 4, true);
+        let start = hit;
+        while (start > 0 && view.getUint32(mo + raw[(start - 1) * 3] * 8 + 4, true) === targetSi) start--;
+        for (let j = start; j < nd; j++) {
+          const k = j * 3, midx = raw[k];
+          if (view.getUint32(mo + midx * 8 + 4, true) !== targetSi) break;
+          if (dex.methodNameSig(midx) === nameSig) return k;
+        }
+        return -1;
+      }
+    }
+    const nameIdx = dex.cachedStringIndex(wantedName);
+    if (nameIdx < 0) return -1;
+    for (let k = 0; k < raw.length; k += 3) {
+      const midx = raw[k];
+      if (view.getUint32(mo + midx * 8 + 4, true) !== nameIdx) continue;
+      if (dex.methodNameSig(midx) === nameSig) return k;
+    }
+    return -1;
+  }
+  /** Returns row offset `k` in `_rawDirect` matching `(nameSig, name)` without decoding DexMethod/DexProto, or -1 if absent. */
+  findDirectRow(nameSig, name = null, refDex = null, refMidx = -1, refOwnerMatch = false) {
+    return this._findRowIn(this._rawDirect, nameSig, name, refDex, refMidx, refOwnerMatch);
+  }
+  /** Returns row offset `k` in `_rawVirtual` matching `(nameSig, name)` without decoding DexMethod/DexProto, or -1 if absent. */
+  findVirtualRow(nameSig, name = null, refDex = null, refMidx = -1, refOwnerMatch = false) {
+    return this._findRowIn(this._rawVirtual, nameSig, name, refDex, refMidx, refOwnerMatch);
+  }
+  /** Returns true iff this class declares a method with `nameSig` without materializing `_allMethods`. */
+  hasMethod(nameSig, name = null) {
+    if (this._allMethods !== null) return this._allMethods.has(nameSig);
+    const cache = this._methodCache;
+    if (cache !== null && cache.has(nameSig)) return cache.get(nameSig) !== undefined;
+    if (this._rawVirtual === undefined) return this.methods.has(nameSig);
+    return this._findRowIn(this._rawVirtual, nameSig, name) >= 0 || this._findRowIn(this._rawDirect, nameSig, name) >= 0;
+  }
+  /** True iff this class declares any method in `set` (other than `exclude`), without materializing `_allMethods`. */
+  hasAnyMethod(set, exclude = null) {
+    if (this._allMethods !== null) {
+      for (const ns of this._allMethods.keys()) if (ns !== exclude && set.has(ns)) return true;
+      return false;
+    }
+    if (this._rawVirtual === undefined) {
+      for (const ns of this.methods.keys()) if (ns !== exclude && set.has(ns)) return true;
+      return false;
+    }
+    const dex = this.dex;
+    const rawV = this._rawVirtual;
+    if (rawV !== null) for (let k = 0; k < rawV.length; k += 3) { const ns = dex.methodNameSig(rawV[k]); if (ns !== exclude && set.has(ns)) return true; }
+    const rawD = this._rawDirect;
+    if (rawD !== null) for (let k = 0; k < rawD.length; k += 3) { const ns = dex.methodNameSig(rawD[k]); if (ns !== exclude && set.has(ns)) return true; }
+    return false;
+  }
+  /** Looks up one method definition by `nameSig` without materializing all methods of the class. */
+  getMethod(nameSig, name = null, reference = null) {
+    if (this._allMethods !== null) return this._allMethods.get(nameSig);
+    let cache = this._methodCache;
+    if (cache !== null && cache.has(nameSig)) return cache.get(nameSig);
+    if (this._rawVirtual === undefined) return this.methods.get(nameSig);
+    const exactRef = reference instanceof DexMethod && reference.owner === this.name;
+    const refDex = exactRef ? reference.dex : null, refMidx = exactRef ? reference.index : -1;
+    let raw = this._rawVirtual, k = this._findRowIn(raw, nameSig, name, refDex, refMidx, exactRef);
+    if (k < 0) { raw = this._rawDirect; k = this._findRowIn(raw, nameSig, name, refDex, refMidx, exactRef); }
+    let def;
+    if (k >= 0) {
+      const dex = this.dex, midx = raw[k], offset = raw[k + 2];
+      const m = (exactRef && reference.dex === dex && reference.index === midx) ? reference : (dex.methods[midx] ?? dex.decodeMethod(midx));
+      def = { method: m, flags: raw[k + 1], code: offset ? dex._decodeCodeHeader(dex.reader.view, offset) : null };
+    }
+    if (cache === null) cache = this._methodCache = new Map();
+    if (cache.size < 64) cache.set(nameSig, def);
+    return def;
+  }
+  /** True iff this interface declares at least one non-static, non-abstract, non-private concrete default method (without decoding methods). */
+  hasDefaultMethod() {
+    if (this._allMethods !== null) {
+      for (const def of this._allMethods.values()) if (def.method.name !== '<clinit>' && !(def.flags & (0x8 | 0x400 | 0x2)) && def.code) return true;
+      return false;
+    }
+    const rawV = this._rawVirtual;
+    if (rawV === undefined) return [...this.methods.values()].some(def => def.method.name !== '<clinit>' && !(def.flags & (0x8 | 0x400 | 0x2)) && def.code);
+    if (rawV !== null) {
+      for (let r = 0; r < rawV.length; r += 3) if (!(rawV[r + 1] & (0x8 | 0x400 | 0x2)) && rawV[r + 2] !== 0) return true;
+    }
+    return false;
+  }
+  findDirectMethod(nameSig, name = null, reference = null) {
+    if (this._allMethods !== null) return this._allMethods.get(nameSig);
+    const raw = this._rawDirect;
+    if (raw === null) return undefined;
+    const exactRef = reference instanceof DexMethod && reference.owner === this.name;
+    const k = this.findDirectRow(nameSig, name, exactRef ? reference.dex : null, exactRef ? reference.index : -1, exactRef);
+    if (k < 0) return undefined;
+    const dex = this.dex, midx = raw[k], offset = raw[k + 2];
+    const m = (exactRef && reference.dex === dex && reference.index === midx) ? reference : (dex.methods[midx] ?? dex.decodeMethod(midx));
+    return { method: m, flags: raw[k + 1], code: offset ? dex._decodeCodeHeader(dex.reader.view, offset) : null };
   }
 }
 
@@ -117,32 +328,82 @@ class DexClass {
  * iteration materialize every class, which only the diagnostics that scan the whole table do.
  */
 export class DexClassTable {
-  constructor(dex, names) { this.dex = dex; this.names = names; this.records = nulls(names.size); this.extra = null; }
-  get size() { return this.names.size + (this.extra ? this.extra.size : 0); }
+  constructor(dex, names, byType = null, count = 0) {
+    this.dex = dex;
+    this._names = names;
+    this.byType = byType;
+    this.count = names !== null ? names.size : count;
+    this.records = nulls(this.count);
+    this.extra = null;
+    this.deleted = null;
+  }
+  get names() {
+    if (this._names !== null) return this._names;
+    const map = new Map(), dex = this.dex, view = dex.reader.view, co = dex.classDefsOffset, del = this.deleted;
+    for (let i = 0, p = co; i < this.count; i++, p += 32) {
+      const name = dex.type(view.getUint32(p, true));
+      if (del !== null && del.has(name)) continue;
+      map.set(name, i);
+    }
+    return this._names = map;
+  }
+  set names(v) { this._names = v; }
+  get size() {
+    const base = this._names !== null ? this._names.size : this.count - (this.deleted !== null ? this.deleted.size : 0);
+    return base + (this.extra !== null ? this.extra.size : 0);
+  }
+  indexOf(name) {
+    if (this._names !== null) return this._names.get(name);
+    if (this.deleted !== null && this.deleted.has(name)) return undefined;
+    const ti = this.dex.typeIndex(name);
+    if (ti < 0) return undefined;
+    const idx = this.byType[ti];
+    return idx >= 0 ? idx : undefined;
+  }
   get(name) {
-    const i = this.names.get(name);
+    const i = this.indexOf(name);
     if (i === undefined) return this.extra ? this.extra.get(name) : undefined;
     const cls = this.records[i]; return cls !== null ? cls : this.dex.materializeClass(i);
   }
-  has(name) { return this.names.has(name) || (this.extra !== null && this.extra.has(name)); }
-  set(name, cls) { const i = this.names.get(name); if (i !== undefined) this.records[i] = cls; else (this.extra ??= new Map()).set(name, cls); return this; }
-  delete(name) { const i = this.names.get(name); if (i === undefined) return this.extra ? this.extra.delete(name) : false; this.names.delete(name); this.records[i] = null; return true; }
+  has(name) { return this.indexOf(name) !== undefined || (this.extra !== null && this.extra.has(name)); }
+  set(name, cls) { const i = this.indexOf(name); if (i !== undefined) this.records[i] = cls; else (this.extra ??= new Map()).set(name, cls); return this; }
+  delete(name) {
+    if (this._names !== null) {
+      const i = this._names.get(name);
+      if (i === undefined) return this.extra ? this.extra.delete(name) : false;
+      this._names.delete(name); this.records[i] = null; return true;
+    }
+    const i = this.indexOf(name);
+    if (i === undefined) return this.extra ? this.extra.delete(name) : false;
+    (this.deleted ??= new Set()).add(name); this.records[i] = null; return true;
+  }
   /** The superclass descriptor of a class (null for java.lang.Object, undefined when the table lacks the class) without building its record. */
   superclassOf(name) {
-    const i = this.names.get(name);
+    const i = this.indexOf(name);
     if (i === undefined) return this.extra?.get(name)?.superclass;
     const cls = this.records[i]; if (cls !== null) return cls.superclass;
     const parent = this.dex.reader.u32(this.dex.classDefsOffset + i * 32 + 8); return parent === NO_INDEX ? null : this.dex.type(parent);
   }
   /** The interfaces a class declares (the shared type_list; callers copy if they keep it), undefined when the table lacks the class; no record is built. */
   interfacesOf(name) {
-    const i = this.names.get(name);
+    const i = this.indexOf(name);
     if (i === undefined) return this.extra?.get(name)?.interfaces;
     const cls = this.records[i]; return cls !== null ? cls.interfaces : this.dex.typeList(this.dex.reader.u32(this.dex.classDefsOffset + i * 32 + 12));
   }
   /** The DEX that defines `name`, without building the record. */
-  dexOf(name) { return this.names.has(name) ? this.dex : this.extra?.get(name)?.dex; }
-  *keys() { yield* this.names.keys(); if (this.extra) yield* this.extra.keys(); }
+  dexOf(name) { return this.indexOf(name) !== undefined ? this.dex : this.extra?.get(name)?.dex; }
+  *keys() {
+    if (this._names !== null) { yield* this._names.keys(); }
+    else {
+      const dex = this.dex, view = dex.reader.view, co = dex.classDefsOffset, del = this.deleted;
+      for (let i = 0, p = co; i < this.count; i++, p += 32) {
+        const name = dex.type(view.getUint32(p, true));
+        if (del !== null && del.has(name)) continue;
+        yield name;
+      }
+    }
+    if (this.extra) yield* this.extra.keys();
+  }
   *values() { for (const name of this.keys()) yield this.get(name); }
   *entries() { for (const name of this.keys()) yield [name, this.get(name)]; }
   [Symbol.iterator]() { return this.entries(); }
@@ -151,27 +412,180 @@ export class DexClassTable {
   materialized() { const out = []; for (const cls of this.records) if (cls !== null) out.push(cls); if (this.extra) out.push(...this.extra.values()); return out; }
 }
 
+const CLASS_TABLE_MISS = Symbol('class-table-miss');
+
 /**
  * Class table of a program (APK layer, framework layer, both): descriptor -> class record, or the DexFile that defines it until the record is first
- * looked up. Same Map-like surface as DexClassTable; the record identity is the DEX table's, so every table hands out the same object for a class.
+ * looked up. Backed lazily by an ordered list of DexFiles and/or parent ClassTable with an O(1) lookup cache so constructing a program never decodes
+ * all class descriptors up front.
  */
 export class ClassTable {
-  constructor(source = null) { this.map = new Map(); if (source) for (const [name, value] of (source instanceof ClassTable ? source.map : source)) this.map.set(name, value); }
-  get size() { return this.map.size; }
-  get(name) {
-    const value = this.map.get(name);
-    if (value === undefined || !(value instanceof DexFile)) return value;
-    const cls = value.classes.get(name); this.map.set(name, cls); return cls;
+  constructor(source = null, { dexes = null, parent = null, knownSize = null, ht = null, htMinDex = 0 } = {}) {
+    this.map = new Map();
+    this.dexes = dexes;
+    this.parent = parent;
+    this.knownSize = knownSize;
+    this.ht = ht;
+    this.htMinDex = htMinDex;
+    this.cache = new Map();
+    this._hitDex = null;
+    this._hitCi = -1;
+    if (source) {
+      if (source instanceof ClassTable && source.dexes === null && source.parent === null) {
+        for (const [name, value] of source.map) { this.map.set(name, value); this.cache.set(name, value); }
+      } else {
+        for (const [name, value] of (source instanceof ClassTable ? source.rawEntries() : source)) { this.map.set(name, value); this.cache.set(name, value); }
+      }
+    }
   }
-  has(name) { return this.map.has(name); }
-  set(name, value) { this.map.set(name, value); return this; }
-  delete(name) { return this.map.delete(name); }
-  superclassOf(name) { const value = this.map.get(name); return value === undefined ? undefined : value instanceof DexFile ? value.classes.superclassOf(name) : value.superclass; }
-  interfacesOf(name) { const value = this.map.get(name); return value === undefined ? undefined : value instanceof DexFile ? value.classes.interfacesOf(name) : value.interfaces; }
-  dexOf(name) { const value = this.map.get(name); return value instanceof DexFile ? value : value?.dex; }
-  keys() { return this.map.keys(); }
-  *values() { for (const name of this.map.keys()) yield this.get(name); }
-  *entries() { for (const name of this.map.keys()) yield [name, this.get(name)]; }
+  _probeHT(name) {
+    const ht = this.ht, len = name.length;
+    let h = 0x811c9dc5 | 0;
+    for (let i = 0; i < len; i++) {
+      const c = name.charCodeAt(i);
+      if (c === 0 || c >= 0x80) return null;   // non-ASCII: fall back to dexes scan
+      h = Math.imul(h ^ c, 0x01000193);
+    }
+    const { mask, hk, hv, dexes } = ht, minDex = this.htMinDex;
+    let slot = h & mask;
+    for (;;) {
+      const cur = hv[slot];
+      if (cur === -1) return CLASS_TABLE_MISS;
+      if (hk[slot] === h) {
+        const di = cur >>> 20, ci = cur & 0xfffff, dex = dexes[di];
+        if (dex.matchClassDefName(ci, name)) {
+          if (di < minDex) return CLASS_TABLE_MISS;
+          this._hitDex = dex; this._hitCi = ci; return dex;
+        }
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+  _resolve(name) {
+    const cached = this.cache.get(name);
+    if (cached !== undefined) return cached;
+    if (this.map.has(name)) { const v = this.map.get(name); this.cache.set(name, v); return v; }
+    if (this.parent !== null) {
+      const p = this.parent._resolve(name);
+      if (p !== CLASS_TABLE_MISS) { this.cache.set(name, p); return p; }
+    }
+    if (this.ht !== null) {
+      const hit = this._probeHT(name);
+      if (hit !== null) { this.cache.set(name, hit); return hit; }
+    }
+    const dexes = this.dexes;
+    if (dexes !== null) {
+      for (let i = 0; i < dexes.length; i++) {
+        if (dexes[i].classes.has(name)) { this.cache.set(name, dexes[i]); return dexes[i]; }
+      }
+    }
+    this.cache.set(name, CLASS_TABLE_MISS);
+    return CLASS_TABLE_MISS;
+  }
+  get size() {
+    if (this.dexes === null && this.parent === null) return this.map.size;
+    if (this.knownSize !== null) return this.knownSize;
+    let n = 0;
+    for (const _ of this.keys()) n++;
+    return this.knownSize = n;
+  }
+  get(name) {
+    const cached = this.cache.get(name);
+    if (cached !== undefined) {
+      if (cached === CLASS_TABLE_MISS) return undefined;
+      if (!(cached instanceof DexFile)) return cached;
+      const cls = cached.classes.get(name);
+      this.cache.set(name, cls);
+      if (this.map.has(name)) this.map.set(name, cls);
+      return cls;
+    }
+    if (this.map.has(name)) {
+      const v = this.map.get(name);
+      if (v === CLASS_TABLE_MISS) { this.cache.set(name, CLASS_TABLE_MISS); return undefined; }
+      if (!(v instanceof DexFile)) { this.cache.set(name, v); return v; }
+      const cls = v.classes.get(name);
+      this.cache.set(name, cls);
+      this.map.set(name, cls);
+      return cls;
+    }
+    if (this.parent !== null) {
+      const p = this.parent._resolve(name);
+      if (p !== CLASS_TABLE_MISS) {
+        const cls = p instanceof DexFile ? p.classes.get(name) : p;
+        this.cache.set(name, cls);
+        return cls;
+      }
+    }
+    if (this.ht !== null) {
+      this._hitDex = null;
+      const hit = this._probeHT(name);
+      if (hit === CLASS_TABLE_MISS) { this.cache.set(name, CLASS_TABLE_MISS); return undefined; }
+      if (hit !== null) {
+        const cls = hit.classes.records[this._hitCi] ?? hit.materializeClass(this._hitCi);
+        this.cache.set(name, cls);
+        return cls;
+      }
+    }
+    const dexes = this.dexes;
+    if (dexes !== null) {
+      for (let i = 0; i < dexes.length; i++) {
+        const d = dexes[i];
+        if (d.classes.has(name)) {
+          const cls = d.classes.get(name);
+          this.cache.set(name, cls);
+          return cls;
+        }
+      }
+    }
+    this.cache.set(name, CLASS_TABLE_MISS);
+    return undefined;
+  }
+  has(name) { return this._resolve(name) !== CLASS_TABLE_MISS; }
+  set(name, value) {
+    const had = this.knownSize !== null ? this.has(name) : false;
+    this.map.set(name, value);
+    this.cache.set(name, value);
+    if (this.knownSize !== null && !had) this.knownSize++;
+    return this;
+  }
+  delete(name) {
+    const existed = this.has(name);
+    if (!existed) return false;
+    this.map.set(name, CLASS_TABLE_MISS);
+    this.cache.set(name, CLASS_TABLE_MISS);
+    if (this.knownSize !== null) this.knownSize--;
+    if (this.dexes === null && this.parent === null) { this.map.delete(name); this.cache.delete(name); }
+    return true;
+  }
+  superclassOf(name) { const value = this._resolve(name); return value === CLASS_TABLE_MISS ? undefined : value instanceof DexFile ? value.classes.superclassOf(name) : value.superclass; }
+  interfacesOf(name) { const value = this._resolve(name); return value === CLASS_TABLE_MISS ? undefined : value instanceof DexFile ? value.classes.interfacesOf(name) : value.interfaces; }
+  dexOf(name) { const value = this._resolve(name); return value === CLASS_TABLE_MISS ? undefined : value instanceof DexFile ? value : value?.dex; }
+  *rawEntries() {
+    const yielded = new Set();
+    for (const [name, value] of this.map) {
+      yielded.add(name);
+      if (value !== CLASS_TABLE_MISS) yield [name, value];
+    }
+    if (this.parent !== null) {
+      for (const [name, value] of this.parent.rawEntries()) {
+        if (!yielded.has(name)) { yielded.add(name); yield [name, value]; }
+      }
+    }
+    if (this.dexes !== null) {
+      for (let i = 0; i < this.dexes.length; i++) {
+        const dex = this.dexes[i];
+        for (const name of dex.classes.keys()) {
+          if (!yielded.has(name)) { yielded.add(name); yield [name, dex]; }
+        }
+      }
+    }
+  }
+  *keys() {
+    if (this.dexes === null && this.parent === null) { yield* this.map.keys(); return; }
+    for (const [name] of this.rawEntries()) yield name;
+  }
+  *values() { for (const name of this.keys()) yield this.get(name); }
+  *entries() { for (const name of this.keys()) yield [name, this.get(name)]; }
   [Symbol.iterator]() { return this.entries(); }
   forEach(callback, thisArg) { for (const [name, cls] of this.entries()) callback.call(thisArg, cls, name, this); }
 }
@@ -185,7 +599,7 @@ export class ClassTable {
 export class DexFile {
   /** Every type descriptor, decoded (the table's public face; lookups go through typeAt / hasType / someType, which decode on demand). */
   get types() { return this.allTypes(); }
-  constructor(input, { filename = 'classes.dex', maxBytes = 64 * 1024 * 1024, typeRename = null, internTable = null } = {}) {
+  constructor(input, { filename = 'classes.dex', maxBytes = 64 * 1024 * 1024, typeRename = null, internTable = null, precomputed = null } = {}) {
     this.filename = filename;
     const b = this.reader = new BinaryReader(input);
     if (b.length < 112 || b.length > maxBytes) fail(`Invalid DEX size (maximum ${maxBytes / 1024 / 1024} MiB): ${filename}`);
@@ -204,17 +618,34 @@ export class DexFile {
     // entries. The order of the indices is checked here (u32 reads only); a table out of order, or renamed, is searched linearly instead.
     this.typeIdsOffset = to; this.typeRename = typeRename; this.typeTable = nulls(tn); this.allTypesDecoded = false;
     const view = b.view;
-    let sorted = !typeRename;
-    for (let i = 0, p = to, previous = -1; i < tn; i++, p += 4) { const index = view.getUint32(p, true); if (index >= sn) fail(`Invalid DEX string index ${index}`); if (index <= previous) sorted = false; previous = index; }
-    this.typesSorted = sorted;
-    this.typeLists = new Map();
-    const [pn, po] = table(72, 12); this.protoIdsOffset = po; this.protos = nulls(pn);
-    const [fn, fo] = table(80, 8); this.fieldIdsOffset = fo; this.fields = nulls(fn);
-    const [mn, mo] = table(88, 8); this.methodIdsOffset = mo; this.methods = nulls(mn);
+    const [pn, po] = table(72, 12); this.protoIdsOffset = po; this.protos = nulls(pn); this.protoSigs = null;
+    const [fn, fo] = table(80, 8); this.fieldIdsOffset = fo; this.fields = nulls(fn); this.fieldNameTypes = null;
+    const [mn, mo] = table(88, 8); this.methodIdsOffset = mo; this.methods = nulls(mn); this.methodNameSigs = null;
     const [cn, co] = table(96, 32); this.classDefsOffset = co;
-    const names = new Map();
-    for (let i = 0, p = co; i < cn; i++, p += 32) { const name = this.type(view.getUint32(p, true)); if (names.has(name)) fail(`Duplicate DEX class ${name}`); names.set(name, i); }
-    this.classes = new DexClassTable(this, names);
+    this.typeLists = new Map();
+    if (!typeRename && precomputed !== null && precomputed.classDefByType?.length === tn && precomputed.classHashes?.length === cn) {
+      this.typesSorted = true;
+      this.classes = new DexClassTable(this, null, precomputed.classDefByType, cn);
+      this._classHashes = precomputed.classHashes;
+    } else {
+      let sorted = !typeRename;
+      for (let i = 0, p = to, previous = -1; i < tn; i++, p += 4) { const index = view.getUint32(p, true); if (index >= sn) fail(`Invalid DEX string index ${index}`); if (index <= previous) sorted = false; previous = index; }
+      this.typesSorted = sorted;
+      if (sorted) {
+        const classDefByType = new Int32Array(tn).fill(-1);
+        for (let i = 0, p = co; i < cn; i++, p += 32) {
+          const ti = view.getUint32(p, true);
+          if (ti >= tn) fail(`Invalid DEX type index ${ti}`);
+          if (classDefByType[ti] !== -1) fail(`Duplicate DEX class ${this.type(ti)}`);
+          classDefByType[ti] = i;
+        }
+        this.classes = new DexClassTable(this, null, classDefByType, cn);
+      } else {
+        const names = new Map();
+        for (let i = 0, p = co; i < cn; i++, p += 32) { const name = this.type(view.getUint32(p, true)); if (names.has(name)) fail(`Duplicate DEX class ${name}`); names.set(name, i); }
+        this.classes = new DexClassTable(this, names, null, cn);
+      }
+    }
     this.definitions = 0; this.materializedClasses = 0;
   }
   /** One copy of each derived string per program: the same descriptors, signatures and keys repeat in every DEX of an APK. */
@@ -241,23 +672,38 @@ export class DexFile {
     if (size > blen - p) fail('DEX string is longer than its file');
     const start = p, end = start + size;
     if (end < blen && bytes[end] === 0) {
-      let ascii = true;
-      for (let k = start; k < end; k++) { const ch = bytes[k]; if (ch === 0 || ch >= 128) { ascii = false; break; } }
-      if (ascii) {
-        if (size === 0) return this.strings[i] = '';
-        if (size <= 64) {
-          let s = '', k = start;
-          const end8 = end - 7;
-          for (; k < end8; k += 8) s += String.fromCharCode(bytes[k], bytes[k + 1], bytes[k + 2], bytes[k + 3], bytes[k + 4], bytes[k + 5], bytes[k + 6], bytes[k + 7]);
-          const end4 = end - 3;
-          for (; k < end4; k += 4) s += String.fromCharCode(bytes[k], bytes[k + 1], bytes[k + 2], bytes[k + 3]);
-          for (; k < end; k++) s += String.fromCharCode(bytes[k]);
-          return this.strings[i] = s;
+      if (size === 0) return this.strings[i] = '';
+      if (size <= 256) {
+        let s = '', k = start, ok = true;
+        const end8 = end - 7;
+        for (; k < end8; k += 8) {
+          const b0 = bytes[k], b1 = bytes[k + 1], b2 = bytes[k + 2], b3 = bytes[k + 3];
+          const b4 = bytes[k + 4], b5 = bytes[k + 5], b6 = bytes[k + 6], b7 = bytes[k + 7];
+          if ((b0 | b1 | b2 | b3 | b4 | b5 | b6 | b7) >= 128 || !b0 || !b1 || !b2 || !b3 || !b4 || !b5 || !b6 || !b7) { ok = false; break; }
+          s += String.fromCharCode(b0, b1, b2, b3, b4, b5, b6, b7);
         }
-        if (size <= 8192) return this.strings[i] = String.fromCharCode.apply(null, bytes.subarray(start, end));
-        let value = '';
-        for (let k = start; k < end; k += 8192) value += String.fromCharCode.apply(null, bytes.subarray(k, Math.min(end, k + 8192)));
-        return this.strings[i] = value;
+        if (ok && k < end - 3) {
+          const b0 = bytes[k], b1 = bytes[k + 1], b2 = bytes[k + 2], b3 = bytes[k + 3];
+          if ((b0 | b1 | b2 | b3) >= 128 || !b0 || !b1 || !b2 || !b3) ok = false;
+          else { s += String.fromCharCode(b0, b1, b2, b3); k += 4; }
+        }
+        if (ok) {
+          for (; k < end; k++) {
+            const b = bytes[k];
+            if (b === 0 || b >= 128) { ok = false; break; }
+            s += String.fromCharCode(b);
+          }
+        }
+        if (ok) return this.strings[i] = s;
+      } else {
+        let ascii = true;
+        for (let k = start; k < end; k++) { const ch = bytes[k]; if (ch === 0 || ch >= 128) { ascii = false; break; } }
+        if (ascii) {
+          if (size <= 8192) return this.strings[i] = String.fromCharCode.apply(null, bytes.subarray(start, end));
+          let value = '';
+          for (let k = start; k < end; k += 8192) value += String.fromCharCode.apply(null, bytes.subarray(k, Math.min(end, k + 8192)));
+          return this.strings[i] = value;
+        }
       }
     }
     const units = [];
@@ -286,22 +732,192 @@ export class DexFile {
     if (units.length !== size) fail('DEX string length mismatch');
     return this.strings[i] = utf16String(units);
   }
+  /** Compares string table entry `i` against JS string `text` without allocating a string for ASCII entries. */
+  compareStringBytes(i, text) {
+    const cached = this.strings[i];
+    if (cached !== null) return cached === text ? 0 : cached < text ? -1 : 1;
+    const b = this.reader, bytes = b.bytes, blen = b.length;
+    let p = b.view.getUint32(this.stringIdsOffset + i * 4, true);
+    if (p < blen) {
+      let size = bytes[p++];
+      if (size >= 0x80) {
+        size &= 0x7f;
+        let shift = 7, ok = true;
+        for (; ; shift += 7) {
+          if (p >= blen) { ok = false; break; }
+          const byte = bytes[p++];
+          size |= (byte & 0x7f) << shift;
+          if (byte < 0x80) break;
+          if (shift >= 28) { ok = false; break; }
+        }
+        if (!ok) { const s = this.decodeString(i); return s === text ? 0 : s < text ? -1 : 1; }
+        size >>>= 0;
+      }
+      if (p + size < blen && bytes[p + size] === 0) {
+        const tlen = text.length, lim = size < tlen ? size : tlen;
+        let fallback = false;
+        for (let k = 0; k < lim; k++) {
+          const ch = bytes[p + k];
+          if (ch === 0 || ch >= 0x80) { fallback = true; break; }
+          const tc = text.charCodeAt(k);
+          if (ch !== tc) return ch < tc ? -1 : 1;
+        }
+        if (!fallback) {
+          if (size === tlen) return 0;
+          if (size < tlen) return -1;
+          const next = bytes[p + tlen];
+          if (next > 0 && next < 0x80) return 1;
+        }
+      }
+    }
+    const s = this.decodeString(i);
+    return s === text ? 0 : s < text ? -1 : 1;
+  }
+  /** Returns true iff type `ti`'s descriptor starts with ASCII `prefix` (zero allocations when uncached). */
+  matchTypePrefix(ti, prefix) {
+    const cached = this.typeTable[ti];
+    if (cached !== null) return cached.startsWith(prefix);
+    const b = this.reader, bytes = b.bytes, blen = b.length;
+    const si = b.view.getUint32(this.typeIdsOffset + ti * 4, true);
+    const cachedStr = this.strings[si];
+    if (cachedStr !== null) return cachedStr.startsWith(prefix);
+    let p = b.view.getUint32(this.stringIdsOffset + si * 4, true);
+    if (p < blen) {
+      let size = bytes[p++];
+      if (size >= 0x80) {
+        size &= 0x7f;
+        let shift = 7, ok = true;
+        for (; ; shift += 7) {
+          if (p >= blen) { ok = false; break; }
+          const byte = bytes[p++];
+          size |= (byte & 0x7f) << shift;
+          if (byte < 0x80) break;
+          if (shift >= 28) { ok = false; break; }
+        }
+        if (!ok) return this.type(ti).startsWith(prefix);
+        size >>>= 0;
+      }
+      const plen = prefix.length;
+      if (size < plen) return false;
+      if (p + plen <= blen) {
+        for (let k = 0; k < plen; k++) {
+          const ch = bytes[p + k];
+          if (ch === 0 || ch >= 0x80) return this.type(ti).startsWith(prefix);
+          if (ch !== prefix.charCodeAt(k)) return false;
+        }
+        return true;
+      }
+    }
+    return this.type(ti).startsWith(prefix);
+  }
+  /** Cached 32-bit FNV-1a raw MUTF-8 hashes of all class_def descriptors in this DEX (persists on framework DEXes across loads). */
+  classNameHashes() {
+    if (this._classHashes) return this._classHashes;
+    const count = this.classes.count, hashes = new Int32Array(count);
+    const bytes = this.reader.bytes, view = this.reader.view;
+    const co = this.classDefsOffset, to = this.typeIdsOffset, so = this.stringIdsOffset;
+    if (((bytes.byteOffset | co | to | so) & 3) === 0 && count > 0) {
+      const u32 = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >>> 2);
+      const coW = co >>> 2, toW = to >>> 2, soW = so >>> 2;
+      for (let ci = 0, cw = coW; ci < count; ci++, cw += 8) {
+        const si = u32[toW + u32[cw]];
+        let p = u32[soW + si];
+        while (bytes[p++] >= 0x80) {}
+        let h = 0x811c9dc5 | 0, ch;
+        while ((ch = bytes[p++]) !== 0) h = Math.imul(h ^ ch, 0x01000193);
+        hashes[ci] = h;
+      }
+    } else {
+      for (let ci = 0, cp = co; ci < count; ci++, cp += 32) {
+        const ti = view.getUint32(cp, true), si = view.getUint32(to + ti * 4, true);
+        let p = view.getUint32(so + si * 4, true);
+        while (bytes[p++] >= 0x80) {}
+        let h = 0x811c9dc5 | 0, ch;
+        while ((ch = bytes[p++]) !== 0) h = Math.imul(h ^ ch, 0x01000193);
+        hashes[ci] = h;
+      }
+    }
+    return this._classHashes = hashes;
+  }
+  /** Returns true iff class_def `ci`'s descriptor equals ASCII JS string `name` (zero allocations). */
+  matchClassDefName(ci, name) {
+    const view = this.reader.view, ti = view.getUint32(this.classDefsOffset + ci * 32, true);
+    const cached = this.typeTable[ti];
+    if (cached !== null) return cached === name;
+    const si = view.getUint32(this.typeIdsOffset + ti * 4, true);
+    if (this.compareStringBytes(si, name) !== 0) return false;
+    if (!this.typeRename) { this.strings[si] = name; this.typeTable[ti] = name; }
+    return true;
+  }
   /** Index of `text` in the string table, or -1. string_ids are sorted by UTF-16 code unit value (the format requires it; ART rejects out-of-order ids), so this is a binary search. */
   stringIndex(text) {
     let low = 0, high = this.strings.length - 1;
-    while (low <= high) { const mid = (low + high) >> 1, s = this.string(mid); if (s === text) return mid; if (s < text) low = mid + 1; else high = mid - 1; }
+    while (low <= high) { const mid = (low + high) >> 1, cmp = this.compareStringBytes(mid, text); if (cmp === 0) return mid; if (cmp < 0) low = mid + 1; else high = mid - 1; }
     return -1;
   }
+  cachedStringIndex(text) {
+    let cache = this._strIdxCache;
+    if (cache === undefined) cache = this._strIdxCache = new Map();
+    let idx = cache.get(text);
+    if (idx === undefined) { idx = this.stringIndex(text); if (cache.size < 16384) cache.set(text, idx); }
+    return idx;
+  }
+  _decodeCodeHeader(view, offset) {
+    return { registers: view.getUint16(offset, true), incoming: view.getUint16(offset + 2, true), tries: view.getUint16(offset + 6, true), units: view.getUint32(offset + 12, true), offset: offset + 16 };
+  }
   type(i) { if (!(i < this.typeTable.length)) fail(`Invalid DEX type index ${i}`); const t = this.typeTable[i]; return t !== null ? t : this.decodeType(i); }
+  /** First ASCII byte of type `ti`'s descriptor without decoding any string (falls back to `this.type(ti)` on renamed/malformed entries). */
+  typeFirstByte(ti) {
+    if (ti < this.typeTable.length) {
+      const cached = this.typeTable[ti];
+      if (cached !== null) return cached.charCodeAt(0);
+      if (!this.typeRename) {
+        const b = this.reader, bytes = b.bytes, blen = b.length;
+        const si = b.view.getUint32(this.typeIdsOffset + ti * 4, true);
+        if (si < this.strings.length) {
+          const s = this.strings[si];
+          if (s !== null) return s.charCodeAt(0);
+          let p = b.view.getUint32(this.stringIdsOffset + si * 4, true);
+          if (p < blen) {
+            if (bytes[p++] >= 0x80) { while (p < blen && bytes[p++] >= 0x80) {} }
+            if (p < blen) { const c = bytes[p]; if (c > 0 && c < 0x80) return c; }
+          }
+        }
+      }
+    }
+    return this.type(ti).charCodeAt(0);
+  }
   /** The descriptor of type `i`, decoded on first use; undefined for an index outside the table (the instruction paths check it). */
   typeAt(i) { const t = this.typeTable[i]; return t === null ? this.decodeType(i) : t; }
   decodeType(i) { const s = this.string(this.reader.view.getUint32(this.typeIdsOffset + i * 4, true)); return this.typeTable[i] = this.typeRename ? this.typeRename(s) : s; }
   /** Every descriptor, decoded (for a caller that walks the whole table). */
   allTypes() { if (!this.allTypesDecoded) { const types = this.typeTable; for (let i = 0; i < types.length; i++) if (types[i] === null) this.decodeType(i); this.allTypesDecoded = true; } return this.typeTable; }
   /** The first index whose descriptor is not below `text` (a sorted table). */
-  typeLowerBound(text) { let low = 0, high = this.typeTable.length; while (low < high) { const mid = (low + high) >>> 1; if (this.typeAt(mid) < text) low = mid + 1; else high = mid; } return low; }
+  typeLowerBound(text) {
+    const view = this.reader.view, to = this.typeIdsOffset, table = this.typeTable;
+    let low = 0, high = table.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      const t = table[mid];
+      const less = t !== null ? t < text : this.compareStringBytes(view.getUint32(to + mid * 4, true), text) < 0;
+      if (less) low = mid + 1; else high = mid;
+    }
+    return low;
+  }
   /** The index of descriptor `name`, or -1. */
-  typeIndex(name) { if (!this.typesSorted) return this.allTypes().indexOf(name); const i = this.typeLowerBound(name); return i < this.typeTable.length && this.typeAt(i) === name ? i : -1; }
+  typeIndex(name) {
+    if (!this.typesSorted) return this.allTypes().indexOf(name);
+    const view = this.reader.view, to = this.typeIdsOffset, table = this.typeTable;
+    let low = 0, high = table.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      const t = table[mid];
+      const cmp = t !== null ? (t === name ? 0 : t < name ? -1 : 1) : this.compareStringBytes(view.getUint32(to + mid * 4, true), name);
+      if (cmp === 0) return mid;
+      if (cmp < 0) low = mid + 1; else high = mid - 1;
+    }
+    return -1;
+  }
   hasType(name) { return this.typeIndex(name) >= 0; }
   /** Whether a descriptor that starts with one of `prefixes` passes `test` (every such descriptor when there is no test). `test` must only accept descriptors with one of the
    *  prefixes: only their ranges of the sorted table are read. */
@@ -321,24 +937,87 @@ export class DexFile {
     }
     return list;
   }
+  protoSignature(i) {
+    const arr = this.protoSigs ?? (this.protoSigs = nulls(this.protos.length));
+    let sig = arr[i];
+    if (sig !== null) return sig;
+    if (!(i < this.protos.length)) fail(`Invalid DEX proto index ${i}`);
+    const b = this.reader, view = b.view, p = this.protoIdsOffset + i * 12;
+    const paramOff = view.getUint32(p + 8, true), result = this.type(view.getUint32(p + 4, true));
+    if (!paramOff) sig = `()${result}`;
+    else {
+      const n = b.u32(paramOff); b.table(n, paramOff + 4, 2);
+      const base = paramOff + 4;
+      if (n === 0) sig = `()${result}`;
+      else if (n === 1) sig = `(${this.type(view.getUint16(base, true))})${result}`;
+      else if (n === 2) sig = `(${this.type(view.getUint16(base, true))}${this.type(view.getUint16(base + 2, true))})${result}`;
+      else if (n === 3) sig = `(${this.type(view.getUint16(base, true))}${this.type(view.getUint16(base + 2, true))}${this.type(view.getUint16(base + 4, true))})${result}`;
+      else {
+        let s = '(';
+        for (let k = 0; k < n; k++) s += this.type(view.getUint16(base + k * 2, true));
+        sig = `${s})${result}`;
+      }
+    }
+    return arr[i] = sig;
+  }
+  protoWords(i) {
+    if (!(i < this.protos.length)) fail(`Invalid DEX proto index ${i}`);
+    const b = this.reader, view = b.view, paramOff = view.getUint32(this.protoIdsOffset + i * 12 + 8, true);
+    if (!paramOff) return 0;
+    const n = b.u32(paramOff); b.table(n, paramOff + 4, 2);
+    let words = 0;
+    for (let k = 0, p = paramOff + 4; k < n; k++, p += 2) {
+      const ch = this.typeFirstByte(view.getUint16(p, true));
+      words += (ch === 74 || ch === 68) ? 2 : 1;
+    }
+    return words;
+  }
+  fieldNameType(i) {
+    const arr = this.fieldNameTypes ?? (this.fieldNameTypes = nulls(this.fields.length));
+    let nt = arr[i];
+    if (nt !== null) return nt;
+    if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`);
+    const view = this.reader.view, p = this.fieldIdsOffset + i * 8;
+    return arr[i] = `${this.string(view.getUint32(p + 4, true))}:${this.type(view.getUint16(p + 2, true))}`;
+  }
+  methodNameSig(i) {
+    const arr = this.methodNameSigs ?? (this.methodNameSigs = nulls(this.methods.length));
+    let ns = arr[i];
+    if (ns !== null) return ns;
+    if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`);
+    const view = this.reader.view, p = this.methodIdsOffset + i * 8;
+    return arr[i] = this.string(view.getUint32(p + 4, true)) + this.protoSignature(view.getUint16(p + 2, true));
+  }
   proto(i) { const p = this.protos[i]; return p != null ? p : this.decodeProto(i); }
   decodeProto(i) {
     if (!(i < this.protos.length)) fail(`Invalid DEX proto index ${i}`);
     const view = this.reader.view, p = this.protoIdsOffset + i * 12, paramOff = view.getUint32(p + 8, true), parameters = paramOff ? this.typeList(paramOff) : EMPTY_PARAMS, result = this.type(view.getUint32(p + 4, true));
-    const rawSig = parameters.length === 0 ? `()${result}` : parameters.length === 1 ? `(${parameters[0]})${result}` : `(${parameters.join('')})${result}`;
-    return this.protos[i] = new DexProto(this, parameters, result, rawSig.length <= 48 ? this.intern(rawSig) : rawSig);
+    let sig = this.protoSigs !== null ? this.protoSigs[i] : null;
+    if (sig === null) {
+      const plen = parameters.length;
+      const rawSig = plen === 0 ? `()${result}` : plen === 1 ? `(${parameters[0]})${result}` : plen === 2 ? `(${parameters[0]}${parameters[1]})${result}` : plen === 3 ? `(${parameters[0]}${parameters[1]}${parameters[2]})${result}` : `(${parameters.join('')})${result}`;
+      sig = rawSig.length <= 48 ? this.intern(rawSig) : rawSig;
+      if (this.protoSigs !== null) this.protoSigs[i] = sig;
+    }
+    return this.protos[i] = new DexProto(this, parameters, result, sig);
   }
   field(i) { const f = this.fields[i]; return f != null ? f : this.decodeField(i); }
   decodeField(i) {
     if (!(i < this.fields.length)) fail(`Invalid DEX field index ${i}`);
     const view = this.reader.view, p = this.fieldIdsOffset + i * 8;
-    return this.fields[i] = new DexField(this, i, this.type(view.getUint16(p, true)), this.type(view.getUint16(p + 2, true)), this.string(view.getUint32(p + 4, true)));
+    const f = new DexField(this, i, this.type(view.getUint16(p, true)), this.type(view.getUint16(p + 2, true)), this.string(view.getUint32(p + 4, true)));
+    const nt = this.fieldNameTypes !== null ? this.fieldNameTypes[i] : null;
+    if (nt !== null) f._nt = nt;
+    return this.fields[i] = f;
   }
   method(i) { const m = this.methods[i]; return m != null ? m : this.decodeMethod(i); }
   decodeMethod(i) {
     if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`);
     const view = this.reader.view, p = this.methodIdsOffset + i * 8, proto = this.proto(view.getUint16(p + 2, true));
-    return this.methods[i] = new DexMethod(this, i, this.type(view.getUint16(p, true)), this.string(view.getUint32(p + 4, true)), proto.parameters, proto.result, proto.signature);
+    const m = new DexMethod(this, i, this.type(view.getUint16(p, true)), this.string(view.getUint32(p + 4, true)), proto.parameters, proto.result, proto.signature);
+    const ns = this.methodNameSigs !== null ? this.methodNameSigs[i] : null;
+    if (ns !== null) m._ns = ns;
+    return this.methods[i] = m;
   }
   /** Owner descriptor of a method / field id without decoding the id (inventory scans). */
   methodOwner(i) { if (!(i < this.methods.length)) fail(`Invalid DEX method index ${i}`); return this.type(this.reader.view.getUint16(this.methodIdsOffset + i * 8, true)); }
@@ -364,85 +1043,107 @@ export class DexFile {
     const b = this.reader, bytes = b.bytes, view = b.view, blen = b.length;
     const fn = this.fields.length, mn = this.methods.length, p = this.classDefsOffset + i * 32;
     const name = this.type(view.getUint32(p, true)), parent = view.getUint32(p + 8, true), ifOff = view.getUint32(p + 12, true);
-    const cls = new DexClass(this, name, parent === NO_INDEX ? null : this.type(parent), ifOff ? this.typeList(ifOff).slice() : [], view.getUint32(p + 28, true), view.getUint32(p + 20, true), view.getUint32(p + 4, true));
+    const cls = new DexClass(this, name, parent === NO_INDEX ? null : this.type(parent), ifOff ? this.typeList(ifOff) : EMPTY_PARAMS, view.getUint32(p + 28, true), view.getUint32(p + 20, true), view.getUint32(p + 4, true));
     let pos = view.getUint32(p + 24, true);
     if (pos) {
-      // Inline ULEB128 without a closure capturing `pos`, keeping `pos` in a V8 stack register.
-      let v, b1, b2, b3, b4;
+      let v;
       if (pos >= blen) fail('Unexpected end of DEX data');
-      v = bytes[pos++];
-      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
       const ns = v;
       if (pos >= blen) fail('Unexpected end of DEX data');
-      v = bytes[pos++];
-      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
       const ni = v;
       if (pos >= blen) fail('Unexpected end of DEX data');
-      v = bytes[pos++];
-      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
       const nd = v;
       if (pos >= blen) fail('Unexpected end of DEX data');
-      v = bytes[pos++];
-      if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+      v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
       const nv = v;
       this.definitions += ns + ni + nd + nv;
       // Each field_id and method_id is defined by at most one class, so the id tables bound the total.
       if (ns > fn || ni > fn || nd > mn || nv > mn || this.definitions > fn + mn) fail('Invalid/excessive DEX class data');
-      const sFields = cls.staticFields, iFields = cls.fields;
-      let index = 0;
-      for (let j = 0; j < ns; j++) {
-        if (pos >= blen) fail('Unexpected end of DEX data');
-        v = bytes[pos++];
-        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
-        index += v;
-        if (pos >= blen) fail('Unexpected end of DEX data');
-        v = bytes[pos++];
-        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
-        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); sFields.push({ index, flags: v });
-      }
-      index = 0;
-      for (let j = 0; j < ni; j++) {
-        if (pos >= blen) fail('Unexpected end of DEX data');
-        v = bytes[pos++];
-        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
-        index += v;
-        if (pos >= blen) fail('Unexpected end of DEX data');
-        v = bytes[pos++];
-        if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
-        if (index >= fn) fail(`Invalid DEX encoded field index ${index}`); iFields.push({ index, flags: v });
-      }
-      const methods = cls.methods, methodsArr = this.methods;
-      for (let pass = 0; pass < 2; pass++) {
-        const count = pass === 0 ? nd : nv;
-        let midx = 0;
-        for (let j = 0; j < count; j++) {
+      if (ns > 0) {
+        const rawS = new Int32Array(ns * 2);
+        let index = 0;
+        for (let j = 0, r = 0; j < ns; j++, r += 2) {
           if (pos >= blen) fail('Unexpected end of DEX data');
-          v = bytes[pos++];
-          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          index += v;
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          if (index >= fn) fail(`Invalid DEX encoded field index ${index}`);
+          rawS[r] = index; rawS[r + 1] = v;
+        }
+        cls._rawStaticFields = rawS;
+      }
+      if (ni > 0) {
+        const rawI = new Int32Array(ni * 2);
+        let index = 0;
+        for (let j = 0, r = 0; j < ni; j++, r += 2) {
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          index += v;
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          if (index >= fn) fail(`Invalid DEX encoded field index ${index}`);
+          rawI[r] = index; rawI[r + 1] = v;
+        }
+        cls._rawFields = rawI;
+      }
+      const methodsArr = this.methods, mo = this.methodIdsOffset;
+      if (nd > 0) {
+        const rawDirect = new Int32Array(nd * 3);
+        const clinitIdx = this._clinitIdx ??= this.stringIndex('<clinit>');
+        let midx = 0;
+        for (let j = 0, r = 0; j < nd; j++, r += 3) {
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          if (j > 0 && v === 0) { const dm = methodsArr[midx] ?? this.decodeMethod(midx); fail(`Duplicate DEX method ${dm.key}`); }
           midx += v;
           if (midx >= mn) fail(`Invalid DEX encoded method index ${midx}`);
-          const m = methodsArr[midx] ?? this.decodeMethod(midx);
           if (pos >= blen) fail('Unexpected end of DEX data');
-          v = bytes[pos++];
-          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
           const flags = v;
           if (pos >= blen) fail('Unexpected end of DEX data');
-          v = bytes[pos++];
-          if (v >= 0x80) { v &= 0x7f; if (pos >= blen) fail('Unexpected end of DEX data'); b1 = bytes[pos++]; v |= (b1 & 0x7f) << 7; if (b1 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b2 = bytes[pos++]; v |= (b2 & 0x7f) << 14; if (b2 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b3 = bytes[pos++]; v |= (b3 & 0x7f) << 21; if (b3 >= 0x80) { if (pos >= blen) fail('Unexpected end of DEX data'); b4 = bytes[pos++]; if (b4 >= 0x80) fail('Malformed ULEB128'); v = (v | ((b4 & 0x7f) << 28)) >>> 0; } } } }
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
           const offset = v;
-          let code = null;
           if (offset) {
             if (offset + 16 > blen) fail('Unexpected end of DEX data');
-            const registers = view.getUint16(offset, true), incoming = view.getUint16(offset + 2, true), tries = view.getUint16(offset + 6, true), units = view.getUint32(offset + 12, true);
-            // registers and ins are u16 in the format; check below bounds the code by the file.
+            const registers = view.getUint16(offset, true), incoming = view.getUint16(offset + 2, true), units = view.getUint32(offset + 12, true);
             if (incoming > registers) fail('DEX code has more incoming than total registers');
             if (offset + 16 + units * 2 > blen) fail('Unexpected end of DEX data');
-            code = { registers, incoming, tries, units, offset: offset + 16 };
           }
-          const key = m.nameSig, prevSize = methods.size;
-          methods.set(key, { method: m, flags, code });
-          if (methods.size === prevSize) fail(`Duplicate DEX method ${m.key}`);
+          rawDirect[r] = midx; rawDirect[r + 1] = flags; rawDirect[r + 2] = offset;
+          if (clinitIdx >= 0 && view.getUint32(mo + midx * 8 + 4, true) === clinitIdx && this.methodNameSig(midx) === '<clinit>()V') {
+            cls._clinitRow = r;
+          }
         }
+        cls._rawDirect = rawDirect;
+      }
+      if (nv > 0) {
+        const rawVirtual = new Int32Array(nv * 3);
+        let midx = 0;
+        for (let j = 0, r = 0; j < nv; j++, r += 3) {
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          if (j > 0 && v === 0) { const dm = methodsArr[midx] ?? this.decodeMethod(midx); fail(`Duplicate DEX method ${dm.key}`); }
+          midx += v;
+          if (midx >= mn) fail(`Invalid DEX encoded method index ${midx}`);
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          const flags = v;
+          if (pos >= blen) fail('Unexpected end of DEX data');
+          v = bytes[pos++]; if (v >= 0x80) { v = decodeUlebSlow(bytes, pos, blen, v); pos = _ulebPos; }
+          const offset = v;
+          if (offset) {
+            if (offset + 16 > blen) fail('Unexpected end of DEX data');
+            const registers = view.getUint16(offset, true), incoming = view.getUint16(offset + 2, true), units = view.getUint32(offset + 12, true);
+            if (incoming > registers) fail('DEX code has more incoming than total registers');
+            if (offset + 16 + units * 2 > blen) fail('Unexpected end of DEX data');
+          }
+          rawVirtual[r] = midx; rawVirtual[r + 1] = flags; rawVirtual[r + 2] = offset;
+        }
+        cls._rawVirtual = rawVirtual;
       }
     }
     this.materializedClasses++;
@@ -467,24 +1168,48 @@ export class DexFile {
   encodedValue(cursor, depth = 0) {
     if (depth > 32) fail('DEX encoded value nesting limit exceeded');
     const b = this.reader, header = b.u8(cursor.p++), type = header & 31, arg = header >> 5;
+    if (type === 0x1e && arg === 0) return null;
+    if (type === 0x1f && arg <= 1) return arg;
+    if (type === 0x00 || type === 0x02 || type === 0x04) {
+      const limit = type === 0 ? 1 : type === 2 ? 2 : 4;
+      if (arg >= limit) fail('Malformed DEX encoded value width');
+      let v = 0;
+      for (let i = 0; i <= arg; i++) v |= b.u8(cursor.p++) << (i * 8);
+      const shift = (3 - arg) * 8;
+      return (v << shift) >> shift;
+    }
+    if (type === 0x03) {
+      if (arg >= 2) fail('Malformed DEX encoded value width');
+      let v = 0;
+      for (let i = 0; i <= arg; i++) v |= b.u8(cursor.p++) << (i * 8);
+      return v >>> 0;
+    }
+    if (type === 0x10) {
+      if (arg >= 4) fail('Malformed DEX encoded value width');
+      let v = 0;
+      for (let i = 0; i <= arg; i++) v |= b.u8(cursor.p++) << (i * 8);
+      return (v << ((3 - arg) * 8)) | 0;
+    }
+    if (type === 0x17) {
+      if (arg >= 4) fail('Malformed DEX encoded value width');
+      let index = 0;
+      for (let i = 0; i <= arg; i++) index |= b.u8(cursor.p++) << (i * 8);
+      index >>>= 0;
+      if (index >= this.strings.length) fail('Invalid encoded DEX reference');
+      return this.string(index);
+    }
     const read = (limit, signed = false) => {
       if (arg >= limit) fail('Malformed DEX encoded value width');
       let n = 0n;
       for (let i = 0; i <= arg; i++) n |= BigInt(b.u8(cursor.p++)) << BigInt(i * 8);
       return signed ? BigInt.asIntN((arg + 1) * 8, n) : n;
     };
-    if ([0x00, 0x02, 0x04, 0x06].includes(type)) {
-      const n = read(type === 0 ? 1 : type === 2 ? 2 : type === 4 ? 4 : 8, true);
-      return type === 6 ? BigInt.asIntN(64, n) : Number(n) | 0;
-    }
-    if (type === 3) return Number(read(2));
-    if (type === 0x10) return Number(read(4) << BigInt((3 - arg) * 8)) | 0;
+    if (type === 0x06) return BigInt.asIntN(64, read(8, true));
     if (type === 0x11) return BigInt.asIntN(64, read(8) << BigInt((7 - arg) * 8));
-    if ([0x17, 0x18, 0x19, 0x1a, 0x1b].includes(type)) {
+    if (type === 0x18 || type === 0x19 || type === 0x1a || type === 0x1b) {
       const index = Number(read(4));
-      const count = type === 0x17 ? this.strings.length : type === 0x18 ? this.typeTable.length : type === 0x1a ? this.methods.length : this.fields.length;
+      const count = type === 0x18 ? this.typeTable.length : type === 0x1a ? this.methods.length : this.fields.length;
       if (index >= count) fail('Invalid encoded DEX reference');
-      if (type === 0x17) return this.string(index);
       return { encoded: type === 0x18 ? 'class' : type === 0x1a ? 'method' : type === 0x19 ? 'field' : 'enum', value: type === 0x18 ? this.typeAt(index) : type === 0x1a ? this.method(index) : this.field(index) };
     }
     if(type===0x1d&&arg===0)return this.encodedAnnotation(cursor,depth+1);
@@ -492,8 +1217,6 @@ export class DexFile {
       const count = b.uleb(cursor); if (count > b.length - cursor.p) fail('Encoded array is longer than its DEX'); // each value takes at least one byte
       return { encoded: 'array', values: Array.from({ length: count }, () => this.encodedValue(cursor, depth + 1)) };
     }
-    if (type === 0x1e && arg === 0) return null;
-    if (type === 0x1f && arg <= 1) return arg;
     fail(`Unsupported executed encoded value 0x${type.toString(16)}`);
   }
 }
@@ -507,9 +1230,10 @@ export class DexProgram {
   someType(prefixes, test = null) { return this.files.some(file => file.dex.someType(prefixes, test)); }
   constructor(files, { bootFiles = [] } = {}) {
     if (!Array.isArray(files) || !files.length || files.length > 1024) fail('DEX program requires 1–1024 DEX files');
-    this.files = []; this.classes = new ClassTable(); this.internTable = new Map();
+    this.files = []; this.internTable = new Map();
     this.methodCount = 0; this.fieldCount = 0; this.stringCount = 0; this.allIds = null;
-    let bytes = 0;
+    const apkDexes = [];
+    let bytes = 0, apkTotalClasses = 0;
     for (let i = 0; i < files.length; i++) {
       const item = files[i], dex = item instanceof DexFile ? item : item.dex;
       if (!(dex instanceof DexFile)) fail('DexProgram requires parsed DexFile instances');
@@ -517,15 +1241,14 @@ export class DexProgram {
       dex.filename = filename; dex.internTable = this.internTable; bytes += dex.reader.length;
       if (bytes > 768 * 1024 * 1024) fail('Aggregate DEX size exceeds 768 MiB limit');
       this.files.push({ filename, dex });
-      for (const name of dex.classes.keys()) {
-        // DexPathList searches its dex elements in order, so the first definition wins and later ones are never loaded.
-        if (this.classes.has(name)) { (this.duplicateClasses ??= []).push({ name, kept: this.classes.dexOf(name).filename, ignored: filename }); continue; }
-        this.classes.set(name, dex);
-      }
+      apkDexes.push(dex);
+      apkTotalClasses += dex.classes.size;
       this.methodCount += dex.methods.length; this.fieldCount += dex.fields.length; this.stringCount += dex.strings.length;
     }
     if (!Array.isArray(bootFiles) || bootFiles.length > 16) fail('Framework layer requires at most 16 DEX files');
-    this.bootFiles = []; this.bootClasses = new ClassTable(); this.bootDexes = new Set(); let bootBytes = 0;
+    this.bootFiles = []; this.bootDexes = new Set(); let bootBytes = 0, bootTotalClasses = 0;
+    const bootDexesList = [];
+    const BOOT_NS = /^L(?:android\/|java\/|javax\/|dalvik\/|libcore\/|org\/json\/|org\/xmlpull\/|org\/xml\/sax\/|org\/w3c\/dom\/|org\/apache\/harmony\/xml\/|org\/apache\/http\/|org\/apache\/commons\/(?:codec|logging)\/|org\/ccil\/cowan\/tagsoup\/|dev\/apkweb\/(?:media|net|view|os|pm|util|keystore|services)\/|com\/(?:android\/(?:internal|icu|telephony|okhttp|org\/(?:conscrypt|bouncycastle|kxml2))|google\/android\/(?:collect|gles_jni)|sun\/(?:nio\/file|security))\/|jdk\/(?:internal\/(?:util|misc|math|vm\/annotation)|net)\/|sun\/(?:misc|net|nio\/(?:cs|ch|fs)|security|invoke\/util|util\/(?:calendar|logging|locale\/provider))\/)/;
     for (let i = 0; i < bootFiles.length; i++) {
       const item = bootFiles[i], dex = item instanceof DexFile ? item : item.dex;
       if (!(dex instanceof DexFile)) fail('Framework layer requires parsed DexFile instances');
@@ -533,21 +1256,162 @@ export class DexProgram {
       const filename = item.filename ?? item.name ?? dex.filename ?? `framework-${i}.dex`;
       dex.filename = filename; dex.internTable = this.internTable; bootBytes += dex.reader.length;
       if (bootBytes > 128 * 1024 * 1024) fail('Framework DEX layer exceeds 128 MiB');
-      this.bootFiles.push({ filename, dex }); this.bootDexes.add(dex);
-      for (const name of dex.classes.keys()) {
-        if (!/^L(?:android\/|java\/|javax\/|dalvik\/|libcore\/|org\/json\/|org\/xmlpull\/|org\/xml\/sax\/|org\/w3c\/dom\/|org\/apache\/harmony\/xml\/|org\/apache\/http\/|org\/apache\/commons\/(?:codec|logging)\/|org\/ccil\/cowan\/tagsoup\/|dev\/apkweb\/(?:media|net|view|os|pm|util|keystore|services)\/|com\/(?:android\/(?:internal|icu|telephony|okhttp|org\/(?:conscrypt|bouncycastle|kxml2))|google\/android\/(?:collect|gles_jni)|sun\/(?:nio\/file|security))\/|jdk\/(?:internal\/(?:util|misc|math|vm\/annotation)|net)\/|sun\/(?:misc|net|nio\/(?:cs|ch|fs)|security|invoke\/util|util\/(?:calendar|logging|locale\/provider))\/)/.test(name)) fail(`Unapproved framework namespace: ${name}`);
-        if (this.bootClasses.has(name)) fail(`Duplicate framework class: ${name}`);
-        this.bootClasses.set(name, dex);
-      }
-      if (this.bootClasses.size > 100000) fail('Framework class count limit exceeded');
+      this.bootFiles.push({ filename, dex }); this.bootDexes.add(dex); bootDexesList.push(dex);
+      bootTotalClasses += dex.classes.size;
+      if (bootTotalClasses > 100000) fail('Framework class count limit exceeded');
     }
-    // APK inventory is deliberately separate. Curated boot definitions win even if an APK
-    // embeds a same-named android/java class, matching the parent-first boot lookup policy.
-    this.resolvedClasses = new ClassTable(this.classes);
-    for (const [name, value] of this.bootClasses.map) this.resolvedClasses.set(name, value);
+    let dupCount = 0;
+    const allApkSorted = apkDexes.every(d => d.typesSorted && d.classes.byType !== null && d.classes.extra === null && d.classes.deleted === null);
+    const allBootSorted = bootDexesList.every(d => d.typesSorted && d.classes.byType !== null && d.classes.extra === null && d.classes.deleted === null);
+    const shadowedAPKClasses = [];
+    if (allApkSorted && allBootSorted && bootDexesList.length > 0) {
+      // Single merged open-addressed FNV-1a table (boot entries first so boot wins on collision, then APK entries).
+      // Gives resolvedClasses one-shot O(1) lookup with parent=null, while classes reuses the same table via htMinDex=bootCount!
+      const bootCount = bootDexesList.length, allDexes = [...bootDexesList, ...apkDexes];
+      let rcap = 16; while (rcap < (bootTotalClasses + apkTotalClasses) * 2) rcap <<= 1;
+      let bcap = 16; while (bcap < bootTotalClasses * 2) bcap <<= 1;
+      const rmask = rcap - 1, rk = new Int32Array(rcap), rv = new Int32Array(rcap).fill(-1);
+      const bmask = bcap - 1, bk = new Int32Array(bcap), bv = new Int32Array(bcap).fill(-1);
+      const classDesc = (d, ci) => d.type(d.reader.view.getUint32(d.classDefsOffset + ci * 32, true));
+      for (let bi = 0; bi < bootCount; bi++) {
+        const dex = bootDexesList[bi], count = dex.classes.count, checked = dex._bootNamespaceChecked === true;
+        if (!checked) {
+          const bytes = dex.reader.bytes, view = dex.reader.view, co = dex.classDefsOffset, to = dex.typeIdsOffset, so = dex.stringIdsOffset;
+          for (let ci = 0, cp = co; ci < count; ci++, cp += 32) {
+            const ti = view.getUint32(cp, true), si = view.getUint32(to + ti * 4, true);
+            let p = view.getUint32(so + si * 4, true);
+            while (bytes[p++] >= 0x80) {}
+            const b0 = bytes[p], b1 = bytes[p + 1], b2 = bytes[p + 2], b3 = bytes[p + 3], b4 = bytes[p + 4], b5 = bytes[p + 5];
+            const quickOk = b0 === 76 && (
+              (b1 === 97 && b2 === 110 && b3 === 100 && b4 === 114 && b5 === 111 && bytes[p + 6] === 105 && bytes[p + 7] === 100 && bytes[p + 8] === 47)
+              || (b1 === 106 && b2 === 97 && b3 === 118 && b4 === 97 && (b5 === 47 || (b5 === 120 && bytes[p + 6] === 47)))
+              || (b1 === 100 && b2 === 97 && b3 === 108 && b4 === 118 && b5 === 105 && bytes[p + 6] === 107 && bytes[p + 7] === 47)
+              || (b1 === 108 && b2 === 105 && b3 === 98 && b4 === 99 && b5 === 111 && bytes[p + 6] === 114 && bytes[p + 7] === 101 && bytes[p + 8] === 47)
+            );
+            if (!quickOk) {
+              const name = dex.type(ti);
+              if (!BOOT_NS.test(name)) fail(`Unapproved framework namespace: ${name}`);
+            }
+          }
+          dex._bootNamespaceChecked = true;
+        }
+        const hashes = dex.classNameHashes();
+        for (let ci = 0; ci < count; ci++) {
+          const h = hashes[ci], packed = (bi << 20) | ci;
+          let bslot = h & bmask;
+          for (;;) {
+            const cur = bv[bslot];
+            if (cur === -1) { bk[bslot] = h; bv[bslot] = packed; break; }
+            if (bk[bslot] === h) {
+              const name = classDesc(dex, ci);
+              if (name === classDesc(bootDexesList[cur >>> 20], cur & 0xfffff)) fail(`Duplicate framework class: ${name}`);
+            }
+            bslot = (bslot + 1) & bmask;
+          }
+          let rslot = h & rmask;
+          while (rv[rslot] !== -1) rslot = (rslot + 1) & rmask;
+          rk[rslot] = h; rv[rslot] = packed;
+        }
+      }
+      let apkShadowMap = null;
+      for (let di = 0; di < apkDexes.length; di++) {
+        const dex = apkDexes[di], count = dex.classes.count, filename = dex.filename, rdi = bootCount + di;
+        const hashes = dex.classNameHashes();
+        for (let ci = 0; ci < count; ci++) {
+          const h = hashes[ci];
+          let slot = h & rmask;
+          for (;;) {
+            const cur = rv[slot];
+            if (cur === -1) { rk[slot] = h; rv[slot] = (rdi << 20) | ci; break; }
+            if (rk[slot] === h) {
+              const pdi = cur >>> 20, pci = cur & 0xfffff;
+              const name = classDesc(dex, ci);
+              if (name === classDesc(allDexes[pdi], pci)) {
+                if (pdi < bootCount) {
+                  const prevShadow = apkShadowMap?.get(name);
+                  if (prevShadow !== undefined) {
+                    (this.duplicateClasses ??= []).push({ name, kept: prevShadow.filename, ignored: filename });
+                    dupCount++;
+                  } else {
+                    (apkShadowMap ??= new Map()).set(name, dex);
+                    shadowedAPKClasses.push(name);
+                  }
+                } else {
+                  (this.duplicateClasses ??= []).push({ name, kept: allDexes[pdi].filename, ignored: filename });
+                  dupCount++;
+                }
+                break;
+              }
+            }
+            slot = (slot + 1) & rmask;
+          }
+        }
+      }
+      const resolvedHT = { mask: rmask, hk: rk, hv: rv, dexes: allDexes };
+      this.bootClasses = new ClassTable(null, { dexes: bootDexesList, knownSize: bootTotalClasses, ht: { mask: bmask, hk: bk, hv: bv, dexes: bootDexesList } });
+      this.classes = new ClassTable(apkShadowMap, { dexes: apkDexes, knownSize: apkTotalClasses - dupCount, ht: resolvedHT, htMinDex: bootCount });
+      this.resolvedClasses = new ClassTable(null, { dexes: allDexes, knownSize: bootTotalClasses + apkTotalClasses - dupCount - shadowedAPKClasses.length, ht: resolvedHT });
+    } else {
+      let apkHT = null;
+      if (allApkSorted && apkDexes.length > 1) {
+        let cap = 16; while (cap < apkTotalClasses * 2) cap <<= 1;
+        const mask = cap - 1, hk = new Int32Array(cap), hv = new Int32Array(cap).fill(-1);
+        const classDesc = (d, ci) => d.type(d.reader.view.getUint32(d.classDefsOffset + ci * 32, true));
+        for (let di = 0; di < apkDexes.length; di++) {
+          const dex = apkDexes[di], count = dex.classes.count, filename = dex.filename;
+          const hashes = dex.classNameHashes();
+          for (let ci = 0; ci < count; ci++) {
+            const h = hashes[ci];
+            let slot = h & mask;
+            for (;;) {
+              const cur = hv[slot];
+              if (cur === -1) { hk[slot] = h; hv[slot] = (di << 20) | ci; break; }
+              if (hk[slot] === h) {
+                const pdi = cur >>> 20, pci = cur & 0xfffff;
+                const name = classDesc(dex, ci);
+                if (name === classDesc(apkDexes[pdi], pci)) {
+                  (this.duplicateClasses ??= []).push({ name, kept: apkDexes[pdi].filename, ignored: filename });
+                  dupCount++; break;
+                }
+              }
+              slot = (slot + 1) & mask;
+            }
+          }
+        }
+        apkHT = { mask, hk, hv, dexes: apkDexes };
+      } else if (apkDexes.length > 1) {
+        const seen = new Map();
+        for (let di = 0; di < apkDexes.length; di++) {
+          const dex = apkDexes[di], filename = dex.filename;
+          for (const name of dex.classes.keys()) {
+            const prev = seen.get(name);
+            if (prev !== undefined) { (this.duplicateClasses ??= []).push({ name, kept: prev.filename, ignored: filename }); dupCount++; }
+            else seen.set(name, dex);
+          }
+        }
+      }
+      this.classes = new ClassTable(null, { dexes: apkDexes, knownSize: apkTotalClasses - dupCount, ht: apkHT });
+      this.bootClasses = new ClassTable();
+      for (let i = 0; i < bootDexesList.length; i++) {
+        const dex = bootDexesList[i], checked = dex._bootNamespaceChecked === true;
+        for (const name of dex.classes.keys()) {
+          if (!checked && !BOOT_NS.test(name)) fail(`Unapproved framework namespace: ${name}`);
+          if (this.bootClasses.has(name)) fail(`Duplicate framework class: ${name}`);
+          this.bootClasses.set(name, dex);
+        }
+        dex._bootNamespaceChecked = true;
+      }
+      for (const name of this.bootClasses.keys()) if (this.classes.has(name)) shadowedAPKClasses.push(name);
+      this.resolvedClasses = new ClassTable(null, {
+        parent: this.bootClasses,
+        dexes: apkDexes,
+        knownSize: this.bootClasses.size + this.classes.size - shadowedAPKClasses.length,
+        ht: apkHT,
+      });
+    }
     this.dynamicFiles = [];
     this.frameworkSummary = { enabled: this.bootFiles.length > 0, dexFiles: this.bootFiles.map(file => file.filename), classes: this.bootClasses.size, bytes: bootBytes,
-      shadowedAPKClasses: [...this.bootClasses.keys()].filter(name => this.classes.has(name)), policy: this.bootFiles.length ? 'curated-boot-parent-first' : 'no-boot-layer' };
+      shadowedAPKClasses, policy: this.bootFiles.length ? 'curated-boot-parent-first' : 'no-boot-layer' };
   }
   /** Every method / field id / string of the APK layer, decoded (tests and whole-program inventories; the run itself never needs them all). */
   get methods() { return (this.allIds ??= {}).methods ??= this.files.flatMap(file => file.dex.allMethods()); }
@@ -1293,6 +2157,32 @@ const DIRECT_BRIDGES = new Map([
     if (obj.tlRemove !== undefined) { obj.tlRemove(thread); return; }
     obj.threadLocalValues?.delete(thread?.ref ?? thread);
   }],
+  ['Ljava/lang/String;->intern()Ljava/lang/String;', (rt, w) => {
+    const v = typeof w[0] === 'string' ? w[0] : rt.stringCharacters(w[0]);
+    const m = rt.internedStrings ??= new Map();
+    let hit = m.get(v);
+    if (hit === undefined) m.set(v, hit = v);
+    return hit;
+  }],
+  ['Ljava/lang/String;->toUpperCase()Ljava/lang/String;', (rt, w) => {
+    const w0 = w[0];
+    if (typeof w0 === 'string') return w0.toUpperCase();
+    const v = rt.stringCharacters(w0), u = v.toUpperCase();
+    return u === v ? w0 : u;
+  }],
+  ['Ljava/lang/String;->toLowerCase()Ljava/lang/String;', (rt, w) => {
+    const w0 = w[0];
+    if (typeof w0 === 'string') return w0.toLowerCase();
+    const v = rt.stringCharacters(w0), l = v.toLowerCase();
+    return l === v ? w0 : l;
+  }],
+  ['Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z', (rt, w) => {
+    const v = typeof w[0] === 'string' ? w[0] : rt.stringCharacters(w[0]);
+    const s = w[1];
+    if (s === null || s === undefined || s === 0) rt.throwJava('Ljava/lang/NullPointerException;', null);
+    const sub = typeof s === 'string' ? s : rt.isStringValue(s) ? rt.stringCharacters(s) : rt.javaString(s);
+    return v.includes(sub) ? 1 : 0;
+  }],
 ]);
 
 /**
@@ -1407,7 +2297,30 @@ export class APKRuntime {
   shadowDeviceClasses() {
     const apk = this.dex.classes, resolved = this.dex.resolvedClasses; if (!resolved || !apk || resolved === apk) return;
     const shadowed = [];
-    for (const name of apk.keys()) if (APKRuntime.isPlatformSpace(name) && !this.dex.bootClasses.has(name) && resolved.dexOf(name) && this.deviceProvidesClass(name)) shadowed.push(name);
+    const check = name => { if (APKRuntime.isPlatformSpace(name) && !this.dex.bootClasses.has(name) && resolved.dexOf(name) && this.deviceProvidesClass(name)) shadowed.push(name); };
+    const dexes = apk.dexes;
+    if (dexes !== null && apk.parent === null && dexes.every(d => d.typesSorted && d.classes.byType !== null && d.classes.extra === null && d.classes.deleted === null)) {
+      const seen = new Set();
+      for (const [name, value] of apk.map) {
+        seen.add(name);
+        if (value !== CLASS_TABLE_MISS) check(name);
+      }
+      // Every prefix that can satisfy APKRuntime.isPlatformSpace(name) && deviceProvidesClass(name) (android/support/, org/apache/http/, junit/ are excluded by deviceProvidesClass).
+      const prefixes = ['Landroid/', 'Lcom/android/', 'Ldalvik/', 'Ljava/', 'Ljavax/', 'Ljdk/', 'Llibcore/', 'Lorg/apache/harmony/', 'Lorg/ccil/cowan/', 'Lorg/json/', 'Lorg/w3c/', 'Lorg/xml/sax/', 'Lsun/'];
+      for (let di = 0; di < dexes.length; di++) {
+        const dex = dexes[di], byType = dex.classes.byType, tn = dex.typeTable.length;
+        for (let pi = 0; pi < prefixes.length; pi++) {
+          const prefix = prefixes[pi];
+          for (let ti = dex.typeLowerBound(prefix); ti < tn && dex.matchTypePrefix(ti, prefix); ti++) {
+            if (byType[ti] < 0) continue;
+            const name = dex.type(ti);
+            if (!seen.has(name)) { seen.add(name); check(name); }
+          }
+        }
+      }
+    } else {
+      for (const name of apk.keys()) check(name);
+    }
     for (const name of shadowed) resolved.delete(name);
     if (shadowed.length && this.dex.frameworkSummary) this.dex.frameworkSummary.shadowedAPKClasses = [...new Set([...this.dex.frameworkSummary.shadowedAPKClasses, ...shadowed])];
   }
@@ -1606,7 +2519,7 @@ export class APKRuntime {
           if (seen.has(it)) return undefined; if (d > 64 || seen.size >= 512) fail('Default interface initialization limit exceeded'); seen.add(it);
           const iface = this.classes.get(it); if (!iface) return undefined;
           for (const parent of iface.interfaces) { const wait = defaults(parent, d + 1); if (wait) return wait; }
-          if ([...iface.methods.values()].some(def => def.method.name !== '<clinit>' && !(def.flags & (0x8 | 0x400 | 0x2)) && def.code)) return visit(it, depth + 1);
+          if (iface.hasDefaultMethod ? iface.hasDefaultMethod() : [...iface.methods.values()].some(def => def.method.name !== '<clinit>' && !(def.flags & (0x8 | 0x400 | 0x2)) && def.code)) return visit(it, depth + 1);
           return undefined;
         };
         for (const it of c.interfaces) { const wait = defaults(it); if (wait) return wait; }
@@ -1623,7 +2536,7 @@ export class APKRuntime {
     catch (error) { throw this.initFailed(order, 0, error, release); }
     const next = i => {
       for (; i < order.length; i++) {
-        const t = order[i], initializer = this.classes.get(t).methods.get('<clinit>()V');
+        const t = order[i], clsInit = this.classes.get(t), initializer = clsInit.getMethod ? clsInit.getMethod('<clinit>()V', '<clinit>') : clsInit.methods.get('<clinit>()V');
         if (!initializer) { this.initialized.set(t, { status: 'initialized' }); this.onClassInitialized?.(t); continue; }
         if (!initializer.code) fail(`Missing class initializer code: ${t}`);
         const index = i;
@@ -1637,7 +2550,7 @@ export class APKRuntime {
   /** The class whose method a static call resolves to (the named class or the nearest superclass declaring it). */
   staticOwner(target) {
     const key = target.name + target.signature; let type = target.owner;
-    for (;;) { const cls = this.classes.get(type); if (!cls) return target.owner; if (cls.methods.has(key)) return type; if (!cls.superclass) return target.owner; type = cls.superclass; }
+    for (;;) { const cls = this.classes.get(type); if (!cls) return target.owner; if (cls.hasMethod ? cls.hasMethod(key, target.name) : cls.methods.has(key)) return type; if (!cls.superclass) return target.owner; type = cls.superclass; }
   }
   initWait(type) {
     const thread = currentThread(this); (thread.initWaitedFor ??= new Set()).add(type);   // a failure seen after this wait is "see exception in other thread" (throwErroneous)
@@ -2519,10 +3432,70 @@ export class APKRuntime {
   frameworkNative(resolution, binding, args, mode) {
     const method = resolution.definition.method;
     this.executionByOrigin.host.calls++;
-    this.record(resolution.hostText ??= `HOST ${method.key} [AOSP:${method.dex.filename}]`); this.lastHostCall = method.key; this.monitor.hostEnter(method.key, method);
-    const tb = this.tb, previousBucket = tb.callBegin(resolution, method.key), startedAt = tb.last, runs = tb.runs; let result; try { result = binding(this, this.hostArguments(method, args, mode), method); } finally { tb.callEnd(resolution, previousBucket, startedAt, runs); } this.hostCall = null;   // a framework native counts in the host table as a bridged call does
+    const hostText = resolution.hostText ??= `HOST ${method.key} [AOSP:${method.dex.filename}]`;
+    const ring = this.traceRing;
+    if (ring == null || ring.head.length < 128 || this.traceMuted) this.record(hostText);
+    else {
+      const frames = this.thread?.frames, top = frames?.length ? frames[frames.length - 1].method : null;
+      if (!(top && this.hostTaskTrace !== true && (top.plumbing ??= LOOPER_PLUMBING.test(top.owner)))) {
+        if (ring.length === 384) { ring.tail[ring.start] = hostText; ring.start = ring.start === 383 ? 0 : ring.start + 1; this.traceDropped = (this.traceDropped ?? 0) + 1; }
+        else ring.tail[(ring.start + ring.length++) % 384] = hostText;
+      }
+    }
+    this.lastHostCall = method.key; this.monitor.hostEnter(method.key, method);
+    const tb = this.tb, previousBucket = tb.callBegin(resolution, method.key), startedAt = tb.last, runs = tb.runs;
+    let pack = resolution.hostPack;
+    if (pack === undefined) pack = resolution.hostPack = this._makeHostArgPacker(method, mode);
+    let result;
+    try { result = binding(this, pack !== null ? pack(this, args) : this.hostArguments(method, args, mode), method); }
+    finally { tb.callEnd(resolution, previousBucket, startedAt, runs); }
+    this.hostCall = null;   // a framework native counts in the host table as a bridged call does
     if (result && typeof result.then === 'function' && !(result instanceof Invoke)) fail(`Framework native binding must be synchronous: ${method.key}`);   // a host step that calls Java (an Invoke, whose continuation is `then`) is synchronous
     return hostReturn(method, result);
+  }
+  _makeHostArgPacker(method, mode) {
+    const params = method.parameters, plen = params.length, start = mode === 'static' ? 0 : 1;
+    let hasWide = false, hasRef = false, hasString = false;
+    for (let i = 0; i < plen; i++) {
+      const p = params[i];
+      if (p === 'J' || p === 'D') hasWide = true;
+      else if (p.length > 1) { hasRef = true; if (p === 'Ljava/lang/String;') hasString = true; }
+    }
+    if (!hasWide) return null;   // hostArguments already has a zero-alloc fast path for non-wide calls
+    const idx = [];
+    let pos = 0;
+    if (start === 1) idx.push(pos++);
+    for (let i = 0; i < plen; i++) { idx.push(pos); pos += (params[i] === 'J' || params[i] === 'D') ? 2 : 1; }
+    const expectedWords = pos;
+    if (!hasRef) {
+      if (idx.length === 1) { const i0 = idx[0]; return (_rt, w) => w.length === expectedWords ? [w[i0]] : _rt.hostArguments(method, w, mode); }
+      if (idx.length === 2) { const i0 = idx[0], i1 = idx[1]; return (_rt, w) => w.length === expectedWords ? [w[i0], w[i1]] : _rt.hostArguments(method, w, mode); }
+      if (idx.length === 3) { const i0 = idx[0], i1 = idx[1], i2 = idx[2]; return (_rt, w) => w.length === expectedWords ? [w[i0], w[i1], w[i2]] : _rt.hostArguments(method, w, mode); }
+      if (idx.length === 4) { const i0 = idx[0], i1 = idx[1], i2 = idx[2], i3 = idx[3]; return (_rt, w) => w.length === expectedWords ? [w[i0], w[i1], w[i2], w[i3]] : _rt.hostArguments(method, w, mode); }
+    }
+    if (idx.length === 4 && start === 0 && params[0] === 'J' && params[1] === 'J' && params[2] === 'I' && params[3] === 'Ljava/lang/String;') {
+      return (rt, w) => {
+        if (w.length !== expectedWords) return rt.hostArguments(method, w, mode);
+        let s = w[5];
+        if (s === 0) s = null;
+        else if (s !== null && s !== undefined && typeof s !== 'string') s = rt.stringCharacters(s);
+        return [w[0], w[2], w[4], s];
+      };
+    }
+    const alen = idx.length;
+    return (rt, w) => {
+      if (w.length !== expectedWords) return rt.hostArguments(method, w, mode);
+      const out = new Array(alen);
+      if (start === 1) out[0] = w[0];
+      for (let i = 0; i < plen; i++) {
+        let v = w[idx[start + i]];
+        const p = params[i];
+        if (v === 0 && p.length > 1) v = null;
+        else if (hasString && p === 'Ljava/lang/String;' && v !== null && v !== undefined && typeof v !== 'string') v = rt.stringCharacters(v);
+        out[start + i] = v;
+      }
+      return out;
+    };
   }
   /**
    * dispatchCore again for a call whose resolution a call site remembered (`resolution` named a framework native with a curated binding for the same receiver class, in the same
@@ -2533,18 +3506,21 @@ export class APKRuntime {
     const binding = this.nativeBindings.get(resolution.definition.method.key); if (binding === undefined) return FRAMEWORK_NATIVE_GONE;
     if (this.depth + currentThread(this).frames.length >= this.maxCallDepth) this.throwJava('Ljava/lang/StackOverflowError;', 'stack size 1MB');
     this.depth++;
-    try { if (mode === 'static') this.initialize(resolution.definition.method.owner); return this.frameworkNative(resolution, binding, args, mode); }
+    try {
+      if (mode === 'static' && resolution.ownerInit !== true) { this.initialize(resolution.definition.method.owner); resolution.ownerInit = true; }
+      return this.frameworkNative(resolution, binding, args, mode);
+    }
     finally { this.depth--; }
   }
   /** Whether `owner` has any LAB_HELPERS entry (O(1) pre-check before walking vtables). */
   hasHelpedDexClass(owner) { return LAB_HELPERS.has(owner); }
   /** Whether a LAB_HELPERS helper implements this instance method of a class that has DEX code (ConcurrentHashMap's bulk operations): the WebAssembly core sends such calls here. */
-  helpedDexMethod(owner, name, signature) { const helpers = LAB_HELPERS.get(owner); return helpers !== undefined && this.classes.get(owner)?.methods?.get(name + signature)?.code !== undefined && this.labHelper(helpers, owner, { name, signature }, 'virtual') !== null; }
+  helpedDexMethod(owner, name, signature) { const helpers = LAB_HELPERS.get(owner); const cls = helpers !== undefined ? this.classes.get(owner) : undefined; return cls !== undefined && (cls.getMethod ? cls.getMethod(name + signature, name) : cls.methods?.get(name + signature))?.code !== undefined && this.labHelper(helpers, owner, { name, signature }, 'virtual') !== null; }
   /** The static Java helper (LAB_HELPERS) that implements `method` for `owner`, or null. */
   labHelper(helpers, owner, method, mode) {
     if (method.name === '<init>' || method.name === '<clinit>') return null;
     const key = mode === 'static' ? method.name + method.signature : `${method.name}(${owner}${method.signature.slice(1)}`;
-    for (const helper of helpers) { const definition = this.classes.get(helper)?.methods.get(key); if (definition?.code && (definition.flags & 8)) return definition; }
+    for (const helper of helpers) { const cls = this.classes.get(helper); const definition = cls ? (cls.getMethod ? cls.getMethod(key, method.name) : cls.methods.get(key)) : undefined; if (definition?.code && (definition.flags & 8)) return definition; }
     return null;
   }
   /** Finds what an invoke runs: a class-chain definition (DEX body or native), a SHIM/platform bridge, or a Java 8 interface default; throws when nothing implements it. */
@@ -2557,7 +3533,8 @@ export class APKRuntime {
       seen.add(owner);
       const labHelpers = LAB_HELPERS.get(owner);
       if (labHelpers !== undefined) { const helper = this.labHelper(labHelpers, owner, method, mode); if (helper !== null) return { kind: 'default', defaultMethod: helper }; }
-      const cls = this.classes.get(owner), definition = cls?.methods.get(method.nameSig ??= method.name + method.signature);
+      const cls = this.classes.get(owner), ns = method.nameSig ??= method.name + method.signature;
+      const definition = cls ? (cls.getMethod ? cls.getMethod(ns, method.name, method) : cls.methods.get(ns)) : undefined;
       const selected = { ...method, owner }, key = methodKey(selected);
       // Packaged Kotlin/Java library bytecode always takes precedence over a bridge fallback -- except a method of an interface reached through a host-typed receiver (a host
       // iterator whose runtime type is the java.util.Iterator interface itself, a class chain never contains interfaces otherwise): the host serves that call.
@@ -2651,7 +3628,8 @@ export class APKRuntime {
       seen.add(owner);
       const labHelpers = LAB_HELPERS.get(owner);
       if (labHelpers !== undefined && (this.labHelper(labHelpers, owner, method, 'virtual') !== null || this.labHelper(labHelpers, owner, method, 'static') !== null)) return 'framework-dex';
-      const cls = this.classes.get(owner), definition = cls?.methods.get(method.name + method.signature);
+      const cls = this.classes.get(owner), ns = method.name + method.signature;
+      const definition = cls ? (cls.getMethod ? cls.getMethod(ns, method.name) : cls.methods.get(ns)) : undefined;
       if (definition) return definition.flags & 0x100 ? (this.nativeBindings.has(definition.method.key) ? 'framework-native' : null) : definition.flags & 0x400 ? 'interface' : 'framework-dex';
       const key = `${owner}->${method.name}${method.signature}`;
       if (SHIMS.has(key) || this.skiaHost?.supports?.(key) || this.platform?.supports?.(key)) return 'bridge';
@@ -2670,7 +3648,7 @@ export class APKRuntime {
     for (let type = startType, depth = 0; type && depth < 64; type = this.parent(type), depth++) queue.push(...this.interfaces(type));
     while (queue.length) {
       const iface = queue.shift(); if (!iface || seen.has(iface) || seen.size > 256) continue; seen.add(iface);
-      const definition = this.classes.get(iface)?.methods.get(key);
+      const icls = this.classes.get(iface), definition = icls ? (icls.getMethod ? icls.getMethod(key, method.name) : icls.methods.get(key)) : undefined;
       if (definition && definition.code && !(definition.flags & 0x408)) return definition; // not abstract, not static
       queue.push(...this.interfaces(iface));
     }
@@ -2812,9 +3790,35 @@ export class APKRuntime {
   stringCharacters(value){
     if(typeof value==='string')return value;const object=this.object(value);if(object.type!=='Ljava/lang/String;')this.throwJava('Ljava/lang/ClassCastException;','Expected String');if(object.stringValue===undefined)fail('String used before constructor');return object.stringValue;
   }
-  hostArguments(method,words,mode){
-    const values=this.compactArguments(method,words,mode),start=mode==='static'?0:1;
-    for(let i=0;i<method.parameters.length;i++)if(method.parameters[i]==='Ljava/lang/String;'&&!isNull(values[start+i]))values[start+i]=this.stringCharacters(values[start+i]);return values;
+  hostArguments(method, words, mode) {
+    const parameters = method.parameters, plen = parameters.length, start = mode === 'static' ? 0 : 1;
+    let meta = parameters.argMeta;
+    if (meta === undefined) {
+      let wc = 0, flags = 0;
+      for (let i = 0; i < plen; i++) {
+        const p = parameters[i];
+        if (p === 'J' || p === 'D') { wc += 2; flags |= 1; }
+        else { wc += 1; if (p.length > 1) { flags |= 2; if (p === 'Ljava/lang/String;') flags |= 4; } }
+      }
+      meta = (wc << 3) | flags;
+      if (Object.isExtensible(parameters)) { parameters.argMeta = meta; parameters.wordCount = wc; }
+    }
+    const count = meta >>> 3;
+    if ((meta & 1) === 0 && words.length === count + start) {
+      if ((meta & 2) === 0) return words;
+      let copy = words;
+      for (let i = 0; i < plen; i++) {
+        const p = parameters[i], v = copy[start + i];
+        if (v === 0 && p.length > 1) { if (copy === words) copy = words.slice(); copy[start + i] = null; }
+        else if (p === 'Ljava/lang/String;' && v !== null && v !== undefined && typeof v !== 'string') { if (copy === words) copy = words.slice(); copy[start + i] = this.stringCharacters(v); }
+      }
+      return copy;
+    }
+    const values = this.compactArguments(method, words, mode);
+    if ((meta & 4) !== 0) {
+      for (let i = 0; i < plen; i++) if (parameters[i] === 'Ljava/lang/String;' && !isNull(values[start + i]) && typeof values[start + i] !== 'string') values[start + i] = this.stringCharacters(values[start + i]);
+    }
+    return values;
   }
   /** Calls the original jdk.internal.math.FloatingDecimal (libcore) in the framework DEX: Java's exact decimal <-> binary floating-point conversions. */
   floatingDecimal(name, parameters, values, result, asString = false) {
@@ -2867,7 +3871,7 @@ export class APKRuntime {
   }
   objectOverrideUncached(type, signature) {
     const seen = new Set();
-    while (type && !seen.has(type)) { seen.add(type); const definition = this.classes.get(type)?.methods.get(signature); if (definition) return definition.method; type = this.parent(type); }
+    while (type && !seen.has(type)) { seen.add(type); const cls = this.classes.get(type); const definition = cls ? (cls.getMethod ? cls.getMethod(signature) : cls.methods.get(signature)) : undefined; if (definition) return definition.method; type = this.parent(type); }
     return null;
   }
   externalObjectMethod(type,name,parameters,result){
@@ -3198,18 +4202,81 @@ export class APKRuntime {
   bridge(method, words, mode, knownKey, resolution) {
     const tb = this.tb, holder = resolution !== undefined ? resolution : method, previous = tb.callBegin(holder, knownKey ?? method.key), startedAt = tb.last, runs = tb.runs;
     try {
-      if (resolution !== undefined && knownKey != null && this.fastCallPaths !== false) {   // a pure java.lang bridge (DIRECT_BRIDGES): its body runs over the words, without the argument compaction and the chunk walk
-        let direct = resolution.direct; if (direct === undefined) direct = resolution.direct = this.directBridge(knownKey);
+      if (resolution !== undefined && knownKey != null && this.fastCallPaths !== false) {   // a pure java.lang bridge (DIRECT_BRIDGES) or static contract host: runs over words directly without bridgeCore overhead
+        let direct = resolution.direct; if (direct === undefined) direct = resolution.direct = this.directBridge(knownKey, method, mode);
         if (direct !== null && words.length === (resolution.wordCount ??= wordCount(method.parameters) + (mode === 'static' ? 0 : 1))) return direct(this, words);
       }
       return this.bridgeCore(method, words, mode, knownKey, resolution);
     } finally { tb.callEnd(holder, previous, startedAt, runs); }
   }
-  /** The direct body (DIRECT_BRIDGES) for a bridge key that no Skia, platform or ICU host claims, or null: those hosts are consulted before the bridge chunks and must keep winning. */
-  directBridge(key) {
+  /** The direct body (DIRECT_BRIDGES or static contract host) for a bridge key that no Skia or ICU host claims, or null. */
+  directBridge(key, method = null, mode = null) {
     const direct = DIRECT_BRIDGES.get(key);
-    if (direct === undefined || this.skiaHost?.supports?.(key) || this.platform?.supports?.(key) || ICU_BREAK_KEYS.has(key)) return null;
-    return direct;
+    if (direct !== undefined) {
+      if (this.skiaHost?.supports?.(key) || this.platform?.supports?.(key) || ICU_BREAK_KEYS.has(key)) return null;
+      return direct;
+    }
+    if (method === null || mode === null || !this.platform || this.skiaHost?.supports?.(key) || ICU_BREAK_KEYS.has(key) || key === 'Landroid/graphics/Canvas;->setCompatibilityVersion(I)V') return null;
+    const owner = method.owner, name = method.name;
+    if (owner === 'Llibcore/util/NativeAllocationRegistry;' || name === 'run') return null;
+    if (!this.platform.supports?.(key)) return null;
+    const host = this.platform.contractHostFor ? this.platform.contractHostFor(key) : (this.platform.contractHosts?.find(candidate => candidate.supports(key)) ?? null);
+    if (host === null || host.callWith === undefined) return null;
+    const fn = host.fnFor?.(key);
+    if (fn === undefined) return null;
+    const params = method.parameters, plen = params.length, start = mode === 'static' ? 0 : 1;
+    let hasWide = false, hasRef = false, hasString = false;
+    for (let i = 0; i < plen; i++) {
+      const p = params[i];
+      if (p === 'J' || p === 'D') hasWide = true;
+      else if (p.length > 1) { hasRef = true; if (p === 'Ljava/lang/String;') hasString = true; }
+    }
+    if (!hasWide) {
+      if (!hasRef) return (rt, w) => rt.platform.companionUi === true ? rt.bridgeCore(method, w, mode, key) : fn(rt, method, w);
+      if (!hasString) {
+        return (rt, w) => {
+          if (rt.platform.companionUi === true) return rt.bridgeCore(method, w, mode, key);
+          for (let i = 0; i < plen; i++) if (w[start + i] === 0 && params[i].length > 1) { w = w.slice(); for (let j = i; j < plen; j++) if (w[start + j] === 0 && params[j].length > 1) w[start + j] = null; break; }
+          return fn(rt, method, w);
+        };
+      }
+      return (rt, w) => {
+        if (rt.platform.companionUi === true) return rt.bridgeCore(method, w, mode, key);
+        let copy = w;
+        for (let i = 0; i < plen; i++) {
+          const p = params[i], v = copy[start + i];
+          if (v === 0 && p.length > 1) { if (copy === w) copy = w.slice(); copy[start + i] = null; }
+          else if (p === 'Ljava/lang/String;' && v !== null && v !== undefined && typeof v !== 'string') { if (copy === w) copy = w.slice(); copy[start + i] = rt.stringCharacters(v); }
+        }
+        return fn(rt, method, copy);
+      };
+    }
+    const idx = [];
+    let pos = 0;
+    if (start === 1) idx.push(pos++);
+    for (let i = 0; i < plen; i++) { idx.push(pos); pos += params[i] === 'J' || params[i] === 'D' ? 2 : 1; }
+    if (idx.length === 2 && !hasRef) {
+      const i0 = idx[0], i1 = idx[1];
+      return (rt, w) => rt.platform.companionUi === true ? rt.bridgeCore(method, w, mode, key) : fn(rt, method, [w[i0], w[i1]]);
+    }
+    if (idx.length === 3 && !hasRef) {
+      const i0 = idx[0], i1 = idx[1], i2 = idx[2];
+      return (rt, w) => rt.platform.companionUi === true ? rt.bridgeCore(method, w, mode, key) : fn(rt, method, [w[i0], w[i1], w[i2]]);
+    }
+    const alen = idx.length;
+    return (rt, w) => {
+      if (rt.platform.companionUi === true) return rt.bridgeCore(method, w, mode, key);
+      const args = new Array(alen);
+      if (start === 1) args[0] = w[0];
+      for (let i = 0; i < plen; i++) {
+        let v = w[idx[start + i]];
+        const p = params[i];
+        if (v === 0 && p.length > 1) v = null;
+        else if (p === 'Ljava/lang/String;' && v !== null && v !== undefined && typeof v !== 'string') v = rt.stringCharacters(v);
+        args[start + i] = v;
+      }
+      return fn(rt, method, args);
+    };
   }
   bridgeCore(method, words, mode, knownKey, resolution) {
     // Object.<init>() on a live object does nothing: no registry, Skia or platform bridge claims it and the generic tail only validates the receiver.
@@ -3221,8 +4288,8 @@ export class APKRuntime {
     const key = knownKey ?? methodKey(method), name = method.name;
     if(key==='Landroid/graphics/Canvas;->setCompatibilityVersion(I)V'){this.canvasCompatibilityVersion=int(args[0]);return;}
     if(ICU_BREAK_KEYS.has(key))return invokeICUBreak(this,method,args);
-    // The NativeAllocationRegistry bridges below only ever claim these four method names (each starts by testing the name), so every other call skips them.
-    if(name==='createMalloced'||name==='registerNativeAllocation'||name==='run'||name==='<init>'){
+    // The NativeAllocationRegistry bridges below only ever claim NativeAllocationRegistry methods or cleaner run() methods.
+    if ((method.owner === 'Llibcore/util/NativeAllocationRegistry;' && (name === 'createMalloced' || name === 'registerNativeAllocation' || name === '<init>')) || name === 'run') {
       const charsetRegistry=charsetRegistryCreation(this,method,args)??charsetRegistryRegistration(this,method,args);if(charsetRegistry)return charsetRegistry.value;
       const nodeRegistry=renderNodeRegistryBridge(this,method,args);if(nodeRegistry)return nodeRegistry.value;
       const bufferRegistry=hardwareBufferRegistryBridge(this,method,args);if(bufferRegistry)return bufferRegistry.value;
@@ -3892,7 +4959,7 @@ export class APKRuntime {
       if (!cls || !this.isSubtype(type, 'Ljava/lang/Enum;')) this.throwJava('Ljava/lang/ClassCastException;', `${(type ?? '').slice(1, -1).replaceAll('/', '.')} is not an enum type`);
       this.initialize(type);
       const wanted = this.stringCharacters(args[1]), named = value => !isNull(value) && value && typeof value === 'object' && this.object(value).enumName !== undefined && this.stringCharacters(this.object(value).enumName) === wanted;
-      if (cls.methods?.has(`values()[${type}`)) {
+      if (cls.hasMethod ? cls.hasMethod(`values()[${type}`, 'values') : cls.methods?.has(`values()[${type}`)) {
         const all = this.dispatch({ owner: type, name: 'values', parameters: [], result: `[${type}`, signature: `()[${type}` }, [], 'static');
         for (const value of isNull(all) ? [] : this.array(all).elements) if (named(value)) return value;
         this.throwJava('Ljava/lang/IllegalArgumentException;', `No enum constant ${type.slice(1, -1).replaceAll('/', '.').replaceAll('$', '.')}.${wanted}`);

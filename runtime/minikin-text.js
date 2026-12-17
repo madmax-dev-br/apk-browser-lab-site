@@ -1,5 +1,5 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { systemFamilyFonts, DEFAULT_SYSTEM_FAMILY } from './system-fonts.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { systemFamilyFonts, DEFAULT_SYSTEM_FAMILY } from './system-fonts.js?v=d33c2fb27420';
 
 // The virtual device's side of Minikin (src/minikin-provider.js): font collections built from the lab's Typeface state, the Paint state as hwui hands it to Minikin, and the
 // MeasuredText / LineBreaker / Paint measurement calls of hwui's JNI (libs/hwui/jni/text/MeasuredText.cpp, LineBreaker.cpp, jni/Paint.cpp). Handles are wasm32 pointers kept
@@ -59,6 +59,7 @@ export function cmapCoverage(bytes, ttc = 0) {
     };
   } catch { return null; }
 }
+const UTF8_DEC = new TextDecoder(), UTF8_ENC = new TextEncoder();
 const ROBOTO_VARIABLE = 'Roboto-Regular.ttf', ROBOTO_STATIC = 'RobotoStatic-Regular.ttf';
 const DEFAULT_INSTANCE = [{ tag: 'ital', value: 0 }, { tag: 'wdth', value: 100 }, { tag: 'wght', value: 400 }];
 export const PAINT_BYTES = 64;
@@ -106,9 +107,9 @@ export function createMinikinText(minikin, fonts, { policy = 'drawing' } = {}) {
     }
     return malloc(len * 4);
   };
-  const error = () => { const p = api.mk_last_error(), bytes = new Uint8Array(api.memory.buffer, p, 512), end = bytes.indexOf(0); return new TextDecoder().decode(bytes.subarray(0, end < 0 ? 512 : end)); };
-  const cString = text => { const bytes = new TextEncoder().encode(text + '\0'), p = malloc(bytes.length); new Uint8Array(api.memory.buffer, p, bytes.length).set(bytes); return p; };
-  const fatal = e => { if (e instanceof WebAssembly.RuntimeError) { const p = api.mk_fatal_message(), bytes = new Uint8Array(api.memory.buffer, p, 512), end = bytes.indexOf(0); fail('Minikin aborted: ' + (new TextDecoder().decode(bytes.subarray(0, end < 0 ? 512 : end)) || e.message)); } throw e; };
+  const error = () => { const p = api.mk_last_error(), bytes = new Uint8Array(api.memory.buffer, p, 512), end = bytes.indexOf(0); return UTF8_DEC.decode(bytes.subarray(0, end < 0 ? 512 : end)); };
+  const cString = text => { const bytes = UTF8_ENC.encode(text + '\0'), p = malloc(bytes.length); new Uint8Array(api.memory.buffer, p, bytes.length).set(bytes); return p; };
+  const fatal = e => { if (e instanceof WebAssembly.RuntimeError) { const p = api.mk_fatal_message(), bytes = new Uint8Array(api.memory.buffer, p, 512), end = bytes.indexOf(0); fail('Minikin aborted: ' + (UTF8_DEC.decode(bytes.subarray(0, end < 0 ? 512 : end)) || e.message)); } throw e; };
   /** Runs `body` inside the module, turning a Minikin abort (LOG_ALWAYS_FATAL) into an explicit error. */
   const guarded = body => { try { return body(); } catch (e) { return fatal(e); } };
 
@@ -305,6 +306,7 @@ export function createMinikinText(minikin, fonts, { policy = 'drawing' } = {}) {
   return {
     metadata: minikin.metadata, policy,
     localeList,
+    warmDefault() { collectionFor({}, 'H'); localeList('en-US'); },
     // ---- MeasuredText ----
     builder: () => api.mk_mt_builder_new(),
     freeBuilder: b => api.mk_mt_builder_free(b),

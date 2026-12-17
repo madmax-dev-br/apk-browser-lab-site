@@ -1,6 +1,6 @@
-import { floatBits } from './host-contract.js?v=2c2fcd735e78';
-import { createServiceKit, OBJECT, STRING, LIST } from './service-kit.js?v=2c2fcd735e78';
-import { networkOf } from './network-native.js?v=2c2fcd735e78';
+import { floatBits } from './host-contract.js?v=d33c2fb27420';
+import { createServiceKit, OBJECT, STRING, LIST } from './service-kit.js?v=d33c2fb27420';
+import { networkOf } from './network-native.js?v=d33c2fb27420';
 
 // Storage-related system services over the app's virtual filesystem and the lab's network bridge (android-13.0.0_r1 StorageManager, StorageStatsManager, DownloadManager,
 // NetworkStatsManager). The device has one 8 GiB volume (the numbers StatFs reports); downloads are real HTTP(S) exchanges made through the network bridge under the device's

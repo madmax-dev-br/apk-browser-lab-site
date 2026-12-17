@@ -1,5 +1,6 @@
 // Binary format: AOSP androidfw/ResourceTypes.h. Independent parser; no AndroidX emulation.
 // https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/libs/androidfw/include/androidfw/ResourceTypes.h
+import { openFrameworkResourcesBin } from './framework-resources-bin.js?v=d33c2fb27420';
 const NO_INDEX = 0xffffffff;
 const ANDROID_NS = 'http://schemas.android.com/apk/res/android';
 const utf16 = new TextDecoder('utf-16le', { fatal: true });
@@ -57,17 +58,216 @@ const DIM_UNITS = ['px', 'dp', 'sp', 'pt', 'in', 'mm'];
 const FRAC_UNITS = ['%', '%p'];
 const DEFAULT_EMPTY_CONFIG = Object.freeze({ isDefault: true, bytes: Object.freeze([]) });
 
-function decodeAsciiSpan(bytes, start, len) {
-  if (len === 0) return '';
-  if (len === 1) return String.fromCharCode(bytes[start]);
-  if (len === 2) return String.fromCharCode(bytes[start], bytes[start + 1]);
-  if (len === 3) return String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2]);
-  if (len === 4) return String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2], bytes[start + 3]);
-  let out = '';
-  let i = start;
-  const end = start + len, end4 = end - 3;
-  for (; i < end4; i += 4) out += String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
-  for (; i < end; i++) out += String.fromCharCode(bytes[i]);
+const S_KI = Symbol('ki'), S_CTX = Symbol('ctx'), S_MAP_BASE = Symbol('mb'), S_MAP_COUNT = Symbol('mc'), S_RAW_BYTES = Symbol('rb'), S_VIEW = Symbol('vw'), S_ITEMS = Symbol('it'), S_N = Symbol('n'), S_FN = Symbol('fn'), S_V = Symbol('v');
+
+class LazyBagEntry {
+  constructor(id, keyIdx, config, parent, mapBase, mapCount, rawBytes, view, ctx) {
+    this.id = id; this.config = config; this.parent = parent;
+    this[S_KI] = keyIdx; this[S_CTX] = ctx;
+    this[S_MAP_BASE] = mapBase; this[S_MAP_COUNT] = mapCount; this[S_RAW_BYTES] = rawBytes; this[S_VIEW] = view;
+    this[S_ITEMS] = null; this[S_N] = undefined; this[S_FN] = undefined;
+  }
+  get kind() { return 'bag'; }
+  get value() { return null; }
+  get sourceCookie() { return this[S_CTX].sourceCookie; }
+  get packageName() { return this[S_CTX].packageName; }
+  get resourceType() { return this[S_CTX].resourceType; }
+  get reason() { return this[S_CTX].reasonBag; }
+  get name() { return this[S_N] !== undefined ? this[S_N] : (this[S_N] = this[S_CTX].pkgKeys.get(this[S_KI])); }
+  set name(v) { this[S_N] = v; }
+  get fullName() { return this[S_FN] !== undefined ? this[S_FN] : (this[S_FN] = this[S_CTX].prefix + this.name); }
+  set fullName(v) { this[S_FN] = v; }
+  get _keyIdx() { return this[S_KI]; }
+  get items() { return this._loadItems(); }
+  set items(v) { this._setItems(v); }
+  _loadItems() {
+    let items = this[S_ITEMS];
+    if (items !== null) return items;
+    const mapCount = this[S_MAP_COUNT];
+    if (mapCount === 0) return (this[S_ITEMS] = []);
+    const mapBase = this[S_MAP_BASE], rawBytes = this[S_RAW_BYTES], view = this[S_VIEW], ctx = this[S_CTX];
+    const globalStrings = ctx.globalStrings, dynamicRefs = ctx.dynamicRefs, sourceCookie = ctx.sourceCookie;
+    items = new Array(mapCount);
+    for (let j = 0; j < mapCount; j++) {
+      const mapAt = mapBase + j * 12, valAt = mapAt + 4;
+      const item = scalar(rawBytes[valAt + 3], view.getUint32(valAt + 4, true), globalStrings, dynamicRefs);
+      item.sourceCookie = sourceCookie; item.name = view.getUint32(mapAt, true);
+      items[j] = item;
+    }
+    this[S_RAW_BYTES] = this[S_VIEW] = null;
+    return (this[S_ITEMS] = items);
+  }
+  _setItems(v) { this[S_ITEMS] = v; this[S_RAW_BYTES] = this[S_VIEW] = null; }
+  toPlain() {
+    const ctx = this[S_CTX];
+    return { sourceCookie: ctx.sourceCookie, id: this.id, packageName: ctx.packageName, resourceType: ctx.resourceType, name: this.name, fullName: this.fullName, config: this.config, kind: 'bag', value: null, parent: this.parent, items: this._loadItems(), reason: ctx.reasonBag };
+  }
+  toJSON() { return this.toPlain(); }
+}
+
+class LazyStringEntry {
+  constructor(id, keyIdx, config, rawData, ctx) {
+    this.id = id; this.config = config; this.rawData = rawData;
+    this[S_KI] = keyIdx; this[S_CTX] = ctx;
+    this[S_V] = undefined; this[S_N] = undefined; this[S_FN] = undefined;
+  }
+  get dataType() { return 3; }
+  get kind() { return 'string'; }
+  get sourceCookie() { return this[S_CTX].sourceCookie; }
+  get packageName() { return this[S_CTX].packageName; }
+  get resourceType() { return this[S_CTX].resourceType; }
+  get value() { return this[S_V] !== undefined ? this[S_V] : (this[S_V] = this[S_CTX].globalStrings.get(this.rawData)); }
+  set value(v) { this[S_V] = v; }
+  get name() { return this[S_N] !== undefined ? this[S_N] : (this[S_N] = this[S_CTX].pkgKeys.get(this[S_KI])); }
+  set name(v) { this[S_N] = v; }
+  get fullName() { return this[S_FN] !== undefined ? this[S_FN] : (this[S_FN] = this[S_CTX].prefix + this.name); }
+  set fullName(v) { this[S_FN] = v; }
+  get _keyIdx() { return this[S_KI]; }
+  toPlain() {
+    const ctx = this[S_CTX];
+    return { dataType: 3, rawData: this.rawData, kind: 'string', value: this.value, sourceCookie: ctx.sourceCookie, id: this.id, packageName: ctx.packageName, resourceType: ctx.resourceType, name: this.name, fullName: this.fullName, config: this.config };
+  }
+  toJSON() { return this.toPlain(); }
+}
+
+class LazyScalarEntry {
+  constructor(dataType, rawData, kind, value, id, keyIdx, config, ctx, extraKey, extraVal, extraKey2, extraVal2) {
+    this.dataType = dataType; this.rawData = rawData; this.kind = kind; this.value = value;
+    this.id = id; this.config = config; this[S_KI] = keyIdx; this[S_CTX] = ctx;
+    this[S_N] = undefined; this[S_FN] = undefined;
+    if (extraKey !== undefined) this[extraKey] = extraVal;
+    if (extraKey2 !== undefined) this[extraKey2] = extraVal2;
+  }
+  get sourceCookie() { return this[S_CTX].sourceCookie; }
+  get packageName() { return this[S_CTX].packageName; }
+  get resourceType() { return this[S_CTX].resourceType; }
+  get name() { return this[S_N] !== undefined ? this[S_N] : (this[S_N] = this[S_CTX].pkgKeys.get(this[S_KI])); }
+  set name(v) { this[S_N] = v; }
+  get fullName() { return this[S_FN] !== undefined ? this[S_FN] : (this[S_FN] = this[S_CTX].prefix + this.name); }
+  set fullName(v) { this[S_FN] = v; }
+  get _keyIdx() { return this[S_KI]; }
+  toPlain() {
+    const ctx = this[S_CTX];
+    const out = { dataType: this.dataType, rawData: this.rawData, kind: this.kind, value: this.value, sourceCookie: ctx.sourceCookie, id: this.id, packageName: ctx.packageName, resourceType: ctx.resourceType, name: this.name, fullName: this.fullName, config: this.config };
+    if (this.reference !== undefined) out.reference = this.reference;
+    if (this.unit !== undefined) out.unit = this.unit;
+    if (this.empty !== undefined) out.empty = this.empty;
+    if (this.reason !== undefined) out.reason = this.reason;
+    return out;
+  }
+  toJSON() { return this.toPlain(); }
+}
+
+class LazyStringPool {
+  constructor(reader, chunk) {
+    const { at, header, size, end } = chunk;
+    if (chunk.type !== 1 || header < 28) fail('Expected resource string pool');
+    const count = reader.u32(at + 8), styles = reader.u32(at + 12), flags = reader.u32(at + 16), start = reader.u32(at + 20), styleStart = reader.u32(at + 24);
+    if (count > 250000 || styles > count || header + (count + styles) * 4 > size || start < header + (count + styles) * 4 || start > size) fail('Malformed/excessive resource string pool');
+    const stringEnd = styleStart ? at + styleStart : end;
+    if (stringEnd < at + start || stringEnd > end) fail('Invalid string pool style offset');
+    const rawBytes = reader.bytes, view = reader.view, isUtf8 = (flags & 0x100) !== 0, baseOff = at + start, indexBase = at + header;
+    let total = 0;
+    if (isUtf8) {
+      for (let i = 0; i < count; i++) {
+        let cursor = baseOff + view.getUint32(indexBase + i * 4, true);
+        if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        let units = rawBytes[cursor++];
+        if (units & 0x80) {
+          if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+          units = ((units & 0x7f) << 8) | rawBytes[cursor++];
+        }
+        if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        let byteLen = rawBytes[cursor++];
+        if (byteLen & 0x80) {
+          if (cursor >= stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+          byteLen = ((byteLen & 0x7f) << 8) | rawBytes[cursor++];
+        }
+        if (cursor + byteLen + 1 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        if (rawBytes[cursor + byteLen] !== 0) fail('Unterminated UTF-8 resource string');
+        total += units; if (total > 16 * 1024 * 1024) fail('Decoded resource strings exceed limit');
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        let cursor = baseOff + view.getUint32(indexBase + i * 4, true);
+        if (cursor + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        let units = view.getUint16(cursor, true); cursor += 2;
+        if (units & 0x8000) {
+          if (cursor + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+          units = (units & 0x7fff) * 65536 + view.getUint16(cursor, true); cursor += 2;
+        }
+        const byteLen = units * 2;
+        if (cursor + byteLen + 2 > stringEnd) fail(`Resource data out of bounds at 0x${cursor.toString(16)}`);
+        if (view.getUint16(cursor + byteLen, true) !== 0) fail('Unterminated UTF-16 resource string');
+        total += units; if (total > 16 * 1024 * 1024) fail('Decoded resource strings exceed limit');
+      }
+    }
+    this.length = count; this.rawBytes = rawBytes; this.view = view; this.isUtf8 = isUtf8;
+    this.baseOff = baseOff; this.indexBase = indexBase; this.stringEnd = stringEnd;
+    this.isSAB = typeof SharedArrayBuffer === 'function' && rawBytes.buffer instanceof SharedArrayBuffer;
+    this.cache = new Array(count);
+  }
+  get(i) {
+    if (i < 0 || i >= this.length) fail(`Invalid resource string index ${i}`);
+    let value = this.cache[i];
+    if (value !== undefined) return value;
+    const rawBytes = this.rawBytes, view = this.view;
+    let cursor = this.baseOff + view.getUint32(this.indexBase + i * 4, true);
+    if (this.isUtf8) {
+      let units = rawBytes[cursor++];
+      if (units & 0x80) units = ((units & 0x7f) << 8) | rawBytes[cursor++];
+      let byteLen = rawBytes[cursor++];
+      if (byteLen & 0x80) byteLen = ((byteLen & 0x7f) << 8) | rawBytes[cursor++];
+      if (byteLen === 0) value = '';
+      else if (byteLen === units && byteLen <= 256) value = decodeAsciiSpanChecked(rawBytes, cursor, byteLen) ?? decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+      else if (!this.isSAB) {
+        try { value = utf8Strict.decode(rawBytes.subarray(cursor, cursor + byteLen)); }
+        catch { value = decodeAndroidUTF8Exact(rawBytes.subarray(cursor, cursor + byteLen)); }
+      } else value = decodeAndroidUTF8Exact(rawBytes.subarray(cursor, cursor + byteLen));
+      if (value.length !== units) fail('Resource UTF-8 length mismatch');
+    } else {
+      let units = view.getUint16(cursor, true); cursor += 2;
+      if (units & 0x8000) { units = (units & 0x7fff) * 65536 + view.getUint16(cursor, true); cursor += 2; }
+      if (units === 0) value = '';
+      else if (units <= 48) {
+        let s = '';
+        for (let k = 0; k < units; k++) s += String.fromCharCode(view.getUint16(cursor + k * 2, true));
+        value = s;
+      } else value = utf16.decode(rawBytes.subarray(cursor, cursor + units * 2));
+    }
+    return (this.cache[i] = value);
+  }
+  materialize() {
+    const n = this.length, out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = this.get(i);
+    return out;
+  }
+}
+
+function decodeAsciiSpanChecked(bytes, start, len) {
+  if (len === 1) { const b0 = bytes[start]; return b0 < 0x80 ? String.fromCharCode(b0) : null; }
+  if (len === 2) { const b0 = bytes[start], b1 = bytes[start + 1]; return (b0 | b1) < 0x80 ? String.fromCharCode(b0, b1) : null; }
+  if (len === 3) { const b0 = bytes[start], b1 = bytes[start + 1], b2 = bytes[start + 2]; return (b0 | b1 | b2) < 0x80 ? String.fromCharCode(b0, b1, b2) : null; }
+  if (len === 4) { const b0 = bytes[start], b1 = bytes[start + 1], b2 = bytes[start + 2], b3 = bytes[start + 3]; return (b0 | b1 | b2 | b3) < 0x80 ? String.fromCharCode(b0, b1, b2, b3) : null; }
+  let out = '', i = start;
+  const end = start + len, end8 = end - 7;
+  for (; i < end8; i += 8) {
+    const b0 = bytes[i], b1 = bytes[i + 1], b2 = bytes[i + 2], b3 = bytes[i + 3];
+    const b4 = bytes[i + 4], b5 = bytes[i + 5], b6 = bytes[i + 6], b7 = bytes[i + 7];
+    if ((b0 | b1 | b2 | b3 | b4 | b5 | b6 | b7) >= 0x80) return null;
+    out += String.fromCharCode(b0, b1, b2, b3, b4, b5, b6, b7);
+  }
+  if (i < end - 3) {
+    const b0 = bytes[i], b1 = bytes[i + 1], b2 = bytes[i + 2], b3 = bytes[i + 3];
+    if ((b0 | b1 | b2 | b3) >= 0x80) return null;
+    out += String.fromCharCode(b0, b1, b2, b3);
+    i += 4;
+  }
+  for (; i < end; i++) {
+    const b = bytes[i];
+    if (b >= 0x80) return null;
+    out += String.fromCharCode(b);
+  }
   return out;
 }
 
@@ -80,6 +280,7 @@ function pool(reader, chunk) {
   if (stringEnd < at + start || stringEnd > end) fail('Invalid string pool style offset');
   const strings = new Array(count); let total = 0;
   const rawBytes = reader.bytes, view = reader.view, isUtf8 = (flags & 0x100) !== 0, baseOff = at + start, indexBase = at + header;
+  const isSAB = typeof SharedArrayBuffer === 'function' && rawBytes.buffer instanceof SharedArrayBuffer;
   for (let i = 0; i < count; i++) {
     let cursor = baseOff + view.getUint32(indexBase + i * 4, true);
     let value;
@@ -100,12 +301,13 @@ function pool(reader, chunk) {
       if (rawBytes[cursor + byteLen] !== 0) fail('Unterminated UTF-8 resource string');
       if (byteLen === 0) {
         value = '';
-      } else if (byteLen <= 64 && byteLen === units) {
-        let ascii = true;
-        for (let k = cursor, stop = cursor + byteLen; k < stop; k++) if (rawBytes[k] >= 0x80) { ascii = false; break; }
-        value = ascii ? decodeAsciiSpan(rawBytes, cursor, byteLen) : decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+      } else if (byteLen === units && byteLen <= 256) {
+        value = decodeAsciiSpanChecked(rawBytes, cursor, byteLen) ?? decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+      } else if (!isSAB) {
+        try { value = utf8Strict.decode(rawBytes.subarray(cursor, cursor + byteLen)); }
+        catch { value = decodeAndroidUTF8Exact(rawBytes.subarray(cursor, cursor + byteLen)); }
       } else {
-        value = decodeAndroidUTF8(rawBytes.subarray(cursor, cursor + byteLen));
+        value = decodeAndroidUTF8Exact(rawBytes.subarray(cursor, cursor + byteLen));
       }
       if (value.length !== units) fail('Resource UTF-8 length mismatch');
     } else {
@@ -132,7 +334,7 @@ function pool(reader, chunk) {
 function stringAt(strings, index, optional = false) {
   if (optional && index === NO_INDEX) return null;
   if (!strings || index >= strings.length) fail(`Invalid resource string index ${index}`);
-  return strings[index];
+  return strings instanceof LazyStringPool ? strings.get(index) : strings[index];
 }
 /**
  * DynamicRefTable::lookupResourceValue / lookupResourceId (androidfw/ResourceTypes.cpp, android-13.0.0_r1) for a TYPE_DYNAMIC_REFERENCE / TYPE_DYNAMIC_ATTRIBUTE value: a build-time id of
@@ -171,24 +373,27 @@ const bagReason = resourceType => {
   if (reason === undefined) { reason = `a ${resourceType} resource is a bag (a map of entries, as a style, an array, plurals and an attr are), not a single value`; bagReasons.set(resourceType, reason); }
   return reason;
 };
-function scalarEntry(type, data, strings, dynamicRefs, sourceCookie, id, packageName, resourceType, name, fullName, config) {
+function lazyScalarEntry(type, data, id, keyIdx, config, ctx) {
+  if (type === 3) {
+    if (!ctx.globalStrings || data >= ctx.globalStrings.length) fail(`Invalid resource string index ${data}`);
+    return new LazyStringEntry(id, keyIdx, config, data, ctx);
+  }
   if (type === 7 || type === 8) {
-    const translated = dynamic(type, data, dynamicRefs);
-    if (translated.type === type) return { dataType: type, rawData: data, kind: 'unresolved', value: null, reference: data, reason: `${type === 7 ? 'Dynamic reference' : 'Dynamic attribute reference'} 0x${data.toString(16)} names shared-library package 0x${(data >>> 24).toString(16).padStart(2, '0')}${translated.library ? ` (${translated.library})` : ''}: shared-library resource packages are not loaded, so the id has no run-time mapping (DynamicRefTable)`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+    const translated = dynamic(type, data, ctx.dynamicRefs);
+    if (translated.type === type) return new LazyScalarEntry(type, data, 'unresolved', null, id, keyIdx, config, ctx, 'reference', data, 'reason', `${type === 7 ? 'Dynamic reference' : 'Dynamic attribute reference'} 0x${data.toString(16)} names shared-library package 0x${(data >>> 24).toString(16).padStart(2, '0')}${translated.library ? ` (${translated.library})` : ''}: shared-library resource packages are not loaded, so the id has no run-time mapping (DynamicRefTable)`);
     type = translated.type; data = translated.data;
   }
-  if (type === 3) return { dataType: 3, rawData: data, kind: 'string', value: stringAt(strings, data), sourceCookie, id, packageName, resourceType, name, fullName, config };
-  if (type === 1 || type === 2) return { dataType: type, rawData: data, kind: type === 1 ? 'reference' : 'attribute', value: data, reference: data, sourceCookie, id, packageName, resourceType, name, fullName, config };
-  if (type === 0x10 || type === 0x11) return { dataType: type, rawData: data, kind: 'integer', value: type === 0x10 ? data | 0 : data, sourceCookie, id, packageName, resourceType, name, fullName, config };
-  if (type === 0x12) return { dataType: 0x12, rawData: data, kind: 'boolean', value: data !== 0, sourceCookie, id, packageName, resourceType, name, fullName, config };
-  if (type >= 0x1c && type <= 0x1f) return { dataType: type, rawData: data, kind: 'color', value: `#${data.toString(16).padStart(8, '0')}`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 1 || type === 2) return new LazyScalarEntry(type, data, type === 1 ? 'reference' : 'attribute', data, id, keyIdx, config, ctx, 'reference', data);
+  if (type === 0x10 || type === 0x11) return new LazyScalarEntry(type, data, 'integer', type === 0x10 ? data | 0 : data, id, keyIdx, config, ctx);
+  if (type === 0x12) return new LazyScalarEntry(0x12, data, 'boolean', data !== 0, id, keyIdx, config, ctx);
+  if (type >= 0x1c && type <= 0x1f) return new LazyScalarEntry(type, data, 'color', `#${data.toString(16).padStart(8, '0')}`, id, keyIdx, config, ctx);
   if (type === 5 || type === 6) {
     const radix = COMPLEX_RADIX[(data >> 4) & 3];
-    return { dataType: type, rawData: data, kind: type === 5 ? 'dimension' : 'fraction', value: (data & 0xffffff00) * radix, unit: (type === 5 ? DIM_UNITS : FRAC_UNITS)[data & 15] ?? `unknown-${data & 15}`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+    return new LazyScalarEntry(type, data, type === 5 ? 'dimension' : 'fraction', (data & 0xffffff00) * radix, id, keyIdx, config, ctx, 'unit', (type === 5 ? DIM_UNITS : FRAC_UNITS)[data & 15] ?? `unknown-${data & 15}`);
   }
-  if (type === 4) { FLOAT_VIEW.setUint32(0, data, true); return { dataType: 4, rawData: data, kind: 'float', value: FLOAT_VIEW.getFloat32(0, true), sourceCookie, id, packageName, resourceType, name, fullName, config }; }
-  if (type === 0) return { dataType: 0, rawData: data, kind: 'null', value: null, empty: data === 1, sourceCookie, id, packageName, resourceType, name, fullName, config };
-  return { dataType: type, rawData: data, kind: 'unresolved', value: null, reason: `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h`, sourceCookie, id, packageName, resourceType, name, fullName, config };
+  if (type === 4) { FLOAT_VIEW.setUint32(0, data, true); return new LazyScalarEntry(4, data, 'float', FLOAT_VIEW.getFloat32(0, true), id, keyIdx, config, ctx); }
+  if (type === 0) return new LazyScalarEntry(0, data, 'null', null, id, keyIdx, config, ctx, 'empty', data === 1);
+  return new LazyScalarEntry(type, data, 'unresolved', null, id, keyIdx, config, ctx, 'reason', `Res_value data type 0x${type.toString(16)} is not a type of android-13.0.0_r1 ResourceTypes.h`);
 }
 function readValue(reader, at, end, strings, dynamicRefs = null) {
   reader.check(at, 8, end); const size = reader.u16(at);
@@ -199,9 +404,32 @@ function readValue(reader, at, end, strings, dynamicRefs = null) {
 /** Scalars/strings/references and real binary XML; no theme, drawable, or AndroidX execution. */
 export class AndroidResources {
   constructor(arscBytes = null, callbacks = {}) {
-    this.options = callbacks; this.sourceCookie = callbacks.sourceCookie ?? 1; this.entries = new Map(); this.names = new Map(); this.packages = []; this.warnings = []; this.strings = []; this.libraries = new Map();
+    this.options = callbacks; this.sourceCookie = callbacks.sourceCookie ?? 1; this.entries = new Map();
+    this._names = new Map(); this._byType = null; this._byTypeIndex = null;
+    this.packages = []; this.warnings = []; this._stringPool = null; this._strings = []; this.libraries = new Map();
     if (arscBytes != null) this.parseTable(arscBytes);
   }
+  get strings() {
+    if (this._stringPool !== null) { this._strings = this._stringPool.materialize(); this._stringPool = null; }
+    return this._strings;
+  }
+  set strings(v) { this._strings = v; this._stringPool = null; }
+  get names() {
+    if (this._names === null) {
+      const map = new Map();
+      for (const [id, list] of this.entries) {
+        const fn0 = list[0].fullName;
+        map.set(fn0, id);
+        for (let i = 1; i < list.length; i++) {
+          const fni = list[i].fullName;
+          if (fni !== fn0) map.set(fni, id);
+        }
+      }
+      this._names = map;
+    }
+    return this._names;
+  }
+  set names(v) { this._names = v; this._byType = null; this._byTypeIndex = null; }
   /**
    * Adds the entries of a split APK's table (another resources.arsc of the same package: a configuration split's densities, languages or ABIs, or a feature split's own
    * resources), as AssetManager does when it adds every split of an installed package: each variant joins the resource's list, and resolution chooses among all of them.
@@ -211,7 +439,11 @@ export class AndroidResources {
       if (!this.entries.has(id)) { if (this.entries.size >= 250000) fail('Resource entry count exceeds limit'); this.entries.set(id, []); }
       this.entries.get(id).push(...variants);
     }
-    for (const [name, id] of other.names) if (!this.names.has(name)) this.names.set(name, id);
+    if (this._names !== null) {
+      for (const [name, id] of other.names) if (!this._names.has(name)) this._names.set(name, id);
+    } else {
+      this._byType = null; this._byTypeIndex = null;
+    }
     for (const pkg of other.packages) if (!this.packages.some(known => known.id === pkg.id)) this.packages.push(pkg);
     this.warnings.push(...other.warnings.filter(w => !this.warnings.includes(w)));
     FIND_ID_CACHE.delete(this);
@@ -266,6 +498,16 @@ export class AndroidResources {
       namesMap.set(variants[0].fullName, id);
     }
     table.dataset = { source: data.source ?? null, profile: data.profile ?? data.selectedProfile ?? null, entryCount: table.entries.size };
+    return table;
+  }
+  /** Opens a pre-compiled FWRS v1 binary framework resource dataset lazily per ID (identical entry objects to fromJSON). */
+  static fromBinary(bytes, callbacks = {}) {
+    const table = new AndroidResources(null, callbacks);
+    const opened = openFrameworkResourcesBin(bytes, { sourceCookie: table.sourceCookie, bagReason });
+    table.packages = opened.packages;
+    table.entries = opened.entries;
+    table.names = opened.names;
+    table.dataset = opened.dataset;
     return table;
   }
   resolveBag(id, visited = new Set()) {
@@ -345,7 +587,7 @@ export class AndroidResources {
       ref = id;
       if (raw.kind === 'bag') return { value: { kind: 'reference', dataType: 1, rawData: id, reference: id, sourceCookie: raw.sourceCookie, sourceResourceId: raw.id }, ref };
       if (raw.reference !== undefined && raw.resolved !== undefined) value = { kind: 'reference', dataType: 1, rawData: raw.reference >>> 0, reference: raw.reference >>> 0, sourceCookie: raw.sourceCookie };   // an alias that came back already resolved: one more hop
-      else value = { ...raw };
+      else value = typeof raw.toPlain === 'function' ? raw.toPlain() : { ...raw };
       if (iteration === 20 || (value.kind === 'reference' && (value.reference >>> 0) === id)) break;
     }
     return { value, ref };
@@ -375,10 +617,11 @@ export class AndroidResources {
     const r = new Reader(bytes), root = r.chunk(0);
     if (root.type !== 2 || root.header < 12 || root.end !== r.length) fail('Expected complete resources.arsc table');
     const count = r.u32(8); if (count > 255) fail('Resource package count exceeds limit');
+    this._names = null; this._byType = new Map(); this._byTypeIndex = null;
     let havePool = false;
     for (let at = root.header; at < root.end;) {
       const c = r.chunk(at, root.end);
-      if (c.type === 1) { if (havePool) fail('Duplicate global resource string pool'); this.strings = pool(r, c); havePool = true; }
+      if (c.type === 1) { if (havePool) fail('Duplicate global resource string pool'); this._stringPool = new LazyStringPool(r, c); this._strings = null; havePool = true; }
       else if (c.type === 0x200) { if (!havePool) fail('Package precedes global resource string pool'); this.parsePackage(r, c); }
       else this.warn(`Resource table chunk 0x${c.type.toString(16)} preserved only as unsupported metadata`);
       at = c.end;
@@ -394,7 +637,7 @@ export class AndroidResources {
     const name = utf16.decode(r.slice(c.at + 12, units * 2));
     const typeAt = r.u32(c.at + 268), keyAt = r.u32(c.at + 276);
     if (!typeAt || !keyAt || typeAt < c.header || keyAt < c.header) fail('Inherited package string pools are not supported');
-    const types = pool(r, r.chunk(c.at + typeAt, c.end)), keys = pool(r, r.chunk(c.at + keyAt, c.end));
+    const types = pool(r, r.chunk(c.at + typeAt, c.end)), keys = new LazyStringPool(r, r.chunk(c.at + keyAt, c.end));
     const pkg = { id, name, typeOffset, types, keys, dynamicRefs: { assigned: id, libraries: this.libraries } }; this.packages.push({ id, name });
     // ResTable_lib_header (RES_TABLE_LIBRARY_TYPE): build-time package id -> shared library package name. Read before the entries so a dynamic reference can name the library it needs.
     for (let at = c.at + c.header; at < c.end;) {
@@ -416,9 +659,27 @@ export class AndroidResources {
     if (!typeId || typeId + pkg.typeOffset > 255 || flags & ~3 || count > 65536 || configSize < 4 || 20 + configSize > c.header || start < c.header || start > c.size) fail('Malformed resource type/configuration');
     const cfgLen = configSize - 4, cfgStart = cAt + 24;
     let isDefault = true;
-    const cfgArr = new Array(cfgLen);
-    for (let k = 0; k < cfgLen; k++) { const b = rawBytes[cfgStart + k]; cfgArr[k] = b; if (b !== 0) isDefault = false; }
-    const config = { isDefault, bytes: cfgArr };
+    for (let k = 0; k < cfgLen; k++) if (rawBytes[cfgStart + k] !== 0) { isDefault = false; break; }
+    let config;
+    if (isDefault) {
+      if (cfgLen === 0) config = DEFAULT_EMPTY_CONFIG;
+      else {
+        const pool = this._defaultConfigs ??= new Map();
+        config = pool.get(cfgLen);
+        if (config === undefined) { config = Object.freeze({ isDefault: true, bytes: Object.freeze(new Array(cfgLen).fill(0)) }); pool.set(cfgLen, config); }
+      }
+    } else {
+      let cfgKey = '';
+      for (let k = 0; k < cfgLen; k++) cfgKey += String.fromCharCode(rawBytes[cfgStart + k]);
+      const cfgPool = this._nonDefaultConfigs ??= new Map();
+      config = cfgPool.get(cfgKey);
+      if (config === undefined) {
+        const cfgArr = new Array(cfgLen);
+        for (let k = 0; k < cfgLen; k++) cfgArr[k] = rawBytes[cfgStart + k];
+        config = Object.freeze({ isDefault: false, bytes: Object.freeze(cfgArr) });
+        cfgPool.set(cfgKey, config);
+      }
+    }
     const sparse = (flags & 1) !== 0, offset16 = (flags & 2) !== 0;
     const offsetWidth = sparse ? 4 : offset16 ? 2 : 4;
     if (c.header + count * offsetWidth > start) fail('Resource entry offsets overlap entry data');
@@ -428,10 +689,13 @@ export class AndroidResources {
     const slotsBase = cAt + c.header, dataBase = cAt + start;
     const idBase = ((pkg.id << 24) | ((typeId + pkg.typeOffset) << 16)) >>> 0;
     const sourceCookie = this.sourceCookie, pkgName = pkg.name, prefix = `${pkgName}:${resourceType}/`;
-    const pkgKeys = pkg.keys, globalStrings = this.strings, dynamicRefs = pkg.dynamicRefs;
-    const entriesMap = this.entries, namesMap = this.names;
+    const pkgKeys = pkg.keys, pkgKeysLen = pkgKeys.length, globalStrings = this._stringPool ?? this._strings, dynamicRefs = pkg.dynamicRefs;
+    const entriesMap = this.entries, byType = this._byType;
+    let typeBucket = byType !== null ? byType.get(prefix) : null;
+    if (byType !== null && typeBucket === undefined) { typeBucket = []; byType.set(prefix, typeBucket); }
     const missingSentinel = offset16 ? 0xffff : NO_INDEX;
     const scaleShift = (flags & 3) ? 2 : 0;
+    const typeCtx = { sourceCookie, packageName: pkgName, resourceType, prefix, pkgKeys, globalStrings, dynamicRefs, reasonBag: bagReason(resourceType) };
     for (let i = 0; i < count; i++) {
       const slot = slotsBase + i * offsetWidth;
       const index = sparse ? view.getUint16(slot, true) : i;
@@ -443,8 +707,8 @@ export class AndroidResources {
       const entryFlags = view.getUint16(at + 2, true), compact = (entryFlags & 8) !== 0, entrySize = compact ? 8 : view.getUint16(at, true);
       if (entrySize < 8 || (compact && (entryFlags & 1)) || at + entrySize > cEnd) fail('Invalid resource entry header');
       const key = compact ? view.getUint16(at, true) : view.getUint32(at + 4, true);
+      if (key >= pkgKeysLen) fail(`Invalid resource string index ${key}`);
       const resourceId = (idBase | index) >>> 0;
-      const resourceName = stringAt(pkgKeys, key);
       let entry;
       if (entryFlags & 1) {
         if (entrySize < 16) fail('Complex resource entry header is truncated');
@@ -452,16 +716,11 @@ export class AndroidResources {
         if (mapCount > 65536) fail('Complex resource map exceeds limit');
         const mapBase = at + entrySize;
         if (mapBase + mapCount * 12 > cEnd) fail(`Resource data out of bounds at 0x${mapBase.toString(16)}`);
-        const items = new Array(mapCount);
         for (let j = 0; j < mapCount; j++) {
-          const mapAt = mapBase + j * 12, valAt = mapAt + 4;
-          const vSize = view.getUint16(valAt, true);
+          const valAt = mapBase + j * 12 + 4, vSize = view.getUint16(valAt, true);
           if (vSize < 8 || valAt + vSize > cEnd) fail('Invalid typed resource value size');
-          const item = scalar(rawBytes[valAt + 3], view.getUint32(valAt + 4, true), globalStrings, dynamicRefs);
-          item.sourceCookie = sourceCookie; item.name = view.getUint32(mapAt, true);
-          items[j] = item;
         }
-        entry = { sourceCookie, id: resourceId, packageName: pkgName, resourceType, name: resourceName, fullName: prefix + resourceName, config, kind: 'bag', value: null, parent, items, reason: bagReason(resourceType) };
+        entry = new LazyBagEntry(resourceId, key, config, parent, mapBase, mapCount, rawBytes, view, typeCtx);
       } else {
         let vType, vData;
         if (compact) { vType = entryFlags >> 8; vData = view.getUint32(at + 4, true); }
@@ -472,24 +731,75 @@ export class AndroidResources {
           if (vSize < 8 || valAt + vSize > cEnd) fail('Invalid typed resource value size');
           vType = rawBytes[valAt + 3]; vData = view.getUint32(valAt + 4, true);
         }
-        entry = scalarEntry(vType, vData, globalStrings, dynamicRefs, sourceCookie, resourceId, pkgName, resourceType, resourceName, prefix + resourceName, config);
+        entry = lazyScalarEntry(vType, vData, resourceId, key, config, typeCtx);
       }
       let list = entriesMap.get(resourceId);
-      if (list === undefined) { if (entriesMap.size >= 250000) fail('Resource entry count exceeds limit'); list = [entry]; entriesMap.set(resourceId, list); }
-      else list.push(entry);
-      namesMap.set(entry.fullName, resourceId);
+      if (list === undefined) {
+        if (entriesMap.size >= 250000) fail('Resource entry count exceeds limit');
+        list = [entry]; entriesMap.set(resourceId, list);
+        if (typeBucket !== null) typeBucket.push(resourceId);
+      } else {
+        list.push(entry);
+        if (typeBucket !== null && list[0]._keyIdx !== key) typeBucket.push(resourceId);
+      }
     }
   }
+  _lookupTypeBucket(prefix, entryName) {
+    let idx = this._byTypeIndex?.get(prefix);
+    if (idx === undefined) {
+      const bucket = this._byType?.get(prefix);
+      if (bucket === undefined) return undefined;
+      idx = new Map();
+      const entriesMap = this.entries;
+      for (let i = 0; i < bucket.length; i++) {
+        const id = bucket[i], list = entriesMap.get(id);
+        if (!list) continue;
+        const n0 = list[0].name;
+        idx.set(n0, id);
+        for (let j = 1; j < list.length; j++) if (list[j]._keyIdx !== list[0]._keyIdx) idx.set(list[j].name, id);
+      }
+      (this._byTypeIndex ??= new Map()).set(prefix, idx);
+    }
+    return idx.get(entryName);
+  }
   findId(name) {
-    const direct = this.names.get(name);
-    if (direct !== undefined) return direct;
+    if (this._names !== null) {
+      const direct = this._names.get(name);
+      if (direct !== undefined) return direct;
+    }
     let cache = FIND_ID_CACHE.get(this);
     if (cache) { const hit = cache.get(name); if (hit !== undefined) return hit; }
     let res = null;
-    if (typeof name === 'string' && !name.includes(':')) {
-      for (let i = 0; i < this.packages.length; i++) {
-        const qualified = this.names.get(`${this.packages[i].name}:${name}`);
-        if (qualified !== undefined) { res = qualified; break; }
+    if (typeof name === 'string') {
+      if (this._names === null && this._byType !== null) {
+        const slash = name.indexOf('/');
+        if (slash > 0) {
+          const colon = name.indexOf(':');
+          const entryName = name.slice(slash + 1);
+          if (colon >= 0 && colon < slash) {
+            const hit = this._lookupTypeBucket(name.slice(0, slash + 1), entryName);
+            if (hit !== undefined) res = hit;
+          } else if (colon < 0) {
+            const suffix = `${name.slice(0, slash)}/`;
+            for (let i = 0; i < this.packages.length; i++) {
+              const hit = this._lookupTypeBucket(`${this.packages[i].name}:${suffix}`, entryName);
+              if (hit !== undefined) { res = hit; break; }
+            }
+          }
+        } else {
+          const hit = this.names.get(name);
+          if (hit !== undefined) res = hit;
+        }
+      } else {
+        const namesMap = this.names;
+        const direct = namesMap.get(name);
+        if (direct !== undefined) res = direct;
+        else if (!name.includes(':')) {
+          for (let i = 0; i < this.packages.length; i++) {
+            const qualified = namesMap.get(`${this.packages[i].name}:${name}`);
+            if (qualified !== undefined) { res = qualified; break; }
+          }
+        }
       }
     }
     if (!cache) FIND_ID_CACHE.set(this, cache = new Map());
@@ -510,10 +820,12 @@ export class AndroidResources {
     if (!variants) return this.options.resolveExternal?.(id) ?? { id, kind: 'unresolved', value: null, reason: this.absentReason(id), absence: this.absentKind(id), absent: this.absentKind(id) === 'entry' }   // absent: an id of a loaded package that none of its installed tables defines;
     const selected = this.selectVariant(id), chooser = typeof this.options.chooseConfiguration === 'function';
     if (!selected || !variants.includes(selected)) return { id, kind: 'unresolved', value: null, reason: chooser ? 'No compatible resource variant for the explicit device configuration' : 'No unqualified resource variant; explicit configuration selection required', absence: chooser ? 'variant' : 'selection', absent: false, variants: variants.map((entry) => entry.config) };
-    if (selected.kind !== 'reference') return { ...selected };
+    const plain = typeof selected.toPlain === 'function' ? selected.toPlain() : selected;
+    if (plain.kind === 'bag') return plain;
+    if (plain.kind !== 'reference') return plain === selected ? { ...selected } : plain;
     const chain = new Set(visited); chain.add(id);
-    const resolved = this.resolve(selected.reference, chain);
-    return { ...selected, kind: resolved.kind, value: resolved.value, reference: selected.reference, resolved, reason: resolved.reason, ...(resolved.absence ? { absence: resolved.absence, absent: resolved.absent } : {}) };
+    const resolved = this.resolve(plain.reference, chain);
+    return { ...plain, kind: resolved.kind, value: resolved.value, reference: plain.reference, resolved, reason: resolved.reason, ...(resolved.absence ? { absence: resolved.absence, absent: resolved.absent } : {}) };
   }
   parseLayout(bytes) {
     const r = new Reader(bytes), root = r.chunk(0);

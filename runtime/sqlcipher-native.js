@@ -1,5 +1,5 @@
-import { APKError } from './apk-error.js?v=2c2fcd735e78';
-import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=2c2fcd735e78';
+import { APKError } from './apk-error.js?v=d33c2fb27420';
+import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=d33c2fb27420';
 
 // SQLCipher for Android: System.loadLibrary("sqlcipher").
 //
@@ -43,10 +43,25 @@ export function detectSqlcipher(program) {
   for (const spec of SQLCIPHER_ARTIFACTS) {
     if (!program.classes.has(spec.entry)) continue;
     const natives = [];
-    for (const name of program.classes.keys()) {
-      if (!name.startsWith(spec.prefix)) continue;
+    const seen = new Set();
+    const visit = name => {
+      if (seen.has(name)) return; seen.add(name);
       const cls = program.classes.get(name);
+      if (!cls) return;
       for (const { method, flags } of cls.methods.values()) if (flags & NATIVE) natives.push(`${name}.${method.name}${method.signature}`);
+    };
+    const allFiles = [...(program.files ?? []), ...(program.dynamicFiles ?? [])];
+    if (allFiles.length && allFiles.every(({ dex }) => dex.typesSorted && dex.classes.byType !== null)) {
+      for (const { dex } of allFiles) {
+        const byType = dex.classes.byType, n = dex.typeTable.length;
+        for (let ti = dex.typeLowerBound(spec.prefix); ti < n; ti++) {
+          const name = dex.typeAt(ti);
+          if (!name.startsWith(spec.prefix)) break;
+          if (byType[ti] >= 0) visit(name);
+        }
+      }
+    } else {
+      for (const name of program.classes.keys()) if (name.startsWith(spec.prefix)) visit(name);
     }
     natives.sort();
     found.push({ artifact: spec.artifact, version: buildConfigVersion(program, spec.buildConfig), natives });
