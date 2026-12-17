@@ -42,7 +42,8 @@ export function sectionSummaries($) {
   const text = id => $(id)?.textContent?.trim() ?? '', on = id => $(id)?.checked === true, value = id => $(id)?.value ?? '';
   const device = [text('device-summary')];
   if (on('dev-microg')) device.push('microG'); if (on('dev-arm64')) device.push('ARM64'); if (on('dev-gles-cpu')) device.push('GLES on CPU'); if (on('dev-id-on')) device.push('custom identity');
-  const app = [text('perms-summary') === 'no app' ? '' : `permissions ${text('perms-summary')}`, text('cam-summary') === 'test pattern' ? '' : `camera: ${text('cam-summary')}`].filter(Boolean);
+  const ads = text('ads-summary');
+  const app = [text('perms-summary') === 'no app' ? '' : `permissions ${text('perms-summary')}`, text('cam-summary') === 'test pattern' ? '' : `camera: ${text('cam-summary')}`, ads && ads !== 'off' && ads !== 'SDK detected · off' ? `ads: ${ads}` : ''].filter(Boolean);
   const files = text('files-summary'), appdata = text('appdata-summary');
   const data = [files && files !== 'none' ? `${files.split(' · ')[0]} file${files.startsWith('1 ') ? '' : 's'}` : '', appdata && appdata !== '—' ? appdata : '', on('keep-app-data') ? '' : 'not kept'].filter(Boolean);
   const engine = value('vm-engine') === 'js' ? 'JS VM' : 'Wasm core', tolerant = { off: 'strict', void: 'tolerant: void', primitives: '', all: 'tolerant: all' }[value('tolerate-missing')] ?? '';
@@ -64,7 +65,7 @@ export function sectionSummaries($) {
 }
 
 /** The badges and status lines a summary reads; a change in any of them recomputes the summaries. */
-const WATCHED = ['device-summary', 'dev-microg-summary', 'perms-summary', 'cam-summary', 'files-summary', 'appdata-summary', 'hm-summary', 'em-summary', 'ov-summary', 'ia-summary', 'pl-summary', 'mcp-summary', 'dev-proxy-note'];
+const WATCHED = ['device-summary', 'dev-microg-summary', 'perms-summary', 'cam-summary', 'ads-summary', 'files-summary', 'appdata-summary', 'hm-summary', 'em-summary', 'ov-summary', 'ia-summary', 'pl-summary', 'mcp-summary', 'dev-proxy-note'];
 
 /**
  * Wires the panel: the filter box (#cp-filter) and the section summaries. `root` is #control-panel. Returns { filter(query), refresh() } for tests and other modules.

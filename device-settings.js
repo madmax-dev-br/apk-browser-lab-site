@@ -1,14 +1,15 @@
-import { coreMemorySetting } from './core-memory.js?v=d33c2fb27420';
-import { isMemoryStep } from './memory-budget.js?v=d33c2fb27420';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=d33c2fb27420';
-import { sanitizeHostMap } from './host-map.js?v=d33c2fb27420';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=d33c2fb27420';
-import { sanitizeLocation } from './runtime-permissions.js?v=d33c2fb27420';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=d33c2fb27420';
-import { sanitizeMicrogServices } from './microg-services.js?v=d33c2fb27420';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=d33c2fb27420';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=d33c2fb27420';
-import { checkCustomIdentity } from './device-identity.js?v=d33c2fb27420';
+import { coreMemorySetting } from './core-memory.js?v=7b4c3919e508';
+import { isMemoryStep } from './memory-budget.js?v=7b4c3919e508';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=7b4c3919e508';
+import { sanitizeHostMap } from './host-map.js?v=7b4c3919e508';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=7b4c3919e508';
+import { sanitizeLocation } from './runtime-permissions.js?v=7b4c3919e508';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=7b4c3919e508';
+import { sanitizeMicrogServices } from './microg-services.js?v=7b4c3919e508';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=7b4c3919e508';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=7b4c3919e508';
+import { checkCustomIdentity } from './device-identity.js?v=7b4c3919e508';
+import { sanitizeAdsConfig } from './google-ads-config.js?v=7b4c3919e508';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };
@@ -96,6 +97,7 @@ export function sanitizeSettings(input = {}) {
   out.microg = input.microg === true;   // "Com microG" (src/microg-device.js, docs/MICROG.md): off by default; read by the next load (the Worker installs the microG packages), never applied live
   out.customIdentity = sanitizeCustomIdentity(input.customIdentity);   // "Custom device identity" (src/device-identity.js checkCustomIdentity): off by default, only what the user typed; read by the next load, never applied live
   out.microgServices = sanitizeMicrogServices(input.microgServices);  // "microG services" (src/microg-services.js): each online service of microG off by default; read by the next load and sent live to a VM that runs microG (vm.setMicrogServices), never part of the device model
+  out.ads = sanitizeAdsConfig(input.ads, { defaultEnabled: false });  // "Google Ads" (src/google-ads-config.js): opt-in Google Mobile Ads test engine settings, applied at load and live via vm.setAdsConfig, never part of the device model
   if (typeof input.locale === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(input.locale)) out.locale = input.locale;
   if (typeof input.timeZone === 'string' && input.timeZone.length < 64) { try { if (input.timeZone) new Intl.DateTimeFormat('en-US', { timeZone: input.timeZone }); out.timeZone = input.timeZone; } catch { /* unknown zone: keep default */ } }
   if (input.battery && typeof input.battery === 'object') { out.battery.level = Math.min(100, Math.max(0, Math.round(Number(input.battery.level) || 0))); out.battery.charging = !!input.battery.charging; }
@@ -104,7 +106,7 @@ export function sanitizeSettings(input = {}) {
 /** A new user's device reaches every host (allowedHosts = ['*']); sanitizeSettings({}) alone stays the closed policy so embedders that pass no network config keep it. */
 /** The lab page's defaults: every host allowed, animations at 1× (as a device ships), every frame drawn at full resolution, moving or new (raster: motionScale 1, navigation off). */
 /** The parallel relay channel is on (it applies only through the APK Lab Relay; the 2026-11-20 default). */
-export function defaultDeviceSettings() { return sanitizeSettings({ network: { allowedHosts: ['*'], relayChannel: true, clientCertAuto: true }, animatorScale: 1 }); }
+export function defaultDeviceSettings() { return sanitizeSettings({ network: { allowedHosts: ['*'], relayChannel: true, clientCertAuto: true }, animatorScale: 1, ads: { enabled: true } }); }
 /** Stored-settings format: 2 since the "allow every host" option became the default; a record without the marker was saved by a page that only knew the closed allow list.
  * 3 since the engine and the renderer are choices of the Execução panel with new defaults (the WebAssembly core, the GPU): an older record held the old defaults, not a choice.
  * 4 since animations are off and the moving screen is drawn at 35% by default: an older record held the old defaults (1× and 50%), not a choice.
@@ -113,7 +115,7 @@ export function defaultDeviceSettings() { return sanitizeSettings({ network: { a
  * 6 since animations are back at 1× by default: an older record held 0 (off) as the default, not a choice.
  * 7 since the parallel relay channel is on by default and the relay has no token (2026-11-20): an older record held the channel off as the default, not a choice, and a Proxy
  *   holding the APK Lab Relay's old token address on the default port (http://127.0.0.1:8787/<token>/?url={url}) is emptied, so the relay is found by itself. */
-export const SETTINGS_VERSION = 7;
+export const SETTINGS_VERSION = 8;
 /** The address an older relay printed for the default port, with its token: the relay the page now finds by itself. */
 const OLD_DEFAULT_RELAY = /^http:\/\/(?:127\.0\.0\.1|localhost):8787\/[A-Za-z0-9_-]{8,128}\/\?url=\{url\}$/;
 export function loadDeviceSettings() {
@@ -127,6 +129,7 @@ export function loadDeviceSettings() {
     if (stored && typeof stored === 'object' && !(stored.version >= 6)) stored.animatorScale = 1;   // the defaults of each version apply once; what the user picks afterwards is kept
     if (stored && typeof stored === 'object' && !(stored.version >= 5)) stored.raster = { ...(stored.raster ?? {}), motionScale: 1, navigation: false };
     if (stored && typeof stored === 'object' && !(stored.version >= 7)) { const network = { ...(stored.network ?? {}), relayChannel: true }; if (OLD_DEFAULT_RELAY.test(String(network.proxyUrl ?? '').trim())) network.proxyUrl = ''; stored.network = network; }
+    if (stored && typeof stored === 'object' && !(stored.version >= 8) && !stored.ads) stored.ads = { enabled: true };
     return sanitizeSettings(stored);
   } catch { return defaultDeviceSettings(); }
 }
@@ -137,4 +140,4 @@ export { resolveDevice, checkCustomScreen };
 /** The part of the settings the running app's Configuration/device model reads (src/device-profile.js resolveDevice): a change of anything else (motion/still
  * resolution, renderer, time per event: side calls; memory, core memory, engine: next load) needs no exclusive 'device' VM operation. */
 export function vmDeviceModel(settings) { const { raster, eventSeconds, memoryMiB, coreMemory, engine, ...device } = deviceForVM(settings); return device; }
-export function deviceForVM(settings) { const { location, renderer, headlessRender, microg, microgServices, customIdentity, arm64Native, arm64Translate, glesCpu, hardwareWindow, schedulingOf25, prepareFromLastRun, layoutBounds, frameGraph, ...device } = settings; return device; }   // layoutBounds and frameGraph: page overlays, the app never sees them (turning one on is not a Configuration change); microg: a load option (the installed packages), not part of the device model
+export function deviceForVM(settings) { const { location, ads, renderer, headlessRender, microg, microgServices, customIdentity, arm64Native, arm64Translate, glesCpu, hardwareWindow, schedulingOf25, prepareFromLastRun, layoutBounds, frameGraph, ...device } = settings; return device; }   // layoutBounds and frameGraph: page overlays, the app never sees them (turning one on is not a Configuration change); microg: a load option (the installed packages), not part of the device model

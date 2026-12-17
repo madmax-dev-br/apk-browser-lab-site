@@ -1,6 +1,6 @@
 // Saved virtual device profiles and per-instance storage naming (multi-device support).
 // Pure and DOM-free; no process.*.
-import { defaultDeviceSettings, loadDeviceSettings, saveDeviceSettings, sanitizeSettings, SETTINGS_VERSION } from './device-settings.js?v=d33c2fb27420';
+import { defaultDeviceSettings, loadDeviceSettings, saveDeviceSettings, sanitizeSettings, SETTINGS_VERSION } from './device-settings.js?v=7b4c3919e508';
 
 export const DEFAULT_PROFILE_ID = 'default';
 export const DEVICES_STORAGE_KEY = 'apkweb.devices.v1';

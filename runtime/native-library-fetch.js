@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=d33c2fb27420';
-import { buildElfDescriptor } from './native-descriptor.js?v=d33c2fb27420';
-import { sha256Hex } from './sha256-sync.js?v=d33c2fb27420';
-import { withVariants } from './native-provider-variants.js?v=d33c2fb27420';
-import { parseWasm } from './wasm-dylink.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=7b4c3919e508';
+import { buildElfDescriptor } from './native-descriptor.js?v=7b4c3919e508';
+import { sha256Hex } from './sha256-sync.js?v=7b4c3919e508';
+import { withVariants } from './native-provider-variants.js?v=7b4c3919e508';
+import { parseWasm } from './wasm-dylink.js?v=7b4c3919e508';
 
 // Browser-side provider of the lab's wasm32 native libraries (vendor/native-libs/wasm32, published next to the page by scripts/build-web.mjs).
 //

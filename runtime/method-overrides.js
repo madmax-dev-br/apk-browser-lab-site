@@ -10,7 +10,7 @@
 // callers, frameless getters and shapes) are reset by `updateHooks` for the methods whose change was added or removed, so their next call goes through dispatchCore too; a call
 // that dispatchCore answers through a hook never fills a cache. The WebAssembly core routes every hooked method's calls to dispatchCore (vmcore/js/host-bridge.js syncRouting).
 // Runs in the Worker and in Node tests: no DOM, no process.*.
-import { PendingCall, BodyInvoke } from './interpreter.js?v=d33c2fb27420';
+import { PendingCall, BodyInvoke } from './interpreter.js?v=7b4c3919e508';
 
 const PRIMITIVES = { Z: 'boolean', B: 'byte', S: 'short', C: 'char', I: 'int', J: 'long', F: 'float', D: 'double', V: 'void' };
 const JAVA_PRIMITIVES = Object.fromEntries(Object.entries(PRIMITIVES).map(([smali, name]) => [name, smali]));
@@ -218,6 +218,14 @@ export function setMethodInterceptor(rt, key, fn) {
 export function setMethodInterceptors(runtime, keys, fn) {
   const map = runtime.methodInterceptors ?? new Map(), changed = new Set(keys); if (!changed.size) return;
   for (const key of changed) if (fn) map.set(key, fn); else map.delete(key);
+  runtime.methodInterceptors = map.size ? map : null;
+  resetCachedSites(runtime, changed); runtime.onMethodHooksChanged?.();
+}
+/** Many distinct [key, fn] interceptors installed in one batch: one call-site reset and one core routing sync. */
+export function setMethodInterceptorMap(runtime, entries) {
+  const map = runtime.methodInterceptors ?? new Map(), changed = new Set();
+  for (const [key, fn] of entries) { if (fn) map.set(key, fn); else map.delete(key); changed.add(key); }
+  if (!changed.size) return;
   runtime.methodInterceptors = map.size ? map : null;
   resetCachedSites(runtime, changed); runtime.onMethodHooksChanged?.();
 }

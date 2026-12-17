@@ -1,17 +1,18 @@
 // The compact block at the very top of "Copy diagnostics" and "Screen state": what a person photographing the screen needs first -- memory, who holds it, the one-line uncaught exceptions,
 // the main thread and the busiest methods. The long sections (threads, queue, profile, log) follow it.
-import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=d33c2fb27420';
-import { staticRetentionLines } from './heap-gc.js?v=d33c2fb27420';
-import { overrideSummaryLines } from './method-overrides.js?v=d33c2fb27420';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=d33c2fb27420';
-import { endpointMockSummaryLines } from './endpoint-mocks.js?v=d33c2fb27420';
-import { blockedCallSummaryLines } from './blocked-calls.js?v=d33c2fb27420';
-import { configImportSummaryLines } from './config-import-note.js?v=d33c2fb27420';
-import { networkRouteSummaryLines } from './network-routes.js?v=d33c2fb27420';
-import { hostMapSummaryLines } from './host-map.js?v=d33c2fb27420';
-import { attributeGap } from './worker-task-log.js?v=d33c2fb27420';
-import { loadImageText } from './load-image.js?v=d33c2fb27420';
-import { identityText } from './device-identity.js?v=d33c2fb27420';
+import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=7b4c3919e508';
+import { staticRetentionLines } from './heap-gc.js?v=7b4c3919e508';
+import { overrideSummaryLines } from './method-overrides.js?v=7b4c3919e508';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=7b4c3919e508';
+import { endpointMockSummaryLines } from './endpoint-mocks.js?v=7b4c3919e508';
+import { blockedCallSummaryLines } from './blocked-calls.js?v=7b4c3919e508';
+import { configImportSummaryLines } from './config-import-note.js?v=7b4c3919e508';
+import { networkRouteSummaryLines } from './network-routes.js?v=7b4c3919e508';
+import { hostMapSummaryLines } from './host-map.js?v=7b4c3919e508';
+import { attributeGap } from './worker-task-log.js?v=7b4c3919e508';
+import { loadImageText } from './load-image.js?v=7b4c3919e508';
+import { identityText } from './device-identity.js?v=7b4c3919e508';
+import { adsSummaryLines } from './google-ads-host.js?v=7b4c3919e508';
 const dotted = type => String(type ?? '?').replace(/^L|;$/g, '').replaceAll('/', '.');
 const MiB = 1048576, BYTES_PER_OBJECT = 1600;
 
@@ -82,6 +83,7 @@ export function reportSummary(runtime, { heartbeat = null, error = null, tela = 
     out.push(s.active === 'gpu' ? `Rendering: GPU (experimental, ${s.api ?? 'WebGL'}${s.gpuRenderer ? `, ${s.gpuRenderer}` : ''}): ${s.frames} frames, ${s.gpuMs} ms, max ${s.maxMs} ms${s.recoveries ? `; ${s.recoveries} lost WebGL context(s) replaced, the last: ${s.lastLoss}` : ''}` : s.requested === 'gpu' || s.reason ? `Rendering: CPU — GPU unavailable: ${s.reason ?? 'unknown'}` : 'Rendering: CPU (default)');
   });
   part(() => { const lines = overrideSummaryLines(runtime); if (lines) out.push(...lines); });   // debugging tool in use: never silent (src/method-overrides.js)
+  part(() => { const lines = adsSummaryLines(runtime); if (lines.length) out.push(...lines); });   // Google Ads test engine when active: never silent (src/google-ads-host.js)
   part(() => { const lines = entryEditLines(runtime); if (lines) out.push(...lines); });   // APK files edited by the user in the Code browser (src/code-service.js): never silent
   part(() => { const line = ignoredActivitiesLine(runtime); if (line) out.push(line); });   // debugging tool in use: never silent (src/ignored-activities.js)
   part(() => { const lines = endpointMockSummaryLines(runtime); if (lines) out.push(...lines); });

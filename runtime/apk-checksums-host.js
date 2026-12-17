@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=d33c2fb27420';
-import { createHostRegistry } from './host-contract.js?v=d33c2fb27420';
-import { GC_ROOTS } from './heap-gc.js?v=d33c2fb27420';
-import { CONTENT_DIGEST, TYPE, TYPE_NAMES, digestSteps, merkleSteps, signatureContentDigests } from './apk-checksums.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=7b4c3919e508';
+import { createHostRegistry } from './host-contract.js?v=7b4c3919e508';
+import { GC_ROOTS } from './heap-gc.js?v=7b4c3919e508';
+import { CONTENT_DIGEST, TYPE, TYPE_NAMES, digestSteps, merkleSteps, signatureContentDigests } from './apk-checksums.js?v=7b4c3919e508';
 
 // PackageManager.requestChecksums (API 31+) with android.content.pm.Checksum / ApkChecksum, as ApplicationPackageManager and PackageManagerService/ApkChecksums (android-13.0.0_r1) answer for an app that
 // was side-loaded (no installer: no installer-provided checksums, so the trusted-installer part is empty):

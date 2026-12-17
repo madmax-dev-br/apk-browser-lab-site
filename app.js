@@ -1,79 +1,80 @@
-import { APKWorkerClient } from './apk-worker-client.js?v=d33c2fb27420';
-import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=d33c2fb27420';
-import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=d33c2fb27420';
-import { drawFrameGraph } from './frame-graph.js?v=d33c2fb27420';
-import { clientIdentityStatus } from './client-identity.js?v=d33c2fb27420';
-import { loadDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=d33c2fb27420';
-import { DEFAULT_PROFILE_ID, COMPACT_CORE_MEMORY, createFleetStore, storageDbForInstance, instanceLabel, nextSlotIndex } from './device-fleet.js?v=d33c2fb27420';
-import { createFleetUI } from './device-fleet-ui.js?v=d33c2fb27420';
-import { initCollapsibleSections } from './panel-sections.js?v=d33c2fb27420';
-import { warmupLabel } from './warmup.js?v=d33c2fb27420';
-import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=d33c2fb27420';
-import { ISO_COUNTRIES } from './iso-codes-data.js?v=d33c2fb27420';
-import { initHelpTips } from './help-tips.js?v=d33c2fb27420';
-import { initControlPanelUI } from './control-panel-ui.js?v=d33c2fb27420';
-import { createToolDock } from './tool-dock.js?v=d33c2fb27420';
-import { createPermissionsPanel } from './permissions-panel.js?v=d33c2fb27420';
-import { createSharedFilesPanel } from './shared-files-panel.js?v=d33c2fb27420';
-import { createAppDataPanel } from './app-data-panel.js?v=d33c2fb27420';
-import { createCameraLab } from './camera-lab.js?v=d33c2fb27420';
-import { createOverridesPanel } from './overrides-panel.js?v=d33c2fb27420';
-import { createMethodHooksPanel } from './method-hooks-panel.js?v=d33c2fb27420';
-import { createCodeTool } from './code-tool-loader.js?v=d33c2fb27420';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
-import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=d33c2fb27420';
-import { createMicrogServicesPanel } from './microg-services-panel.js?v=d33c2fb27420';
-import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=d33c2fb27420';
-import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=d33c2fb27420';
-import { MICROG_SERVICES } from './microg-services.js?v=d33c2fb27420';
-import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=d33c2fb27420';
-import { createOrientationLock } from './orientation-lock.js?v=d33c2fb27420';
-import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=d33c2fb27420';
-import { createHostMapPanel } from './host-map-panel.js?v=d33c2fb27420';
-import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=d33c2fb27420';
-import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=d33c2fb27420';
-import { MAX_PLUGINS } from './plugin-store.js?v=d33c2fb27420';
-import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=d33c2fb27420';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=d33c2fb27420';
-import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=d33c2fb27420';
-import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=d33c2fb27420';
-import { isCrossOriginIsolated, coopSupport, ensureCoopIsolation, disableCoopIsolation, clearCoopReloadGuard } from './coop-isolation.js?v=d33c2fb27420';
-import { createDeviceView, createViewState, whenVmFree } from './device-view.js?v=d33c2fb27420';
-import { createTaskSwitcher } from './task-switcher.js?v=d33c2fb27420';
-import { createDeviceZoom } from './device-zoom.js?v=d33c2fb27420';
-import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=d33c2fb27420';
-import { formatApiGapReport } from './api-gap-scan.js?v=d33c2fb27420';
-import { createLogcatPanel, createLogcatStore } from './logcat-panel.js?v=d33c2fb27420';
-import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=d33c2fb27420';
-import { createNetlogPanel, createNetlogStore, addAllowedHost } from './netlog-panel.js?v=d33c2fb27420';
-import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=d33c2fb27420';
-import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=d33c2fb27420';
-import { createAppPalette } from './app-palette.js?v=d33c2fb27420';
-import { createScreenRecorder } from './screen-recorder.js?v=d33c2fb27420';
-import { createDeviceMedia } from './device-media.js?v=d33c2fb27420';
-import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=d33c2fb27420';
-import { createExtensionStore } from './extension-store.js?v=d33c2fb27420';
-import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=d33c2fb27420';
-import { createAdb } from './adb-commands.js?v=d33c2fb27420';
-import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=d33c2fb27420';
-import { createCustomIdentityPanel } from './custom-identity-panel.js?v=d33c2fb27420';
-import { createAdbTerminal } from './adb-terminal.js?v=d33c2fb27420';
-import { memorySummary } from './worker-memory.js?v=d33c2fb27420';
-import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=d33c2fb27420';
-import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=d33c2fb27420';
-import { createRelayAdb, relayAdbBase } from './relay-adb.js?v=d33c2fb27420';
-import { createPluginNetRoutes } from './plugin-net-routes.js?v=d33c2fb27420';
-import { createModalHost } from './lab-modal.js?v=d33c2fb27420';
-import { openPackageModal, defaultActivity } from './package-modal.js?v=d33c2fb27420';
-import { createCustomScreenPanel } from './custom-screen-panel.js?v=d33c2fb27420';
-import { createDeviceFullscreen } from './device-fullscreen.js?v=d33c2fb27420';
-import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=d33c2fb27420';
-import { createDragLayer } from './lab-drag.js?v=d33c2fb27420';
-import { createLabScroll } from './lab-scroll.js?v=d33c2fb27420';
-import { createGlSurfaces } from './gl-surfaces.js?v=d33c2fb27420';
-import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=d33c2fb27420';
-import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=d33c2fb27420';
-import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=d33c2fb27420';
-import { resolveIntentFields } from './intent-resolver.js?v=d33c2fb27420';
+import { APKWorkerClient } from './apk-worker-client.js?v=7b4c3919e508';
+import { layoutBoundsRects, drawLayoutBounds } from './layout-bounds.js?v=7b4c3919e508';
+import { FrameMeter, SAMPLE_MS } from './frame-meter.js?v=7b4c3919e508';
+import { drawFrameGraph } from './frame-graph.js?v=7b4c3919e508';
+import { clientIdentityStatus } from './client-identity.js?v=7b4c3919e508';
+import { loadDeviceSettings, sanitizeSettings, defaultDeviceSettings, resolveDevice, deviceForVM, vmDeviceModel, DEFAULT_ENGINE, proxyState, relayChannelState, customIdentityForLoad, sanitizeCustomIdentity } from './device-settings.js?v=7b4c3919e508';
+import { DEFAULT_PROFILE_ID, COMPACT_CORE_MEMORY, createFleetStore, storageDbForInstance, instanceLabel, nextSlotIndex } from './device-fleet.js?v=7b4c3919e508';
+import { createFleetUI } from './device-fleet-ui.js?v=7b4c3919e508';
+import { initCollapsibleSections } from './panel-sections.js?v=7b4c3919e508';
+import { warmupLabel } from './warmup.js?v=7b4c3919e508';
+import { createApkShelf, indexedDbShelfBackend, printableShelfId, resolveShelfApp } from './apk-shelf.js?v=7b4c3919e508';
+import { ISO_COUNTRIES } from './iso-codes-data.js?v=7b4c3919e508';
+import { initHelpTips } from './help-tips.js?v=7b4c3919e508';
+import { initControlPanelUI } from './control-panel-ui.js?v=7b4c3919e508';
+import { createToolDock } from './tool-dock.js?v=7b4c3919e508';
+import { createPermissionsPanel } from './permissions-panel.js?v=7b4c3919e508';
+import { createSharedFilesPanel } from './shared-files-panel.js?v=7b4c3919e508';
+import { createAppDataPanel } from './app-data-panel.js?v=7b4c3919e508';
+import { createCameraLab } from './camera-lab.js?v=7b4c3919e508';
+import { createOverridesPanel } from './overrides-panel.js?v=7b4c3919e508';
+import { createMethodHooksPanel } from './method-hooks-panel.js?v=7b4c3919e508';
+import { createCodeTool } from './code-tool-loader.js?v=7b4c3919e508';   // the Code tool and the debugger: their modules load on first use (src/code-tool-loader.js)
+import { createMicrogEntriesPanel } from './microg-entries-panel.js?v=7b4c3919e508';
+import { createMicrogServicesPanel } from './microg-services-panel.js?v=7b4c3919e508';
+import { microgDataText, canClearMicrogData } from './microg-data-panel.js?v=7b4c3919e508';
+import { canAddGoogleAccount, googleAccountText } from './microg-account-panel.js?v=7b4c3919e508';
+import { MICROG_SERVICES } from './microg-services.js?v=7b4c3919e508';
+import { createMicrogSettingsDialog } from './microg-settings-dialog.js?v=7b4c3919e508';
+import { createOrientationLock } from './orientation-lock.js?v=7b4c3919e508';
+import { createIgnoredActivitiesPanel } from './ignored-activities-panel.js?v=7b4c3919e508';
+import { createHostMapPanel } from './host-map-panel.js?v=7b4c3919e508';
+import { createEndpointMocksPanel } from './endpoint-mocks-panel.js?v=7b4c3919e508';
+import { createBlockedCallsPanel } from './blocked-calls-panel.js?v=7b4c3919e508';
+import { createAdsPanel } from './ads-panel.js?v=7b4c3919e508';
+import { MAX_PLUGINS } from './plugin-store.js?v=7b4c3919e508';
+import { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } from './config-bundle.js?v=7b4c3919e508';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=7b4c3919e508';
+import { MEMORY_STEPS_MIB, memoryBudget } from './memory-budget.js?v=7b4c3919e508';
+import { CORE_MEMORY_DEFAULT, checkCoreMemory, sameCoreMemory } from './core-memory.js?v=7b4c3919e508';
+import { isCrossOriginIsolated, coopSupport, ensureCoopIsolation, disableCoopIsolation, clearCoopReloadGuard } from './coop-isolation.js?v=7b4c3919e508';
+import { createDeviceView, createViewState, whenVmFree } from './device-view.js?v=7b4c3919e508';
+import { createTaskSwitcher } from './task-switcher.js?v=7b4c3919e508';
+import { createDeviceZoom } from './device-zoom.js?v=7b4c3919e508';
+import { buildDiagnosticReport, causeOf } from './diagnostic-report.js?v=7b4c3919e508';
+import { formatApiGapReport } from './api-gap-scan.js?v=7b4c3919e508';
+import { createLogcatPanel, createLogcatStore } from './logcat-panel.js?v=7b4c3919e508';
+import { createComposeInspectorPanel, flattenViews, buildLayoutBoundsElements } from './compose-inspector-panel.js?v=7b4c3919e508';
+import { createNetlogPanel, createNetlogStore, addAllowedHost } from './netlog-panel.js?v=7b4c3919e508';
+import { createPluginHost, layoutBoundsElementOut } from './plugin-host.js?v=7b4c3919e508';
+import { captureImage, paintScreen, drawnByDom, renderDomElement } from './screen-capture.js?v=7b4c3919e508';
+import { createAppPalette } from './app-palette.js?v=7b4c3919e508';
+import { createScreenRecorder } from './screen-recorder.js?v=7b4c3919e508';
+import { createDeviceMedia } from './device-media.js?v=7b4c3919e508';
+import { createPluginsPanel, powerStatsText } from './plugins-panel.js?v=7b4c3919e508';
+import { createExtensionStore } from './extension-store.js?v=7b4c3919e508';
+import { createMcpTools, waitScreenReady } from './mcp-tools.js?v=7b4c3919e508';
+import { createAdb } from './adb-commands.js?v=7b4c3919e508';
+import { identityProperties, identityText, customIdentityFor } from './device-identity.js?v=7b4c3919e508';
+import { createCustomIdentityPanel } from './custom-identity-panel.js?v=7b4c3919e508';
+import { createAdbTerminal } from './adb-terminal.js?v=7b4c3919e508';
+import { memorySummary } from './worker-memory.js?v=7b4c3919e508';
+import { createMcpLink, migrateMcpSettings, mcpServeCommand, mcpAgentSetup, MCP_AGENTS, mcpBridgePort } from './mcp-link.js?v=7b4c3919e508';
+import { createRelayDetector, localNetworkAccess, effectiveProxy, describeProxyForTrace } from './relay-detect.js?v=7b4c3919e508';
+import { createRelayAdb, relayAdbBase } from './relay-adb.js?v=7b4c3919e508';
+import { createPluginNetRoutes } from './plugin-net-routes.js?v=7b4c3919e508';
+import { createModalHost } from './lab-modal.js?v=7b4c3919e508';
+import { openPackageModal, defaultActivity } from './package-modal.js?v=7b4c3919e508';
+import { createCustomScreenPanel } from './custom-screen-panel.js?v=7b4c3919e508';
+import { createDeviceFullscreen } from './device-fullscreen.js?v=7b4c3919e508';
+import { createSideTabHost, createTabAction } from './lab-side-tabs.js?v=7b4c3919e508';
+import { createDragLayer } from './lab-drag.js?v=7b4c3919e508';
+import { createLabScroll } from './lab-scroll.js?v=7b4c3919e508';
+import { createGlSurfaces } from './gl-surfaces.js?v=7b4c3919e508';
+import { createHighlightLayer, createHighlightAction } from './lab-highlight.js?v=7b4c3919e508';
+import { createOverlayHost, createOverlayAction, frameGeometry } from './lab-overlays.js?v=7b4c3919e508';
+import { buildDeepLinkRequest, describeDeepLink } from './deep-link-panel.js?v=7b4c3919e508';
+import { resolveIntentFields } from './intent-resolver.js?v=7b4c3919e508';
 const $ = (id) => document.getElementById(id);
 const DEVICE_DOM_IDS = new Set([
   'android-device', 'android-screen', 'android-content', 'android-window-layer', 'android-action-mode-layer',
@@ -1029,7 +1030,7 @@ async function importSourceFor(session, source, autoRun = false) {
       textScale: Math.min(4, Math.max(1, Math.ceil(globalThis.devicePixelRatio || 1))),
       arm64Native: ds.settings.arm64Native === true, arm64Translate: ds.settings.arm64Translate !== false, glesCpu: ds.settings.glesCpu === true,
       hardwareWindow: ds.settings.hardwareWindow !== false, schedulingOf25: ds.settings.schedulingOf25 === true, prepareFromLastRun: ds.settings.prepareFromLastRun !== false,
-      microg: ds.settings.microg === true, microgServices: ds.settings.microgServices, customIdentity: s.runCustomIdentity, loadImage: ds.settings.loadImage === true,
+      microg: ds.settings.microg === true, microgServices: ds.settings.microgServices, customIdentity: s.runCustomIdentity, loadImage: ds.settings.loadImage === true, adsConfig: ds.settings.ads,
     });
     if (token !== s.operation) return;
     s.loadedEngine = engine; s.loadedRealThreads = realThreads; s.realThreadsStatus = result.realThreads ?? null;
@@ -1038,8 +1039,10 @@ async function importSourceFor(session, source, autoRun = false) {
     showAppData(result.appData, session);
     showMicrogData(result.microgData ?? null, session);
     s.rendererStatus = result.renderer ?? null;
+    s.adsState = result.adsState ?? null;
     if (session === activeSession) {
       showRealThreadsStatus(ds.settings); updateMicrogHint(ds.settings); showRendererStatus(result.renderer); updateVmMemoryHint();
+      adsPanel.updateState(s.adsState);
     }
     {
       const times = s.loadTimes, last = times.phases.at(-1);
@@ -1096,7 +1099,7 @@ function importSource(source, autoRun = false) { return importSourceFor(activeSe
  */
 async function bundleAsApk(file) {
   if (!/\.aab$/i.test(file.name)) return file;
-  const { appBundleToApk } = await import('./aab-bundle.js?v=d33c2fb27420');
+  const { appBundleToApk } = await import('./aab-bundle.js?v=7b4c3919e508');
   const { bytes, notes } = appBundleToApk(new Uint8Array(await file.arrayBuffer()));
   if (notes.length) console.warn(`App Bundle ${file.name}: ${notes.join('; ')}`);
   return new File([bytes], file.name.replace(/\.aab$/i, '.apk'), { type: 'application/vnd.android.package-archive' });
@@ -1546,7 +1549,7 @@ const adbDevice = {
     deviceView.queueComposeAction(field.ownerViewId, field.nodeId, 'ime', [op]); await flushPendingInputs();
     return op.kind === 'key' ? 'cursor key through the focused field\'s InputConnection (sendKeyEvent)' : op.kind === 'enter' ? 'keyboard action (Enter) on the focused field' : op.kind === 'commit' ? `"${character}" by the keyboard (commitText) in the focused field` : 'delete in the focused field';
   },
-  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=d33c2fb27420')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
+  async keyCode(name) { const table = (await import('./framework-constants-data.js?v=7b4c3919e508')).default.classes['android/view/KeyEvent'] ?? []; for (const group of table) for (const [constant, type, value] of group) if (constant === name && type === 'I') return value; return null; },
   async nav(button) {
     await waitIdle(); const done = await taskSwitcher?.navigate?.(button);
     if (!done) throw adbFail(button === 'back' ? 'BACK: there is no app in front.' : button === 'home' ? 'HOME: the device is already on the home screen.' : 'APP_SWITCH: there is no open app.');
@@ -1713,6 +1716,13 @@ window.apkLabToolDock = toolDock;   // test and console access
 const mocksPanel = createEndpointMocksPanel({ $, vm: apkVM });   // "Endpoint mocks" (src/endpoint-mocks.js): per package, applied live
 const blockedPanel = createBlockedCallsPanel({ $, vm: apkVM, trace: line => appendTrace(line) });   // "Blocked calls" (src/blocked-calls.js): per package, applied live; the Network panel's menu and MCP use it too
 const hostMapPanel = createHostMapPanel({ $, get: () => deviceState.settings.network.hostMap ?? [], set: rules => applyDeviceSettings(sanitizeSettings({ ...deviceState.settings, network: { ...deviceState.settings.network, hostMap: rules } })) });   // "Redirect hosts" (src/host-map.js): device settings, applied live
+const adsPanel = createAdsPanel({
+  $,
+  getConfig: () => deviceState.settings.ads,
+  onChange: ads => applyDeviceSettings(sanitizeSettings({ ...deviceState.settings, ads })),
+  onTrigger: action => apkVM.triggerAdsAction(action),
+  trace: line => appendTrace(line),
+});
 // ---- the Controls panel's ONE Export / Import (src/config-bundle.js): the device settings and what the Controls keep for the open app, in one versioned JSON document ----------------
 /** The confirmation before an import brings plugins (JavaScript the page runs): lists them (name, size, whether one is replaced, on or off) and the other parts of the same file; one yes covers the file. */
 function askPluginImport(plan, lines) {
@@ -1928,6 +1938,16 @@ function mountSessionUI(session, { primary = false } = {}) {
         if (chromeDue) { s._lastChromeAt = now; s._lastActivity = snapshot.activityName; }
         if (active) {
           showScreenReady(snapshot.screenReady); showWarmup(snapshot.warmup);
+          if (snapshot.adsState !== undefined) {
+            const prevLen = s.adsState?.events?.length ?? -1;
+            const prevLast = s.adsState?.events?.[prevLen - 1]?.id ?? -1;
+            const nextLen = snapshot.adsState?.events?.length ?? 0;
+            const nextLast = snapshot.adsState?.events?.[nextLen - 1]?.id ?? -1;
+            if (chromeDue || prevLen !== nextLen || prevLast !== nextLast || s.adsState?.initialized !== snapshot.adsState?.initialized) {
+              s.adsState = snapshot.adsState;
+              adsPanel.updateState(snapshot.adsState);
+            }
+          }
           if (chromeDue) {
             overridesPanel.hits(snapshot.methodOverrides); methodHooksPanel.update(snapshot.methodHooks); netRoutes.update(snapshot.netRoutes);
             microgEntriesPanel.update(snapshot.deviceOptions?.microg?.entryPoints ?? null);
@@ -2120,6 +2140,7 @@ function focusSession(id) {
   permissionsPanel?.detach(); filesPanel?.detach(); appDataPanel?.reset(); cameraLab?.detach();
   microgEntriesPanel?.reset(); overridesPanel?.detach(); methodHooksPanel?.vmEnded(); codeTool?.vmEnded();
   ignoredPanel?.detach(); mocksPanel?.detach(); blockedPanel?.detach();
+  adsPanel?.updateState(state.adsState ?? null);
   if (state.runtime && inv) {
     permissionsPanel?.attach(inv); filesPanel?.attach(); cameraLab?.attach();
     overridesPanel?.attach(inv); methodHooksPanel?.attach(inv); codeTool?.vmAttached(inv);
@@ -2266,7 +2287,7 @@ function writeDevicePanel(settings) {
 }
 function readDevicePanel() {
   return sanitizeSettings({ screen: $('dev-screen').value, customScreen: customScreenPanel.read(deviceState.settings.customScreen), orientation: $('dev-orientation').value, fontScale: Number($('dev-font').value), locale: `${$('dev-locale').value}-${$('dev-region')?.value || 'US'}`, darkTheme: $('dev-dark').checked, animatorScale: Number($('dev-animator').value),
-    hour24: $('dev-hour24').checked, timeZone: $('dev-tz').value, battery: { level: Number($('dev-battery').value), charging: $('dev-charging').checked }, connectivity: $('dev-network').value, navigation: $('dev-nav').value, layoutBounds: $('dev-layout-bounds').checked, frameGraph: $('dev-frame-graph').checked, arm64Native: $('dev-arm64')?.checked === true, arm64Translate: $('dev-arm64-translate')?.checked !== false, glesCpu: $('dev-gles-cpu')?.checked === true, hardwareWindow: $('vm-hardware-window') ? $('vm-hardware-window').checked : true, schedulingOf25: $('vm-scheduling-25') ? $('vm-scheduling-25').checked : false, prepareFromLastRun: $('vm-prepare-last-run') ? $('vm-prepare-last-run').checked : true, microg: $('dev-microg')?.checked === true, microgServices: microgServicesPanel.read(), customIdentity: customIdentityPanel().read(), loadImage: $('vm-load-image')?.checked === true, realThreads: URL_REAL_THREADS !== null ? deviceState.settings?.realThreads === true : $('vm-real-threads')?.checked === true, eventSeconds: Number($('vm-event-time')?.value ?? 0), raster: { motionScale: Number($('vm-raster-scale')?.value ?? 0.5), navigation: $('vm-raster-navigation')?.checked === true, stillScale: Number($('vm-raster-still')?.value ?? 1) }, renderer: $('vm-renderer')?.value ?? 'gpu', headlessRender: URL_HEADLESS !== null ? deviceState.settings?.headlessRender === true : $('vm-headless-render')?.checked === true, engine: URL_ENGINE ? deviceState.settings?.engine ?? DEFAULT_ENGINE : $('vm-engine')?.value ?? DEFAULT_ENGINE, coreMemory: readCoreMemory(), network: { allowedHosts: $('dev-hosts-all').checked ? ['*'] : $('dev-hosts').value.split(/[\s,]+/).filter(host => host !== '*'), proxyUrl: $('dev-proxy').value, hostMap: deviceState.settings.network?.hostMap ?? [], clientCertHosts: ($('dev-client-cert')?.value ?? '').split(/[\s,]+/).filter(Boolean), clientCertAuto: $('dev-client-cert-auto') ? $('dev-client-cert-auto').checked : true, relayChannel: $('dev-relay-channel')?.checked === true }, memoryMiB: Number($('vm-memory')?.value ?? 0), location: deviceState.settings.location });
+    hour24: $('dev-hour24').checked, timeZone: $('dev-tz').value, battery: { level: Number($('dev-battery').value), charging: $('dev-charging').checked }, connectivity: $('dev-network').value, navigation: $('dev-nav').value, layoutBounds: $('dev-layout-bounds').checked, frameGraph: $('dev-frame-graph').checked, arm64Native: $('dev-arm64')?.checked === true, arm64Translate: $('dev-arm64-translate')?.checked !== false, glesCpu: $('dev-gles-cpu')?.checked === true, hardwareWindow: $('vm-hardware-window') ? $('vm-hardware-window').checked : true, schedulingOf25: $('vm-scheduling-25') ? $('vm-scheduling-25').checked : false, prepareFromLastRun: $('vm-prepare-last-run') ? $('vm-prepare-last-run').checked : true, microg: $('dev-microg')?.checked === true, microgServices: microgServicesPanel.read(), customIdentity: customIdentityPanel().read(), loadImage: $('vm-load-image')?.checked === true, realThreads: URL_REAL_THREADS !== null ? deviceState.settings?.realThreads === true : $('vm-real-threads')?.checked === true, eventSeconds: Number($('vm-event-time')?.value ?? 0), raster: { motionScale: Number($('vm-raster-scale')?.value ?? 0.5), navigation: $('vm-raster-navigation')?.checked === true, stillScale: Number($('vm-raster-still')?.value ?? 1) }, renderer: $('vm-renderer')?.value ?? 'gpu', headlessRender: URL_HEADLESS !== null ? deviceState.settings?.headlessRender === true : $('vm-headless-render')?.checked === true, engine: URL_ENGINE ? deviceState.settings?.engine ?? DEFAULT_ENGINE : $('vm-engine')?.value ?? DEFAULT_ENGINE, coreMemory: readCoreMemory(), network: { allowedHosts: $('dev-hosts-all').checked ? ['*'] : $('dev-hosts').value.split(/[\s,]+/).filter(host => host !== '*'), proxyUrl: $('dev-proxy').value, hostMap: deviceState.settings.network?.hostMap ?? [], clientCertHosts: ($('dev-client-cert')?.value ?? '').split(/[\s,]+/).filter(Boolean), clientCertAuto: $('dev-client-cert-auto') ? $('dev-client-cert-auto').checked : true, relayChannel: $('dev-relay-channel')?.checked === true }, memoryMiB: Number($('vm-memory')?.value ?? 0), location: deviceState.settings.location, ads: deviceState.settings.ads });
 }
 // "VM memory": the Java heap budget (object limit) used at the next load; the VM limit of each step is memoryBudget({ override }).maxHeapObjects, the same rule the Worker applies (heapLimitFor).
 const vmMemoryLabel = mibValue => { const { maxHeapObjects } = memoryBudget({ override: mibValue }); return `${mibValue >= 1024 ? `${mibValue / 1024} GiB` : `${mibValue} MiB`} · ${maxHeapObjects.toLocaleString('en-US')} objects`; };
@@ -2402,9 +2423,14 @@ function applyDeviceSettings(settings, session = activeSession) {
   const headlessChanged = (ds.settings?.headlessRender === true) !== (settings.headlessRender === true);
   const timeChanged = (ds.settings?.eventSeconds ?? 0) !== (settings.eventSeconds ?? 0);
   const rasterChanged = JSON.stringify(ds.settings?.raster ?? null) !== JSON.stringify(settings.raster ?? null);
+  const adsChanged = JSON.stringify(ds.settings?.ads ?? null) !== JSON.stringify(settings.ads ?? null);
   const vmDeviceChanged = !ds.settings || JSON.stringify(vmDeviceModel(ds.settings)) !== JSON.stringify(vmDeviceModel(settings));
   ds.settings = settings;
   fleetStore.saveSettings(session.profileId, settings);
+  if (adsChanged && session.vm.worker) {
+    session.vm.setAdsConfig(settings.ads).then(st => { s.adsState = st; if (session === activeSession) adsPanel.updateState(st); }, () => {});
+  }
+  if (active && adsChanged) adsPanel.render();
   if (rasterChanged && session.vm.worker && params.get('raster') !== 'full') session.vm.setRasterSettings({ scale: settings.raster.motionScale, navigation: settings.raster.navigation, settled: settings.raster.stillScale }).catch(() => {});
   if (rendererChanged) {
     if (session.vm.worker) session.vm.setRenderer(settings.renderer).then(st => { s.rendererStatus = st; if (session === activeSession) showRendererStatus(st); }, error => { const st = { requested: settings.renderer, active: 'cpu', reason: String(error?.message ?? error) }; s.rendererStatus = st; if (session === activeSession) showRendererStatus(st); });
@@ -2452,7 +2478,7 @@ function initDevicePanel() {
   customIdentityPanel().init();
   for (const id of ['dev-id-on', 'dev-id-manufacturer', 'dev-id-brand', 'dev-id-model', 'dev-id-device', 'dev-id-name', 'dev-id-board', 'dev-id-hardware']) $(id)?.addEventListener('input', () => applyDeviceSettings(readDevicePanel()));
   $('dev-id-reset')?.addEventListener('click', () => { for (const input of document.querySelectorAll('#dev-id input[type=text]')) input.value = ''; applyDeviceSettings({ ...deviceState.settings, customIdentity: sanitizeCustomIdentity(null) }); });
-  $('device-reset').addEventListener('click', () => { const wasReal = deviceState.settings?.realThreads === true; applyDeviceSettings(defaultDeviceSettings()); if (wasReal) syncCoopForRealThreads(false); hostMapPanel.refresh(); permissionsPanel.refreshLocation(); if (apkVM.worker) apkVM.setPermissions({ location: deviceState.settings.location }).catch(() => {}); });
+  $('device-reset').addEventListener('click', () => { const wasReal = deviceState.settings?.realThreads === true; applyDeviceSettings(defaultDeviceSettings()); if (wasReal) syncCoopForRealThreads(false); hostMapPanel.refresh(); permissionsPanel.refreshLocation(); adsPanel.render(); if (apkVM.worker) apkVM.setPermissions({ location: deviceState.settings.location }).catch(() => {}); });
 }
 // ---- "Open": a deep link / Intent resolved against the manifest's intent filters (src/deep-link-host.js) ----
 async function runAPKFor(session = activeSession) {

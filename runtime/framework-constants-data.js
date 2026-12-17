@@ -1,7 +1,7 @@
 let _p = null;
 const _l = () => {
   if (_p) return _p;
-  const u = new URL("./data/framework-constants.json?v=d33c2fb27420", import.meta.url).href;
+  const u = new URL("./data/framework-constants.json?v=7b4c3919e508", import.meta.url).href;
   const hit = globalThis.__apkDataCache?.get(u);
   if (hit !== undefined) { globalThis.__apkDataCache.delete(u); return (_p = typeof hit === 'string' ? JSON.parse(hit) : hit); }
   const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null);

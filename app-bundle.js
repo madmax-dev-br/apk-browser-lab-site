@@ -55,6 +55,7 @@ const { createIgnoredActivitiesPanel } = __r("ignored-activities-panel.js");
 const { createHostMapPanel } = __r("host-map-panel.js");
 const { createEndpointMocksPanel } = __r("endpoint-mocks-panel.js");
 const { createBlockedCallsPanel } = __r("blocked-calls-panel.js");
+const { createAdsPanel } = __r("ads-panel.js");
 const { MAX_PLUGINS } = __r("plugin-store.js");
 const { buildConfigDocument, parseConfigDocument, describeConfigDocument, planPluginImport, serializeConfig, configFileName, NOT_INCLUDED } = __r("config-bundle.js");
 const { EVENT_SECONDS_STEPS } = __r("time-limits.js");
@@ -974,7 +975,7 @@ renderer:ds.settings.renderer??'cpu',headlessRender:headlessForLoad(ds.settings)
 textScale:Math.min(4,Math.max(1,Math.ceil(globalThis.devicePixelRatio||1))),
 arm64Native:ds.settings.arm64Native===true,arm64Translate:ds.settings.arm64Translate!==false,glesCpu:ds.settings.glesCpu===true,
 hardwareWindow:ds.settings.hardwareWindow!==false,schedulingOf25:ds.settings.schedulingOf25===true,prepareFromLastRun:ds.settings.prepareFromLastRun!==false,
-microg:ds.settings.microg===true,microgServices:ds.settings.microgServices,customIdentity:s.runCustomIdentity,loadImage:ds.settings.loadImage===true,
+microg:ds.settings.microg===true,microgServices:ds.settings.microgServices,customIdentity:s.runCustomIdentity,loadImage:ds.settings.loadImage===true,adsConfig:ds.settings.ads,
 });
 if(token!==s.operation)return;
 s.loadedEngine=engine;s.loadedRealThreads=realThreads;s.realThreadsStatus=result.realThreads??null;
@@ -983,8 +984,10 @@ s.runtime=session.vm;s.inventory=result.inventory;
 showAppData(result.appData,session);
 showMicrogData(result.microgData??null,session);
 s.rendererStatus=result.renderer??null;
+s.adsState=result.adsState??null;
 if(session===activeSession){
 showRealThreadsStatus(ds.settings);updateMicrogHint(ds.settings);showRendererStatus(result.renderer);updateVmMemoryHint();
+adsPanel.updateState(s.adsState);
 }
 {
 const times=s.loadTimes,last=times.phases.at(-1);
@@ -1037,7 +1040,7 @@ else if(autoRun)endOpeningFor(session,opening);
 function importSource(source,autoRun=false){return importSourceFor(activeSession,source,autoRun);}
 async function bundleAsApk(file){
 if(!/\.aab$/i.test(file.name))return file;
-const{appBundleToApk}=await import('./aab-bundle.js?v=d33c2fb27420');
+const{appBundleToApk}=await import('./aab-bundle.js?v=7b4c3919e508');
 const{bytes,notes}=appBundleToApk(new Uint8Array(await file.arrayBuffer()));
 if(notes.length)console.warn(`App Bundle ${file.name}: ${notes.join('; ')}`);
 return new File([bytes],file.name.replace(/\.aab$/i,'.apk'),{type:'application/vnd.android.package-archive'});
@@ -1447,7 +1450,7 @@ const op=enter?{kind:'enter'}:code===67?{kind:'deleteBackward',fallbackText:[...
 deviceView.queueComposeAction(field.ownerViewId,field.nodeId,'ime',[op]);await flushPendingInputs();
 return op.kind==='key'?'cursor key through the focused field\'s InputConnection (sendKeyEvent)':op.kind==='enter'?'keyboard action (Enter) on the focused field':op.kind==='commit'?`"${character}" by the keyboard (commitText) in the focused field`:'delete in the focused field';
 },
-async keyCode(name){const table=(await import('./framework-constants-data.js?v=d33c2fb27420')).default.classes['android/view/KeyEvent']??[];for(const group of table)for(const[constant,type,value]of group)if(constant===name&&type==='I')return value;return null;},
+async keyCode(name){const table=(await import('./framework-constants-data.js?v=7b4c3919e508')).default.classes['android/view/KeyEvent']??[];for(const group of table)for(const[constant,type,value]of group)if(constant===name&&type==='I')return value;return null;},
 async nav(button){
 await waitIdle();const done=await taskSwitcher?.navigate?.(button);
 if(!done)throw adbFail(button==='back'?'BACK: there is no app in front.':button==='home'?'HOME: the device is already on the home screen.':'APP_SWITCH: there is no open app.');
@@ -1602,6 +1605,13 @@ window.apkLabToolDock=toolDock;
 const mocksPanel=createEndpointMocksPanel({$,vm:apkVM});
 const blockedPanel=createBlockedCallsPanel({$,vm:apkVM,trace:line=>appendTrace(line)});
 const hostMapPanel=createHostMapPanel({$,get:()=>deviceState.settings.network.hostMap??[],set:rules=>applyDeviceSettings(sanitizeSettings({...deviceState.settings,network:{...deviceState.settings.network,hostMap:rules}}))});
+const adsPanel=createAdsPanel({
+$,
+getConfig:()=>deviceState.settings.ads,
+onChange:ads=>applyDeviceSettings(sanitizeSettings({...deviceState.settings,ads})),
+onTrigger:action=>apkVM.triggerAdsAction(action),
+trace:line=>appendTrace(line),
+});
 function askPluginImport(plan,lines){
 return new Promise(resolve=>{
 const box=document.createElement('div'),add=(tag,text,className)=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;box.append(node);return node;};
@@ -1805,6 +1815,16 @@ const chromeDue=!s._lastChromeAt||now-s._lastChromeAt>=250||s._lastActivity!==sn
 if(chromeDue){s._lastChromeAt=now;s._lastActivity=snapshot.activityName;}
 if(active){
 showScreenReady(snapshot.screenReady);showWarmup(snapshot.warmup);
+if(snapshot.adsState!==undefined){
+const prevLen=s.adsState?.events?.length??-1;
+const prevLast=s.adsState?.events?.[prevLen-1]?.id??-1;
+const nextLen=snapshot.adsState?.events?.length??0;
+const nextLast=snapshot.adsState?.events?.[nextLen-1]?.id??-1;
+if(chromeDue||prevLen!==nextLen||prevLast!==nextLast||s.adsState?.initialized!==snapshot.adsState?.initialized){
+s.adsState=snapshot.adsState;
+adsPanel.updateState(snapshot.adsState);
+}
+}
 if(chromeDue){
 overridesPanel.hits(snapshot.methodOverrides);methodHooksPanel.update(snapshot.methodHooks);netRoutes.update(snapshot.netRoutes);
 microgEntriesPanel.update(snapshot.deviceOptions?.microg?.entryPoints??null);
@@ -1987,6 +2007,7 @@ const inv=state.inventory;
 permissionsPanel?.detach();filesPanel?.detach();appDataPanel?.reset();cameraLab?.detach();
 microgEntriesPanel?.reset();overridesPanel?.detach();methodHooksPanel?.vmEnded();codeTool?.vmEnded();
 ignoredPanel?.detach();mocksPanel?.detach();blockedPanel?.detach();
+adsPanel?.updateState(state.adsState??null);
 if(state.runtime&&inv){
 permissionsPanel?.attach(inv);filesPanel?.attach();cameraLab?.attach();
 overridesPanel?.attach(inv);methodHooksPanel?.attach(inv);codeTool?.vmAttached(inv);
@@ -2117,7 +2138,7 @@ const device=resolveDevice(settings);$('device-summary').textContent=`${device.w
 }
 function readDevicePanel(){
 return sanitizeSettings({screen:$('dev-screen').value,customScreen:customScreenPanel.read(deviceState.settings.customScreen),orientation:$('dev-orientation').value,fontScale:Number($('dev-font').value),locale:`${$('dev-locale').value}-${$('dev-region')?.value||'US'}`,darkTheme:$('dev-dark').checked,animatorScale:Number($('dev-animator').value),
-hour24:$('dev-hour24').checked,timeZone:$('dev-tz').value,battery:{level:Number($('dev-battery').value),charging:$('dev-charging').checked},connectivity:$('dev-network').value,navigation:$('dev-nav').value,layoutBounds:$('dev-layout-bounds').checked,frameGraph:$('dev-frame-graph').checked,arm64Native:$('dev-arm64')?.checked===true,arm64Translate:$('dev-arm64-translate')?.checked!==false,glesCpu:$('dev-gles-cpu')?.checked===true,hardwareWindow:$('vm-hardware-window')?$('vm-hardware-window').checked:true,schedulingOf25:$('vm-scheduling-25')?$('vm-scheduling-25').checked:false,prepareFromLastRun:$('vm-prepare-last-run')?$('vm-prepare-last-run').checked:true,microg:$('dev-microg')?.checked===true,microgServices:microgServicesPanel.read(),customIdentity:customIdentityPanel().read(),loadImage:$('vm-load-image')?.checked===true,realThreads:URL_REAL_THREADS!==null?deviceState.settings?.realThreads===true:$('vm-real-threads')?.checked===true,eventSeconds:Number($('vm-event-time')?.value??0),raster:{motionScale:Number($('vm-raster-scale')?.value??0.5),navigation:$('vm-raster-navigation')?.checked===true,stillScale:Number($('vm-raster-still')?.value??1)},renderer:$('vm-renderer')?.value??'gpu',headlessRender:URL_HEADLESS!==null?deviceState.settings?.headlessRender===true:$('vm-headless-render')?.checked===true,engine:URL_ENGINE?deviceState.settings?.engine??DEFAULT_ENGINE:$('vm-engine')?.value??DEFAULT_ENGINE,coreMemory:readCoreMemory(),network:{allowedHosts:$('dev-hosts-all').checked?['*']:$('dev-hosts').value.split(/[\s,]+/).filter(host=>host!=='*'),proxyUrl:$('dev-proxy').value,hostMap:deviceState.settings.network?.hostMap??[],clientCertHosts:($('dev-client-cert')?.value??'').split(/[\s,]+/).filter(Boolean),clientCertAuto:$('dev-client-cert-auto')?$('dev-client-cert-auto').checked:true,relayChannel:$('dev-relay-channel')?.checked===true},memoryMiB:Number($('vm-memory')?.value??0),location:deviceState.settings.location});
+hour24:$('dev-hour24').checked,timeZone:$('dev-tz').value,battery:{level:Number($('dev-battery').value),charging:$('dev-charging').checked},connectivity:$('dev-network').value,navigation:$('dev-nav').value,layoutBounds:$('dev-layout-bounds').checked,frameGraph:$('dev-frame-graph').checked,arm64Native:$('dev-arm64')?.checked===true,arm64Translate:$('dev-arm64-translate')?.checked!==false,glesCpu:$('dev-gles-cpu')?.checked===true,hardwareWindow:$('vm-hardware-window')?$('vm-hardware-window').checked:true,schedulingOf25:$('vm-scheduling-25')?$('vm-scheduling-25').checked:false,prepareFromLastRun:$('vm-prepare-last-run')?$('vm-prepare-last-run').checked:true,microg:$('dev-microg')?.checked===true,microgServices:microgServicesPanel.read(),customIdentity:customIdentityPanel().read(),loadImage:$('vm-load-image')?.checked===true,realThreads:URL_REAL_THREADS!==null?deviceState.settings?.realThreads===true:$('vm-real-threads')?.checked===true,eventSeconds:Number($('vm-event-time')?.value??0),raster:{motionScale:Number($('vm-raster-scale')?.value??0.5),navigation:$('vm-raster-navigation')?.checked===true,stillScale:Number($('vm-raster-still')?.value??1)},renderer:$('vm-renderer')?.value??'gpu',headlessRender:URL_HEADLESS!==null?deviceState.settings?.headlessRender===true:$('vm-headless-render')?.checked===true,engine:URL_ENGINE?deviceState.settings?.engine??DEFAULT_ENGINE:$('vm-engine')?.value??DEFAULT_ENGINE,coreMemory:readCoreMemory(),network:{allowedHosts:$('dev-hosts-all').checked?['*']:$('dev-hosts').value.split(/[\s,]+/).filter(host=>host!=='*'),proxyUrl:$('dev-proxy').value,hostMap:deviceState.settings.network?.hostMap??[],clientCertHosts:($('dev-client-cert')?.value??'').split(/[\s,]+/).filter(Boolean),clientCertAuto:$('dev-client-cert-auto')?$('dev-client-cert-auto').checked:true,relayChannel:$('dev-relay-channel')?.checked===true},memoryMiB:Number($('vm-memory')?.value??0),location:deviceState.settings.location,ads:deviceState.settings.ads});
 }
 const vmMemoryLabel=mibValue=>{const{maxHeapObjects}=memoryBudget({override:mibValue});return`${mibValue>=1024?`${mibValue/1024} GiB`:`${mibValue} MiB`} · ${maxHeapObjects.toLocaleString('en-US')} objects`;};
 function initVmEventTime(){
@@ -2239,9 +2260,14 @@ const rendererChanged=(ds.settings?.renderer??'cpu')!==(settings.renderer??'cpu'
 const headlessChanged=(ds.settings?.headlessRender===true)!==(settings.headlessRender===true);
 const timeChanged=(ds.settings?.eventSeconds??0)!==(settings.eventSeconds??0);
 const rasterChanged=JSON.stringify(ds.settings?.raster??null)!==JSON.stringify(settings.raster??null);
+const adsChanged=JSON.stringify(ds.settings?.ads??null)!==JSON.stringify(settings.ads??null);
 const vmDeviceChanged=!ds.settings||JSON.stringify(vmDeviceModel(ds.settings))!==JSON.stringify(vmDeviceModel(settings));
 ds.settings=settings;
 fleetStore.saveSettings(session.profileId,settings);
+if(adsChanged&&session.vm.worker){
+session.vm.setAdsConfig(settings.ads).then(st=>{s.adsState=st;if(session===activeSession)adsPanel.updateState(st);},()=>{});
+}
+if(active&&adsChanged)adsPanel.render();
 if(rasterChanged&&session.vm.worker&&params.get('raster')!=='full')session.vm.setRasterSettings({scale:settings.raster.motionScale,navigation:settings.raster.navigation,settled:settings.raster.stillScale}).catch(()=>{});
 if(rendererChanged){
 if(session.vm.worker)session.vm.setRenderer(settings.renderer).then(st=>{s.rendererStatus=st;if(session===activeSession)showRendererStatus(st);},error=>{const st={requested:settings.renderer,active:'cpu',reason:String(error?.message??error)};s.rendererStatus=st;if(session===activeSession)showRendererStatus(st);});
@@ -2287,7 +2313,7 @@ $('trace')?.addEventListener('toggle',()=>{if($('trace').open)flushTraceFor(acti
 customIdentityPanel().init();
 for(const id of['dev-id-on','dev-id-manufacturer','dev-id-brand','dev-id-model','dev-id-device','dev-id-name','dev-id-board','dev-id-hardware'])$(id)?.addEventListener('input',()=>applyDeviceSettings(readDevicePanel()));
 $('dev-id-reset')?.addEventListener('click',()=>{for(const input of document.querySelectorAll('#dev-id input[type=text]'))input.value='';applyDeviceSettings({...deviceState.settings,customIdentity:sanitizeCustomIdentity(null)});});
-$('device-reset').addEventListener('click',()=>{const wasReal=deviceState.settings?.realThreads===true;applyDeviceSettings(defaultDeviceSettings());if(wasReal)syncCoopForRealThreads(false);hostMapPanel.refresh();permissionsPanel.refreshLocation();if(apkVM.worker)apkVM.setPermissions({location:deviceState.settings.location}).catch(()=>{});});
+$('device-reset').addEventListener('click',()=>{const wasReal=deviceState.settings?.realThreads===true;applyDeviceSettings(defaultDeviceSettings());if(wasReal)syncCoopForRealThreads(false);hostMapPanel.refresh();permissionsPanel.refreshLocation();adsPanel.render();if(apkVM.worker)apkVM.setPermissions({location:deviceState.settings.location}).catch(()=>{});});
 }
 async function runAPKFor(session=activeSession){
 if(!session)return;
@@ -2511,7 +2537,7 @@ window.apkLabFleet={getSessions:()=>sessions,getActive:()=>activeSession,focus:f
 fleetUI.render();
 initCollapsibleSections($('control-panel'));initHelpTips($('control-panel'),{modalHost});initControlPanelUI($('control-panel'));
 
-}, new URL("./app.js?v=d33c2fb27420", __base).href],
+}, new URL("./app.js?v=7b4c3919e508", __base).href],
 "apk-worker-client.js": [(__e, __r, __m) => {
 __def(__e, { APKWorkerClient: () => APKWorkerClient });
 const { createWebAudioPlayer } = __r("web-audio-player.js");
@@ -2520,7 +2546,7 @@ const { sanitizePower, DEFAULT_POWER } = __r("plugin-power.js");
 const { createDebugChannelBuffer, sendDebugCommand } = __r("debug-channel.js");
 const INPUT_SIGNAL_TYPES=new Set(['pointer','click','press','input','check','scroll','scrollby','compose-action','ime','focus','action-item','back']);
 class APKWorkerClient{
-constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=d33c2fb27420',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
+constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=7b4c3919e508',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
 this.workerURL=workerURL;
 this.customFactory=typeof workerFactory==='function';
 this.workerFactory=workerFactory||((url)=>{
@@ -2641,11 +2667,11 @@ this.worker.postMessage({type,requestId,...payload},transfer);
 catch(error){this.cancel(error);}
 });
 }
-async load(buffer,{onProgress,arm64Native=false,arm64Translate=true,glesCpu=false,hardwareWindow=true,schedulingOf25=false,prepareFromLastRun=true,nativeVersionMismatch=false,device=null,frameworkDex=null,frameworkResources=null,resourceConfigBytes=null,resourceConfigMetadata=null,tolerateMissing='off',strictCrash=false,keepData=true,clearData=false,storageDb=null,webview=true,memoryMiB=0,methodOverrides=[],ignoredActivities=[],endpointMocks=[],eventSeconds=0,permissions=null,motionRaster=true,rasterScale=undefined,rasterNavigation=false,rasterSettled=1,logcatStreaming=false,renderer='cpu',headlessRender=false,engine='js',coreMemory=null,realThreads=false,microg=false,microgServices=null,customIdentity=null,textScale=1,loadImage=false}={}){
+async load(buffer,{onProgress,arm64Native=false,arm64Translate=true,glesCpu=false,hardwareWindow=true,schedulingOf25=false,prepareFromLastRun=true,nativeVersionMismatch=false,device=null,frameworkDex=null,frameworkResources=null,resourceConfigBytes=null,resourceConfigMetadata=null,tolerateMissing='off',strictCrash=false,keepData=true,clearData=false,storageDb=null,webview=true,memoryMiB=0,methodOverrides=[],ignoredActivities=[],endpointMocks=[],eventSeconds=0,permissions=null,adsConfig=null,motionRaster=true,rasterScale=undefined,rasterNavigation=false,rasterSettled=1,logcatStreaming=false,renderer='cpu',headlessRender=false,engine='js',coreMemory=null,realThreads=false,microg=false,microgServices=null,customIdentity=null,textScale=1,loadImage=false}={}){
 this.cancel(null,{keepFresh:true});this.rasters.reset();this.apiGaps=null;this.apiGapWaiters=null;this.fresh=false;
-const response=await this.request('load',{buffer,nativeVersionMismatch:nativeVersionMismatch===true,device,frameworkDex,frameworkResources,resourceConfigBytes,resourceConfigMetadata,tolerateMissing,strictCrash,keepData,clearData,storageDb:typeof storageDb==='string'&&storageDb?storageDb:null,webview,memoryMiB,methodOverrides,ignoredActivities,endpointMocks,eventSeconds,permissions,motionRaster,rasterScale,rasterNavigation,rasterSettled,logcatStreaming,renderer:renderer==='gpu'?'gpu':'cpu',headlessRender:headlessRender===true,engine:engine==='wasm'?'wasm':'js',coreMemory,realThreads:realThreads===true,arm64Native:arm64Native===true,arm64Translate:arm64Translate!==false,glesCpu:glesCpu===true,hardwareWindow:hardwareWindow!==false,schedulingOf25:schedulingOf25===true,prepareFromLastRun:prepareFromLastRun!==false,microg:microg===true,microgServices:microgServices&&typeof microgServices==='object'?{...microgServices}:null,customIdentity:customIdentity&&typeof customIdentity==='object'?{...customIdentity}:null,textScale:[1,2,3,4].includes(textScale)?textScale:1,loadImage:loadImage===true},{onProgress,timeoutMs:this.loadTimeoutMs,transfer:[buffer,...(frameworkDex?[frameworkDex]:[]),...(resourceConfigBytes?[resourceConfigBytes]:[])]});
-this.appData=response.appData??null;this.microgData=response.microgData??null;this.renderer=response.renderer??null;this.realThreads=response.realThreads??null;
-return{inventory:response.inventory,appData:this.appData,microgData:this.microgData,renderer:this.renderer,realThreads:this.realThreads};
+const response=await this.request('load',{buffer,nativeVersionMismatch:nativeVersionMismatch===true,device,frameworkDex,frameworkResources,resourceConfigBytes,resourceConfigMetadata,tolerateMissing,strictCrash,keepData,clearData,storageDb:typeof storageDb==='string'&&storageDb?storageDb:null,webview,memoryMiB,methodOverrides,ignoredActivities,endpointMocks,eventSeconds,permissions,adsConfig:adsConfig&&typeof adsConfig==='object'?adsConfig:null,motionRaster,rasterScale,rasterNavigation,rasterSettled,logcatStreaming,renderer:renderer==='gpu'?'gpu':'cpu',headlessRender:headlessRender===true,engine:engine==='wasm'?'wasm':'js',coreMemory,realThreads:realThreads===true,arm64Native:arm64Native===true,arm64Translate:arm64Translate!==false,glesCpu:glesCpu===true,hardwareWindow:hardwareWindow!==false,schedulingOf25:schedulingOf25===true,prepareFromLastRun:prepareFromLastRun!==false,microg:microg===true,microgServices:microgServices&&typeof microgServices==='object'?{...microgServices}:null,customIdentity:customIdentity&&typeof customIdentity==='object'?{...customIdentity}:null,textScale:[1,2,3,4].includes(textScale)?textScale:1,loadImage:loadImage===true},{onProgress,timeoutMs:this.loadTimeoutMs,transfer:[buffer,...(frameworkDex?[frameworkDex]:[]),...(resourceConfigBytes?[resourceConfigBytes]:[])]});
+this.appData=response.appData??null;this.microgData=response.microgData??null;this.renderer=response.renderer??null;this.realThreads=response.realThreads??null;this.adsState=response.adsState??null;
+return{inventory:response.inventory,appData:this.appData,microgData:this.microgData,renderer:this.renderer,realThreads:this.realThreads,adsState:this.adsState};
 }
 async clearAppData(){const response=await this.request('app-data-clear',{},{timeoutMs:this.eventTimeoutMs});this.appData=response.appData??null;return this.appData;}
 async clearMicrogData(){const response=await this.request('microg-data-clear',{},{timeoutMs:this.eventTimeoutMs});this.microgData=response.microgData??null;return this.microgData;}
@@ -2755,6 +2781,8 @@ return reply.value;
 async setMicrogMocks(mocks){return(await this.sideCall('microg-mocks',{mocks})).entryPoints??[];}
 async setMicrogServices(services){return(await this.sideCall('microg-services',{services})).services??null;}
 async setIgnoredActivities(entries){return(await this.sideCall('ignored-activities',{entries})).statuses;}
+async setAdsConfig(config){if(!this.worker)return null;return(await this.sideCall('ads-config',{config})).adsState??null;}
+async triggerAdsAction(action){if(!this.worker)return{ok:false,reason:'No APK is loaded.'};return this.sideCall('ads-action',{action});}
 async setPermissions(payload){return this.sideCall('permissions-config',payload);}
 async setSharedFiles(payload){return this.sideCall('shared-files',payload,30000);}
 systemPickerResponse(id,selected){try{this.worker?.postMessage({type:'system-picker-response',requestId:++this.sequence,id,selected});}catch{}}
@@ -2827,7 +2855,7 @@ reject(error);
 }
 }
 
-}, new URL("./apk-worker-client.js?v=d33c2fb27420", __base).href],
+}, new URL("./apk-worker-client.js?v=7b4c3919e508", __base).href],
 "layout-bounds.js": [(__e, __r, __m) => {
 __def(__e, { LAYOUT_BOUNDS_COLORS: () => LAYOUT_BOUNDS_COLORS, MAX_LAYOUT_RECTS: () => MAX_LAYOUT_RECTS, layoutBoundsRects: () => layoutBoundsRects, drawLayoutBounds: () => drawLayoutBounds });
 
@@ -2953,7 +2981,7 @@ ctx.beginPath();shape(r);mode==='fill'?ctx.fill(kind==='margin'?'evenodd':'nonze
 return rects.length;
 }
 
-}, new URL("./layout-bounds.js?v=d33c2fb27420", __base).href],
+}, new URL("./layout-bounds.js?v=7b4c3919e508", __base).href],
 "frame-meter.js": [(__e, __r, __m) => {
 __def(__e, { FRAME_BUDGET_MS: () => FRAME_BUDGET_MS, SLOW_FRAME_MS: () => SLOW_FRAME_MS, JITTER_MS: () => JITTER_MS, IDLE_DELAY_MS: () => IDLE_DELAY_MS, BUSY_GRACE_MS: () => BUSY_GRACE_MS, BAR_FRAMES: () => BAR_FRAMES, SAMPLE_MS: () => SAMPLE_MS, FPS_WINDOW_MS: () => FPS_WINDOW_MS, SAMPLES_KEPT: () => SAMPLES_KEPT, FRAME_STAGES: () => FRAME_STAGES, FrameProbe: () => FrameProbe, FrameMeter: () => FrameMeter });
 
@@ -3040,7 +3068,7 @@ windowSeconds:this.samples.length*SAMPLE_MS/1000,
 snapshot(at=this.now()){return{enabled:this.enabled,...this.summary(at),bars:this.frames.map(bar=>({...bar})),samples:this.samples.map(sample=>({...sample}))};}
 }
 
-}, new URL("./frame-meter.js?v=d33c2fb27420", __base).href],
+}, new URL("./frame-meter.js?v=7b4c3919e508", __base).href],
 "frame-graph.js": [(__e, __r, __m) => {
 __def(__e, { barScale: () => barScale, fpsScale: () => fpsScale, summaryLines: () => summaryLines, drawFrameGraph: () => drawFrameGraph });
 
@@ -3104,7 +3132,7 @@ ctx.fillStyle=GREEN;ctx.font=FONT(8);ctx.fillText('16.7 ms',bars.left,yBudget-9)
 if(!meter.frames.length){ctx.fillStyle=DIM;ctx.fillText('no frame drawn yet',bars.left,bars.top+14);}
 }
 
-}, new URL("./frame-graph.js?v=d33c2fb27420", __base).href],
+}, new URL("./frame-graph.js?v=7b4c3919e508", __base).href],
 "client-identity.js": [(__e, __r, __m) => {
 __def(__e, { destination: () => destination, destinationOfUrl: () => destinationOfUrl, clientCertHostMatches: () => clientCertHostMatches, parseLabKeystore: () => parseLabKeystore, clientIdentityStatus: () => clientIdentityStatus, identityKey: () => identityKey, NO_IDENTITY_CODE: () => NO_IDENTITY_CODE, relayUrl: () => relayUrl, forgetClientIdentities: () => forgetClientIdentities, registerClientIdentity: () => registerClientIdentity });
 
@@ -3187,7 +3215,7 @@ const response=await fetchFunction(relayUrl(proxyUrl,target,{'client-identity':'
 if(response.status!==204){const text=await response.text().catch(()=>'');throw new Error(`the relay did not accept the client identity for ${dest}: ${response.status} ${text.slice(0,200)}`);}
 }
 
-}, new URL("./client-identity.js?v=d33c2fb27420", __base).href],
+}, new URL("./client-identity.js?v=7b4c3919e508", __base).href],
 "device-settings.js": [(__e, __r, __m) => {
 __def(__e, { sanitizeHosts: () => sanitizeHosts, sanitizeProxyUrl: () => sanitizeProxyUrl, proxyState: () => proxyState, relayChannelState: () => relayChannelState, sanitizeCustomIdentity: () => sanitizeCustomIdentity, customIdentityForLoad: () => customIdentityForLoad, DEFAULT_ENGINE: () => DEFAULT_ENGINE, sanitizeSettings: () => sanitizeSettings, defaultDeviceSettings: () => defaultDeviceSettings, SETTINGS_VERSION: () => SETTINGS_VERSION, loadDeviceSettings: () => loadDeviceSettings, saveDeviceSettings: () => saveDeviceSettings, resolveDevice: () => resolveDevice, checkCustomScreen: () => checkCustomScreen, vmDeviceModel: () => vmDeviceModel, deviceForVM: () => deviceForVM });
 const { coreMemorySetting } = __r("core-memory.js");
@@ -3201,6 +3229,7 @@ const { sanitizeMicrogServices } = __r("microg-services.js");
 const { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } = __r("relay-detect.js");
 const { tunnelEndpoint } = __r("tcp-tunnel.js");
 const { checkCustomIdentity } = __r("device-identity.js");
+const { sanitizeAdsConfig } = __r("google-ads-config.js");
 const KEY='apk-lab-device-v1';
 const ALLOWED={screen:[...SCREEN_PRESETS.map(p=>p.id),'custom'],orientation:['portrait','landscape'],connectivity:['online','offline','metered'],navigation:['gesture','buttons']};
 const HOST_PATTERN=/^(?:\*|(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?|\[[0-9a-f:.]+\](?::\d{1,5})?|[0-9a-f:]+:[0-9a-f:.]*)$/;
@@ -3274,13 +3303,14 @@ out.realThreads=input.realThreads===true;
 out.microg=input.microg===true;
 out.customIdentity=sanitizeCustomIdentity(input.customIdentity);
 out.microgServices=sanitizeMicrogServices(input.microgServices);
+out.ads=sanitizeAdsConfig(input.ads,{defaultEnabled:false});
 if(typeof input.locale==='string'&&/^[a-z]{2}-[A-Z]{2}$/.test(input.locale))out.locale=input.locale;
 if(typeof input.timeZone==='string'&&input.timeZone.length<64){try{if(input.timeZone)new Intl.DateTimeFormat('en-US',{timeZone:input.timeZone});out.timeZone=input.timeZone;}catch{}}
 if(input.battery&&typeof input.battery==='object'){out.battery.level=Math.min(100,Math.max(0,Math.round(Number(input.battery.level)||0)));out.battery.charging=!!input.battery.charging;}
 return out;
 }
-function defaultDeviceSettings(){return sanitizeSettings({network:{allowedHosts:['*'],relayChannel:true,clientCertAuto:true},animatorScale:1});}
-const SETTINGS_VERSION=7;
+function defaultDeviceSettings(){return sanitizeSettings({network:{allowedHosts:['*'],relayChannel:true,clientCertAuto:true},animatorScale:1,ads:{enabled:true}});}
+const SETTINGS_VERSION=8;
 const OLD_DEFAULT_RELAY=/^http:\/\/(?:127\.0\.0\.1|localhost):8787\/[A-Za-z0-9_-]{8,128}\/\?url=\{url\}$/;
 function loadDeviceSettings(){
 try{
@@ -3291,15 +3321,16 @@ if(stored&&typeof stored==='object'&&!(stored.version>=3)){delete stored.engine;
 if(stored&&typeof stored==='object'&&!(stored.version>=6))stored.animatorScale=1;
 if(stored&&typeof stored==='object'&&!(stored.version>=5))stored.raster={...(stored.raster??{}),motionScale:1,navigation:false};
 if(stored&&typeof stored==='object'&&!(stored.version>=7)){const network={...(stored.network??{}),relayChannel:true};if(OLD_DEFAULT_RELAY.test(String(network.proxyUrl??'').trim()))network.proxyUrl='';stored.network=network;}
+if(stored&&typeof stored==='object'&&!(stored.version>=8)&&!stored.ads)stored.ads={enabled:true};
 return sanitizeSettings(stored);
 }catch{return defaultDeviceSettings();}
 }
 function saveDeviceSettings(settings){try{globalThis.localStorage?.setItem(KEY,JSON.stringify({...settings,version:SETTINGS_VERSION}));return true;}catch{return false;}}
 
 function vmDeviceModel(settings){const{raster,eventSeconds,memoryMiB,coreMemory,engine,...device}=deviceForVM(settings);return device;}
-function deviceForVM(settings){const{location,renderer,headlessRender,microg,microgServices,customIdentity,arm64Native,arm64Translate,glesCpu,hardwareWindow,schedulingOf25,prepareFromLastRun,layoutBounds,frameGraph,...device}=settings;return device;}
+function deviceForVM(settings){const{location,ads,renderer,headlessRender,microg,microgServices,customIdentity,arm64Native,arm64Translate,glesCpu,hardwareWindow,schedulingOf25,prepareFromLastRun,layoutBounds,frameGraph,...device}=settings;return device;}
 
-}, new URL("./device-settings.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-settings.js?v=7b4c3919e508", __base).href],
 "device-fleet.js": [(__e, __r, __m) => {
 __def(__e, { DEFAULT_PROFILE_ID: () => DEFAULT_PROFILE_ID, DEVICES_STORAGE_KEY: () => DEVICES_STORAGE_KEY, MAX_SAVED_PROFILES: () => MAX_SAVED_PROFILES, COMPACT_CORE_MEMORY: () => COMPACT_CORE_MEMORY, storageDbForInstance: () => storageDbForInstance, instanceLabel: () => instanceLabel, nextSlotIndex: () => nextSlotIndex, createFleetStore: () => createFleetStore });
 
@@ -3447,7 +3478,7 @@ return saveCustom();
 return{list,get,has,create,duplicate,rename,remove,saveSettings};
 }
 
-}, new URL("./device-fleet.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-fleet.js?v=7b4c3919e508", __base).href],
 "device-fleet-ui.js": [(__e, __r, __m) => {
 __def(__e, { createFleetUI: () => createFleetUI });
 
@@ -3776,7 +3807,7 @@ return li;
 return{render,switchTab,syncSlotBar};
 }
 
-}, new URL("./device-fleet-ui.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-fleet-ui.js?v=7b4c3919e508", __base).href],
 "panel-sections.js": [(__e, __r, __m) => {
 __def(__e, { initCollapsibleSections: () => initCollapsibleSections });
 
@@ -3786,7 +3817,7 @@ for(const section of sections)section.open=false;
 return sections;
 }
 
-}, new URL("./panel-sections.js?v=d33c2fb27420", __base).href],
+}, new URL("./panel-sections.js?v=7b4c3919e508", __base).href],
 "warmup.js": [(__e, __r, __m) => {
 __def(__e, { WARM_WINDOW_MS: () => WARM_WINDOW_MS, WARM_SHARE: () => WARM_SHARE, WARM_POLL_MS: () => WARM_POLL_MS, WARM_HOT: () => WARM_HOT, firstTimeWork: () => firstTimeWork, WarmupTracker: () => WarmupTracker, warmupLabel: () => warmupLabel });
 
@@ -3828,7 +3859,7 @@ return{text:`● warm${warmup.warmAfterMs!==null?` in ${seconds(warmup.warmAfter
 title:`Warm: almost no first-time work in the last ${seconds(warmup.windowMs)} s. First-time work stopped ${warmup.warmAfterMs!==null?seconds(warmup.warmAfterMs)+' s after opening (confirmed after '+seconds(warmup.windowMs)+' s without it)':'—'}; first-time work in total: ${seconds(warmup.totalMs)} s.`};
 }
 
-}, new URL("./warmup.js?v=d33c2fb27420", __base).href],
+}, new URL("./warmup.js?v=7b4c3919e508", __base).href],
 "apk-shelf.js": [(__e, __r, __m) => {
 __def(__e, { SHELF_LIMIT: () => SHELF_LIMIT, shelfKey: () => shelfKey, printableShelfId: () => printableShelfId, resolveShelfApp: () => resolveShelfApp, ShelfFileError: () => ShelfFileError, checkApkBytes: () => checkApkBytes, createApkShelf: () => createApkShelf, indexedDbShelfBackend: () => indexedDbShelfBackend, memoryShelfBackend: () => memoryShelfBackend });
 
@@ -3951,14 +3982,14 @@ put:async(entry,{keepBlob=false}={})=>{const next=copy(entry);if(keepBlob)next.b
 return backend;
 }
 
-}, new URL("./apk-shelf.js?v=d33c2fb27420", __base).href],
+}, new URL("./apk-shelf.js?v=7b4c3919e508", __base).href],
 "iso-codes-data.js": [(__e, __r, __m) => {
 __def(__e, { ISO_COUNTRIES: () => ISO_COUNTRIES, ISO_LANGUAGES: () => ISO_LANGUAGES });
 
 const ISO_COUNTRIES={"AD":"AND","AE":"ARE","AF":"AFG","AG":"ATG","AI":"AIA","AL":"ALB","AM":"ARM","AO":"AGO","AQ":"ATA","AR":"ARG","AS":"ASM","AT":"AUT","AU":"AUS","AW":"ABW","AX":"ALA","AZ":"AZE","BA":"BIH","BB":"BRB","BD":"BGD","BE":"BEL","BF":"BFA","BG":"BGR","BH":"BHR","BI":"BDI","BJ":"BEN","BL":"BLM","BM":"BMU","BN":"BRN","BO":"BOL","BQ":"BES","BR":"BRA","BS":"BHS","BT":"BTN","BV":"BVT","BW":"BWA","BY":"BLR","BZ":"BLZ","CA":"CAN","CC":"CCK","CD":"COD","CF":"CAF","CG":"COG","CH":"CHE","CI":"CIV","CK":"COK","CL":"CHL","CM":"CMR","CN":"CHN","CO":"COL","CR":"CRI","CU":"CUB","CV":"CPV","CW":"CUW","CX":"CXR","CY":"CYP","CZ":"CZE","DE":"DEU","DJ":"DJI","DK":"DNK","DM":"DMA","DO":"DOM","DZ":"DZA","EC":"ECU","EE":"EST","EG":"EGY","EH":"ESH","ER":"ERI","ES":"ESP","ET":"ETH","FI":"FIN","FJ":"FJI","FK":"FLK","FM":"FSM","FO":"FRO","FR":"FRA","GA":"GAB","GB":"GBR","GD":"GRD","GE":"GEO","GF":"GUF","GG":"GGY","GH":"GHA","GI":"GIB","GL":"GRL","GM":"GMB","GN":"GIN","GP":"GLP","GQ":"GNQ","GR":"GRC","GS":"SGS","GT":"GTM","GU":"GUM","GW":"GNB","GY":"GUY","HK":"HKG","HM":"HMD","HN":"HND","HR":"HRV","HT":"HTI","HU":"HUN","ID":"IDN","IE":"IRL","IL":"ISR","IM":"IMN","IN":"IND","IO":"IOT","IQ":"IRQ","IR":"IRN","IS":"ISL","IT":"ITA","JE":"JEY","JM":"JAM","JO":"JOR","JP":"JPN","KE":"KEN","KG":"KGZ","KH":"KHM","KI":"KIR","KM":"COM","KN":"KNA","KP":"PRK","KR":"KOR","KW":"KWT","KY":"CYM","KZ":"KAZ","LA":"LAO","LB":"LBN","LC":"LCA","LI":"LIE","LK":"LKA","LR":"LBR","LS":"LSO","LT":"LTU","LU":"LUX","LV":"LVA","LY":"LBY","MA":"MAR","MC":"MCO","MD":"MDA","ME":"MNE","MF":"MAF","MG":"MDG","MH":"MHL","MK":"MKD","ML":"MLI","MM":"MMR","MN":"MNG","MO":"MAC","MP":"MNP","MQ":"MTQ","MR":"MRT","MS":"MSR","MT":"MLT","MU":"MUS","MV":"MDV","MW":"MWI","MX":"MEX","MY":"MYS","MZ":"MOZ","NA":"NAM","NC":"NCL","NE":"NER","NF":"NFK","NG":"NGA","NI":"NIC","NL":"NLD","NO":"NOR","NP":"NPL","NR":"NRU","NU":"NIU","NZ":"NZL","OM":"OMN","PA":"PAN","PE":"PER","PF":"PYF","PG":"PNG","PH":"PHL","PK":"PAK","PL":"POL","PM":"SPM","PN":"PCN","PR":"PRI","PS":"PSE","PT":"PRT","PW":"PLW","PY":"PRY","QA":"QAT","RE":"REU","RO":"ROU","RS":"SRB","RU":"RUS","RW":"RWA","SA":"SAU","SB":"SLB","SC":"SYC","SD":"SDN","SE":"SWE","SG":"SGP","SH":"SHN","SI":"SVN","SJ":"SJM","SK":"SVK","SL":"SLE","SM":"SMR","SN":"SEN","SO":"SOM","SR":"SUR","SS":"SSD","ST":"STP","SV":"SLV","SX":"SXM","SY":"SYR","SZ":"SWZ","TC":"TCA","TD":"TCD","TF":"ATF","TG":"TGO","TH":"THA","TJ":"TJK","TK":"TKL","TL":"TLS","TM":"TKM","TN":"TUN","TO":"TON","TR":"TUR","TT":"TTO","TV":"TUV","TW":"TWN","TZ":"TZA","UA":"UKR","UG":"UGA","UM":"UMI","US":"USA","UY":"URY","UZ":"UZB","VA":"VAT","VC":"VCT","VE":"VEN","VG":"VGB","VI":"VIR","VN":"VNM","VU":"VUT","WF":"WLF","WS":"WSM","YE":"YEM","YT":"MYT","ZA":"ZAF","ZM":"ZMB","ZW":"ZWE"};
 const ISO_LANGUAGES={"aa":"aar","ab":"abk","ae":"ave","af":"afr","ak":"aka","am":"amh","an":"arg","ar":"ara","as":"asm","av":"ava","ay":"aym","az":"aze","ba":"bak","be":"bel","bg":"bul","bh":"bih","bi":"bis","bm":"bam","bn":"ben","bo":"bod","br":"bre","bs":"bos","ca":"cat","ce":"che","ch":"cha","co":"cos","cr":"cre","cs":"ces","cu":"chu","cv":"chv","cy":"cym","da":"dan","de":"deu","dv":"div","dz":"dzo","ee":"ewe","el":"ell","en":"eng","eo":"epo","es":"spa","et":"est","eu":"eus","fa":"fas","ff":"ful","fi":"fin","fj":"fij","fo":"fao","fr":"fra","fy":"fry","ga":"gle","gd":"gla","gl":"glg","gn":"grn","gu":"guj","gv":"glv","ha":"hau","he":"heb","hi":"hin","ho":"hmo","hr":"hrv","ht":"hat","hu":"hun","hy":"hye","hz":"her","ia":"ina","id":"ind","ie":"ile","ig":"ibo","ii":"iii","ik":"ipk","in":"ind","io":"ido","is":"isl","it":"ita","iu":"iku","iw":"heb","ja":"jpn","ji":"yid","jv":"jav","ka":"kat","kg":"kon","ki":"kik","kj":"kua","kk":"kaz","kl":"kal","km":"khm","kn":"kan","ko":"kor","kr":"kau","ks":"kas","ku":"kur","kv":"kom","kw":"cor","ky":"kir","la":"lat","lb":"ltz","lg":"lug","li":"lim","ln":"lin","lo":"lao","lt":"lit","lu":"lub","lv":"lav","mg":"mlg","mh":"mah","mi":"mri","mk":"mkd","ml":"mal","mn":"mon","mo":"mol","mr":"mar","ms":"msa","mt":"mlt","my":"mya","na":"nau","nb":"nob","nd":"nde","ne":"nep","ng":"ndo","nl":"nld","nn":"nno","no":"nor","nr":"nbl","nv":"nav","ny":"nya","oc":"oci","oj":"oji","om":"orm","or":"ori","os":"oss","pa":"pan","pi":"pli","pl":"pol","ps":"pus","pt":"por","qu":"que","rm":"roh","rn":"run","ro":"ron","ru":"rus","rw":"kin","sa":"san","sc":"srd","sd":"snd","se":"sme","sg":"sag","si":"sin","sk":"slk","sl":"slv","sm":"smo","sn":"sna","so":"som","sq":"sqi","sr":"srp","ss":"ssw","st":"sot","su":"sun","sv":"swe","sw":"swa","ta":"tam","te":"tel","tg":"tgk","th":"tha","ti":"tir","tk":"tuk","tl":"tgl","tn":"tsn","to":"ton","tr":"tur","ts":"tso","tt":"tat","tw":"twi","ty":"tah","ug":"uig","uk":"ukr","ur":"urd","uz":"uzb","ve":"ven","vi":"vie","vo":"vol","wa":"wln","wo":"wol","xh":"xho","yi":"yid","yo":"yor","za":"zha","zh":"zho","zu":"zul"};
 
-}, new URL("./iso-codes-data.js?v=d33c2fb27420", __base).href],
+}, new URL("./iso-codes-data.js?v=7b4c3919e508", __base).href],
 "help-tips.js": [(__e, __r, __m) => {
 __def(__e, { initHelpTips: () => initHelpTips });
 
@@ -4114,7 +4145,7 @@ heading.after(wrap);
 return made;
 }
 
-}, new URL("./help-tips.js?v=d33c2fb27420", __base).href],
+}, new URL("./help-tips.js?v=7b4c3919e508", __base).href],
 "control-panel-ui.js": [(__e, __r, __m) => {
 __def(__e, { matchesQuery: () => matchesQuery, networkSummary: () => networkSummary, sectionSummaries: () => sectionSummaries, initControlPanelUI: () => initControlPanelUI });
 
@@ -4147,7 +4178,8 @@ function sectionSummaries($){
 const text=id=>$(id)?.textContent?.trim()??'',on=id=>$(id)?.checked===true,value=id=>$(id)?.value??'';
 const device=[text('device-summary')];
 if(on('dev-microg'))device.push('microG');if(on('dev-arm64'))device.push('ARM64');if(on('dev-gles-cpu'))device.push('GLES on CPU');if(on('dev-id-on'))device.push('custom identity');
-const app=[text('perms-summary')==='no app'?'':`permissions ${text('perms-summary')}`,text('cam-summary')==='test pattern'?'':`camera: ${text('cam-summary')}`].filter(Boolean);
+const ads=text('ads-summary');
+const app=[text('perms-summary')==='no app'?'':`permissions ${text('perms-summary')}`,text('cam-summary')==='test pattern'?'':`camera: ${text('cam-summary')}`,ads&&ads!=='off'&&ads!=='SDK detected · off'?`ads: ${ads}`:''].filter(Boolean);
 const files=text('files-summary'),appdata=text('appdata-summary');
 const data=[files&&files!=='none'?`${files.split(' · ')[0]} file${files.startsWith('1 ')?'':'s'}`:'',appdata&&appdata!=='—'?appdata:'',on('keep-app-data')?'':'not kept'].filter(Boolean);
 const engine=value('vm-engine')==='js'?'JS VM':'Wasm core',tolerant={off:'strict',void:'tolerant: void',primitives:'',all:'tolerant: all'}[value('tolerate-missing')]??'';
@@ -4167,7 +4199,7 @@ return{
 'cp-sum-ext':{text:ext.join(' · '),state:''},
 };
 }
-const WATCHED=['device-summary','dev-microg-summary','perms-summary','cam-summary','files-summary','appdata-summary','hm-summary','em-summary','ov-summary','ia-summary','pl-summary','mcp-summary','dev-proxy-note'];
+const WATCHED=['device-summary','dev-microg-summary','perms-summary','cam-summary','ads-summary','files-summary','appdata-summary','hm-summary','em-summary','ov-summary','ia-summary','pl-summary','mcp-summary','dev-proxy-note'];
 function initControlPanelUI(root,{doc=root?.ownerDocument??globalThis.document}={}){
 if(!root?.querySelectorAll)return null;
 const $=id=>doc.getElementById(id);
@@ -4247,7 +4279,7 @@ control?.focus?.();
 return{filter,refresh};
 }
 
-}, new URL("./control-panel-ui.js?v=d33c2fb27420", __base).href],
+}, new URL("./control-panel-ui.js?v=7b4c3919e508", __base).href],
 "tool-dock.js": [(__e, __r, __m) => {
 __def(__e, { createToolDock: () => createToolDock });
 
@@ -4321,7 +4353,7 @@ layout();
 return{open,close,get active(){return S.active;},setHeight(value){S.height=clamp(value);layout();},state:S};
 }
 
-}, new URL("./tool-dock.js?v=d33c2fb27420", __base).href],
+}, new URL("./tool-dock.js?v=7b4c3919e508", __base).href],
 "permissions-panel.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_ICONS: () => PERMISSION_ICONS, createPermissionsPanel: () => createPermissionsPanel });
 
@@ -4485,7 +4517,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./permissions-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./permissions-panel.js?v=7b4c3919e508", __base).href],
 "shared-files-panel.js": [(__e, __r, __m) => {
 __def(__e, { formatBytes: () => formatBytes, openFileStore: () => openFileStore, createSharedFilesPanel: () => createSharedFilesPanel });
 
@@ -4686,7 +4718,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./shared-files-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./shared-files-panel.js?v=7b4c3919e508", __base).href],
 "app-data-panel.js": [(__e, __r, __m) => {
 __def(__e, { PREF_TYPES: () => PREF_TYPES, cellText: () => cellText, cellValue: () => cellValue, createAppDataPanel: () => createAppDataPanel });
 
@@ -4874,7 +4906,7 @@ return{refresh,open,openPrefs:name=>open({tab:'prefs',name}),openDatabase:name=>
 reset(){overview=null;view?.modal?.close?.('reset');view=null;if(summary)summary.textContent='—';if(openButton)openButton.disabled=true;setNote('Open and start an app to see the data it stored.');}};
 }
 
-}, new URL("./app-data-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./app-data-panel.js?v=7b4c3919e508", __base).href],
 "camera-lab.js": [(__e, __r, __m) => {
 __def(__e, { createCameraLab: () => createCameraLab, CAMERAS: () => CAMERAS });
 
@@ -5130,7 +5162,7 @@ refresh:renderPanel,
 }
 
 
-}, new URL("./camera-lab.js?v=d33c2fb27420", __base).href],
+}, new URL("./camera-lab.js?v=7b4c3919e508", __base).href],
 "overrides-panel.js": [(__e, __r, __m) => {
 __def(__e, { createOverridesPanel: () => createOverridesPanel });
 
@@ -5257,7 +5289,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./overrides-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./overrides-panel.js?v=7b4c3919e508", __base).href],
 "method-hooks-panel.js": [(__e, __r, __m) => {
 __def(__e, { ATTACH_WAIT_MS: () => ATTACH_WAIT_MS, CODE_BROWSER: () => CODE_BROWSER, createMethodHooksPanel: () => createMethodHooksPanel });
 
@@ -5384,18 +5416,18 @@ get state(){return S;},
 };
 }
 
-}, new URL("./method-hooks-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./method-hooks-panel.js?v=7b4c3919e508", __base).href],
 "code-tool-loader.js": [(__e, __r, __m) => {
 __def(__e, { BREAKPOINT_STORE_KEY: () => BREAKPOINT_STORE_KEY, LAZY_CODE_MODULES: () => LAZY_CODE_MODULES, savedBreakpoints: () => savedBreakpoints, hasSavedBreakpoints: () => hasSavedBreakpoints, pauseReasonText: () => pauseReasonText, pausedInfo: () => pausedInfo, createCodeTool: () => createCodeTool });
 
 const BREAKPOINT_STORE_KEY='apkweb.debugger.breakpoints.v1';
 const LAZY_CODE_MODULES=Object.freeze(['code-browser.js','code-browser-api.js','debugger-ui.js','debugger-controller.js','debugger-plugin-actions.js','smali-tools.js']);
 const DEFAULT_IMPORTS={
-browser:()=>__imp("./app-code-chunk.js?v=d33c2fb27420", "code-browser.js"),
-api:()=>__imp("./app-code-chunk.js?v=d33c2fb27420", "code-browser-api.js"),
-ui:()=>__imp("./app-code-chunk.js?v=d33c2fb27420", "debugger-ui.js"),
-controller:()=>__imp("./app-code-chunk.js?v=d33c2fb27420", "debugger-controller.js"),
-actions:()=>__imp("./app-code-chunk.js?v=d33c2fb27420", "debugger-plugin-actions.js"),
+browser:()=>__imp("./app-code-chunk.js?v=7b4c3919e508", "code-browser.js"),
+api:()=>__imp("./app-code-chunk.js?v=7b4c3919e508", "code-browser-api.js"),
+ui:()=>__imp("./app-code-chunk.js?v=7b4c3919e508", "debugger-ui.js"),
+controller:()=>__imp("./app-code-chunk.js?v=7b4c3919e508", "debugger-controller.js"),
+actions:()=>__imp("./app-code-chunk.js?v=7b4c3919e508", "debugger-plugin-actions.js"),
 };
 function defaultStorage(){try{return globalThis.localStorage??null;}catch{return null;}}
 function savedBreakpoints(storage,packageName){
@@ -5542,7 +5574,7 @@ get loads(){return[...L.loads];},
 };
 }
 
-}, new URL("./code-tool-loader.js?v=d33c2fb27420", __base).href],
+}, new URL("./code-tool-loader.js?v=7b4c3919e508", __base).href],
 "microg-entries-panel.js": [(__e, __r, __m) => {
 __def(__e, { renderMicrogApis: () => renderMicrogApis, createMicrogEntriesPanel: () => createMicrogEntriesPanel });
 
@@ -5604,7 +5636,7 @@ reset(){S.values=new Map();S.errors=new Map();clearTimeout(S.timer);render([]);}
 };
 }
 
-}, new URL("./microg-entries-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-entries-panel.js?v=7b4c3919e508", __base).href],
 "microg-services-panel.js": [(__e, __r, __m) => {
 __def(__e, { microgServiceText: () => microgServiceText, microgServicesStatus: () => microgServicesStatus, microgSettingsSummary: () => microgSettingsSummary, createMicrogServicesPanel: () => createMicrogServicesPanel });
 
@@ -5650,7 +5682,7 @@ update(services,loadedMicrog){last={...last,effective:services?.effective??null,
 };
 }
 
-}, new URL("./microg-services-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-services-panel.js?v=7b4c3919e508", __base).href],
 "microg-data-panel.js": [(__e, __r, __m) => {
 __def(__e, { microgDataText: () => microgDataText, canClearMicrogData: () => canClearMicrogData });
 
@@ -5671,7 +5703,7 @@ return`microG data kept on this device (shared by every app opened with microG):
 }
 const canClearMicrogData=({busy=false,running=false,loadedMicrog=false}={})=>!busy&&running&&loadedMicrog===true;
 
-}, new URL("./microg-data-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-data-panel.js?v=7b4c3919e508", __base).href],
 "microg-account-panel.js": [(__e, __r, __m) => {
 __def(__e, { canAddGoogleAccount: () => canAddGoogleAccount, googleAccountText: () => googleAccountText });
 
@@ -5685,7 +5717,7 @@ if(outcome&&!outcome.ok)return outcome.error==='canceled'?'Sign-in canceled in m
 return relay?'Opens microG\'s sign-in screen on the device.':'Start the APK Lab Relay on this computer first (the lab finds it by itself; Device > Proxy shows it): Google\'s sign-in page loads on the device only through it.';
 }
 
-}, new URL("./microg-account-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-account-panel.js?v=7b4c3919e508", __base).href],
 "microg-services.js": [(__e, __r, __m) => {
 __def(__e, { MICROG_SERVICES: () => MICROG_SERVICES, MICROG_SERVICE_IDS: () => MICROG_SERVICE_IDS, MICROG_SERVICES_OFF: () => MICROG_SERVICES_OFF, sanitizeMicrogServices: () => sanitizeMicrogServices, microgService: () => microgService, MICROG_NO_TELEMETRY_KEYS: () => MICROG_NO_TELEMETRY_KEYS, MICROG_ROM_DEFAULTS: () => MICROG_ROM_DEFAULTS, microgSettingRefusal: () => microgSettingRefusal, serviceOfKey: () => serviceOfKey });
 
@@ -5730,7 +5762,7 @@ return null;
 }
 const serviceOfKey=key=>MICROG_SERVICES.find(service=>service.keys.includes(key))??null;
 
-}, new URL("./microg-services.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-services.js?v=7b4c3919e508", __base).href],
 "microg-settings-dialog.js": [(__e, __r, __m) => {
 __def(__e, { microgSettingsTabs: () => microgSettingsTabs, createMicrogSettingsDialog: () => createMicrogSettingsDialog });
 
@@ -5787,7 +5819,7 @@ button?.addEventListener('click',()=>open());
 return{open,close:()=>modal?.close('code'),refresh,get isOpen(){return!!modal;}};
 }
 
-}, new URL("./microg-settings-dialog.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-settings-dialog.js?v=7b4c3919e508", __base).href],
 "orientation-lock.js": [(__e, __r, __m) => {
 __def(__e, { orientationControlState: () => orientationControlState, createOrientationLock: () => createOrientationLock });
 
@@ -5815,7 +5847,7 @@ if(note){note.textContent=state.text;note.hidden=!state.disabled;}
 return{show,reset:()=>show(null)};
 }
 
-}, new URL("./orientation-lock.js?v=d33c2fb27420", __base).href],
+}, new URL("./orientation-lock.js?v=7b4c3919e508", __base).href],
 "ignored-activities-panel.js": [(__e, __r, __m) => {
 __def(__e, { createIgnoredActivitiesPanel: () => createIgnoredActivitiesPanel });
 
@@ -5913,7 +5945,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./ignored-activities-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./ignored-activities-panel.js?v=7b4c3919e508", __base).href],
 "host-map-panel.js": [(__e, __r, __m) => {
 __def(__e, { createHostMapPanel: () => createHostMapPanel });
 
@@ -6040,7 +6072,7 @@ activeLines(){return activeRules().map(rule=>`${describeRule(parseRule(rule))} (
 };
 }
 
-}, new URL("./host-map-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./host-map-panel.js?v=7b4c3919e508", __base).href],
 "endpoint-mocks-panel.js": [(__e, __r, __m) => {
 __def(__e, { bodyFromFile: () => bodyFromFile, headersToJson: () => headersToJson, headersFromJson: () => headersFromJson, createEndpointMocksPanel: () => createEndpointMocksPanel });
 
@@ -6380,7 +6412,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./endpoint-mocks-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./endpoint-mocks-panel.js?v=7b4c3919e508", __base).href],
 "blocked-calls-panel.js": [(__e, __r, __m) => {
 __def(__e, { createBlockedCallsPanel: () => createBlockedCallsPanel });
 
@@ -6534,7 +6566,449 @@ get state(){return S;},
 };
 }
 
-}, new URL("./blocked-calls-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./blocked-calls-panel.js?v=7b4c3919e508", __base).href],
+"ads-panel.js": [(__e, __r, __m) => {
+__def(__e, { createAdsPanel: () => createAdsPanel });
+
+const { AD_FORMATS, AD_FORMAT_LABELS, AD_LOAD_ERRORS, AD_SHOW_ERRORS, AD_INSPECTOR_ERRORS, AD_PRECISION_TYPES, ADS_PRESETS, MAX_AD_RULES, defaultAdsConfig, defaultAdRule, sanitizeAdsConfig, sanitizeAdRule, applyAdsPreset, adsBadgeSummary } = __r("google-ads-config.js");
+const LOAD_OUTCOME_OPTIONS=[
+['fill','Fill (success)'],
+...Object.values(AD_LOAD_ERRORS).map(e=>[String(e.code),`Error ${e.code} · ${e.name.replace('ERROR_CODE_','')}`]),
+];
+const FORMAT_OUTCOME_OPTIONS=[['inherit','Inherit global'],...LOAD_OUTCOME_OPTIONS];
+const SHOW_OUTCOME_OPTIONS=[
+['ok','Show OK'],
+...Object.values(AD_SHOW_ERRORS).map(e=>[String(e.code),`Error ${e.code} · ${e.name.replace('ERROR_CODE_','')}`]),
+];
+const RULE_SHOW_OPTIONS=[['inherit','Inherit format'],...SHOW_OUTCOME_OPTIONS];
+const INSPECTOR_OPTIONS=[
+['none','Open OK (no error)'],
+...Object.values(AD_INSPECTOR_ERRORS).map(e=>[String(e.code),`Error ${e.code} · ${e.name.replace('ERROR_CODE_','')}`]),
+];
+const PRECISION_OPTIONS=Object.entries(AD_PRECISION_TYPES).map(([k,v])=>[k,`${k} · ${v}`]);
+function fillSelect(el,options,selected){
+if(!el)return;
+el.textContent='';
+for(const[value,label]of options){
+const opt=el.ownerDocument.createElement('option');
+opt.value=String(value);
+opt.textContent=label;
+if(String(value)===String(selected))opt.selected=true;
+el.append(opt);
+}
+}
+function el(doc,tag,cls,text){
+const node=doc.createElement(tag);
+if(cls)node.className=cls;
+if(text!==undefined)node.textContent=text;
+return node;
+}
+function createAdsPanel({$,doc=globalThis.document,getConfig,onChange,onTrigger,trace=()=>{}}){
+let activeTab='sdk';
+let selectedFormat='banner';
+let editingRuleId=null;
+let lastRuntimeState=null;
+const current=()=>sanitizeAdsConfig(getConfig?.(),{defaultEnabled:false});
+const commit=(next,{presetCustom=false}={})=>{
+const clean=sanitizeAdsConfig(next,{defaultEnabled:false});
+if(presetCustom&&clean.preset!=='custom')clean.preset='custom';
+onChange?.(clean);
+render();
+};
+fillSelect($('ads-preset'),[
+...Object.entries(ADS_PRESETS).map(([k,v])=>[k,v.label]),
+['custom','Custom configuration'],
+],'fill');
+fillSelect($('ads-init-state'),[
+['READY','READY (success)'],
+['NOT_READY','NOT_READY'],
+['TIMEOUT','TIMEOUT (10 s)'],
+],'READY');
+fillSelect($('ads-extra-adapter-state'),[['READY','READY'],['NOT_READY','NOT_READY']],'READY');
+fillSelect($('ads-inspector-err'),INSPECTOR_OPTIONS,'none');
+fillSelect($('ads-global-outcome'),LOAD_OUTCOME_OPTIONS,'fill');
+fillSelect($('ads-paid-precision'),PRECISION_OPTIONS,'1');
+fillSelect($('ads-format-select'),AD_FORMATS.map(f=>[f,AD_FORMAT_LABELS[f]]),selectedFormat);
+fillSelect($('ads-fmt-outcome'),FORMAT_OUTCOME_OPTIONS,'inherit');
+fillSelect($('ads-fmt-show'),SHOW_OUTCOME_OPTIONS,'ok');
+fillSelect($('ads-rule-format'),[['any','Any format'],...AD_FORMATS.map(f=>[f,AD_FORMAT_LABELS[f]])],'any');
+fillSelect($('ads-rule-outcome'),FORMAT_OUTCOME_OPTIONS,'inherit');
+fillSelect($('ads-rule-show'),RULE_SHOW_OPTIONS,'inherit');
+const TABS=['sdk','formats','rules','events'];
+const switchTab=tab=>{
+if(!TABS.includes(tab))return;
+activeTab=tab;
+for(const id of TABS){
+const btn=$(`ads-tab-${id}`),pane=$(`ads-pane-${id}`);
+const on=id===activeTab;
+if(btn){btn.classList.toggle('is-active',on);btn.setAttribute('aria-selected',String(on));btn.tabIndex=on?0:-1;}
+if(pane)pane.hidden=!on;
+}
+};
+for(let i=0;i<TABS.length;i++){
+const id=TABS[i],btn=$(`ads-tab-${id}`);
+if(!btn)continue;
+btn.addEventListener('click',()=>switchTab(id));
+btn.addEventListener('keydown',e=>{
+let next=-1;
+if(e.key==='ArrowRight')next=(i+1)%TABS.length;
+else if(e.key==='ArrowLeft')next=(i+TABS.length-1)%TABS.length;
+else if(e.key==='Home')next=0;
+else if(e.key==='End')next=TABS.length-1;
+if(next>=0){e.preventDefault();switchTab(TABS[next]);$(`ads-tab-${TABS[next]}`)?.focus?.();}
+});
+}
+$('ads-enabled')?.addEventListener('change',()=>{
+const cfg=current();
+cfg.enabled=$('ads-enabled').checked;
+commit(cfg);
+trace(`Google Ads engine ${cfg.enabled?'enabled':'disabled'} (${cfg.preset})`);
+});
+$('ads-preset')?.addEventListener('change',()=>{
+const preset=$('ads-preset').value;
+if(preset==='custom')return;
+const next=applyAdsPreset(preset,current());
+commit(next);
+trace(`Google Ads scenario preset: ${ADS_PRESETS[preset]?.label??preset}`);
+});
+$('ads-reset')?.addEventListener('click',()=>{
+const enabled=current().enabled;
+commit(defaultAdsConfig({enabled}));
+trace('Google Ads configuration reset to defaults');
+});
+const bindSdk=(id,fn)=>$(id)?.addEventListener('change',()=>{const cfg=current();fn(cfg,$(id));commit(cfg,{presetCustom:true});});
+bindSdk('ads-init-state',(c,node)=>{c.sdk.initState=node.value;if(node.value==='TIMEOUT'&&c.sdk.initLatencyMs<10000)c.sdk.initLatencyMs=10000;});
+bindSdk('ads-init-latency',(c,node)=>{c.sdk.initLatencyMs=Number(node.value);});
+bindSdk('ads-init-desc',(c,node)=>{c.sdk.initDescription=node.value;});
+bindSdk('ads-extra-adapter',(c,node)=>{c.sdk.extraAdapter=node.checked;});
+bindSdk('ads-extra-adapter-name',(c,node)=>{c.sdk.extraAdapterName=node.value;});
+bindSdk('ads-extra-adapter-state',(c,node)=>{c.sdk.extraAdapterState=node.value;});
+bindSdk('ads-inspector-err',(c,node)=>{c.sdk.adInspectorError=node.value;});
+bindSdk('ads-ad-id',(c,node)=>{c.sdk.adId=node.value;});
+bindSdk('ads-limit-tracking',(c,node)=>{c.sdk.limitAdTracking=node.checked;});
+bindSdk('ads-global-outcome',(c,node)=>{c.defaults.outcome=node.value;});
+$('ads-fill-rate')?.addEventListener('input',()=>{
+if($('ads-fill-rate-out'))$('ads-fill-rate-out').textContent=`${$('ads-fill-rate').value}%`;
+});
+bindSdk('ads-fill-rate',(c,node)=>{c.defaults.fillRate=Number(node.value);});
+bindSdk('ads-global-latency',(c,node)=>{c.defaults.latencyMs=Number(node.value);});
+bindSdk('ads-auto-impression',(c,node)=>{c.defaults.autoImpression=node.checked;});
+bindSdk('ads-emit-paid',(c,node)=>{c.defaults.emitPaidEvent=node.checked;});
+bindSdk('ads-paid-micros',(c,node)=>{c.defaults.paidMicros=Number(node.value);});
+bindSdk('ads-paid-currency',(c,node)=>{c.defaults.paidCurrency=node.value;});
+bindSdk('ads-paid-precision',(c,node)=>{c.defaults.paidPrecision=Number(node.value);});
+bindSdk('ads-test-badge',(c,node)=>{c.defaults.testBadge=node.checked;});
+$('ads-format-select')?.addEventListener('change',()=>{
+selectedFormat=$('ads-format-select').value;
+renderFormatTab(current());
+});
+const bindFmt=(id,fn)=>$(id)?.addEventListener('change',()=>{
+const cfg=current();
+fn(cfg.formats[selectedFormat],$(id));
+commit(cfg,{presetCustom:true});
+});
+bindFmt('ads-fmt-outcome',(f,n)=>{f.outcome=n.value;});
+bindFmt('ads-fmt-latency',(f,n)=>{f.latencyMs=n.value.trim()===''?null:Number(n.value);});
+bindFmt('ads-fmt-show',(f,n)=>{f.showOutcome=n.value;});
+bindFmt('ads-fmt-countdown',(f,n)=>{f.countdownSec=Number(n.value);});
+bindFmt('ads-fmt-reward-amt',(f,n)=>{f.rewardAmount=Number(n.value);});
+bindFmt('ads-fmt-reward-type',(f,n)=>{f.rewardType=n.value;});
+bindFmt('ads-fmt-early-skip',(f,n)=>{f.allowEarlySkip=n.checked;});
+bindFmt('ads-fmt-grant-complete',(f,n)=>{f.grantRewardOnComplete=n.checked;});
+bindFmt('ads-fmt-collapsible',(f,n)=>{f.collapsible=n.checked;});
+bindFmt('ads-fmt-headline',(f,n)=>{f.headline=n.value;});
+bindFmt('ads-fmt-body',(f,n)=>{f.body=n.value;});
+bindFmt('ads-fmt-cta',(f,n)=>{f.cta=n.value;});
+bindFmt('ads-fmt-advertiser',(f,n)=>{f.advertiser=n.value;});
+bindFmt('ads-fmt-color',(f,n)=>{f.accentColor=n.value;});
+bindFmt('ads-fmt-store',(f,n)=>{f.store=n.value;});
+bindFmt('ads-fmt-price',(f,n)=>{f.price=n.value;});
+bindFmt('ads-fmt-rating',(f,n)=>{f.starRating=Number(n.value);});
+bindFmt('ads-fmt-aspect',(f,n)=>{f.aspectRatio=Number(n.value);});
+bindFmt('ads-fmt-custom-mute',(f,n)=>{f.customMute=n.checked;});
+const openRuleForm=(rule=null)=>{
+const form=$('ads-rule-form');
+if(!form)return;
+const r=rule?sanitizeAdRule(rule):defaultAdRule();
+editingRuleId=rule?.id??null;
+if($('ads-rule-unit'))$('ads-rule-unit').value=r.adUnitId;
+if($('ads-rule-format'))$('ads-rule-format').value=r.format;
+if($('ads-rule-outcome'))$('ads-rule-outcome').value=r.outcome;
+if($('ads-rule-error-msg'))$('ads-rule-error-msg').value=r.errorMessage;
+if($('ads-rule-latency'))$('ads-rule-latency').value=r.latencyMs??'';
+if($('ads-rule-show'))$('ads-rule-show').value=r.showOutcome;
+if($('ads-rule-reward-amt'))$('ads-rule-reward-amt').value=r.rewardAmount??'';
+if($('ads-rule-reward-type'))$('ads-rule-reward-type').value=r.rewardType;
+if($('ads-rule-paid-micros'))$('ads-rule-paid-micros').value=r.paidMicros??'';
+if($('ads-rule-headline'))$('ads-rule-headline').value=r.headline;
+if($('ads-rule-cta'))$('ads-rule-cta').value=r.cta;
+if($('ads-rule-once'))$('ads-rule-once').checked=r.once;
+if($('ads-rule-err')){$('ads-rule-err').textContent='';$('ads-rule-err').hidden=true;}
+form.hidden=false;
+$('ads-rule-unit')?.focus?.();
+};
+const closeRuleForm=()=>{
+editingRuleId=null;
+if($('ads-rule-form'))$('ads-rule-form').hidden=true;
+};
+$('ads-rule-add')?.addEventListener('click',()=>openRuleForm(null));
+$('ads-rule-cancel')?.addEventListener('click',closeRuleForm);
+$('ads-rule-save')?.addEventListener('click',()=>{
+const unit=$('ads-rule-unit')?.value?.trim()??'';
+if(!unit){
+if($('ads-rule-err')){$('ads-rule-err').textContent='Enter an Ad Unit ID or wildcard (e.g. ca-app-pub-.../9214589741 or *).';$('ads-rule-err').hidden=false;}
+return;
+}
+const cfg=current();
+const built=sanitizeAdRule({
+id:editingRuleId??undefined,
+enabled:true,
+adUnitId:unit,
+format:$('ads-rule-format')?.value??'any',
+outcome:$('ads-rule-outcome')?.value??'inherit',
+errorMessage:$('ads-rule-error-msg')?.value??'',
+latencyMs:$('ads-rule-latency')?.value===''?null:Number($('ads-rule-latency')?.value),
+showOutcome:$('ads-rule-show')?.value??'inherit',
+rewardAmount:$('ads-rule-reward-amt')?.value===''?null:Number($('ads-rule-reward-amt')?.value),
+rewardType:$('ads-rule-reward-type')?.value??'',
+paidMicros:$('ads-rule-paid-micros')?.value===''?null:Number($('ads-rule-paid-micros')?.value),
+headline:$('ads-rule-headline')?.value??'',
+cta:$('ads-rule-cta')?.value??'',
+once:$('ads-rule-once')?.checked===true,
+});
+const idx=editingRuleId?cfg.rules.findIndex(r=>r.id===editingRuleId):-1;
+if(idx>=0)cfg.rules[idx]=built;
+else if(cfg.rules.length<MAX_AD_RULES)cfg.rules.push(built);
+closeRuleForm();
+commit(cfg);
+});
+const runAction=async(action,extra={})=>{
+const feedback=$('ads-action-status');
+try{
+const res=await onTrigger?.({action,...extra});
+if(res?.state)updateState(res.state);
+if(feedback){
+feedback.textContent=res?.ok===false?res.reason:`Triggered: ${action}`;
+feedback.dataset.state=res?.ok===false?'error':'ok';
+}
+}catch(err){
+if(feedback){feedback.textContent=String(err?.message??err);feedback.dataset.state='error';}
+}
+};
+for(const[btnId,act]of[
+['ads-act-click-banner','click-banner'],
+['ads-act-impr-banner','impression-banner'],
+['ads-act-paid-banner','paid-banner'],
+['ads-act-swipe-banner','swipe-banner'],
+['ads-act-grant-reward','grant-reward'],
+['ads-act-click-fs','click-fullscreen'],
+['ads-act-paid-fs','paid-fullscreen'],
+['ads-act-dismiss-fs','dismiss-fullscreen'],
+['ads-act-click-native','click-native'],
+['ads-act-impr-native','impression-native'],
+['ads-act-paid-native','paid-native'],
+['ads-events-clear','clear-events'],
+]){
+$(btnId)?.addEventListener('click',()=>runAction(act));
+}
+$('ads-act-app-event')?.addEventListener('click',()=>{
+runAction('app-event',{
+name:$('ads-appevent-name')?.value?.trim()||'test_event',
+info:$('ads-appevent-info')?.value?.trim()||'ok',
+});
+});
+$('ads-events-copy')?.addEventListener('click',()=>{
+const payload=JSON.stringify(lastRuntimeState??{},null,2);
+try{globalThis.navigator?.clipboard?.writeText?.(payload);}catch{}
+if($('ads-action-status'))$('ads-action-status').textContent='Copied Ads state & events JSON.';
+});
+function renderSdkTab(cfg){
+if($('ads-init-state'))$('ads-init-state').value=cfg.sdk.initState;
+if($('ads-init-latency'))$('ads-init-latency').value=String(cfg.sdk.initLatencyMs);
+if($('ads-init-desc'))$('ads-init-desc').value=cfg.sdk.initDescription;
+if($('ads-extra-adapter'))$('ads-extra-adapter').checked=cfg.sdk.extraAdapter;
+if($('ads-extra-adapter-name'))$('ads-extra-adapter-name').value=cfg.sdk.extraAdapterName;
+if($('ads-extra-adapter-state'))$('ads-extra-adapter-state').value=cfg.sdk.extraAdapterState;
+if($('ads-inspector-err'))$('ads-inspector-err').value=cfg.sdk.adInspectorError;
+if($('ads-ad-id'))$('ads-ad-id').value=cfg.sdk.adId;
+if($('ads-limit-tracking'))$('ads-limit-tracking').checked=cfg.sdk.limitAdTracking;
+if($('ads-global-outcome'))$('ads-global-outcome').value=cfg.defaults.outcome;
+if($('ads-fill-rate'))$('ads-fill-rate').value=String(cfg.defaults.fillRate);
+if($('ads-fill-rate-out'))$('ads-fill-rate-out').textContent=`${cfg.defaults.fillRate}%`;
+if($('ads-global-latency'))$('ads-global-latency').value=String(cfg.defaults.latencyMs);
+if($('ads-auto-impression'))$('ads-auto-impression').checked=cfg.defaults.autoImpression;
+if($('ads-emit-paid'))$('ads-emit-paid').checked=cfg.defaults.emitPaidEvent;
+if($('ads-paid-micros'))$('ads-paid-micros').value=String(cfg.defaults.paidMicros);
+if($('ads-paid-currency'))$('ads-paid-currency').value=cfg.defaults.paidCurrency;
+if($('ads-paid-precision'))$('ads-paid-precision').value=String(cfg.defaults.paidPrecision);
+if($('ads-test-badge'))$('ads-test-badge').checked=cfg.defaults.testBadge;
+const rc=lastRuntimeState?.requestConfig;
+if($('ads-req-config-note')){
+$('ads-req-config-note').textContent=rc
+?`RequestConfiguration: volume=${rc.appVolume}, muted=${rc.appMuted}, rating=${rc.maxAdContentRating??'unset'}, childDirected=${rc.tagForChildDirectedTreatment}, underAge=${rc.tagForUnderAgeOfConsent}, testDevices=${rc.testDeviceIds?.length??0}`
+:'RequestConfiguration: open an app with Google Mobile Ads SDK to inspect runtime settings.';
+}
+}
+function renderFormatTab(cfg){
+const f=cfg.formats[selectedFormat]??cfg.formats.banner;
+const isFS=['interstitial','rewarded','rewardedInterstitial','appOpen'].includes(selectedFormat);
+const isRew=['rewarded','rewardedInterstitial'].includes(selectedFormat);
+const isBan=selectedFormat==='banner';
+const isNat=selectedFormat==='native';
+if($('ads-format-select'))$('ads-format-select').value=selectedFormat;
+if($('ads-fmt-outcome'))$('ads-fmt-outcome').value=f.outcome;
+if($('ads-fmt-latency'))$('ads-fmt-latency').value=f.latencyMs===null?'':String(f.latencyMs);
+if($('ads-fmt-fs-box'))$('ads-fmt-fs-box').hidden=!isFS;
+if($('ads-fmt-reward-box'))$('ads-fmt-reward-box').hidden=!isRew;
+if($('ads-fmt-banner-box'))$('ads-fmt-banner-box').hidden=!isBan;
+if($('ads-fmt-native-box'))$('ads-fmt-native-box').hidden=!isNat;
+if(isFS){
+if($('ads-fmt-show'))$('ads-fmt-show').value=f.showOutcome??'ok';
+if($('ads-fmt-countdown'))$('ads-fmt-countdown').value=String(f.countdownSec??2);
+}
+if(isRew){
+if($('ads-fmt-reward-amt'))$('ads-fmt-reward-amt').value=String(f.rewardAmount??10);
+if($('ads-fmt-reward-type'))$('ads-fmt-reward-type').value=f.rewardType??'coins';
+if($('ads-fmt-early-skip'))$('ads-fmt-early-skip').checked=f.allowEarlySkip!==false;
+if($('ads-fmt-grant-complete'))$('ads-fmt-grant-complete').checked=f.grantRewardOnComplete!==false;
+}
+if(isBan&&$('ads-fmt-collapsible'))$('ads-fmt-collapsible').checked=f.collapsible===true;
+if(isNat){
+if($('ads-fmt-store'))$('ads-fmt-store').value=f.store??'Google Play';
+if($('ads-fmt-price'))$('ads-fmt-price').value=f.price??'FREE';
+if($('ads-fmt-rating'))$('ads-fmt-rating').value=String(f.starRating??4.5);
+if($('ads-fmt-aspect'))$('ads-fmt-aspect').value=String(f.aspectRatio??1.78);
+if($('ads-fmt-custom-mute'))$('ads-fmt-custom-mute').checked=f.customMute!==false;
+}
+if($('ads-fmt-headline'))$('ads-fmt-headline').value=f.headline??'';
+if($('ads-fmt-body'))$('ads-fmt-body').value=f.body??'';
+if($('ads-fmt-cta'))$('ads-fmt-cta').value=f.cta??'';
+if($('ads-fmt-advertiser'))$('ads-fmt-advertiser').value=f.advertiser??'';
+if($('ads-fmt-color'))$('ads-fmt-color').value=f.accentColor??'#1a73e8';
+}
+function renderRulesTab(cfg){
+const unitsBox=$('ads-detected-units');
+if(unitsBox){
+unitsBox.textContent='';
+const units=lastRuntimeState?.detectedUnits??[];
+unitsBox.hidden=units.length===0;
+for(const u of units){
+const chip=el(doc,'button','cp-button ads-unit-chip',`+ ${AD_FORMAT_LABELS[u.format]??u.format}: ${u.adUnitId.split('/').pop()}`);
+chip.type='button';
+chip.title=`Add rule for ${u.adUnitId} (${u.fills}/${u.loads} filled)`;
+chip.addEventListener('click',()=>openRuleForm({adUnitId:u.adUnitId,format:u.format}));
+unitsBox.append(chip);
+}
+}
+const list=$('ads-rules-list');
+if(!list)return;
+list.textContent='';
+list.hidden=cfg.rules.length===0;
+if($('ads-rules-empty'))$('ads-rules-empty').hidden=cfg.rules.length>0;
+for(const rule of cfg.rules){
+const li=el(doc,'li','lr-row ads-rule-row');
+const row=el(doc,'div','ads-rule-head');
+const toggle=doc.createElement('input');
+toggle.type='checkbox';
+toggle.checked=rule.enabled;
+toggle.title='Enable or disable rule';
+toggle.addEventListener('change',()=>{
+const next=current();
+const item=next.rules.find(x=>x.id===rule.id);
+if(item)item.enabled=toggle.checked;
+commit(next);
+});
+const label=el(doc,'span','ads-rule-unit',rule.adUnitId||'*');
+const meta=[];
+if(rule.format!=='any')meta.push(AD_FORMAT_LABELS[rule.format]??rule.format);
+if(rule.outcome!=='inherit')meta.push(rule.outcome==='fill'?'Fill':`Err ${rule.outcome}`);
+if(rule.showOutcome!=='inherit')meta.push(`show:${rule.showOutcome}`);
+if(rule.latencyMs!==null)meta.push(`${rule.latencyMs}ms`);
+if(rule.once)meta.push('once');
+const tags=el(doc,'span','ads-rule-meta',meta.join(' · ')||'inherit');
+const editBtn=el(doc,'button','cp-button','Edit');
+editBtn.type='button';
+editBtn.addEventListener('click',()=>openRuleForm(rule));
+const delBtn=el(doc,'button','cp-button','×');
+delBtn.type='button';
+delBtn.title='Delete rule';
+delBtn.addEventListener('click',()=>{
+const next=current();
+next.rules=next.rules.filter(x=>x.id!==rule.id);
+commit(next);
+});
+row.append(toggle,label,tags,editBtn,delBtn);
+li.append(row);
+list.append(li);
+}
+}
+function renderEventsTab(){
+const st=lastRuntimeState;
+const c=st?.counters??{loads:0,fills:0,failures:0,impressions:0,clicks:0,rewards:0,paidEvents:0,paidTotalMicros:0};
+if($('ads-counters')){
+$('ads-counters').textContent=`Loads ${c.loads} · Fills ${c.fills} · Fails ${c.failures} · Impr ${c.impressions} · Clicks ${c.clicks} · Rewards ${c.rewards} · Paid ${c.paidTotalMicros}μ`;
+}
+const active=st?.activeAds??{};
+const on=!!(st?.enabled&&st?.sdkDetected);
+const setDis=(id,disabled)=>{if($(id))$(id).disabled=disabled;};
+setDis('ads-act-click-banner',!(on&&active.banner));
+setDis('ads-act-impr-banner',!(on&&active.banner));
+setDis('ads-act-paid-banner',!(on&&active.banner));
+setDis('ads-act-swipe-banner',!(on&&active.banner));
+setDis('ads-act-grant-reward',!(on&&active.fullscreen?.isRewarded&&!active.fullscreen?.rewardGranted));
+setDis('ads-act-click-fs',!(on&&active.fullscreen));
+setDis('ads-act-paid-fs',!(on&&(active.fullscreen||active.loadedInterstitial||active.loadedRewarded||active.loadedAppOpen)));
+setDis('ads-act-dismiss-fs',!(on&&active.fullscreen));
+setDis('ads-act-click-native',!(on&&active.native));
+setDis('ads-act-impr-native',!(on&&active.native));
+setDis('ads-act-paid-native',!(on&&active.native));
+setDis('ads-act-app-event',!on);
+const list=$('ads-events-list');
+if(!list)return;
+list.textContent='';
+const events=[...(st?.events??[])].reverse().slice(0,60);
+if($('ads-events-empty'))$('ads-events-empty').hidden=events.length>0;
+list.hidden=events.length===0;
+for(const ev of events){
+const li=el(doc,'li',`ads-ev ads-ev-${ev.kind}`);
+const head=el(doc,'span','ads-ev-kind',`${ev.kind}${ev.format?` · ${ev.format}`:''}`);
+const body=el(doc,'span','ads-ev-detail',[ev.adUnitId?.split('/').pop(),ev.detail].filter(Boolean).join(' — '));
+const at=el(doc,'span','ads-ev-time',`${ev.atMs??0}ms`);
+li.append(head,body,at);
+list.append(li);
+}
+}
+function render(){
+const cfg=current();
+if($('ads-enabled'))$('ads-enabled').checked=cfg.enabled;
+if($('ads-preset'))$('ads-preset').value=cfg.preset;
+if($('ads-summary'))$('ads-summary').textContent=adsBadgeSummary(cfg,lastRuntimeState);
+if($('ads-preset-desc')){
+$('ads-preset-desc').textContent=ADS_PRESETS[cfg.preset]?.description??'Custom Google Mobile Ads scenario settings.';
+}
+if($('ads-status')){
+const st=lastRuntimeState;
+if(!st)$('ads-status').textContent=cfg.enabled?'Google Ads test engine armed: opens automatically for any APK using com.google.android.gms.ads.':'Off: Google Mobile Ads SDK runs unmodified.';
+else if(!st.sdkDetected)$('ads-status').textContent='Current APK does not include com.google.android.gms.ads (idle, zero overhead).';
+else if(!cfg.enabled)$('ads-status').textContent=`Google Mobile Ads SDK detected (App ID: ${st.appId??'none'}) — engine is OFF (SDK runs unmodified).`;
+else $('ads-status').textContent=`Active · App ID: ${st.appId??'none'} · Init: ${st.initialized?(st.initStatus?.state??'READY'):'pending'} · ${st.counters.fills}/${st.counters.loads} filled`;
+}
+if($('ads-controls-body'))$('ads-controls-body').classList.toggle('ads-disabled',!cfg.enabled);
+renderSdkTab(cfg);
+renderFormatTab(cfg);
+renderRulesTab(cfg);
+renderEventsTab();
+}
+function updateState(state){
+lastRuntimeState=state??null;
+render();
+}
+switchTab('sdk');
+render();
+return{render,updateState,switchTab};
+}
+
+}, new URL("./ads-panel.js?v=7b4c3919e508", __base).href],
 "plugin-store.js": [(__e, __r, __m) => {
 __def(__e, { STORAGE_KEY: () => STORAGE_KEY, MAX_PLUGINS: () => MAX_PLUGINS, MAX_CODE_CHARS: () => MAX_CODE_CHARS, MAX_NAME_CHARS: () => MAX_NAME_CHARS, newPluginId: () => newPluginId, normalizePlugin: () => normalizePlugin, blockHeight: () => blockHeight, validatePlugin: () => validatePlugin, loadPlugins: () => loadPlugins, savePlugins: () => savePlugins, BLANK_TEMPLATE: () => BLANK_TEMPLATE, blankPlugin: () => blankPlugin });
 
@@ -6567,7 +7041,7 @@ try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)re
 const BLANK_TEMPLATE={id:'blank',name:'Blank',description:'An empty extension.',code:"// Write here. Ready-made ones: the Extensions store (top of the page) or plugins.html#exemplos\nlab.on('screen', screen => lab.ui.text(screen.activity ?? '—', { id: 'screen' }));\n"};
 function blankPlugin(){return normalizePlugin({name:'New extension',code:BLANK_TEMPLATE.code,enabled:true});}
 
-}, new URL("./plugin-store.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-store.js?v=7b4c3919e508", __base).href],
 "config-bundle.js": [(__e, __r, __m) => {
 __def(__e, { CONFIG_FORMAT: () => CONFIG_FORMAT, CONFIG_VERSION: () => CONFIG_VERSION, CONFIG_PARTS: () => CONFIG_PARTS, PACKAGE_PARTS: () => PACKAGE_PARTS, MAX_RETURNS: () => MAX_RETURNS, MAX_IGNORED: () => MAX_IGNORED, NOT_INCLUDED: () => NOT_INCLUDED, configFileName: () => configFileName, buildConfigDocument: () => buildConfigDocument, serializeConfig: () => serializeConfig, parseConfigDocument: () => parseConfigDocument, describeConfigDocument: () => describeConfigDocument, planPluginImport: () => planPluginImport });
 
@@ -6736,7 +7210,7 @@ return{name:String(item.name).trim(),chars:String(item.code).length,replaces:at>
 return{rows,total:existing.length+rows.filter(row=>row.at<0).length};
 }
 
-}, new URL("./config-bundle.js?v=d33c2fb27420", __base).href],
+}, new URL("./config-bundle.js?v=7b4c3919e508", __base).href],
 "time-limits.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_SECONDS_STEPS: () => EVENT_SECONDS_STEPS, DEFAULT_EVENT_WALL_MS: () => DEFAULT_EVENT_WALL_MS, DEFAULT_OPERATION_MS: () => DEFAULT_OPERATION_MS, DEFAULT_MAIN_EVENT_CAP_MS: () => DEFAULT_MAIN_EVENT_CAP_MS, DEFAULT_HARD_CAP_MS: () => DEFAULT_HARD_CAP_MS, timeLimitsFor: () => timeLimitsFor, applyTimeLimits: () => applyTimeLimits });
 
@@ -6755,7 +7229,7 @@ if(monitor){if(monitor.budgetMs>0||monitor.active)monitor.budgetMs=limits.operat
 return limits;
 }
 
-}, new URL("./time-limits.js?v=d33c2fb27420", __base).href],
+}, new URL("./time-limits.js?v=7b4c3919e508", __base).href],
 "memory-budget.js": [(__e, __r, __m) => {
 __def(__e, { BYTES_PER_OBJECT: () => BYTES_PER_OBJECT, MIB: () => MIB, DEFAULT_OBJECTS: () => DEFAULT_OBJECTS, MIN_OBJECTS: () => MIN_OBJECTS, MAX_OBJECTS: () => MAX_OBJECTS, memoryBudget: () => memoryBudget, MEMORY_STEPS_MIB: () => MEMORY_STEPS_MIB, isMemoryStep: () => isMemoryStep, heapLimitFor: () => heapLimitFor });
 
@@ -6776,7 +7250,7 @@ if(MEMORY_STEPS_MIB.includes(options.memoryMiB))return memoryBudget({override:op
 return memoryBudget({deviceMemory:scope.navigator?.deviceMemory??null}).maxHeapObjects;
 }
 
-}, new URL("./memory-budget.js?v=d33c2fb27420", __base).href],
+}, new URL("./memory-budget.js?v=7b4c3919e508", __base).href],
 "core-memory.js": [(__e, __r, __m) => {
 __def(__e, { CORE_MEMORY_MODES: () => CORE_MEMORY_MODES, CORE_MEMORY_DEFAULT: () => CORE_MEMORY_DEFAULT, CORE_MEMORY_LIMITS: () => CORE_MEMORY_LIMITS, CORE_MEMORY_LABELS: () => CORE_MEMORY_LABELS, CORE_FIRST_HEAP_MIB: () => CORE_FIRST_HEAP_MIB, sanitizeCoreMemory: () => sanitizeCoreMemory, checkCoreMemory: () => checkCoreMemory, coreMemorySetting: () => coreMemorySetting, sameCoreMemory: () => sameCoreMemory, coreLayout: () => coreLayout, coreStartMessage: () => coreStartMessage });
 
@@ -6820,7 +7294,7 @@ const reason=String(error?.message??error).slice(0,400),hint="To open with the J
 return reason.includes('?engine=js')?reason:`The WebAssembly core did not start: ${reason}. ${hint}`;
 }
 
-}, new URL("./core-memory.js?v=d33c2fb27420", __base).href],
+}, new URL("./core-memory.js?v=7b4c3919e508", __base).href],
 "coop-isolation.js": [(__e, __r, __m) => {
 __def(__e, { COOP_SW_URL: () => COOP_SW_URL, COOP_RELOAD_KEY: () => COOP_RELOAD_KEY, isCrossOriginIsolated: () => isCrossOriginIsolated, coopSupport: () => coopSupport, clearCoopReloadGuard: () => clearCoopReloadGuard, findCoopRegistration: () => findCoopRegistration, ensureCoopIsolation: () => ensureCoopIsolation, disableCoopIsolation: () => disableCoopIsolation });
 
@@ -6894,7 +7368,7 @@ doReload();
 return{status:'reloading',unregistered:true};
 }
 
-}, new URL("./coop-isolation.js?v=d33c2fb27420", __base).href],
+}, new URL("./coop-isolation.js?v=7b4c3919e508", __base).href],
 "device-view.js": [(__e, __r, __m) => {
 __def(__e, { cssTransform: () => cssTransform, createViewState: () => createViewState, layerURLToShow: () => layerURLToShow, stackBackgroundImage: () => stackBackgroundImage, paintRgbaContentLayer: () => paintRgbaContentLayer, paintBitmapContentLayer: () => paintBitmapContentLayer, paintPixelLayer: () => paintPixelLayer, whenVmFree: () => whenVmFree, createDeviceView: () => createDeviceView });
 
@@ -8033,7 +8507,7 @@ if(meter)meter.frame(snapshot,{at:meterAt,drawMs:nowMs()-meterAt,putMs:runtimeFr
 return{resetWebViews:()=>webviews?.reset(),renderSnapshot,createView,queueComposeAction,flushPendingInputs,bindVM,runtimeFrames,renderSystemBars,updateSystemBarIcons,fitDevice,startClock,dispose};
 }
 
-}, new URL("./device-view.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-view.js?v=7b4c3919e508", __base).href],
 "task-switcher.js": [(__e, __r, __m) => {
 __def(__e, { dragTransform: () => dragTransform, flingDismisses: () => flingDismisses, cardDismisses: () => cardDismisses, releaseVelocity: () => releaseVelocity, backPull: () => backPull, createTaskSwitcher: () => createTaskSwitcher });
 
@@ -8317,7 +8791,7 @@ const height=screen.offsetHeight;for(const node of targets()){node.style.transit
 };
 }
 
-}, new URL("./task-switcher.js?v=d33c2fb27420", __base).href],
+}, new URL("./task-switcher.js?v=7b4c3919e508", __base).href],
 "device-zoom.js": [(__e, __r, __m) => {
 __def(__e, { ZOOM_STEPS: () => ZOOM_STEPS, nextZoom: () => nextZoom, readZoom: () => readZoom, writeZoom: () => writeZoom, createDeviceZoom: () => createDeviceZoom });
 
@@ -8367,7 +8841,7 @@ sync();
 return{sync};
 }
 
-}, new URL("./device-zoom.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-zoom.js?v=7b4c3919e508", __base).href],
 "diagnostic-report.js": [(__e, __r, __m) => {
 __def(__e, { causeOf: () => causeOf, stubsOf: () => stubsOf, buildDiagnosticReport: () => buildDiagnosticReport });
 
@@ -8400,7 +8874,7 @@ apiGaps||'',
 return{cause,text};
 }
 
-}, new URL("./diagnostic-report.js?v=d33c2fb27420", __base).href],
+}, new URL("./diagnostic-report.js?v=7b4c3919e508", __base).href],
 "api-gap-scan.js": [(__e, __r, __m) => {
 __def(__e, { FRAMEWORK: () => FRAMEWORK, WIDTH: () => WIDTH, simpleType: () => simpleType, scanApiGaps: () => scanApiGaps, API_GAPS_TITLE: () => API_GAPS_TITLE, formatApiGapReport: () => formatApiGapReport, compactApiGapReport: () => compactApiGapReport });
 
@@ -8640,7 +9114,7 @@ function compactApiGapReport(report,{classes=40,methods=6}={}){
 return report&&{...report,classes:report.classes.slice(0,classes).map(c=>({...c,methods:c.methods.slice(0,methods)})),native:report.native.slice(0,60)};
 }
 
-}, new URL("./api-gap-scan.js?v=d33c2fb27420", __base).href],
+}, new URL("./api-gap-scan.js?v=7b4c3919e508", __base).href],
 "logcat-panel.js": [(__e, __r, __m) => {
 __def(__e, { RENDER_MAX: () => RENDER_MAX, LEVEL_NAMES: () => LEVEL_NAMES, matchesFilter: () => matchesFilter, formatEntry: () => formatEntry, exportFileName: () => exportFileName, buildExport: () => buildExport, createLogcatStore: () => createLogcatStore, createLogcatPanel: () => createLogcatPanel });
 
@@ -8751,7 +9225,7 @@ flushNow(){if(timer!==null){clearTimeout(timer);renderNew();}},
 };
 }
 
-}, new URL("./logcat-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./logcat-panel.js?v=7b4c3919e508", __base).href],
 "compose-inspector-panel.js": [(__e, __r, __m) => {
 __def(__e, { MAX_COMPOSABLE_ROWS: () => MAX_COMPOSABLE_ROWS, BLINK_MS: () => BLINK_MS, MAX_BLINKS: () => MAX_BLINKS, flattenViews: () => flattenViews, semanticsName: () => semanticsName, buildLayoutBoundsElements: () => buildLayoutBoundsElements, recompositionBadge: () => recompositionBadge, recompositionTotal: () => recompositionTotal, causeText: () => causeText, sortComposables: () => sortComposables, elementOfComposable: () => elementOfComposable, REVIEW_NOTE: () => REVIEW_NOTE, buildElements: () => buildElements, screenKind: () => screenKind, SCREEN_KINDS: () => SCREEN_KINDS, formatBounds: () => formatBounds, cropProblem: () => cropProblem, cropRect: () => cropRect, fit: () => fit, matchesElement: () => matchesElement, exportJSON: () => exportJSON, detailRows: () => detailRows, createComposeInspectorPanel: () => createComposeInspectorPanel });
 
@@ -9236,7 +9710,7 @@ reset(){const open=root.open;release();setCount(open?'no capture':'closed');show
 };
 }
 
-}, new URL("./compose-inspector-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./compose-inspector-panel.js?v=7b4c3919e508", __base).href],
 "netlog-panel.js": [(__e, __r, __m) => {
 __def(__e, { RENDER_MAX: () => RENDER_MAX, CATEGORIES: () => CATEGORIES, CATEGORY_NAMES: () => CATEGORY_NAMES, categoryOf: () => categoryOf, matchesFilter: () => matchesFilter, formatTime: () => formatTime, formatSize: () => formatSize, formatDuration: () => formatDuration, statusLabel: () => statusLabel, describeOutcome: () => describeOutcome, formatEntry: () => formatEntry, channelNote: () => channelNote, redirectNote: () => redirectNote, redirectFailureHint: () => redirectFailureHint, routeNote: () => routeNote, blockNote: () => blockNote, mockNote: () => mockNote, exportFileName: () => exportFileName, buildText: () => buildText, buildHar: () => buildHar, addAllowedHost: () => addAllowedHost, hostIsAllowed: () => hostIsAllowed, createNetlogStore: () => createNetlogStore, createNetlogPanel: () => createNetlogPanel });
 
@@ -9540,7 +10014,7 @@ flushNow(){if(timer!==null){clearTimeout(timer);renderAll();}},
 };
 }
 
-}, new URL("./netlog-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./netlog-panel.js?v=7b4c3919e508", __base).href],
 "plugin-host.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_MS: () => EVENT_MS, RENDER_MS: () => RENDER_MS, COMPOSE_TREE_MS: () => COMPOSE_TREE_MS, SCREENSHOT_MS: () => SCREENSHOT_MS, MAX_IMAGE_BYTES: () => MAX_IMAGE_BYTES, VM_QUERY_GAP_MS: () => VM_QUERY_GAP_MS, MAX_CONSOLE: () => MAX_CONSOLE, MAX_ERRORS: () => MAX_ERRORS, MAX_BLOCKS: () => MAX_BLOCKS, MAX_LOG_BATCH: () => MAX_LOG_BATCH, MAX_PENDING_CALLS: () => MAX_PENDING_CALLS, MAX_MESSAGES_PER_SECOND: () => MAX_MESSAGES_PER_SECOND, MAX_TEXT: () => MAX_TEXT, MAX_TABLE_ROWS: () => MAX_TABLE_ROWS, MAX_TABLE_COLUMNS: () => MAX_TABLE_COLUMNS, MAX_JSON_CHARS: () => MAX_JSON_CHARS, MAX_DEBUG_EVENTS: () => MAX_DEBUG_EVENTS, PLUGIN_EVENTS: () => PLUGIN_EVENTS, screenFromSnapshot: () => screenFromSnapshot, screenKey: () => screenKey, packageMatches: () => packageMatches, sanitizeBlock: () => sanitizeBlock, layoutBoundsElementOut: () => layoutBoundsElementOut, blockValue: () => blockValue, blockData: () => blockData, outputsOf: () => outputsOf, applyUiOps: () => applyUiOps, createPluginHost: () => createPluginHost });
 
@@ -10000,7 +10474,7 @@ dispose(){for(const plugin of plugins.values())stopWorker(plugin);plugins.clear(
 };
 }
 
-}, new URL("./plugin-host.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-host.js?v=7b4c3919e508", __base).href],
 "screen-capture.js": [(__e, __r, __m) => {
 __def(__e, { MAX_CAPTURE_WIDTH: () => MAX_CAPTURE_WIDTH, MAX_DOM_NODES: () => MAX_DOM_NODES, MAX_PADDING: () => MAX_PADDING, paintScreen: () => paintScreen, regionOf: () => regionOf, renderDomElement: () => renderDomElement, drawnByDom: () => drawnByDom, captureImage: () => captureImage });
 
@@ -10119,7 +10593,7 @@ const width=canvas.width,height=canvas.height;canvas.width=0;canvas.height=0;
 return{blob,width,height,type:format,notes};
 }
 
-}, new URL("./screen-capture.js?v=d33c2fb27420", __base).href],
+}, new URL("./screen-capture.js?v=7b4c3919e508", __base).href],
 "app-palette.js": [(__e, __r, __m) => {
 __def(__e, { dominantColor: () => dominantColor, contrast: () => contrast, paletteFor: () => paletteFor, paletteCSS: () => paletteCSS, createAppPalette: () => createAppPalette });
 
@@ -10212,7 +10686,7 @@ clear(){S.pending++;S.color=null;S.palette=null;apply();},
 };
 }
 
-}, new URL("./app-palette.js?v=d33c2fb27420", __base).href],
+}, new URL("./app-palette.js?v=7b4c3919e508", __base).href],
 "screen-recorder.js": [(__e, __r, __m) => {
 __def(__e, { RECORDING_FORMATS: () => RECORDING_FORMATS, RECORDING_LIMITS: () => RECORDING_LIMITS, containerOf: () => containerOf, createScreenRecorder: () => createScreenRecorder });
 
@@ -10283,7 +10757,7 @@ get finished(){return finished;},
 };
 }
 
-}, new URL("./screen-recorder.js?v=d33c2fb27420", __base).href],
+}, new URL("./screen-recorder.js?v=7b4c3919e508", __base).href],
 "device-media.js": [(__e, __r, __m) => {
 __def(__e, { RECORD_MAX_SECONDS: () => RECORD_MAX_SECONDS, RECORD_FPS: () => RECORD_FPS, mediaFileName: () => mediaFileName, clockText: () => clockText, createDeviceMedia: () => createDeviceMedia });
 
@@ -10352,7 +10826,7 @@ setRecording(false);
 return{get recording(){return ours;},stop:()=>(ours?finish():Promise.resolve())};
 }
 
-}, new URL("./device-media.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-media.js?v=7b4c3919e508", __base).href],
 "plugins-panel.js": [(__e, __r, __m) => {
 __def(__e, { editorKey: () => editorKey, renderBlock: () => renderBlock, releaseImages: () => releaseImages, powerStatsText: () => powerStatsText, createPluginsPanel: () => createPluginsPanel });
 
@@ -10687,7 +11161,7 @@ return{plugin:{...plugin},created:at<0};
 };
 }
 
-}, new URL("./plugins-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugins-panel.js?v=7b4c3919e508", __base).href],
 "extension-store.js": [(__e, __r, __m) => {
 __def(__e, { CATALOG_URL: () => CATALOG_URL, CATEGORY_LABELS: () => CATEGORY_LABELS, htmlText: () => htmlText, parseCatalog: () => parseCatalog, filterCatalog: () => filterCatalog, createExtensionStore: () => createExtensionStore });
 
@@ -10790,7 +11264,7 @@ return modal;
 return{open,load};
 }
 
-}, new URL("./extension-store.js?v=d33c2fb27420", __base).href],
+}, new URL("./extension-store.js?v=7b4c3919e508", __base).href],
 "mcp-tools.js": [(__e, __r, __m) => {
 __def(__e, { MAX_TEXT_CHARS: () => MAX_TEXT_CHARS, blobToBase64: () => blobToBase64, NETWORK_WAIT_MS: () => NETWORK_WAIT_MS, waitScreenReady: () => waitScreenReady, readyReport: () => readyReport, createMcpTools: () => createMcpTools });
 
@@ -11209,7 +11683,7 @@ catch(error){return{isError:true,content:[text(`${error?.code?`[${error.code}] `
 };
 }
 
-}, new URL("./mcp-tools.js?v=d33c2fb27420", __base).href],
+}, new URL("./mcp-tools.js?v=7b4c3919e508", __base).href],
 "adb-commands.js": [(__e, __r, __m) => {
 __def(__e, { SERIAL: () => SERIAL, devicePath: () => devicePath, parseLogcat: () => parseLogcat, uiHierarchyXml: () => uiHierarchyXml, parseIntentArgs: () => parseIntentArgs, ADB_HELP: () => ADB_HELP, createAdb: () => createAdb });
 
@@ -11875,7 +12349,7 @@ return{stdout:'',stderr:stderr+`${error?.code?`[${error.code}] `:''}${error?.mes
 };
 }
 
-}, new URL("./adb-commands.js?v=d33c2fb27420", __base).href],
+}, new URL("./adb-commands.js?v=7b4c3919e508", __base).href],
 "device-identity.js": [(__e, __r, __m) => {
 __def(__e, { BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256, IDENTITY_PROPERTIES: () => IDENTITY_PROPERTIES, ABI_PROPERTY_NAMES: () => ABI_PROPERTY_NAMES, DEVICE_CPU_COUNT: () => DEVICE_CPU_COUNT, DEVICE_CPUS: () => DEVICE_CPUS, deviceCpuCount: () => deviceCpuCount, deviceCpus: () => deviceCpus, deviceCurrentCpu: () => deviceCurrentCpu, cpuListText: () => cpuListText, CPU_MASK_BYTES: () => CPU_MASK_BYTES, cpuMaskBytes: () => cpuMaskBytes, ARM64_HWCAP: () => ARM64_HWCAP, ARM64_CNTFRQ_HZ: () => ARM64_CNTFRQ_HZ, abiConfiguration: () => abiConfiguration, identityProperties: () => identityProperties, deviceProperty: () => deviceProperty, devicePropertyNames: () => devicePropertyNames, constructFingerprint: () => constructFingerprint, constructDescription: () => constructDescription, CUSTOM_IDENTITY_FIELDS: () => CUSTOM_IDENTITY_FIELDS, PROPERTY_VALUE_MAX_BYTES: () => PROPERTY_VALUE_MAX_BYTES, customIdentityFieldError: () => customIdentityFieldError, checkCustomIdentity: () => checkCustomIdentity, customIdentityProperties: () => customIdentityProperties, customIdentityFor: () => customIdentityFor, customIdentityFieldsText: () => customIdentityFieldsText, identitySummary: () => identitySummary, identityText: () => identityText, identityTraceLine: () => identityTraceLine, identityProblems: () => identityProblems });
 
@@ -12013,7 +12487,7 @@ want('ro.build.version.security_patch',get('ro.build.version.security_patch')?.m
 return problems;
 }
 
-}, new URL("./device-identity.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-identity.js?v=7b4c3919e508", __base).href],
 "custom-identity-panel.js": [(__e, __r, __m) => {
 __def(__e, { customIdentityStatus: () => customIdentityStatus, createCustomIdentityPanel: () => createCustomIdentityPanel });
 
@@ -12050,7 +12524,7 @@ function init(){for(const field of CUSTOM_IDENTITY_FIELDS){const control=input(f
 return{read,show,write,init};
 }
 
-}, new URL("./custom-identity-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./custom-identity-panel.js?v=7b4c3919e508", __base).href],
 "adb-terminal.js": [(__e, __r, __m) => {
 __def(__e, { createCommandHistory: () => createCommandHistory, resultLines: () => resultLines, createAdbTerminal: () => createAdbTerminal });
 
@@ -12118,7 +12592,7 @@ root.addEventListener('toggle',()=>{if(root.open){if(!output.childElementCount)p
 return{execute,clear,focus:()=>input.focus()};
 }
 
-}, new URL("./adb-terminal.js?v=d33c2fb27420", __base).href],
+}, new URL("./adb-terminal.js?v=7b4c3919e508", __base).href],
 "worker-memory.js": [(__e, __r, __m) => {
 __def(__e, { workerMemoryParts: () => workerMemoryParts, workerMemoryText: () => workerMemoryText, memorySummary: () => memorySummary });
 
@@ -12168,7 +12642,7 @@ if(health?.oomCount)notes.push(`OutOfMemoryError already thrown ${health.oomCoun
 return{text:total>0?`Memory ~${mib(total)}`:'Memory',total,ratio,limited:limit!==null,level:ratio>=0.9?'high':ratio>=0.7?'warn':'ok',rows,notes};
 }
 
-}, new URL("./worker-memory.js?v=d33c2fb27420", __base).href],
+}, new URL("./worker-memory.js?v=7b4c3919e508", __base).href],
 "mcp-link.js": [(__e, __r, __m) => {
 __def(__e, { MCP_DEFAULT_ORIGINS: () => MCP_DEFAULT_ORIGINS, MCP_DEFAULT_PORT: () => MCP_DEFAULT_PORT, MCP_DEFAULT_URL: () => MCP_DEFAULT_URL, MCP_SERVER_NAME: () => MCP_SERVER_NAME, MCP_SCRIPT_PLACEHOLDER: () => MCP_SCRIPT_PLACEHOLDER, MCP_RETRY_STEPS: () => MCP_RETRY_STEPS, mcpBridgePort: () => mcpBridgePort, migrateMcpSettings: () => migrateMcpSettings, mcpClientConfig: () => mcpClientConfig, mcpServeCommand: () => mcpServeCommand, mcpHttpAddress: () => mcpHttpAddress, mcpAgentCommand: () => mcpAgentCommand, MCP_AGENTS: () => MCP_AGENTS, mcpAgentSetup: () => mcpAgentSetup, createMcpLink: () => createMcpLink });
 
@@ -12296,7 +12770,7 @@ get state(){return{state:S.state,message:S.message,server:S.server,calls:S.calls
 };
 }
 
-}, new URL("./mcp-link.js?v=d33c2fb27420", __base).href],
+}, new URL("./mcp-link.js?v=7b4c3919e508", __base).href],
 "relay-detect.js": [(__e, __r, __m) => {
 __def(__e, { RELAY_DEFAULT_PORT: () => RELAY_DEFAULT_PORT, RELAY_NAME: () => RELAY_NAME, RELAY_AUTO_BASE: () => RELAY_AUTO_BASE, RELAY_AUTO_PROXY: () => RELAY_AUTO_PROXY, localNetworkAccess: () => localNetworkAccess, probeRelay: () => probeRelay, createRelayDetector: () => createRelayDetector, effectiveProxy: () => effectiveProxy, describeProxyForTrace: () => describeProxyForTrace });
 
@@ -12359,7 +12833,7 @@ if(proxy?.source==='auto')return`Network proxy: APK Lab Relay at ${proxy.host}${
 return'Network proxy: none (no relay running on 127.0.0.1:8787, Proxy field empty): the browser fetches each URL directly, CORS applies';
 }
 
-}, new URL("./relay-detect.js?v=d33c2fb27420", __base).href],
+}, new URL("./relay-detect.js?v=7b4c3919e508", __base).href],
 "relay-adb.js": [(__e, __r, __m) => {
 __def(__e, { ADB_CHANNEL_VERSION: () => ADB_CHANNEL_VERSION, KIND_IN: () => KIND_IN, KIND_OUT: () => KIND_OUT, KIND_ERR: () => KIND_ERR, REANNOUNCE_MS: () => REANNOUNCE_MS, relayAdbBase: () => relayAdbBase, adbChannelUrl: () => adbChannelUrl, consoleCommand: () => consoleCommand, framebufferBytes: () => framebufferBytes, createRelayAdb: () => createRelayAdb });
 
@@ -12625,7 +13099,7 @@ get state(){return{state:S.state,serial:S.serial,name:S.name,message:S.message,r
 };
 }
 
-}, new URL("./relay-adb.js?v=d33c2fb27420", __base).href],
+}, new URL("./relay-adb.js?v=7b4c3919e508", __base).href],
 "plugin-net-routes.js": [(__e, __r, __m) => {
 __def(__e, { MAX_ROUTES_PER_PLUGIN: () => MAX_ROUTES_PER_PLUGIN, createPluginNetRoutes: () => createPluginNetRoutes });
 
@@ -12686,7 +13160,7 @@ vm.netRouteDecision(Number(rid),decision??{action:'continue'});return{ok:true};
 };
 }
 
-}, new URL("./plugin-net-routes.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-net-routes.js?v=7b4c3919e508", __base).href],
 "lab-modal.js": [(__e, __r, __m) => {
 __def(__e, { MODAL_SIZES: () => MODAL_SIZES, MAX_MODAL_HTML: () => MAX_MODAL_HTML, createModalHost: () => createModalHost });
 
@@ -12758,7 +13232,7 @@ yes.focus?.();
 return{open:openModal,ask,closeAll:()=>{for(const modal of[...open.values()])modal.close('code');},get count(){return open.size;}};
 }
 
-}, new URL("./lab-modal.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-modal.js?v=7b4c3919e508", __base).href],
 "package-modal.js": [(__e, __r, __m) => {
 __def(__e, { defaultActivity: () => defaultActivity, activityRows: () => activityRows, filterActivities: () => filterActivities, packageFacts: () => packageFacts, SEARCH_FROM: () => SEARCH_FROM, openPackageModal: () => openPackageModal });
 
@@ -12887,7 +13361,7 @@ modal.element.querySelector?.('.lab-modal')?.classList?.add('pkg-modal');
 return Object.assign(modal,{search,list,refresh:render});
 }
 
-}, new URL("./package-modal.js?v=d33c2fb27420", __base).href],
+}, new URL("./package-modal.js?v=7b4c3919e508", __base).href],
 "custom-screen-panel.js": [(__e, __r, __m) => {
 __def(__e, { createCustomScreenPanel: () => createCustomScreenPanel });
 
@@ -12919,7 +13393,7 @@ return checked.value??fallback;
 };
 }
 
-}, new URL("./custom-screen-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./custom-screen-panel.js?v=7b4c3919e508", __base).href],
 "device-fullscreen.js": [(__e, __r, __m) => {
 __def(__e, { FULLSCREEN_MAX_SCALE: () => FULLSCREEN_MAX_SCALE, createDeviceFullscreen: () => createDeviceFullscreen });
 
@@ -12955,7 +13429,7 @@ doc.addEventListener('keydown',event=>{if(isOpen()&&event.key==='Escape'&&!event
 return{open,close,isOpen};
 }
 
-}, new URL("./device-fullscreen.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-fullscreen.js?v=7b4c3919e508", __base).href],
 "lab-side-tabs.js": [(__e, __r, __m) => {
 __def(__e, { TAB_SIDES: () => TAB_SIDES, TAB_MODES: () => TAB_MODES, TAB_TRIGGERS: () => TAB_TRIGGERS, TAB_LIMITS: () => TAB_LIMITS, TAB_MEMORY_KEY: () => TAB_MEMORY_KEY, sanitizeTabSize: () => sanitizeTabSize, sanitizeTabConfig: () => sanitizeTabConfig, resolveTabPx: () => resolveTabPx, readTabMemory: () => readTabMemory, writeTabMemory: () => writeTabMemory, surfaceBridgeMain: () => surfaceBridgeMain, surfaceBridgeScript: () => surfaceBridgeScript, createSideTabHost: () => createSideTabHost, createTabAction: () => createTabAction });
 
@@ -13230,7 +13704,7 @@ return{id:tab.id,open:tab.open,config:tab.config};
 };
 }
 
-}, new URL("./lab-side-tabs.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-side-tabs.js?v=7b4c3919e508", __base).href],
 "lab-drag.js": [(__e, __r, __m) => {
 __def(__e, { devicePoint: () => devicePoint, elementAtPoint: () => elementAtPoint, MAX_GHOST_IMAGE_CHARS: () => MAX_GHOST_IMAGE_CHARS, DRAG_ELEMENT_MS: () => DRAG_ELEMENT_MS, ghostImage: () => ghostImage, createDragLayer: () => createDragLayer });
 
@@ -13299,7 +13773,7 @@ cancel(){remove();},
 };
 }
 
-}, new URL("./lab-drag.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-drag.js?v=7b4c3919e508", __base).href],
 "lab-scroll.js": [(__e, __r, __m) => {
 __def(__e, { SCROLL_LIMITS: () => SCROLL_LIMITS, scrollSelector: () => scrollSelector, findElement: () => findElement, resolveScrollTarget: () => resolveScrollTarget, scrollRequest: () => scrollRequest, scrollGoal: () => scrollGoal, scrollResult: () => scrollResult, contentShift: () => contentShift, createLabScroll: () => createLabScroll });
 
@@ -13453,7 +13927,7 @@ return scrollResult(target,info,{reached,steps,via:target.kind==='compose'?'Scro
 };
 }
 
-}, new URL("./lab-scroll.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-scroll.js?v=7b4c3919e508", __base).href],
 "gl-surfaces.js": [(__e, __r, __m) => {
 __def(__e, { createGlSurfaces: () => createGlSurfaces });
 
@@ -13492,7 +13966,7 @@ stats,
 };
 }
 
-}, new URL("./gl-surfaces.js?v=d33c2fb27420", __base).href],
+}, new URL("./gl-surfaces.js?v=7b4c3919e508", __base).href],
 "lab-highlight.js": [(__e, __r, __m) => {
 __def(__e, { HIGHLIGHT_LIMITS: () => HIGHLIGHT_LIMITS, HIGHLIGHT_COLOR: () => HIGHLIGHT_COLOR, sanitizeHighlightStyle: () => sanitizeHighlightStyle, createHighlightLayer: () => createHighlightLayer, createHighlightAction: () => createHighlightAction });
 
@@ -13580,7 +14054,7 @@ default:throw fail('bad-args',`unknown op: ${String(args.op).slice(0,20)}`);
 };
 }
 
-}, new URL("./lab-highlight.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-highlight.js?v=7b4c3919e508", __base).href],
 "lab-overlays.js": [(__e, __r, __m) => {
 __def(__e, { OVERLAY_PLACEMENTS: () => OVERLAY_PLACEMENTS, OVERLAY_ALIGNS: () => OVERLAY_ALIGNS, OVERLAY_LIMITS: () => OVERLAY_LIMITS, sanitizeOverlaySize: () => sanitizeOverlaySize, sanitizeOverlayConfig: () => sanitizeOverlayConfig, frameGeometry: () => frameGeometry, pageRect: () => pageRect, placeOverlay: () => placeOverlay, overlayBridgeMain: () => overlayBridgeMain, overlayBridgeScript: () => overlayBridgeScript, createOverlayHost: () => createOverlayHost, createOverlayAction: () => createOverlayAction });
 
@@ -13825,7 +14299,7 @@ throw fail('bad-args',`Unknown tracker operation: ${op.slice(0,20)}`);
 return{overlay,track,frame:()=>host.frame()};
 }
 
-}, new URL("./lab-overlays.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-overlays.js?v=7b4c3919e508", __base).href],
 "deep-link-panel.js": [(__e, __r, __m) => {
 __def(__e, { DEFAULT_ACTION: () => DEFAULT_ACTION, buildDeepLinkRequest: () => buildDeepLinkRequest, describeDeepLink: () => describeDeepLink });
 
@@ -13852,7 +14326,7 @@ const alternatives=outcome.alternatives?.length?`Also matching: ${outcome.altern
 return{state:'ok',message:`${lead}: ${shortName(outcome.activity)}`,detail:[outcome.filter?`Filter: ${outcome.filter}`:'Explicit component',alternatives].filter(Boolean).join('\n')};
 }
 
-}, new URL("./deep-link-panel.js?v=d33c2fb27420", __base).href],
+}, new URL("./deep-link-panel.js?v=7b4c3919e508", __base).href],
 "intent-resolver.js": [(__e, __r, __m) => {
 __def(__e, { MATCH_CATEGORY: () => MATCH_CATEGORY, MATCH_ADJUSTMENT_NORMAL: () => MATCH_ADJUSTMENT_NORMAL, NO_MATCH: () => NO_MATCH, CATEGORY_DEFAULT: () => CATEGORY_DEFAULT, ACTION_VIEW: () => ACTION_VIEW, parseUri: () => parseUri, matchGlob: () => matchGlob, matchAdvancedGlob: () => matchAdvancedGlob, matchData: () => matchData, describeFilter: () => describeFilter, matchFilter: () => matchFilter, normalizeIntentRequest: () => normalizeIntentRequest, describeIntent: () => describeIntent, resolveIntent: () => resolveIntent, resolveIntentFields: () => resolveIntentFields, unresolvedMessage: () => unresolvedMessage });
 
@@ -14056,7 +14530,7 @@ if(noFilter.length)rest.push(`${noFilter.length} Activit${noFilter.length===1?'y
 return`${head}. ${close.length?`Filters with this action that did not match:\n${rows.join('\n')}`:'No filter declares this action.'}${rest.length?`\n  (${rest.join('; ')})`:''}`;
 }
 
-}, new URL("./intent-resolver.js?v=d33c2fb27420", __base).href],
+}, new URL("./intent-resolver.js?v=7b4c3919e508", __base).href],
 "web-audio-player.js": [(__e, __r, __m) => {
 __def(__e, { createWebAudioPlayer: () => createWebAudioPlayer });
 
@@ -14098,7 +14572,7 @@ return true;
 };
 }
 
-}, new URL("./web-audio-player.js?v=d33c2fb27420", __base).href],
+}, new URL("./web-audio-player.js?v=7b4c3919e508", __base).href],
 "raster-cache.js": [(__e, __r, __m) => {
 __def(__e, { PNG_PREFIX: () => PNG_PREFIX, isTrustedRasterURL: () => isTrustedRasterURL, hashRaster: () => hashRaster, createRasterSender: () => createRasterSender, createRasterReceiver: () => createRasterReceiver });
 
@@ -14237,7 +14711,7 @@ return snapshot;
 }};
 }
 
-}, new URL("./raster-cache.js?v=d33c2fb27420", __base).href],
+}, new URL("./raster-cache.js?v=7b4c3919e508", __base).href],
 "plugin-power.js": [(__e, __r, __m) => {
 __def(__e, { POWER_LEVELS: () => POWER_LEVELS, DEFAULT_POWER: () => DEFAULT_POWER, POWER_STORAGE_KEY: () => POWER_STORAGE_KEY, POWER: () => POWER, POWER_NOTES: () => POWER_NOTES, sanitizePower: () => sanitizePower, powerParams: () => powerParams, loadPower: () => loadPower, savePower: () => savePower, planPluginServe: () => planPluginServe, withScanDefaults: () => withScanDefaults, BATCH_QUERIES: () => BATCH_QUERIES, BATCH_MAX: () => BATCH_MAX });
 
@@ -14280,7 +14754,7 @@ return out;
 const BATCH_QUERIES=Object.freeze(['activity','viewModels','fragments','inspect','field','statics','staticField','classes','compositionLocals','methods','resourceIds']);
 const BATCH_MAX=50;
 
-}, new URL("./plugin-power.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-power.js?v=7b4c3919e508", __base).href],
 "debug-channel.js": [(__e, __r, __m) => {
 __def(__e, { DEBUG_CHANNEL_BYTES: () => DEBUG_CHANNEL_BYTES, createDebugChannelBuffer: () => createDebugChannelBuffer, sendDebugCommand: () => sendDebugCommand, SharedDebugChannel: () => SharedDebugChannel });
 
@@ -14316,7 +14790,7 @@ reply(id,outcome){try{this.post({type:'debug-reply',id,...outcome});}catch{}}
 close(){this.closed=true;}
 }
 
-}, new URL("./debug-channel.js?v=d33c2fb27420", __base).href],
+}, new URL("./debug-channel.js?v=7b4c3919e508", __base).href],
 "host-map.js": [(__e, __r, __m) => {
 __def(__e, { isLoopbackHost: () => isLoopbackHost, ruleKey: () => ruleKey, parseRule: () => parseRule, describeRule: () => describeRule, sanitizeHostMap: () => sanitizeHostMap, mapUrl: () => mapUrl, hostMapServesHost: () => hostMapServesHost, noteRedirect: () => noteRedirect, describeRedirects: () => describeRedirects, hostMapSummaryLines: () => hostMapSummaryLines, hitText: () => hitText });
 
@@ -14433,7 +14907,7 @@ if(pending)parts.push(`${pending} in progress`);
 return parts.join(' · ');
 }
 
-}, new URL("./host-map.js?v=d33c2fb27420", __base).href],
+}, new URL("./host-map.js?v=7b4c3919e508", __base).href],
 "device-profile.js": [(__e, __r, __m) => {
 __def(__e, { SCREEN_PRESETS: () => SCREEN_PRESETS, SCREEN_DENSITY: () => SCREEN_DENSITY, CUSTOM_SCREEN_LIMITS: () => CUSTOM_SCREEN_LIMITS, DEFAULT_CUSTOM_SCREEN: () => DEFAULT_CUSTOM_SCREEN, checkCustomScreen: () => checkCustomScreen, DEFAULT_DEVICE: () => DEFAULT_DEVICE, GESTURE_NAVIGATION_INSET_DP: () => GESTURE_NAVIGATION_INSET_DP, resolveDevice: () => resolveDevice });
 
@@ -14479,7 +14953,7 @@ device.fontScale=Math.min(2,Math.max(0.85,Number(device.fontScale)||1));device.a
 return Object.freeze(device);
 }
 
-}, new URL("./device-profile.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-profile.js?v=7b4c3919e508", __base).href],
 "runtime-permissions.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_SDK: () => DEVICE_SDK, BACKGROUND_LOCATION: () => BACKGROUND_LOCATION, FINE_LOCATION: () => FINE_LOCATION, COARSE_LOCATION: () => COARSE_LOCATION, SECTIONS: () => SECTIONS, OTHER_SECTION: () => OTHER_SECTION, sectionOf: () => sectionOf, groupOf: () => groupOf, levelOf: () => levelOf, requestOf: () => requestOf, listRuntimePermissions: () => listRuntimePermissions, emptyConfig: () => emptyConfig, sanitizeConfig: () => sanitizeConfig, stateOf: () => stateOf, computeGranted: () => computeGranted, rationale: () => rationale, planRequest: () => planRequest, answerDialog: () => answerDialog, setState: () => setState, settleRequest: () => settleRequest, DEFAULT_LOCATION: () => DEFAULT_LOCATION, sanitizeLocation: () => sanitizeLocation });
 
@@ -14622,7 +15096,7 @@ if(input.accuracy!==''&&input.accuracy!==null&&accuracy>=0&&accuracy<=100000)out
 return out;
 }
 
-}, new URL("./runtime-permissions.js?v=d33c2fb27420", __base).href],
+}, new URL("./runtime-permissions.js?v=7b4c3919e508", __base).href],
 "gpu-raster.js": [(__e, __r, __m) => {
 __def(__e, { RENDERERS: () => RENDERERS, DEFAULT_RENDERER: () => DEFAULT_RENDERER, DEFAULT_SETTING_RENDERER: () => DEFAULT_SETTING_RENDERER, sanitizeRendererSetting: () => sanitizeRendererSetting, sanitizeRenderer: () => sanitizeRenderer, SHARED_MIN: () => SHARED_MIN, SHARED_MAX: () => SHARED_MAX, SLOW_FRAME_MS: () => SLOW_FRAME_MS, SLOW_FRAMES: () => SLOW_FRAMES, MAX_LOST_RECOVERIES: () => MAX_LOST_RECOVERIES, GpuRasterError: () => GpuRasterError, lostReason: () => lostReason, createWebGLRasterEngine: () => createWebGLRasterEngine, GpuRasterController: () => GpuRasterController, dropBackendRasters: () => dropBackendRasters, bitmapRasterUsable: () => bitmapRasterUsable });
 
@@ -14877,7 +15351,7 @@ return dropped;
 }
 const bitmapRasterUsable=(runtime,value)=>value?.kind==='bitmap-raster'&&((value.bitmap?.width??0)>0||!!runtime.displayRasterHeld?.(value.rasterId));
 
-}, new URL("./gpu-raster.js?v=d33c2fb27420", __base).href],
+}, new URL("./gpu-raster.js?v=7b4c3919e508", __base).href],
 "tcp-tunnel.js": [(__e, __r, __m) => {
 __def(__e, { tunnelEndpoint: () => tunnelEndpoint, openTunnelSession: () => openTunnelSession });
 
@@ -14927,7 +15401,478 @@ else connect();
 return session;
 }
 
-}, new URL("./tcp-tunnel.js?v=d33c2fb27420", __base).href],
+}, new URL("./tcp-tunnel.js?v=7b4c3919e508", __base).href],
+"google-ads-config.js": [(__e, __r, __m) => {
+__def(__e, { AD_FORMATS: () => AD_FORMATS, AD_FORMAT_LABELS: () => AD_FORMAT_LABELS, AD_LOAD_ERRORS: () => AD_LOAD_ERRORS, AD_SHOW_ERRORS: () => AD_SHOW_ERRORS, AD_INSPECTOR_ERRORS: () => AD_INSPECTOR_ERRORS, AD_PRECISION_TYPES: () => AD_PRECISION_TYPES, ADS_DOMAIN: () => ADS_DOMAIN, DEFAULT_AD_ID: () => DEFAULT_AD_ID, MAX_AD_RULES: () => MAX_AD_RULES, MAX_AD_LATENCY_MS: () => MAX_AD_LATENCY_MS, MAX_AD_COUNTDOWN_SEC: () => MAX_AD_COUNTDOWN_SEC, newAdRuleId: () => newAdRuleId, defaultFormatConfig: () => defaultFormatConfig, defaultAdsConfig: () => defaultAdsConfig, defaultAdRule: () => defaultAdRule, sanitizeAdRule: () => sanitizeAdRule, sanitizeAdsConfig: () => sanitizeAdsConfig, ADS_PRESETS: () => ADS_PRESETS, applyAdsPreset: () => applyAdsPreset, matchesAdUnitPattern: () => matchesAdUnitPattern, resolveAdPlan: () => resolveAdPlan, adsBadgeSummary: () => adsBadgeSummary });
+
+const AD_FORMATS=Object.freeze(['banner','interstitial','rewarded','rewardedInterstitial','appOpen','native']);
+const AD_FORMAT_LABELS=Object.freeze({
+banner:'Banner',
+interstitial:'Interstitial',
+rewarded:'Rewarded',
+rewardedInterstitial:'Rewarded Interstitial',
+appOpen:'App Open',
+native:'Native',
+});
+const AD_LOAD_ERRORS=Object.freeze({
+0:{code:0,name:'ERROR_CODE_INTERNAL_ERROR',message:'Internal error.'},
+1:{code:1,name:'ERROR_CODE_INVALID_REQUEST',message:'Invalid ad request.'},
+2:{code:2,name:'ERROR_CODE_NETWORK_ERROR',message:'Network error.'},
+3:{code:3,name:'ERROR_CODE_NO_FILL',message:'No fill.'},
+8:{code:8,name:'ERROR_CODE_APP_ID_MISSING',message:'The ad request was not made due to a missing app ID.'},
+9:{code:9,name:'ERROR_CODE_MEDIATION_NO_FILL',message:'Mediation adapter failed to fill.'},
+10:{code:10,name:'ERROR_CODE_REQUEST_ID_MISMATCH',message:'Request ID mismatch.'},
+11:{code:11,name:'ERROR_CODE_INVALID_AD_STRING',message:'Invalid ad string.'},
+});
+const AD_SHOW_ERRORS=Object.freeze({
+0:{code:0,name:'ERROR_CODE_INTERNAL_ERROR',message:'Internal error.'},
+1:{code:1,name:'ERROR_CODE_AD_REUSED',message:'The ad has already been shown.'},
+2:{code:2,name:'ERROR_CODE_NOT_READY',message:'The ad is not ready.'},
+3:{code:3,name:'ERROR_CODE_APP_NOT_FOREGROUND',message:'The ad can not be shown when app is not in foreground.'},
+4:{code:4,name:'ERROR_CODE_MEDIATION_SHOW_ERROR',message:'Mediation show error.'},
+});
+const AD_INSPECTOR_ERRORS=Object.freeze({
+0:{code:0,name:'ERROR_CODE_INTERNAL_ERROR',message:'Internal error opening Ad Inspector.'},
+1:{code:1,name:'ERROR_CODE_FAILED_TO_LOAD',message:'Ad Inspector failed to load.'},
+2:{code:2,name:'ERROR_CODE_NOT_IN_TEST_MODE',message:'Device is not configured as a test device.'},
+3:{code:3,name:'ERROR_CODE_ALREADY_OPEN',message:'Ad Inspector is already open.'},
+});
+const AD_PRECISION_TYPES=Object.freeze({
+0:'UNKNOWN',
+1:'ESTIMATED',
+2:'PUBLISHER_PROVIDED',
+3:'PRECISE',
+});
+const ADS_DOMAIN='com.google.android.gms.ads';
+const DEFAULT_AD_ID='38400000-8cf0-11bd-b23e-10b96e40000d';
+const MAX_AD_RULES=50;
+const MAX_AD_LATENCY_MS=60000;
+const MAX_AD_COUNTDOWN_SEC=60;
+const VALID_LOAD_OUTCOMES=new Set(['fill',...Object.keys(AD_LOAD_ERRORS)]);
+const VALID_FORMAT_OUTCOMES=new Set(['inherit',...VALID_LOAD_OUTCOMES]);
+const VALID_SHOW_OUTCOMES=new Set(['ok',...Object.keys(AD_SHOW_ERRORS)]);
+const VALID_RULE_SHOW_OUTCOMES=new Set(['inherit',...VALID_SHOW_OUTCOMES]);
+const VALID_INIT_STATES=new Set(['READY','NOT_READY','TIMEOUT']);
+const VALID_INSPECTOR_ERRORS=new Set(['none',...Object.keys(AD_INSPECTOR_ERRORS)]);
+const VALID_PRESETS=new Set([
+'fill','no-fill','network-error','slow-load','show-fail',
+'init-not-ready','init-timeout','early-skip-reward','flaky-50','custom',
+]);
+const HEX_COLOR=/^#[0-9a-f]{6}$/i;
+const CURRENCY_CODE=/^[A-Z]{3}$/;
+let ruleCounter=0;
+function newAdRuleId(){
+try{
+if(typeof globalThis.crypto?.randomUUID==='function')return'ar-'+globalThis.crypto.randomUUID().slice(0,12);
+}catch{}
+return`ar-${Date.now().toString(36)}-${(++ruleCounter).toString(36)}`;
+}
+const clampInt=(value,min,max,fallback)=>{
+if(value===null||value===undefined||value===''||value===false||value===true)return fallback;
+const n=Math.round(Number(value));
+return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
+};
+const clampFloat=(value,min,max,fallback)=>{
+if(value===null||value===undefined||value===''||value===false||value===true)return fallback;
+const n=Number(value);
+return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
+};
+const str=(value,max,fallback='')=>(typeof value==='string'?value.slice(0,max):fallback);
+const colorOr=(value,fallback)=>(typeof value==='string'&&HEX_COLOR.test(value.trim())?value.trim().toLowerCase():fallback);
+function defaultFormatConfig(format){
+const base={
+banner:{
+outcome:'inherit',latencyMs:null,collapsible:false,
+headline:'Sample Banner Ad',body:'Interactive test banner rendered by APK Browser Lab',
+cta:'Open',advertiser:'Google Ads Test',accentColor:'#1a73e8',
+},
+interstitial:{
+outcome:'inherit',latencyMs:null,showOutcome:'ok',countdownSec:2,
+headline:'Sample Interstitial Ad',body:'Full-screen test ad for validating impression, click and dismiss callbacks.',
+cta:'Learn more',advertiser:'Google Ads Test',accentColor:'#1a73e8',
+},
+rewarded:{
+outcome:'inherit',latencyMs:null,showOutcome:'ok',countdownSec:5,
+rewardAmount:10,rewardType:'coins',allowEarlySkip:true,grantRewardOnComplete:true,
+headline:'Sample Rewarded Ad',body:'Watch until the countdown finishes to earn your reward.',
+cta:'Claim offer',advertiser:'Google Ads Test',accentColor:'#0f9d58',
+},
+rewardedInterstitial:{
+outcome:'inherit',latencyMs:null,showOutcome:'ok',countdownSec:3,
+rewardAmount:5,rewardType:'coins',allowEarlySkip:true,grantRewardOnComplete:true,
+headline:'Sample Rewarded Interstitial',body:'Full-screen rewarded interstitial test ad.',
+cta:'Install',advertiser:'Google Ads Test',accentColor:'#9334e6',
+},
+appOpen:{
+outcome:'inherit',latencyMs:null,showOutcome:'ok',countdownSec:2,
+headline:'Sample App Open Ad',body:'Shown when returning to the app.',
+cta:'Continue',advertiser:'Google Ads Test',accentColor:'#ea8600',
+},
+native:{
+outcome:'inherit',latencyMs:null,
+headline:'Sample Native Ad',body:'Native ad assets bound to your NativeAdView.',
+cta:'Install',advertiser:'Google Ads Test',store:'Google Play',price:'FREE',
+starRating:4.5,customMute:true,aspectRatio:1.78,accentColor:'#1a73e8',
+},
+};
+return{...(base[format]??base.banner)};
+}
+function defaultAdsConfig({enabled=false}={}){
+return{
+enabled:enabled===true,
+preset:'fill',
+sdk:{
+initState:'READY',
+initLatencyMs:120,
+initDescription:'',
+extraAdapter:false,
+extraAdapterName:'com.google.ads.mediation.TestMediationAdapter',
+extraAdapterState:'READY',
+adInspectorError:'none',
+adId:DEFAULT_AD_ID,
+limitAdTracking:false,
+},
+defaults:{
+outcome:'fill',
+fillRate:100,
+latencyMs:250,
+autoImpression:true,
+emitPaidEvent:true,
+paidMicros:1500,
+paidCurrency:'USD',
+paidPrecision:1,
+adapterName:'com.google.ads.mediation.admob.AdMobAdapter',
+adSourceName:'Google AdMob (Test Engine)',
+testBadge:true,
+},
+formats:{
+banner:defaultFormatConfig('banner'),
+interstitial:defaultFormatConfig('interstitial'),
+rewarded:defaultFormatConfig('rewarded'),
+rewardedInterstitial:defaultFormatConfig('rewardedInterstitial'),
+appOpen:defaultFormatConfig('appOpen'),
+native:defaultFormatConfig('native'),
+},
+rules:[],
+};
+}
+function defaultAdRule(overrides={}){
+return sanitizeAdRule({
+id:newAdRuleId(),
+enabled:true,
+adUnitId:'',
+format:'any',
+outcome:'inherit',
+errorMessage:'',
+errorDomain:ADS_DOMAIN,
+latencyMs:null,
+showOutcome:'inherit',
+rewardAmount:null,
+rewardType:'',
+paidMicros:null,
+headline:'',
+cta:'',
+once:false,
+...overrides,
+});
+}
+function sanitizeAdRule(raw){
+const r=raw&&typeof raw==='object'?raw:{};
+const id=typeof r.id==='string'&&/^[\w-]{1,40}$/.test(r.id)?r.id:newAdRuleId();
+const format=r.format==='any'||AD_FORMATS.includes(r.format)?r.format:'any';
+const outcomeStr=String(r.outcome??'inherit');
+const outcome=VALID_FORMAT_OUTCOMES.has(outcomeStr)?outcomeStr:'inherit';
+const showStr=String(r.showOutcome??'inherit');
+const showOutcome=VALID_RULE_SHOW_OUTCOMES.has(showStr)?showStr:'inherit';
+const latencyMs=r.latencyMs===null||r.latencyMs===undefined||r.latencyMs===''?null:clampInt(r.latencyMs,0,MAX_AD_LATENCY_MS,null);
+const rewardAmount=r.rewardAmount===null||r.rewardAmount===undefined||r.rewardAmount===''?null:clampInt(r.rewardAmount,0,1000000,null);
+const paidMicros=r.paidMicros===null||r.paidMicros===undefined||r.paidMicros===''?null:clampInt(r.paidMicros,0,1000000000,null);
+return{
+id,
+enabled:r.enabled!==false,
+adUnitId:str(r.adUnitId,200,'').trim(),
+format,
+outcome,
+errorMessage:str(r.errorMessage,240,'').trim(),
+errorDomain:str(r.errorDomain,120,ADS_DOMAIN).trim()||ADS_DOMAIN,
+latencyMs,
+showOutcome,
+rewardAmount,
+rewardType:str(r.rewardType,60,'').trim(),
+paidMicros,
+headline:str(r.headline,120,'').trim(),
+cta:str(r.cta,48,'').trim(),
+once:r.once===true,
+};
+}
+function sanitizeFormat(format,raw){
+const d=defaultFormatConfig(format);
+const r=raw&&typeof raw==='object'?raw:{};
+const outcomeStr=String(r.outcome??d.outcome);
+const out={
+...d,
+outcome:VALID_FORMAT_OUTCOMES.has(outcomeStr)?outcomeStr:d.outcome,
+latencyMs:r.latencyMs===null||r.latencyMs===undefined||r.latencyMs===''?null:clampInt(r.latencyMs,0,MAX_AD_LATENCY_MS,null),
+headline:str(r.headline,120,d.headline).trim()||d.headline,
+body:str(r.body,280,d.body).trim()||d.body,
+cta:str(r.cta,48,d.cta).trim()||d.cta,
+advertiser:str(r.advertiser,80,d.advertiser).trim()||d.advertiser,
+accentColor:colorOr(r.accentColor,d.accentColor),
+};
+if(format==='banner'){
+out.collapsible=r.collapsible===true;
+}
+if(format==='interstitial'||format==='rewarded'||format==='rewardedInterstitial'||format==='appOpen'){
+const showStr=String(r.showOutcome??d.showOutcome);
+out.showOutcome=VALID_SHOW_OUTCOMES.has(showStr)?showStr:d.showOutcome;
+out.countdownSec=clampInt(r.countdownSec,0,MAX_AD_COUNTDOWN_SEC,d.countdownSec);
+}
+if(format==='rewarded'||format==='rewardedInterstitial'){
+out.rewardAmount=clampInt(r.rewardAmount,0,1000000,d.rewardAmount);
+out.rewardType=str(r.rewardType,60,d.rewardType).trim()||d.rewardType;
+out.allowEarlySkip=r.allowEarlySkip!==false;
+out.grantRewardOnComplete=r.grantRewardOnComplete!==false;
+}
+if(format==='native'){
+out.store=str(r.store,60,d.store).trim()||d.store;
+out.price=str(r.price,32,d.price).trim()||d.price;
+out.starRating=Math.round(clampFloat(r.starRating,0,5,d.starRating)*10)/10;
+out.customMute=r.customMute!==false;
+out.aspectRatio=Math.round(clampFloat(r.aspectRatio,0.5,3,d.aspectRatio)*100)/100;
+}
+return out;
+}
+function sanitizeAdsConfig(input=null,{defaultEnabled=false}={}){
+const base=defaultAdsConfig({enabled:defaultEnabled});
+if(!input||typeof input!=='object')return base;
+const out={
+enabled:typeof input.enabled==='boolean'?input.enabled:defaultEnabled,
+preset:input.preset===undefined?base.preset:(VALID_PRESETS.has(input.preset)?input.preset:'custom'),
+sdk:{...base.sdk},
+defaults:{...base.defaults},
+formats:{...base.formats},
+rules:[],
+};
+if(input.sdk&&typeof input.sdk==='object'){
+const s=input.sdk;
+out.sdk.initState=VALID_INIT_STATES.has(s.initState)?s.initState:base.sdk.initState;
+out.sdk.initLatencyMs=clampInt(s.initLatencyMs,0,MAX_AD_LATENCY_MS,base.sdk.initLatencyMs);
+out.sdk.initDescription=str(s.initDescription,200,'').trim();
+out.sdk.extraAdapter=s.extraAdapter===true;
+out.sdk.extraAdapterName=str(s.extraAdapterName,160,base.sdk.extraAdapterName).trim()||base.sdk.extraAdapterName;
+out.sdk.extraAdapterState=s.extraAdapterState==='NOT_READY'?'NOT_READY':'READY';
+const insp=String(s.adInspectorError??'none');
+out.sdk.adInspectorError=VALID_INSPECTOR_ERRORS.has(insp)?insp:'none';
+const adId=str(s.adId,64,base.sdk.adId).trim();
+out.sdk.adId=/^[0-9a-f-]{8,64}$/i.test(adId)?adId:base.sdk.adId;
+out.sdk.limitAdTracking=s.limitAdTracking===true;
+}
+if(input.defaults&&typeof input.defaults==='object'){
+const d=input.defaults;
+const outcomeStr=String(d.outcome??base.defaults.outcome);
+out.defaults.outcome=VALID_LOAD_OUTCOMES.has(outcomeStr)?outcomeStr:base.defaults.outcome;
+out.defaults.fillRate=clampInt(d.fillRate,0,100,base.defaults.fillRate);
+out.defaults.latencyMs=clampInt(d.latencyMs,0,MAX_AD_LATENCY_MS,base.defaults.latencyMs);
+out.defaults.autoImpression=d.autoImpression!==false;
+out.defaults.emitPaidEvent=d.emitPaidEvent!==false;
+out.defaults.paidMicros=clampInt(d.paidMicros,0,1000000000,base.defaults.paidMicros);
+const cur=str(d.paidCurrency,8,base.defaults.paidCurrency).trim().toUpperCase();
+out.defaults.paidCurrency=CURRENCY_CODE.test(cur)?cur:base.defaults.paidCurrency;
+const prec=clampInt(d.paidPrecision,0,3,base.defaults.paidPrecision);
+out.defaults.paidPrecision=prec;
+out.defaults.adapterName=str(d.adapterName,160,base.defaults.adapterName).trim()||base.defaults.adapterName;
+out.defaults.adSourceName=str(d.adSourceName,120,base.defaults.adSourceName).trim()||base.defaults.adSourceName;
+out.defaults.testBadge=d.testBadge!==false;
+}
+const formatsIn=input.formats&&typeof input.formats==='object'?input.formats:{};
+for(const format of AD_FORMATS)out.formats[format]=sanitizeFormat(format,formatsIn[format]);
+if(Array.isArray(input.rules)){
+const seen=new Set();
+for(const raw of input.rules){
+if(out.rules.length>=MAX_AD_RULES)break;
+const rule=sanitizeAdRule(raw);
+if(seen.has(rule.id))rule.id=newAdRuleId();
+seen.add(rule.id);
+out.rules.push(rule);
+}
+}
+return out;
+}
+const ADS_PRESETS=Object.freeze({
+fill:{label:'Fill all (default)',description:'SDK READY (120 ms), all formats fill cleanly (250 ms), impressions & paid events on.'},
+'no-fill':{label:'No fill (error 3)',description:'All ad requests fail with LoadAdError code 3 (NO_FILL).'},
+'network-error':{label:'Network error (error 2)',description:'All ad requests fail with LoadAdError code 2 (NETWORK_ERROR).'},
+'slow-load':{label:'Slow load (2.5 s)',description:'All ad requests take 2500 ms before filling.'},
+'show-fail':{label:'Show fails (NOT_READY)',description:'Full-screen ads load normally, then fail on show() with AdError code 2.'},
+'init-not-ready':{label:'Init NOT_READY',description:'MobileAds.initialize finishes with AdapterStatus.State.NOT_READY.'},
+'init-timeout':{label:'Init timeout (10 s)',description:'MobileAds.initialize times out after 10 s on the VM clock (NOT_READY · Timeout.).'},
+'early-skip-reward':{label:'Rewarded early skip (5 s)',description:'Rewarded ads run a 5 s countdown with Skip enabled to verify no reward on early exit.'},
+'flaky-50':{label:'Flaky fill (50%)',description:'Alternates Fill and NO_FILL (50% fill rate) to validate retry & fallback UX.'},
+});
+function applyAdsPreset(preset,current=null){
+const base=sanitizeAdsConfig(current??defaultAdsConfig({enabled:true}),{defaultEnabled:true});
+const fresh=defaultAdsConfig({enabled:base.enabled});
+fresh.rules=base.rules;
+fresh.sdk.adId=base.sdk.adId;
+fresh.sdk.limitAdTracking=base.sdk.limitAdTracking;
+fresh.preset=VALID_PRESETS.has(preset)?preset:'custom';
+switch(fresh.preset){
+case'no-fill':
+fresh.defaults.outcome='3';
+break;
+case'network-error':
+fresh.defaults.outcome='2';
+break;
+case'slow-load':
+fresh.defaults.latencyMs=2500;
+break;
+case'show-fail':
+for(const fmt of['interstitial','rewarded','rewardedInterstitial','appOpen'])fresh.formats[fmt].showOutcome='2';
+break;
+case'init-not-ready':
+fresh.sdk.initState='NOT_READY';
+fresh.sdk.initLatencyMs=600;
+fresh.sdk.initDescription='Simulated adapter not ready.';
+break;
+case'init-timeout':
+fresh.sdk.initState='TIMEOUT';
+fresh.sdk.initLatencyMs=10000;
+fresh.sdk.initDescription='Timeout.';
+break;
+case'early-skip-reward':
+fresh.formats.rewarded.countdownSec=5;
+fresh.formats.rewarded.allowEarlySkip=true;
+fresh.formats.rewarded.grantRewardOnComplete=true;
+break;
+case'flaky-50':
+fresh.defaults.fillRate=50;
+break;
+case'fill':
+default:
+break;
+}
+return fresh;
+}
+const escapeRe=text=>text.replace(/[.+?^${}()|[\]\\]/g,'\\$&');
+function matchesAdUnitPattern(pattern,adUnitId){
+const p=String(pattern??'').trim();
+if(!p||p==='*')return true;
+const id=String(adUnitId??'').trim();
+if(!p.includes('*'))return p===id;
+const re=new RegExp('^'+p.split('*').map(escapeRe).join('.*')+'$');
+return re.test(id);
+}
+function resolveAdPlan(config,{format,adUnitId='',consumedOnce=null,attemptIndex=0}={}){
+const cfg=config??defaultAdsConfig({enabled:false});
+const fmt=cfg.formats?.[format]??defaultFormatConfig(format);
+const defs=cfg.defaults??defaultAdsConfig().defaults;
+let matchedRule=null;
+for(const rule of cfg.rules??[]){
+if(!rule.enabled)continue;
+if(rule.once&&consumedOnce?.has(rule.id))continue;
+if(rule.format!=='any'&&rule.format!==format)continue;
+if(!matchesAdUnitPattern(rule.adUnitId,adUnitId))continue;
+matchedRule=rule;
+break;
+}
+let outcome=defs.outcome;
+if(fmt.outcome&&fmt.outcome!=='inherit')outcome=fmt.outcome;
+if(matchedRule&&matchedRule.outcome&&matchedRule.outcome!=='inherit')outcome=matchedRule.outcome;
+const ruleForcedFill=matchedRule&&matchedRule.outcome==='fill';
+if(outcome==='fill'&&!ruleForcedFill&&defs.fillRate<100){
+if(defs.fillRate<=0)outcome='3';
+else{
+const prev=Math.floor((attemptIndex*defs.fillRate)/100);
+const next=Math.floor(((attemptIndex+1)*defs.fillRate)/100);
+if(next<=prev)outcome='3';
+}
+}
+const latencyMs=matchedRule?.latencyMs??fmt.latencyMs??defs.latencyMs;
+const showOutcome=(matchedRule&&matchedRule.showOutcome!=='inherit'?matchedRule.showOutcome:null)??fmt.showOutcome??'ok';
+const paidMicros=matchedRule?.paidMicros??defs.paidMicros;
+const rewardAmount=matchedRule?.rewardAmount??fmt.rewardAmount??10;
+const rewardType=(matchedRule?.rewardType||fmt.rewardType||'coins');
+const headline=matchedRule?.headline||fmt.headline;
+const cta=matchedRule?.cta||fmt.cta;
+let error=null;
+if(outcome!=='fill'){
+const baseErr=AD_LOAD_ERRORS[outcome]??AD_LOAD_ERRORS[0];
+error={
+code:baseErr.code,
+name:baseErr.name,
+message:matchedRule?.errorMessage||baseErr.message,
+domain:matchedRule?.errorDomain||ADS_DOMAIN,
+};
+}
+let showError=null;
+if(showOutcome!=='ok'){
+const baseErr=AD_SHOW_ERRORS[showOutcome]??AD_SHOW_ERRORS[0];
+showError={
+code:baseErr.code,
+name:baseErr.name,
+message:baseErr.message,
+domain:ADS_DOMAIN,
+};
+}
+return{
+format,
+adUnitId:String(adUnitId??''),
+ruleId:matchedRule?.id??null,
+ruleOnce:matchedRule?.once===true,
+fill:outcome==='fill',
+outcome,
+error,
+showOutcome,
+showError,
+latencyMs,
+autoImpression:defs.autoImpression!==false,
+emitPaidEvent:defs.emitPaidEvent!==false,
+paidMicros,
+paidCurrency:defs.paidCurrency||'USD',
+paidPrecision:defs.paidPrecision??1,
+adapterName:defs.adapterName||'com.google.ads.mediation.admob.AdMobAdapter',
+adSourceName:defs.adSourceName||'Google AdMob (Test Engine)',
+testBadge:defs.testBadge!==false,
+collapsible:fmt.collapsible===true,
+countdownSec:fmt.countdownSec??2,
+rewardAmount,
+rewardType,
+allowEarlySkip:fmt.allowEarlySkip!==false,
+grantRewardOnComplete:fmt.grantRewardOnComplete!==false,
+creative:{
+headline,
+body:fmt.body,
+cta,
+advertiser:fmt.advertiser,
+accentColor:fmt.accentColor,
+store:fmt.store??'Google Play',
+price:fmt.price??'FREE',
+starRating:fmt.starRating??4.5,
+customMute:fmt.customMute!==false,
+aspectRatio:fmt.aspectRatio??1.78,
+},
+};
+}
+function adsBadgeSummary(config,runtimeState=null){
+if(!config?.enabled)return runtimeState?.sdkDetected?'SDK detected · off':'off';
+const activeRules=(config.rules??[]).filter(r=>r.enabled).length;
+const presetLabel=config.preset==='fill'
+?(config.defaults?.fillRate<100?`${config.defaults.fillRate}% fill`:'fill')
+:config.preset==='no-fill'?'no fill'
+:config.preset==='network-error'?'net error'
+:config.preset==='slow-load'?'slow'
+:config.preset==='show-fail'?'show fail'
+:config.preset==='init-not-ready'?'init off'
+:config.preset==='init-timeout'?'init timeout'
+:config.preset==='flaky-50'?'50% fill'
+:config.defaults?.outcome!=='fill'?`err ${config.defaults.outcome}`:'custom';
+const parts=[presetLabel];
+if(activeRules)parts.push(`${activeRules} rule${activeRules===1?'':'s'}`);
+if(runtimeState?.counters?.loads)parts.push(`${runtimeState.counters.loads} req`);
+return parts.join(' · ');
+}
+
+}, new URL("./google-ads-config.js?v=7b4c3919e508", __base).href],
 "time-breakdown.js": [(__e, __r, __m) => {
 __def(__e, { clockNow: () => clockNow, BUCKET: () => BUCKET, BUCKET_COUNT: () => BUCKET_COUNT, BUCKET_KEYS: () => BUCKET_KEYS, inBucket: () => inBucket, bucketsText: () => bucketsText, TIME_SAMPLE_CROSSINGS: () => TIME_SAMPLE_CROSSINGS, overheadNow: () => overheadNow, measurementOverhead: () => measurementOverhead, TimeBreakdown: () => TimeBreakdown, timeReport: () => timeReport, createLoadTiming: () => createLoadTiming, loadTimingText: () => loadTimingText });
 
@@ -15117,7 +16062,7 @@ finish(){close();return{totalMs:Math.round(last-started),phases:[...phases].map(
 }
 const loadTimingText=timing=>timing?`APK load: ${timing.totalMs} ms (${timing.phases.slice(0,8).map(([phase,ms])=>`${phase} ${ms} ms`).join(', ')})`:'';
 
-}, new URL("./time-breakdown.js?v=d33c2fb27420", __base).href],
+}, new URL("./time-breakdown.js?v=7b4c3919e508", __base).href],
 "shared-storage.js": [(__e, __r, __m) => {
 __def(__e, { MAX_FILES: () => MAX_FILES, MAX_FILE_BYTES: () => MAX_FILE_BYTES, MAX_TOTAL_BYTES: () => MAX_TOTAL_BYTES, PICK_IMAGES_MAX_LIMIT: () => PICK_IMAGES_MAX_LIMIT, ACTION: () => ACTION, EXTRA: () => EXTRA, AUTHORITY: () => AUTHORITY, PICKER_PREFIX: () => PICKER_PREFIX, SYSTEM_PICKERS: () => SYSTEM_PICKERS, kindOf: () => kindOf, directoryOf: () => directoryOf, readPermissionFor: () => readPermissionFor, mimeMatches: () => mimeMatches, mimeMatchesAny: () => mimeMatchesAny, extensionOf: () => extensionOf, titleOf: () => titleOf, safeName: () => safeName, uniqueName: () => uniqueName, fileRecord: () => fileRecord, pickerSpec: () => pickerSpec, pickerCandidates: () => pickerCandidates, settleSelection: () => settleSelection, uriFor: () => uriFor, parseStorageUri: () => parseStorageUri, QuerySyntaxError: () => QuerySyntaxError, compileSelection: () => compileSelection, parseSortOrder: () => parseSortOrder, sortRows: () => sortRows });
 
@@ -15329,7 +16274,7 @@ const sorted=order.keys.length?[...rows].sort((a,b)=>{for(const key of order.key
 return order.limit===null?sorted.slice(order.offset):sorted.slice(order.offset,order.offset+order.limit);
 }
 
-}, new URL("./shared-storage.js?v=d33c2fb27420", __base).href],
+}, new URL("./shared-storage.js?v=7b4c3919e508", __base).href],
 "camera-source.js": [(__e, __r, __m) => {
 __def(__e, { SOURCE_KINDS: () => SOURCE_KINDS, drawTestPattern: () => drawTestPattern, createCameraSource: () => createCameraSource });
 
@@ -15433,7 +16378,7 @@ dispose(){release();},
 return api;
 }
 
-}, new URL("./camera-source.js?v=d33c2fb27420", __base).href],
+}, new URL("./camera-source.js?v=7b4c3919e508", __base).href],
 "camera-frames.js": [(__e, __r, __m) => {
 __def(__e, { LENS_FACING_FRONT: () => LENS_FACING_FRONT, LENS_FACING_BACK: () => LENS_FACING_BACK, FORMAT: () => FORMAT, SENSOR_ARRAY: () => SENSOR_ARRAY, STREAM_SIZES: () => STREAM_SIZES, CAMERAS: () => CAMERAS, cameraById: () => cameraById, supportsSize: () => supportsSize, roundStreamSize: () => roundStreamSize, testPatternRGBA: () => testPatternRGBA, rgbaToYuv420: () => rgbaToYuv420, scaleRGBA: () => scaleRGBA, rotateRGBA: () => rotateRGBA, inlineThumbnailSize: () => inlineThumbnailSize, exifOrientation: () => exifOrientation, withExifOrientation: () => withExifOrientation, meanLuma: () => meanLuma });
 
@@ -15507,7 +16452,7 @@ return out;
 }
 function meanLuma(y){let sum=0;for(let i=0;i<y.length;i++)sum+=y[i];return y.length?sum/y.length:0;}
 
-}, new URL("./camera-frames.js?v=d33c2fb27420", __base).href],
+}, new URL("./camera-frames.js?v=7b4c3919e508", __base).href],
 "media-codec-backend.js": [(__e, __r, __m) => {
 __def(__e, { AVC_PROFILE: () => AVC_PROFILE, AVC_LEVEL: () => AVC_LEVEL, avcLevelFor: () => avcLevelFor, avcCodecFor: () => avcCodecFor, probeWebCodecs: () => probeWebCodecs, createWebCodecsBackend: () => createWebCodecsBackend });
 
@@ -15573,7 +16518,7 @@ return{width,height,rgba:new Uint8Array(context.getImageData(0,0,width,height).d
 };
 }
 
-}, new URL("./media-codec-backend.js?v=d33c2fb27420", __base).href],
+}, new URL("./media-codec-backend.js?v=7b4c3919e508", __base).href],
 "media-mp4.js": [(__e, __r, __m) => {
 __def(__e, { NAL: () => NAL, nalType: () => nalType, splitAnnexB: () => splitAnnexB, joinAnnexB: () => joinAnnexB, lengthPrefixed: () => lengthPrefixed, splitLengthPrefixed: () => splitLengthPrefixed, avcConfigurationRecord: () => avcConfigurationRecord, parseAvcConfigurationRecord: () => parseAvcConfigurationRecord, avcCodecString: () => avcCodecString, createMp4Writer: () => createMp4Writer });
 
@@ -15657,9 +16602,9 @@ flushHeld(null);muxer.finalize();state.finished=true;
 };
 }
 
-}, new URL("./media-mp4.js?v=d33c2fb27420", __base).href],
+}, new URL("./media-mp4.js?v=7b4c3919e508", __base).href],
 "method-overrides.js": [(__e, __r, __m) => {
-__def(__e, { smaliTypeToJava: () => smaliTypeToJava, parseMethodSpec: () => parseMethodSpec, parseReturnValue: () => parseReturnValue, HOOK_KINDS: () => HOOK_KINDS, PAGE_OWNER: () => PAGE_OWNER, hookRegistry: () => hookRegistry, updateHooks: () => updateHooks, hookOn: () => hookOn, hookDetail: () => hookDetail, applyMethodOverrides: () => applyMethodOverrides, RUN_BODY: () => RUN_BODY, setMethodInterceptor: () => setMethodInterceptor, setMethodInterceptors: () => setMethodInterceptors, hookedMethodKeys: () => hookedMethodKeys, overrideHit: () => overrideHit, hookCall: () => hookCall, describeMethodOverrides: () => describeMethodOverrides, overrideSummaryLines: () => overrideSummaryLines, searchMethods: () => searchMethods, returnTypesOf: () => returnTypesOf });
+__def(__e, { smaliTypeToJava: () => smaliTypeToJava, parseMethodSpec: () => parseMethodSpec, parseReturnValue: () => parseReturnValue, HOOK_KINDS: () => HOOK_KINDS, PAGE_OWNER: () => PAGE_OWNER, hookRegistry: () => hookRegistry, updateHooks: () => updateHooks, hookOn: () => hookOn, hookDetail: () => hookDetail, applyMethodOverrides: () => applyMethodOverrides, RUN_BODY: () => RUN_BODY, setMethodInterceptor: () => setMethodInterceptor, setMethodInterceptors: () => setMethodInterceptors, setMethodInterceptorMap: () => setMethodInterceptorMap, hookedMethodKeys: () => hookedMethodKeys, overrideHit: () => overrideHit, hookCall: () => hookCall, describeMethodOverrides: () => describeMethodOverrides, overrideSummaryLines: () => overrideSummaryLines, searchMethods: () => searchMethods, returnTypesOf: () => returnTypesOf });
 
 const { PendingCall, BodyInvoke } = __r("interpreter.js");
 const PRIMITIVES={Z:'boolean',B:'byte',S:'short',C:'char',I:'int',J:'long',F:'float',D:'double',V:'void'};
@@ -15831,6 +16776,13 @@ for(const key of changed)if(fn)map.set(key,fn);else map.delete(key);
 runtime.methodInterceptors=map.size?map:null;
 resetCachedSites(runtime,changed);runtime.onMethodHooksChanged?.();
 }
+function setMethodInterceptorMap(runtime,entries){
+const map=runtime.methodInterceptors??new Map(),changed=new Set();
+for(const[key,fn]of entries){if(fn)map.set(key,fn);else map.delete(key);changed.add(key);}
+if(!changed.size)return;
+runtime.methodInterceptors=map.size?map:null;
+resetCachedSites(runtime,changed);runtime.onMethodHooksChanged?.();
+}
 function hookedMethodKeys(rt){
 const keys=new Set(rt.methodOverrides?.keys()??[]);
 for(const key of rt.methodInterceptors?.keys()??[])keys.add(key);
@@ -15924,7 +16876,7 @@ if(cls)for(const nameSig of cls.methods.keys())if(nameSig.startsWith(prefix))out
 return out;
 }
 
-}, new URL("./method-overrides.js?v=d33c2fb27420", __base).href],
+}, new URL("./method-overrides.js?v=7b4c3919e508", __base).href],
 "microg-apis.js": [(__e, __r, __m) => {
 __def(__e, { MICROG_APIS: () => MICROG_APIS, MICROG_API_STATE_LABELS: () => MICROG_API_STATE_LABELS });
 
@@ -15953,7 +16905,7 @@ const MICROG_APIS=Object.freeze([
 ]);
 const MICROG_API_STATE_LABELS=Object.freeze({works:'works',stub:'microG stub',fails:'explicit failure',online:'needs a server (off by default)'});
 
-}, new URL("./microg-apis.js?v=d33c2fb27420", __base).href],
+}, new URL("./microg-apis.js?v=7b4c3919e508", __base).href],
 "ignored-activities.js": [(__e, __r, __m) => {
 __def(__e, { activityDescriptor: () => activityDescriptor, applyIgnoredActivities: () => applyIgnoredActivities, ignoreActivityStart: () => ignoreActivityStart, describeIgnoredActivities: () => describeIgnoredActivities, ignoredActivitiesLine: () => ignoredActivitiesLine });
 
@@ -16006,7 +16958,7 @@ const list=[...active.values()],starts=list.reduce((sum,record)=>sum+record.hits
 return`Ignored activities ACTIVE: ${list.length} (${starts} ${starts===1?'launch discarded':'launches discarded'}): ${list.map(record=>`${record.name} ×${record.hits}`).join(', ')}`;
 }
 
-}, new URL("./ignored-activities.js?v=d33c2fb27420", __base).href],
+}, new URL("./ignored-activities.js?v=7b4c3919e508", __base).href],
 "list-rows.js": [(__e, __r, __m) => {
 __def(__e, { closeRowMenu: () => closeRowMenu, openRowMenu: () => openRowMenu, listRow: () => listRow, detailList: () => detailList });
 
@@ -16084,7 +17036,7 @@ dl.append(dt,dd);
 return dl;
 }
 
-}, new URL("./list-rows.js?v=d33c2fb27420", __base).href],
+}, new URL("./list-rows.js?v=7b4c3919e508", __base).href],
 "endpoint-mocks.js": [(__e, __r, __m) => {
 __def(__e, { MOCK_METHODS: () => MOCK_METHODS, MAX_MOCKS: () => MAX_MOCKS, MAX_BODY_BYTES: () => MAX_BODY_BYTES, MAX_DELAY_MS: () => MAX_DELAY_MS, MAX_HEADERS: () => MAX_HEADERS, STORAGE_PREFIX: () => STORAGE_PREFIX, EXPORT_FORMAT: () => EXPORT_FORMAT, HOST_PATTERN: () => HOST_PATTERN, IPV6: () => IPV6, newMockId: () => newMockId, defaultMock: () => defaultMock, normalizeMock: () => normalizeMock, parsePattern: () => parsePattern, sameQuery: () => sameQuery, gunzip: () => gunzip, bytesToBase64: () => bytesToBase64, validateMock: () => validateMock, mockMatches: () => mockMatches, matchEndpointMock: () => matchEndpointMock, mockServesHost: () => mockServesHost, mockLabel: () => mockLabel, applyEndpointMocks: () => applyEndpointMocks, noteMockHit: () => noteMockHit, describeEndpointMocks: () => describeEndpointMocks, endpointMockSummaryLines: () => endpointMockSummaryLines, loadMocks: () => loadMocks, saveMocks: () => saveMocks });
 
@@ -16298,7 +17250,7 @@ function saveMocks(pkg,mocks,storage=undefined){
 try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)return false;store.setItem(STORAGE_PREFIX+pkg,JSON.stringify(mocks.map(normalizeMock)));return true;}catch{return false;}
 }
 
-}, new URL("./endpoint-mocks.js?v=d33c2fb27420", __base).href],
+}, new URL("./endpoint-mocks.js?v=7b4c3919e508", __base).href],
 "code-editor.js": [(__e, __r, __m) => {
 __def(__e, { LARGE_CHARS: () => LARGE_CHARS, PREVIEW_CHARS: () => PREVIEW_CHARS, LONG_LINE: () => LONG_LINE, CHECK_DELAY_MS: () => CHECK_DELAY_MS, SLICE_CHARS: () => SLICE_CHARS, formatBytes: () => formatBytes, editKey: () => editKey, createCodeEditor: () => createCodeEditor });
 
@@ -16556,7 +17508,7 @@ area.closest?.('.ce')?.setAttribute?.('data-lang',language);
 return api;
 }
 
-}, new URL("./code-editor.js?v=d33c2fb27420", __base).href],
+}, new URL("./code-editor.js?v=7b4c3919e508", __base).href],
 "mock-body-store.js": [(__e, __r, __m) => {
 __def(__e, { INLINE_BODY_CHARS: () => INLINE_BODY_CHARS, DB_NAME: () => DB_NAME, STORE: () => STORE, splitForStorage: () => splitForStorage, createBodyStore: () => createBodyStore });
 
@@ -16591,7 +17543,7 @@ for(const key of keys)if(String(key).startsWith(`${pkg}\u0000`)&&!wanted.has(key
 };
 }
 
-}, new URL("./mock-body-store.js?v=d33c2fb27420", __base).href],
+}, new URL("./mock-body-store.js?v=7b4c3919e508", __base).href],
 "json-tools.js": [(__e, __r, __m) => {
 __def(__e, { utf8Length: () => utf8Length, createJsonScanner: () => createJsonScanner, checkJson: () => checkJson, createJsonFormatter: () => createJsonFormatter, formatJson: () => formatJson, runSteps: () => runSteps, tokenizeJsonLine: () => tokenizeJsonLine, matchBracketJson: () => matchBracketJson, positionOf: () => positionOf });
 
@@ -16813,7 +17765,7 @@ for(let i=text.indexOf('\n');i>=0&&i<offset;i=text.indexOf('\n',i+1)){line++;sta
 return{line,col:offset-start+1};
 }
 
-}, new URL("./json-tools.js?v=d33c2fb27420", __base).href],
+}, new URL("./json-tools.js?v=7b4c3919e508", __base).href],
 "blocked-calls.js": [(__e, __r, __m) => {
 __def(__e, { BLOCK_SCOPES: () => BLOCK_SCOPES, MAX_BLOCKS: () => MAX_BLOCKS, STORAGE_PREFIX: () => STORAGE_PREFIX, BLOCKED_OUTCOME: () => BLOCKED_OUTCOME, newBlockId: () => newBlockId, defaultBlock: () => defaultBlock, normalizeBlock: () => normalizeBlock, parseHostRule: () => parseHostRule, validateBlock: () => validateBlock, blockLabel: () => blockLabel, blockMatches: () => blockMatches, matchBlockedCall: () => matchBlockedCall, blockedHost: () => blockedHost, applyBlockedCalls: () => applyBlockedCalls, noteBlockHit: () => noteBlockHit, describeBlockedCalls: () => describeBlockedCalls, blockedCallSummaryLines: () => blockedCallSummaryLines, loadBlocks: () => loadBlocks, saveBlocks: () => saveBlocks, blockRuleOf: () => blockRuleOf, findBlock: () => findBlock });
 
@@ -16942,7 +17894,7 @@ const wanted=normalizeBlock(rule);
 return blocks.findIndex(block=>block.scope===wanted.scope&&(wanted.scope==='host'?block.host.toLowerCase()===wanted.host.toLowerCase():block.method===wanted.method&&block.url===wanted.url&&block.query===wanted.query));
 }
 
-}, new URL("./blocked-calls.js?v=d33c2fb27420", __base).href],
+}, new URL("./blocked-calls.js?v=7b4c3919e508", __base).href],
 "webview-slot.js": [(__e, __r, __m) => {
 __def(__e, { webViewSlotState: () => webViewSlotState, updateWebViewSlot: () => updateWebViewSlot });
 
@@ -16958,7 +17910,7 @@ element.dataset.webviewDocument=info?.document??'';
 return element;
 }
 
-}, new URL("./webview-slot.js?v=d33c2fb27420", __base).href],
+}, new URL("./webview-slot.js?v=7b4c3919e508", __base).href],
 "webview-frame.js": [(__e, __r, __m) => {
 __def(__e, { FRAME_SANDBOX: () => FRAME_SANDBOX, FRAME_ATTRIBUTES: () => FRAME_ATTRIBUTES, RELAY_FRAME_ALLOW: () => RELAY_FRAME_ALLOW, sandboxFor: () => sandboxFor, sandboxIsSafe: () => sandboxIsSafe, staticTitle: () => staticTitle, frameSource: () => frameSource, withBase: () => withBase, createWebViewManager: () => createWebViewManager, webViewIds: () => webViewIds });
 
@@ -17237,7 +18189,7 @@ for(const view of views??[]){if(view?.kind==='webview'&&Number.isSafeInteger(vie
 return out;
 }
 
-}, new URL("./webview-frame.js?v=d33c2fb27420", __base).href],
+}, new URL("./webview-frame.js?v=7b4c3919e508", __base).href],
 "pointer-claim.js": [(__e, __r, __m) => {
 __def(__e, { CONTROL_SELECTOR: () => CONTROL_SELECTOR, SEMANTIC_CONTROL_SELECTOR: () => SEMANTIC_CONTROL_SELECTOR, DRAG_SLOP: () => DRAG_SLOP, claimKind: () => claimKind, gestureHost: () => gestureHost });
 
@@ -17259,13 +18211,13 @@ for(let node=host;node;node=node.parentElement)if(node._pointerBound&&claimKind(
 return chosen;
 }
 
-}, new URL("./pointer-claim.js?v=d33c2fb27420", __base).href],
+}, new URL("./pointer-claim.js?v=7b4c3919e508", __base).href],
 "protected-native.js": [(__e, __r, __m) => {
 __def(__e, { PROTECTED_NATIVE_LIBRARY: () => PROTECTED_NATIVE_LIBRARY });
 
 const PROTECTED_NATIVE_LIBRARY=/^(?:[0-9a-f]{4,6}|.*(?:guard|protect|shield|tamper|tmxprofiling|threatmetrix|toolchecker|rootbeer|promon|appdome|arxan|jiagu|secneo|bangcle|ijiami|softpos|payment|attest|integrity).*)$/i;
 
-}, new URL("./protected-native.js?v=d33c2fb27420", __base).href],
+}, new URL("./protected-native.js?v=7b4c3919e508", __base).href],
 "native-library-hints.js": [(__e, __r, __m) => {
 __def(__e, { LIBRARY_HINTS: () => LIBRARY_HINTS, guessLibrary: () => guessLibrary, describeNativeLibrary: () => describeNativeLibrary });
 
@@ -17344,7 +18296,7 @@ hints:guessLibrary({exportNames:elf.exportNames,importNames:elf.importNames,byte
 };
 }
 
-}, new URL("./native-library-hints.js?v=d33c2fb27420", __base).href],
+}, new URL("./native-library-hints.js?v=7b4c3919e508", __base).href],
 "logcat.js": [(__e, __r, __m) => {
 __def(__e, { LEVELS: () => LEVELS, MAX_LINES: () => MAX_LINES, FLUSH_MS: () => FLUSH_MS, COUNT_MS: () => COUNT_MS, OPEN_TAIL: () => OPEN_TAIL, MAX_LINE_CHARS: () => MAX_LINE_CHARS, parseTraceLine: () => parseTraceLine, splitMessage: () => splitMessage, formatThreadtime: () => formatThreadtime, rowToEntry: () => rowToEntry, createLogcat: () => createLogcat });
 
@@ -17423,7 +18375,7 @@ return this;
 };
 }
 
-}, new URL("./logcat.js?v=d33c2fb27420", __base).href],
+}, new URL("./logcat.js?v=7b4c3919e508", __base).href],
 "reading-hold.js": [(__e, __r, __m) => {
 __def(__e, { createReadingHold: () => createReadingHold });
 
@@ -17441,7 +18393,7 @@ doc?.addEventListener?.('selectionchange',()=>{if(!pressed)release();});
 return{busy,onRelease(fn){waiting.add(fn);},release};
 }
 
-}, new URL("./reading-hold.js?v=d33c2fb27420", __base).href],
+}, new URL("./reading-hold.js?v=7b4c3919e508", __base).href],
 "netlog-details.js": [(__e, __r, __m) => {
 __def(__e, { DETAIL_TABS: () => DETAIL_TABS, curlOf: () => curlOf, prettyJson: () => prettyJson, renderRequestDetails: () => renderRequestDetails });
 
@@ -17520,7 +18472,7 @@ binaryNote:entry.complete?'The body is not text (or arrived compressed in a form
 box.append(summary,toolbar,tabs,panel);
 }
 
-}, new URL("./netlog-details.js?v=d33c2fb27420", __base).href],
+}, new URL("./netlog-details.js?v=7b4c3919e508", __base).href],
 "netlog.js": [(__e, __r, __m) => {
 __def(__e, { MAX_ENTRIES: () => MAX_ENTRIES, FLUSH_MS: () => FLUSH_MS, OUTCOMES: () => OUTCOMES, splitUrl: () => splitUrl, outcomeOfFailure: () => outcomeOfFailure, BODY_TEXT_BYTES: () => BODY_TEXT_BYTES, createNetlog: () => createNetlog });
 
@@ -17634,7 +18586,7 @@ function structuredCloneEntry(entry){
 return{...entry,requestHeaders:entry.requestHeaders.map(h=>[...h]),responseHeaders:entry.responseHeaders.map(h=>[...h]),failure:entry.failure?{...entry.failure}:null};
 }
 
-}, new URL("./netlog.js?v=d33c2fb27420", __base).href],
+}, new URL("./netlog.js?v=7b4c3919e508", __base).href],
 "plugin-runtime.js": [(__e, __r, __m) => {
 __def(__e, { pluginWorkerMain: () => pluginWorkerMain, pluginWorkerSource: () => pluginWorkerSource });
 
@@ -18066,7 +19018,7 @@ post({t:'ready'});
 }
 const pluginWorkerSource=()=>`(${pluginWorkerMain.toString()})(self);\n`;
 
-}, new URL("./plugin-runtime.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-runtime.js?v=7b4c3919e508", __base).href],
 "render-variant-image.js": [(__e, __r, __m) => {
 __def(__e, { encodeVariantImages: () => encodeVariantImages });
 
@@ -18089,7 +19041,7 @@ entry.image={width:image.width,height:image.height,scale:image.scale,type:format
 return result;
 }
 
-}, new URL("./render-variant-image.js?v=d33c2fb27420", __base).href],
+}, new URL("./render-variant-image.js?v=7b4c3919e508", __base).href],
 "plugin-buttons.js": [(__e, __r, __m) => {
 __def(__e, { BUTTON_LIMITS: () => BUTTON_LIMITS, BUTTON_VARIANTS: () => BUTTON_VARIANTS, BUTTON_PLACEMENTS: () => BUTTON_PLACEMENTS, buttonText: () => buttonText, buttonId: () => buttonId, sanitizeButtonConfig: () => sanitizeButtonConfig, buttonOut: () => buttonOut, syncButtons: () => syncButtons, buttonItems: () => buttonItems });
 
@@ -18152,7 +19104,7 @@ return nodes.length>0;
 }
 const buttonItems=(plugin,live,placement)=>(live?.buttons??[]).filter(button=>button.placement===placement).map(button=>({key:`${plugin.id}:${button.id}`,pluginId:plugin.id,pluginName:plugin.name,button}));
 
-}, new URL("./plugin-buttons.js?v=d33c2fb27420", __base).href],
+}, new URL("./plugin-buttons.js?v=7b4c3919e508", __base).href],
 "lab-target.js": [(__e, __r, __m) => {
 __def(__e, { TARGET_KEYS: () => TARGET_KEYS, targetSelector: () => targetSelector, resourceNameCandidates: () => resourceNameCandidates, selectorResourceNames: () => selectorResourceNames, resolveSelector: () => resolveSelector, matchTargets: () => matchTargets, chooseTarget: () => chooseTarget, describeSelector: () => describeSelector, targetNotFound: () => targetNotFound });
 
@@ -18240,7 +19192,7 @@ const unknown=selector.unknownViewId?` The APK has no resource id ${String(selec
 return fail('not-found',`No component on the screen with ${describeSelector(selector)}.${unknown} See lab.layoutBounds() for the current ids and keys.`);
 }
 
-}, new URL("./lab-target.js?v=d33c2fb27420", __base).href],
+}, new URL("./lab-target.js?v=7b4c3919e508", __base).href],
 "adb-shell.js": [(__e, __r, __m) => {
 __def(__e, { AdbError: () => AdbError, unsupported: () => unsupported, usage: () => usage, splitLine: () => splitLine, parseLine: () => parseLine, FILTERS: () => FILTERS, runList: () => runList });
 
@@ -18382,7 +19334,7 @@ stdout+=result.stdout??'';if(result.images?.length)images=images.concat(result.i
 return{stdout,code,images,binary,redirect};
 }
 
-}, new URL("./adb-shell.js?v=d33c2fb27420", __base).href],
+}, new URL("./adb-shell.js?v=7b4c3919e508", __base).href],
 "zip-store.js": [(__e, __r, __m) => {
 __def(__e, { crc32: () => crc32, storedZip: () => storedZip });
 
@@ -18407,7 +19359,7 @@ for(const part of[...parts,...central,end]){out.set(part,at);at+=part.length;}
 return out;
 }
 
-}, new URL("./zip-store.js?v=d33c2fb27420", __base).href],
+}, new URL("./zip-store.js?v=7b4c3919e508", __base).href],
 "device-identity-data.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_IDENTITY_TAG: () => DEVICE_IDENTITY_TAG, DEVICE_IDENTITY_PROPERTIES: () => DEVICE_IDENTITY_PROPERTIES, DEVICE_IDENTITY_ABI_PROPERTIES: () => DEVICE_IDENTITY_ABI_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, VARIANT_RULES: () => VARIANT_RULES, RELEASE_TAG_CHANGES: () => RELEASE_TAG_CHANGES, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256 });
 
@@ -18420,7 +19372,7 @@ const VARIANT_RULES={"user":{"ro.secure":"1","security.perf_harden":"1","ro.adb.
 const RELEASE_TAG_CHANGES=["-test-keys","-dev-keys","+release-keys"];
 const LAB_PLATFORM_CERTIFICATE_SHA256="dcc4bbf5a80a560984d0385a865a7921962664772b10a69feacd2dacfa5df9f9";
 
-}, new URL("./device-identity-data.js?v=d33c2fb27420", __base).href],
+}, new URL("./device-identity-data.js?v=7b4c3919e508", __base).href],
 "permission-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_SOURCE: () => PERMISSION_SOURCE, FRAMEWORK_PERMISSIONS: () => FRAMEWORK_PERMISSIONS });
 
@@ -19193,7 +20145,7 @@ const FRAMEWORK_PERMISSIONS={
 "com.android.voicemail.permission.WRITE_VOICEMAIL":"signature|privileged|role"
 };
 
-}, new URL("./permission-data.js?v=d33c2fb27420", __base).href],
+}, new URL("./permission-data.js?v=7b4c3919e508", __base).href],
 "permission-groups-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_GROUPS: () => PERMISSION_GROUPS });
 
@@ -19241,7 +20193,7 @@ const PERMISSION_GROUPS={
 "com.android.voicemail.permission.ADD_VOICEMAIL":"PHONE"
 };
 
-}, new URL("./permission-groups-data.js?v=d33c2fb27420", __base).href],
+}, new URL("./permission-groups-data.js?v=7b4c3919e508", __base).href],
 "webgl-contexts.js": [(__e, __r, __m) => {
 __def(__e, { WORKER_WEBGL_CONTEXTS: () => WORKER_WEBGL_CONTEXTS, trackWebGLContext: () => trackWebGLContext, releaseWebGLContext: () => releaseWebGLContext, liveWebGLContexts: () => liveWebGLContexts, freeWebGLContexts: () => freeWebGLContexts, lossCause: () => lossCause, resetWebGLContexts: () => resetWebGLContexts });
 
@@ -19267,7 +20219,7 @@ return`pushed out by a newer WebGL context (${entry.evictedBy.label}): the brows
 }
 function resetWebGLContexts(){live.length=0;nextId=1;}
 
-}, new URL("./webgl-contexts.js?v=d33c2fb27420", __base).href],
+}, new URL("./webgl-contexts.js?v=7b4c3919e508", __base).href],
 "vendor/mp4-muxer/5.2.2/mp4-muxer.mjs": [(__e, __r, __m) => {
 __def(__e, { ArrayBufferTarget: () => ArrayBufferTarget, FileSystemWritableFileStreamTarget: () => FileSystemWritableFileStreamTarget, Muxer: () => Muxer, StreamTarget: () => StreamTarget });
 var __accessCheck=(obj,member,msg)=>{
@@ -20950,7 +21902,7 @@ throw new Error("Cannot add new video or audio chunks after the file has been fi
 };
 
 
-}, new URL("./vendor/mp4-muxer/5.2.2/mp4-muxer.mjs?v=d33c2fb27420", __base).href],
+}, new URL("./vendor/mp4-muxer/5.2.2/mp4-muxer.mjs?v=7b4c3919e508", __base).href],
 "interpreter.js": [(__e, __r, __m) => {
 __def(__e, { bindSupport: () => bindSupport, PendingCall: () => PendingCall, Invoke: () => Invoke, BodyInvoke: () => BodyInvoke, Frame: () => Frame, T2_THRESHOLD: () => T2_THRESHOLD, JIT_THRESHOLD: () => JIT_THRESHOLD, JIT_LOOPS: () => JIT_LOOPS, foldDirectCalls: () => foldDirectCalls, missingResultCall: () => missingResultCall, debugCatchTarget: () => debugCatchTarget, currentThread: () => currentThread, runNested: () => runNested, runSlice: () => runSlice });
 const { APKError } = __r("apk-error.js");
@@ -22041,7 +22993,7 @@ const first=u[pc+2];if(first+a>regs.length)fail('Invalid invoke-range registers'
 const out=new Array(a);for(let j=0;j<a;j++)out[j]=first+j;return out;
 }
 
-}, new URL("./interpreter.js?v=d33c2fb27420", __base).href],
+}, new URL("./interpreter.js?v=7b4c3919e508", __base).href],
 "inflate.js": [(__e, __r, __m) => {
 __def(__e, { inflateRaw: () => inflateRaw });
 
@@ -22280,7 +23232,7 @@ if(outPosition!==expectedSize)throw new Error('Inflated size mismatch');
 return out;
 }
 
-}, new URL("./inflate.js?v=d33c2fb27420", __base).href],
+}, new URL("./inflate.js?v=7b4c3919e508", __base).href],
 "virtual-http-socket.js": [(__e, __r, __m) => {
 __def(__e, { HIGH_WATER: () => HIGH_WATER, CHUNK: () => CHUNK, MAX_HEAD: () => MAX_HEAD, MAX_BODY: () => MAX_BODY, SocketFailure: () => SocketFailure, NotServed: () => NotServed, describeBytes: () => describeBytes, badRequestLineByte: () => badRequestLineByte, RequestParser: () => RequestParser, REASONS: () => REASONS, serializeResponseHead: () => serializeResponseHead, CONTINUE: () => CONTINUE, targetUrl: () => targetUrl, VirtualHttpSocket: () => VirtualHttpSocket });
 
@@ -22615,7 +23567,7 @@ this.exchange={op,request,headSent:false,framing:'none',declared:null,delivered:
 }
 }
 
-}, new URL("./virtual-http-socket.js?v=d33c2fb27420", __base).href],
+}, new URL("./virtual-http-socket.js?v=7b4c3919e508", __base).href],
 "js-tools.js": [(__e, __r, __m) => {
 __def(__e, { KEYWORDS: () => KEYWORDS, START_STATE: () => START_STATE, tokenizeJsLine: () => tokenizeJsLine, lineStates: () => lineStates, jsBrackets: () => jsBrackets, compileError: () => compileError, createJsCheck: () => createJsCheck, checkJs: () => checkJs });
 
@@ -22752,7 +23704,7 @@ return check;
 }
 function checkJs(code,options){const check=createJsCheck(code,options);while(!check.step().done){}return check.result;}
 
-}, new URL("./js-tools.js?v=d33c2fb27420", __base).href],
+}, new URL("./js-tools.js?v=7b4c3919e508", __base).href],
 "webview-bridge.js": [(__e, __r, __m) => {
 __def(__e, { isInterfaceName: () => isInterfaceName, buildCsp: () => buildCsp, bridgeScript: () => bridgeScript, injectIntoHead: () => injectIntoHead, bridgeMarkup: () => bridgeMarkup, asciiMarkup: () => asciiMarkup, relayCsp: () => relayCsp, ENCODE_SOURCE: () => ENCODE_SOURCE, encodeResult: () => encodeResult });
 
@@ -23275,7 +24227,7 @@ const BRIDGE=`(function () {
   hello();
 })();`;
 
-}, new URL("./webview-bridge.js?v=d33c2fb27420", __base).href],
+}, new URL("./webview-bridge.js?v=7b4c3919e508", __base).href],
 "webview-resources.js": [(__e, __r, __m) => {
 __def(__e, { MAX_RESOURCES: () => MAX_RESOURCES, MAX_CSS_DEPTH: () => MAX_CSS_DEPTH, RESOURCE_MAX_BYTES: () => RESOURCE_MAX_BYTES, mimeForPath: () => mimeForPath, ASSET_PREFIX: () => ASSET_PREFIX, assetEntry: () => assetEntry, toBase64: () => toBase64, dataUrl: () => dataUrl, tags: () => tags, rewriteCss: () => rewriteCss, rewriteDocument: () => rewriteDocument });
 
@@ -23438,7 +24390,7 @@ for(const e of edits){if(e.start<at)continue;out+=text.slice(at,e.start)+e.text;
 return{html:out+text.slice(at),...stats};
 }
 
-}, new URL("./webview-resources.js?v=d33c2fb27420", __base).href],
+}, new URL("./webview-resources.js?v=7b4c3919e508", __base).href],
 "native-inspector.js": [(__e, __r, __m) => {
 __def(__e, { inspectELF: () => inspectELF });
 const { APKError } = __r("apk-error.js");
@@ -23615,7 +24567,7 @@ if(!symbolTables.length)warnings.push('No inspectable dynamic symbol table; JNI 
 return result;
 }
 
-}, new URL("./native-inspector.js?v=d33c2fb27420", __base).href],
+}, new URL("./native-inspector.js?v=7b4c3919e508", __base).href],
 "apk-error.js": [(__e, __r, __m) => {
 __def(__e, { APKError: () => APKError });
 
@@ -23623,7 +24575,7 @@ class APKError extends Error{
 constructor(message,details=null){super(message);this.name='APKError';if(details)this.details=details;}
 }
 
-}, new URL("./apk-error.js?v=d33c2fb27420", __base).href],
+}, new URL("./apk-error.js?v=7b4c3919e508", __base).href],
 "scheduler.js": [(__e, __r, __m) => {
 __def(__e, { Blocked: () => Blocked, defineWaitKind: () => defineWaitKind, waitKindDefined: () => waitKindDefined, waitFromData: () => waitFromData, describeWait: () => describeWait, deadlineData: () => deadlineData, javaId: () => javaId, javaRef: () => javaRef, VMThread: () => VMThread, QUANTUM: () => QUANTUM, Scheduler: () => Scheduler });
 const { APKError } = __r("apk-error.js");
@@ -23915,7 +24867,7 @@ blocked=result;
 }
 }
 
-}, new URL("./scheduler.js?v=d33c2fb27420", __base).href],
+}, new URL("./scheduler.js?v=7b4c3919e508", __base).href],
 "baseline-compiler.js": [(__e, __r, __m) => {
 __def(__e, { EXIT: () => EXIT, YIELD: () => YIELD, CALL: () => CALL, RET: () => RET, MAX_COMPILED_UNITS: () => MAX_COMPILED_UNITS, DIRECT_DEPTH: () => DIRECT_DEPTH, compileMethod: () => compileMethod });
 
@@ -24240,7 +25192,7 @@ return null;
 }
 }
 
-}, new URL("./baseline-compiler.js?v=d33c2fb27420", __base).href],
+}, new URL("./baseline-compiler.js?v=7b4c3919e508", __base).href],
 "websocket-bridge.js": [(__e, __r, __m) => {
 __def(__e, { WS_GUID: () => WS_GUID, OPCODE: () => OPCODE, MAX_MESSAGE: () => MAX_MESSAGE, sha1: () => sha1, acceptKey: () => acceptKey, encodeFrame: () => encodeFrame, closePayload: () => closePayload, FrameDecoder: () => FrameDecoder, websocketRequest: () => websocketRequest, openWebSocketSession: () => openWebSocketSession });
 
@@ -24338,7 +25290,7 @@ session.dispose=()=>{session.closed=true;try{if(socket.readyState<2)socket.close
 return session;
 }
 
-}, new URL("./websocket-bridge.js?v=d33c2fb27420", __base).href],
+}, new URL("./websocket-bridge.js?v=7b4c3919e508", __base).href],
 "java-arrays.js": [(__e, __r, __m) => {
 __def(__e, { ByteCells: () => ByteCells, CharCells: () => CharCells, ShortCells: () => ShortCells, IntCells: () => IntCells, LongCells: () => LongCells, ELEMENT_BYTES: () => ELEMENT_BYTES, cellsClassOf: () => cellsClassOf, isPrimitiveArrayType: () => isPrimitiveArrayType, newCells: () => newCells, cellsFrom: () => cellsFrom, copyCells: () => copyCells, cellBytes: () => cellBytes, unsignedBytes: () => unsignedBytes, unsharedBytes: () => unsharedBytes, NO_FIELDS: () => NO_FIELDS });
 const { APKError } = __r("apk-error.js");
@@ -24409,6 +25361,6 @@ return HAS_SAB&&ArrayBuffer.isView(bytes)&&bytes.buffer instanceof SharedArrayBu
 const NO_FIELDS=new(class NoFields extends Map{set(key){throw new APKError(`A Java array has no instance fields (storing ${String(key)})`,{kind:'java-array-no-fields'});}})();
 Object.freeze(NO_FIELDS);
 
-}, new URL("./java-arrays.js?v=d33c2fb27420", __base).href],
+}, new URL("./java-arrays.js?v=7b4c3919e508", __base).href],
 });
 __r("app.js");

@@ -1,6 +1,6 @@
 // Binary format: AOSP androidfw/ResourceTypes.h. Independent parser; no AndroidX emulation.
 // https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/libs/androidfw/include/androidfw/ResourceTypes.h
-import { openFrameworkResourcesBin } from './framework-resources-bin.js?v=d33c2fb27420';
+import { openFrameworkResourcesBin } from './framework-resources-bin.js?v=7b4c3919e508';
 const NO_INDEX = 0xffffffff;
 const ANDROID_NS = 'http://schemas.android.com/apk/res/android';
 const utf16 = new TextDecoder('utf-16le', { fatal: true });

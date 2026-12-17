@@ -31,9 +31,9 @@
 // Threads (vmcore/threads.h, vmcore/js/threads.js): the linker lives in one thread, its owner; Workers send their env.resolve requests to it through a slot in ThreadsState.
 // Whatever a reader tests to see a record as published (a constant's `a`, Method.kind, the class and string counts) is written last, with Atomics.store.
 
-import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=d33c2fb27420';
-import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=d33c2fb27420';
-import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=d33c2fb27420';
+import { CORE_NATIVES, HOST_VIRTUALS, HOST_INTERFACE_METHODS, STRING_CONSTRUCTORS } from './natives.js?v=7b4c3919e508';
+import { CLASS_STRING, STRING_LAYOUT, literalBytes, writeLiteral } from './strings.js?v=7b4c3919e508';
+import { WELL_KNOWN, RESOLVE_WELL_KNOWN } from './exceptions.js?v=7b4c3919e508';
 
 export const CLASS = { super: 0, instanceSize: 4, refMap: 8, flags: 12, depth: 16, display: 20, vtable: 24, vtableLength: 28, itable: 32, itableLength: 36, statics: 40, staticRefMap: 44,
   initState: 48, initThread: 52, initList: 56, clinit: 60, component: 64, accessFlags: 68, id: 72, nameAscii: 76, arrayClass: 80, SIZE: 88 };
@@ -747,6 +747,17 @@ export class Linker {
       });
       info.allInterfaces = this.superinterfaces(info);
     } else {
+      const supports = !missing ? this.r.platform?.supports : null;
+      if (superInfo !== null) {
+        for (let slot = 0; slot < info.vtable.length; slot++) {
+          const prev = info.vtable[slot];
+          if ((prev.flags & M_ABSTRACT) !== 0 || (superInfo.cls !== null && supports && supports.call(this.r.platform, `${type}->${prev.nameSig}`))) {
+            const mi = this.hostMethod(info, hostReference(prev.nameSig), false);
+            mi.vtableIndex = slot; this.w32(mi.address + METHOD.vtableIndex, slot);
+            info.vtable[slot] = mi;
+          }
+        }
+      }
       const order = info.allInterfaces = this.interfaceSearchOrder(info);
       for (let i = 0; i < order.length; i++) if (!order[i].vtableBuilt) this.ensureVtable(order[i]);
       const firstDefault = nameSig => { for (const it of order) { const mi = it.methods.get(nameSig); if (mi && mi.hasCode && !(mi.accessFlags & (ACC_STATIC | ACC_ABSTRACT))) return mi; } return null; };

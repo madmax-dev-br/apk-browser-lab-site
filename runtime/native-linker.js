@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=d33c2fb27420';
-import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=d33c2fb27420';
-import { hostFunction, hostFunctions, indirectStubs } from './wasm-host-function.js?v=d33c2fb27420';
-import { markNoJavaRefs } from './heap-gc.js?v=d33c2fb27420';
+import { APKError } from './apk-error.js?v=7b4c3919e508';
+import { parseWasm, WASM_SYMBOL_BINDING_WEAK } from './wasm-dylink.js?v=7b4c3919e508';
+import { hostFunction, hostFunctions, indirectStubs } from './wasm-host-function.js?v=7b4c3919e508';
+import { markNoJavaRefs } from './heap-gc.js?v=7b4c3919e508';
 
 // The lab's dynamic linker for wasm32 native libraries: one linear memory, one function table, one stack pointer and one C++ exception tag per
 // process, shared by every library -- the same arrangement Android's linker gives a process, which is what lets libreactnative, libfbjni, libjsi

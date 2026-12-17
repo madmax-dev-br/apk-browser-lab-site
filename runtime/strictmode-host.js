@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=d33c2fb27420';
-import { collectGarbage } from './heap-gc.js?v=d33c2fb27420';
+import { createHostRegistry } from './host-contract.js?v=7b4c3919e508';
+import { collectGarbage } from './heap-gc.js?v=7b4c3919e508';
 
 // The platform side of android.os.StrictMode. StrictMode itself, its ThreadPolicy/VmPolicy builders, the android.os.strictmode violation classes, dalvik.system.CloseGuard and
 // dalvik.system.BlockGuard are the pinned originals (android-13.0.0_r1) in framework.dex; policies live in ThreadLocals and BlockGuard exactly as on a device. What the original
