@@ -276,7 +276,7 @@ if(S.edit)closeEditor();
 showStage('usage');title.textContent='Usage and size';meta.textContent='What the run reached, and how big each part of the APK is';
 for(const t of tabs)t.hidden=true;editButton.hidden=true;revertButton.hidden=true;
 if(!usagePanel){
-usageLoading??=import('./usage-panel.js?v=eaed25920525').then(({createUsagePanel})=>(usagePanel=createUsagePanel({root:usageBox,doc,vm,packageName:()=>S.packageName,
+usageLoading??=import('./usage-panel.js?v=cde61bcb813c').then(({createUsagePanel})=>(usagePanel=createUsagePanel({root:usageBox,doc,vm,packageName:()=>S.packageName,
 openClass:descriptor=>open(descriptor).catch(error=>setNote(error.message)),
 save:(name,blob)=>{const url=URL.createObjectURL(blob),link=h('a',{href:url,download:name,hidden:true});doc.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}})));
 try{await usageLoading;}catch(error){usageLoading=null;usageBox.replaceChildren(h('p',{text:`The Usage view could not load: ${error.message}`}));return;}
@@ -743,7 +743,7 @@ get root(){return root;},
 };
 }
 
-}, new URL("./code-browser.js?v=eaed25920525", __base).href],
+}, new URL("./code-browser.js?v=cde61bcb813c", __base).href],
 "code-browser-api.js": [(__e, __r, __m) => {
 __def(__e, { createCodeBrowserApi: () => createCodeBrowserApi });
 
@@ -785,7 +785,7 @@ lineText(line){return browser.lineText(Number(line));},
 return Object.freeze(api);
 }
 
-}, new URL("./code-browser-api.js?v=eaed25920525", __base).href],
+}, new URL("./code-browser-api.js?v=cde61bcb813c", __base).href],
 "debugger-ui.js": [(__e, __r, __m) => {
 __def(__e, { valueText: () => valueText, createDebuggerUi: () => createDebuggerUi });
 
@@ -1110,7 +1110,7 @@ get panel(){return panel;},
 };
 }
 
-}, new URL("./debugger-ui.js?v=eaed25920525", __base).href],
+}, new URL("./debugger-ui.js?v=cde61bcb813c", __base).href],
 "debugger-controller.js": [(__e, __r, __m) => {
 __def(__e, { DEBUG_STORE_KEY: () => DEBUG_STORE_KEY, DEBUG_CONTROLLER_LIMITS: () => DEBUG_CONTROLLER_LIMITS, toDescriptor: () => toDescriptor, methodKey: () => methodKey, ownerOfKey: () => ownerOfKey, cleanBreakpointSpec: () => cleanBreakpointSpec, createDebuggerController: () => createDebuggerController });
 
@@ -1385,7 +1385,7 @@ onEvent(fn){eventListeners.add(fn);return()=>eventListeners.delete(fn);},
 };
 }
 
-}, new URL("./debugger-controller.js?v=eaed25920525", __base).href],
+}, new URL("./debugger-controller.js?v=cde61bcb813c", __base).href],
 "debugger-plugin-actions.js": [(__e, __r, __m) => {
 __def(__e, { PLUGIN_CODE_LIMITS: () => PLUGIN_CODE_LIMITS, debuggerPluginActions: () => debuggerPluginActions });
 
@@ -1445,7 +1445,7 @@ default:throw fail('bad-args',`Unknown lab.debug operation: ${op.slice(0,40)}`);
 };
 }
 
-}, new URL("./debugger-plugin-actions.js?v=eaed25920525", __base).href],
+}, new URL("./debugger-plugin-actions.js?v=cde61bcb813c", __base).href],
 "smali-tools.js": [(__e, __r, __m) => {
 __def(__e, { tokenizeSmaliLine: () => tokenizeSmaliLine, smaliReferences: () => smaliReferences, referenceAt: () => referenceAt, lineDiff: () => lineDiff });
 
@@ -1528,7 +1528,7 @@ out.changes=out.filter(line=>line.op!==' ').length;
 return out;
 }
 
-}, new URL("./smali-tools.js?v=eaed25920525", __base).href],
+}, new URL("./smali-tools.js?v=cde61bcb813c", __base).href],
 "code-panes.js": [(__e, __r, __m) => {
 __def(__e, { PANES_KEY: () => PANES_KEY, MIN_LEFT: () => MIN_LEFT, MIN_RIGHT: () => MIN_RIGHT, MIN_CODE: () => MIN_CODE, STEP: () => STEP, clampPanes: () => clampPanes, createCodePanes: () => createCodePanes });
 
@@ -1599,5 +1599,5 @@ refresh();
 return{refresh,reset,widths:()=>({...saved}),elements:{left,right},dispose(){resized?.disconnect();mutated?.disconnect();left.remove();right.remove();}};
 }
 
-}, new URL("./code-panes.js?v=eaed25920525", __base).href],
+}, new URL("./code-panes.js?v=cde61bcb813c", __base).href],
 });

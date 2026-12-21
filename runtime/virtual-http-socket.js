@@ -14,7 +14,7 @@
 // This module is VM-free: the network bridge (`net`) is passed in and the failures are plain JavaScript errors the natives (src/libcore-io-native.js) turn into Java exceptions.
 
 export const HIGH_WATER = 256 * 1024, CHUNK = 64 * 1024, MAX_HEAD = 64 * 1024, MAX_BODY = 128 * 1024 * 1024;
-import { websocketRequest, acceptKey, FrameDecoder, encodeFrame, closePayload, OPCODE } from './websocket-bridge.js?v=eaed25920525';
+import { websocketRequest, acceptKey, FrameDecoder, encodeFrame, closePayload, OPCODE } from './websocket-bridge.js?v=cde61bcb813c';
 const TUNNEL_PREFIX = 64 * 1024;   // the bytes kept until the first request is recognised: a conversation that is not HTTP/1.1 starts the tunnel with them
 const encoder = new TextEncoder();
 const latin1 = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192)); return text; };
@@ -373,7 +373,7 @@ export class VirtualHttpSocket {
       throw new SocketFailure('Ljava/net/SocketException;', 'sendto failed: ENETUNREACH (Network is unreachable)');
     }
     const mock = net.matchMock?.({ method: request.method, url: url.href, body: request.body }) ?? null;   // "Mock de endpoints" (src/endpoint-mocks.js): answered by the lab, before the policy
-    if (!mock && !(net.permits ? net.permits(url.href, host, port) : net.online && net.allowed(host, port))) {   // a request a "Redirecionar hosts" rule maps is not refused by the allow list
+    if (!mock && !net.harReplayHandles?.(host, port) && !(net.permits ? net.permits(url.href, host, port) : net.online && net.allowed(host, port))) {   // a request a "Redirecionar hosts" rule maps is not refused by the allow list
       net.stats.denied++; if (!net.online) net.stats.offlineRejections++;
       net.logRefusal({ api: 'Socket', method: request.method, url: url.href, host, port, headers, bytes: request.body.length });
       throw new SocketFailure('Ljava/net/SocketException;', 'sendto failed: ENETUNREACH (Network is unreachable)');

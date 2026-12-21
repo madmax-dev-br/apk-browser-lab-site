@@ -54,6 +54,8 @@ const { createOrientationLock } = __r("orientation-lock.js");
 const { createIgnoredActivitiesPanel } = __r("ignored-activities-panel.js");
 const { createHostMapPanel } = __r("host-map-panel.js");
 const { createEndpointMocksPanel } = __r("endpoint-mocks-panel.js");
+const { createHarReplayPanel } = __r("har-replay-panel.js");
+const { sanitizeNetworkCondition } = __r("network-conditions.js");
 const { createBlockedCallsPanel } = __r("blocked-calls-panel.js");
 const { createAdsPanel } = __r("ads-panel.js");
 const { MAX_PLUGINS } = __r("plugin-store.js");
@@ -846,8 +848,10 @@ for(const id of['control-panel','cp-sec-network']){const section=$(id);if(sectio
 hostMapPanel.addRule(`${entry.scheme?entry.scheme+'://':''}${entry.host}${entry.port&&![80,443].includes(Number(entry.port))?':'+entry.port:''}`);
 }});
 netlogPanel.setStore(state.netlogStore);
+const harReplayPanel=createHarReplayPanel({$,vm:apkVM,getNetlogEntries:()=>netlogPanel.store.entries,getPackage:()=>state.inventory?.packageName??state.fileName??'app',trace:line=>appendTrace(line)});
 const netRoutes=createPluginNetRoutes({vm:apkVM,deliver:(id,message)=>pluginHost.routeMessage(id,message),record:text=>appendTrace(text)});
 window.apkLabNetlog=netlogPanel;
+window.apkLabHarReplay=harReplayPanel;
 window.apkLabLogcat=logcatPanel;
 try{if(localStorage.getItem('apkweb.keepAppData')==='0')$('keep-app-data').checked=false;}catch{}
 $('keep-app-data')?.addEventListener('change',()=>{try{localStorage.setItem('apkweb.keepAppData',$('keep-app-data').checked?'1':'0');}catch{}setStatus($('keep-app-data').checked?'App data will be kept from the next time the APK is opened.':'App data will not be read or written from the next time the APK is opened.');});
@@ -1006,6 +1010,7 @@ overridesPanel.attach(result.inventory),
 (async()=>{await methodHooksPanel.attach(result.inventory);await codeTool.vmAttached(result.inventory);})(),
 ignoredPanel.attach(result.inventory),
 mocksPanel.attach(result.inventory),
+harReplayPanel.attach(),
 blockedPanel.attach(result.inventory),
 Promise.resolve(netRoutes.attach()).catch(error=>appendTraceFor(session,`Extension network routes could not be applied: ${error?.message??error}`)),
 ]);
@@ -1040,7 +1045,7 @@ else if(autoRun)endOpeningFor(session,opening);
 function importSource(source,autoRun=false){return importSourceFor(activeSession,source,autoRun);}
 async function bundleAsApk(file){
 if(!/\.aab$/i.test(file.name))return file;
-const{appBundleToApk}=await import('./aab-bundle.js?v=eaed25920525');
+const{appBundleToApk}=await import('./aab-bundle.js?v=cde61bcb813c');
 const{bytes,notes}=appBundleToApk(new Uint8Array(await file.arrayBuffer()));
 if(notes.length)console.warn(`App Bundle ${file.name}: ${notes.join('; ')}`);
 return new File([bytes],file.name.replace(/\.aab$/i,'.apk'),{type:'application/vnd.android.package-archive'});
@@ -1263,10 +1268,47 @@ if(!state.runtime||!state.launchAttempted)throw new Error('No app is running: op
 await waitIdle();const{appData,snapshot}=await apkVM.appStorage(payload);if(snapshot)renderSnapshot(snapshot);if($('cp-sec-data')?.open&&payload.op!=='overview')appDataPanel.refresh();return appData;
 },
 device(set=null){
-const pick=settings=>Object.fromEntries(DEVICE_KEYS_MCP.filter(key=>settings[key]!==undefined).map(key=>[key,settings[key]]));
+const pick=settings=>({...Object.fromEntries(DEVICE_KEYS_MCP.filter(key=>settings[key]!==undefined).map(key=>[key,settings[key]])),networkCondition:settings.network?.condition??{profile:'normal',latencyMs:0,bandwidthKbps:0,packetLossPct:0}});
 if(set&&typeof set==='object'&&(set.language||set.region)){const[language,region]=String(set.locale??deviceState.settings.locale).split('-');set={...set,locale:`${set.language??language}-${String(set.region??region).toUpperCase()}`};delete set.language;delete set.region;}
-if(set&&typeof set==='object'){const unknown=Object.keys(set).filter(key=>!DEVICE_KEYS_MCP.includes(key));if(unknown.length)throw new Error(`Unknown settings: ${unknown.join(', ')} (available: ${DEVICE_KEYS_MCP.join(', ')})`);applyDeviceSettings(sanitizeSettings({...deviceState.settings,...set}));}
+if(set&&typeof set==='object'){
+let nextNetwork=deviceState.settings.network;
+let rest=set;
+if('networkCondition'in set){
+const rawCond=typeof set.networkCondition==='string'?{profile:set.networkCondition}:set.networkCondition;
+nextNetwork={...deviceState.settings.network,condition:sanitizeNetworkCondition(rawCond)};
+const{networkCondition,...other}=set;
+rest=other;
+}
+const unknown=Object.keys(rest).filter(key=>!DEVICE_KEYS_MCP.includes(key));
+if(unknown.length)throw new Error(`Unknown settings: ${unknown.join(', ')} (available: ${[...DEVICE_KEYS_MCP,'networkCondition'].join(', ')})`);
+applyDeviceSettings(sanitizeSettings({...deviceState.settings,...rest,network:nextNetwork}));
+}
 return{settings:pick(deviceState.settings),screens:DEVICE_SCREENS.map(([id])=>id),languages:DEVICE_LANGUAGE_CODES,regions:'any ISO 3166 alpha-2 country (set.region), with set.language: locale = language-REGION',connectivity:['online','metered','offline'],appRunning:state.apkRunning};
+},
+harReplay:{
+status:()=>harReplayPanel.status(),
+async set(config={}){
+if(config.clear){await harReplayPanel.clear();return harReplayPanel.status();}
+if(config.capture){
+const res=await harReplayPanel.captureFromNetlog(config);
+if(!res.ok)throw new Error(res.error);
+return res;
+}
+if(config.har!==undefined&&config.har!==null){
+const res=await harReplayPanel.loadHar(config.har,config);
+if(!res.ok)throw new Error(res.error);
+return res;
+}
+const s=harReplayPanel.state;
+if(typeof config.enabled==='boolean')s.enabled=config.enabled;
+if(config.unmatched!==undefined)s.unmatched=String(config.unmatched);
+if(typeof config.looseQuery==='boolean')s.looseQuery=config.looseQuery;
+if(config.ignoreQuery!==undefined)s.ignoreQuery=Array.isArray(config.ignoreQuery)?config.ignoreQuery.join(', '):String(config.ignoreQuery??'');
+if(typeof config.matchBody==='boolean')s.matchBody=config.matchBody;
+if(config.timing!==undefined)s.timing=String(config.timing);
+await harReplayPanel.apply();
+return harReplayPanel.status();
+},
 },
 async apps(action='list',id=null){
 if(action==='list')return{apps:await mcpAppList(),running:state.apkRunning,file:state.currentSource?.name??null};
@@ -1450,7 +1492,7 @@ const op=enter?{kind:'enter'}:code===67?{kind:'deleteBackward',fallbackText:[...
 deviceView.queueComposeAction(field.ownerViewId,field.nodeId,'ime',[op]);await flushPendingInputs();
 return op.kind==='key'?'cursor key through the focused field\'s InputConnection (sendKeyEvent)':op.kind==='enter'?'keyboard action (Enter) on the focused field':op.kind==='commit'?`"${character}" by the keyboard (commitText) in the focused field`:'delete in the focused field';
 },
-async keyCode(name){const table=(await import('./framework-constants-data.js?v=eaed25920525')).default.classes['android/view/KeyEvent']??[];for(const group of table)for(const[constant,type,value]of group)if(constant===name&&type==='I')return value;return null;},
+async keyCode(name){const table=(await import('./framework-constants-data.js?v=cde61bcb813c')).default.classes['android/view/KeyEvent']??[];for(const group of table)for(const[constant,type,value]of group)if(constant===name&&type==='I')return value;return null;},
 async nav(button){
 await waitIdle();const done=await taskSwitcher?.navigate?.(button);
 if(!done)throw adbFail(button==='back'?'BACK: there is no app in front.':button==='home'?'HOME: the device is already on the home screen.':'APP_SWITCH: there is no open app.');
@@ -1830,6 +1872,7 @@ overridesPanel.hits(snapshot.methodOverrides);methodHooksPanel.update(snapshot.m
 microgEntriesPanel.update(snapshot.deviceOptions?.microg?.entryPoints??null);
 microgServicesPanel.update(snapshot.deviceOptions?.microg?.services??null,s.loadedMicrog);
 ignoredPanel.hits(snapshot.ignoredActivities);mocksPanel.hits(snapshot.endpointMocks);blockedPanel.hits(snapshot.blockedCalls);hostMapPanel.hits(snapshot.hostMap);
+if(snapshot.harReplay)harReplayPanel.updateStatus(snapshot.harReplay);
 updateMemoryMeter(snapshot.vmHealth);showCoreUsage(snapshot.vmHealth);
 }
 if(!$('empty-preview').hidden)$('empty-preview').hidden=true;
@@ -2118,7 +2161,7 @@ $('cp-sec-network')?.addEventListener('toggle',()=>{if($('cp-sec-network').open)
 function writeDevicePanel(settings){
 $('dev-screen').value=settings.screen;$('dev-orientation').value=settings.orientation;$('dev-font').value=String(settings.fontScale);$('dev-font-out').textContent=`${settings.fontScale.toFixed(2)}×`;
 {const[language,region]=String(settings.locale).split('-');$('dev-locale').value=language;if($('dev-region'))$('dev-region').value=region;}$('dev-dark').checked=settings.darkTheme;$('dev-animator').value=String(settings.animatorScale);$('dev-hour24').checked=settings.hour24;$('dev-tz').value=settings.timeZone;
-$('dev-battery').value=String(settings.battery.level);$('dev-battery-out').textContent=`${settings.battery.level}%`;$('dev-charging').checked=settings.battery.charging;$('dev-network').value=settings.connectivity;$('dev-nav').value=settings.navigation;{const all=settings.network.allowedHosts.includes('*');$('dev-hosts-all').checked=all;$('dev-hosts').disabled=all;$('dev-hosts').value=all?'*':settings.network.allowedHosts.join(', ');}$('dev-layout-bounds').checked=!!settings.layoutBounds;$('dev-frame-graph').checked=!!settings.frameGraph;if(!proxyTyping)$('dev-proxy').value=settings.network.proxyUrl;if($('dev-client-cert'))$('dev-client-cert').value=(settings.network.clientCertHosts??[]).join(', ');if($('dev-client-cert-auto'))$('dev-client-cert-auto').checked=settings.network.clientCertAuto!==false;if($('dev-relay-channel'))$('dev-relay-channel').checked=settings.network.relayChannel===true;showProxyState();if($('vm-memory'))$('vm-memory').value=String(settings.memoryMiB);writeCoreMemory(settings.coreMemory);
+$('dev-battery').value=String(settings.battery.level);$('dev-battery-out').textContent=`${settings.battery.level}%`;$('dev-charging').checked=settings.battery.charging;$('dev-network').value=settings.connectivity;{const cond=sanitizeNetworkCondition(settings.network?.condition);if($('dev-net-condition'))$('dev-net-condition').value=cond.profile;if($('dev-net-condition-custom'))$('dev-net-condition-custom').hidden=cond.profile!=='custom';if($('dev-net-latency')&&document.activeElement!==$('dev-net-latency'))$('dev-net-latency').value=String(cond.latencyMs);if($('dev-net-bandwidth')&&document.activeElement!==$('dev-net-bandwidth'))$('dev-net-bandwidth').value=String(cond.bandwidthKbps);if($('dev-net-loss')&&document.activeElement!==$('dev-net-loss'))$('dev-net-loss').value=String(cond.packetLossPct);}$('dev-nav').value=settings.navigation;{const all=settings.network.allowedHosts.includes('*');$('dev-hosts-all').checked=all;$('dev-hosts').disabled=all;$('dev-hosts').value=all?'*':settings.network.allowedHosts.join(', ');}$('dev-layout-bounds').checked=!!settings.layoutBounds;$('dev-frame-graph').checked=!!settings.frameGraph;if(!proxyTyping)$('dev-proxy').value=settings.network.proxyUrl;if($('dev-client-cert'))$('dev-client-cert').value=(settings.network.clientCertHosts??[]).join(', ');if($('dev-client-cert-auto'))$('dev-client-cert-auto').checked=settings.network.clientCertAuto!==false;if($('dev-relay-channel'))$('dev-relay-channel').checked=settings.network.relayChannel===true;showProxyState();if($('vm-memory'))$('vm-memory').value=String(settings.memoryMiB);writeCoreMemory(settings.coreMemory);
 if($('vm-event-time'))$('vm-event-time').value=String(settings.eventSeconds??0);
 if($('vm-renderer'))$('vm-renderer').value=settings.renderer??'gpu';showEngine(settings);
 if($('vm-headless-render')){$('vm-headless-render').checked=headlessForLoad(settings);$('vm-headless-render').disabled=URL_HEADLESS!==null;}
@@ -2138,7 +2181,7 @@ const device=resolveDevice(settings);$('device-summary').textContent=`${device.w
 }
 function readDevicePanel(){
 return sanitizeSettings({screen:$('dev-screen').value,customScreen:customScreenPanel.read(deviceState.settings.customScreen),orientation:$('dev-orientation').value,fontScale:Number($('dev-font').value),locale:`${$('dev-locale').value}-${$('dev-region')?.value||'US'}`,darkTheme:$('dev-dark').checked,animatorScale:Number($('dev-animator').value),
-hour24:$('dev-hour24').checked,timeZone:$('dev-tz').value,battery:{level:Number($('dev-battery').value),charging:$('dev-charging').checked},connectivity:$('dev-network').value,navigation:$('dev-nav').value,layoutBounds:$('dev-layout-bounds').checked,frameGraph:$('dev-frame-graph').checked,arm64Native:$('dev-arm64')?.checked===true,arm64Translate:$('dev-arm64-translate')?.checked!==false,glesCpu:$('dev-gles-cpu')?.checked===true,hardwareWindow:$('vm-hardware-window')?$('vm-hardware-window').checked:true,schedulingOf25:$('vm-scheduling-25')?$('vm-scheduling-25').checked:false,prepareFromLastRun:$('vm-prepare-last-run')?$('vm-prepare-last-run').checked:true,microg:$('dev-microg')?.checked===true,microgServices:microgServicesPanel.read(),customIdentity:customIdentityPanel().read(),loadImage:$('vm-load-image')?.checked===true,realThreads:URL_REAL_THREADS!==null?deviceState.settings?.realThreads===true:$('vm-real-threads')?.checked===true,eventSeconds:Number($('vm-event-time')?.value??0),raster:{motionScale:Number($('vm-raster-scale')?.value??0.5),navigation:$('vm-raster-navigation')?.checked===true,stillScale:Number($('vm-raster-still')?.value??1)},renderer:$('vm-renderer')?.value??'gpu',headlessRender:URL_HEADLESS!==null?deviceState.settings?.headlessRender===true:$('vm-headless-render')?.checked===true,engine:URL_ENGINE?deviceState.settings?.engine??DEFAULT_ENGINE:$('vm-engine')?.value??DEFAULT_ENGINE,coreMemory:readCoreMemory(),network:{allowedHosts:$('dev-hosts-all').checked?['*']:$('dev-hosts').value.split(/[\s,]+/).filter(host=>host!=='*'),proxyUrl:$('dev-proxy').value,hostMap:deviceState.settings.network?.hostMap??[],clientCertHosts:($('dev-client-cert')?.value??'').split(/[\s,]+/).filter(Boolean),clientCertAuto:$('dev-client-cert-auto')?$('dev-client-cert-auto').checked:true,relayChannel:$('dev-relay-channel')?.checked===true},memoryMiB:Number($('vm-memory')?.value??0),location:deviceState.settings.location,ads:deviceState.settings.ads});
+hour24:$('dev-hour24').checked,timeZone:$('dev-tz').value,battery:{level:Number($('dev-battery').value),charging:$('dev-charging').checked},connectivity:$('dev-network').value,navigation:$('dev-nav').value,layoutBounds:$('dev-layout-bounds').checked,frameGraph:$('dev-frame-graph').checked,arm64Native:$('dev-arm64')?.checked===true,arm64Translate:$('dev-arm64-translate')?.checked!==false,glesCpu:$('dev-gles-cpu')?.checked===true,hardwareWindow:$('vm-hardware-window')?$('vm-hardware-window').checked:true,schedulingOf25:$('vm-scheduling-25')?$('vm-scheduling-25').checked:false,prepareFromLastRun:$('vm-prepare-last-run')?$('vm-prepare-last-run').checked:true,microg:$('dev-microg')?.checked===true,microgServices:microgServicesPanel.read(),customIdentity:customIdentityPanel().read(),loadImage:$('vm-load-image')?.checked===true,realThreads:URL_REAL_THREADS!==null?deviceState.settings?.realThreads===true:$('vm-real-threads')?.checked===true,eventSeconds:Number($('vm-event-time')?.value??0),raster:{motionScale:Number($('vm-raster-scale')?.value??0.5),navigation:$('vm-raster-navigation')?.checked===true,stillScale:Number($('vm-raster-still')?.value??1)},renderer:$('vm-renderer')?.value??'gpu',headlessRender:URL_HEADLESS!==null?deviceState.settings?.headlessRender===true:$('vm-headless-render')?.checked===true,engine:URL_ENGINE?deviceState.settings?.engine??DEFAULT_ENGINE:$('vm-engine')?.value??DEFAULT_ENGINE,coreMemory:readCoreMemory(),network:{allowedHosts:$('dev-hosts-all').checked?['*']:$('dev-hosts').value.split(/[\s,]+/).filter(host=>host!=='*'),proxyUrl:$('dev-proxy').value,hostMap:deviceState.settings.network?.hostMap??[],clientCertHosts:($('dev-client-cert')?.value??'').split(/[\s,]+/).filter(Boolean),clientCertAuto:$('dev-client-cert-auto')?$('dev-client-cert-auto').checked:true,relayChannel:$('dev-relay-channel')?.checked===true,condition:sanitizeNetworkCondition({profile:$('dev-net-condition')?.value??'normal',latencyMs:$('dev-net-latency')?.value??0,bandwidthKbps:$('dev-net-bandwidth')?.value??0,packetLossPct:$('dev-net-loss')?.value??0})},memoryMiB:Number($('vm-memory')?.value??0),location:deviceState.settings.location,ads:deviceState.settings.ads});
 }
 const vmMemoryLabel=mibValue=>{const{maxHeapObjects}=memoryBudget({override:mibValue});return`${mibValue>=1024?`${mibValue/1024} GiB`:`${mibValue} MiB`} · ${maxHeapObjects.toLocaleString('en-US')} objects`;};
 function initVmEventTime(){
@@ -2302,7 +2345,7 @@ return deviceApplying;
 }
 function initDevicePanel(){
 fillSelect($('dev-screen'),DEVICE_SCREENS);fillSelect($('dev-locale'),DEVICE_LANGUAGES);if($('dev-region'))fillSelect($('dev-region'),DEVICE_REGIONS);fillSelect($('dev-tz'),DEVICE_ZONES);initVmMemory();initVmEventTime();writeDevicePanel(deviceState.settings);syncFrameGraph();
-for(const id of['dev-screen','dev-custom-w','dev-custom-h','dev-custom-unit','dev-orientation','dev-font','dev-locale','dev-region','dev-dark','dev-animator','dev-hour24','dev-tz','dev-battery','dev-charging','dev-network','dev-nav','dev-hosts-all','dev-client-cert-auto','dev-layout-bounds','dev-frame-graph','dev-arm64','dev-arm64-translate','dev-gles-cpu','vm-hardware-window','vm-scheduling-25','vm-prepare-last-run','dev-microg','dev-hosts','dev-proxy','dev-relay-channel','dev-client-cert','vm-memory','vm-event-time','vm-raster-scale','vm-raster-still','vm-raster-navigation','vm-renderer','vm-headless-render','vm-engine','vm-load-image','vm-real-threads'])$(id)?.addEventListener('input',()=>{if(id==='dev-proxy'){showProxyState();proxyTyping=true;}if(id==='dev-client-cert'||id==='dev-client-cert-auto')showClientCertState();if(id==='dev-relay-channel')showRelayChannelState();try{applyDeviceSettings(readDevicePanel());}finally{proxyTyping=false;}if(id==='vm-real-threads')syncCoopForRealThreads(realThreadsForLoad());if(id==='vm-engine')showRealThreadsStatus();});
+for(const id of['dev-screen','dev-custom-w','dev-custom-h','dev-custom-unit','dev-orientation','dev-font','dev-locale','dev-region','dev-dark','dev-animator','dev-hour24','dev-tz','dev-battery','dev-charging','dev-network','dev-net-condition','dev-net-latency','dev-net-bandwidth','dev-net-loss','dev-nav','dev-hosts-all','dev-client-cert-auto','dev-layout-bounds','dev-frame-graph','dev-arm64','dev-arm64-translate','dev-gles-cpu','vm-hardware-window','vm-scheduling-25','vm-prepare-last-run','dev-microg','dev-hosts','dev-proxy','dev-relay-channel','dev-client-cert','vm-memory','vm-event-time','vm-raster-scale','vm-raster-still','vm-raster-navigation','vm-renderer','vm-headless-render','vm-engine','vm-load-image','vm-real-threads'])$(id)?.addEventListener('input',()=>{if(id==='dev-proxy'){showProxyState();proxyTyping=true;}if(id==='dev-client-cert'||id==='dev-client-cert-auto')showClientCertState();if(id==='dev-relay-channel')showRelayChannelState();try{applyDeviceSettings(readDevicePanel());}finally{proxyTyping=false;}if(id==='vm-real-threads')syncCoopForRealThreads(realThreadsForLoad());if(id==='vm-engine')showRealThreadsStatus();});
 if(isCrossOriginIsolated())clearCoopReloadGuard();
 if(realThreadsForLoad()&&!isCrossOriginIsolated())syncCoopForRealThreads(true);
 for(const[id]of CORE_FIELDS){$(id)?.addEventListener('change',()=>{if(showCoreMemoryTotal(rawCoreMemory())?.error)return;applyDeviceSettings(readDevicePanel());});$(id)?.addEventListener('input',()=>{showCoreMemoryTotal(rawCoreMemory());});}
@@ -2537,7 +2580,7 @@ window.apkLabFleet={getSessions:()=>sessions,getActive:()=>activeSession,focus:f
 fleetUI.render();
 initCollapsibleSections($('control-panel'));initHelpTips($('control-panel'),{modalHost});initControlPanelUI($('control-panel'));
 
-}, new URL("./app.js?v=eaed25920525", __base).href],
+}, new URL("./app.js?v=cde61bcb813c", __base).href],
 "apk-worker-client.js": [(__e, __r, __m) => {
 __def(__e, { APKWorkerClient: () => APKWorkerClient });
 const { createWebAudioPlayer } = __r("web-audio-player.js");
@@ -2546,7 +2589,7 @@ const { sanitizePower, DEFAULT_POWER } = __r("plugin-power.js");
 const { createDebugChannelBuffer, sendDebugCommand } = __r("debug-channel.js");
 const INPUT_SIGNAL_TYPES=new Set(['pointer','click','press','input','check','scroll','scrollby','compose-action','ime','focus','action-item','back']);
 class APKWorkerClient{
-constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=eaed25920525',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
+constructor({workerURL=new URL('./runtime/apk-worker-boot.js?v=cde61bcb813c',__m.url),workerFactory,loadTimeoutMs=120000,eventTimeoutMs=45000}={}){
 this.workerURL=workerURL;
 this.customFactory=typeof workerFactory==='function';
 this.workerFactory=workerFactory||((url)=>{
@@ -2766,6 +2809,7 @@ async pluginQuery(query,args={}){if(!this.worker)throw Object.assign(new Error('
 async setPluginPower(level){this.pluginPower=sanitizePower(level);if(!this.worker)return null;const reply=await this.sideCall('plugin-power',{level:this.pluginPower},4000);return{level:reply.level,stats:reply.stats};}
 async pluginPowerStatus(){if(!this.worker)return null;const reply=await this.sideCall('plugin-power',{},2000);return{level:reply.level,stats:reply.stats};}
 async setEndpointMocks(mocks){return(await this.sideCall('endpoint-mocks',{mocks})).statuses;}
+async setHarReplay(config){return(await this.sideCall('har-replay',{config})).status;}
 async noteConfigImport(note){return(await this.sideCall('config-import-note',{note})).count;}
 async setBlockedCalls(rules){return(await this.sideCall('blocked-calls',{rules})).statuses;}
 async setNetworkRoutes(routes){return(await this.sideCall('net-routes',{routes})).statuses;}
@@ -2855,7 +2899,7 @@ reject(error);
 }
 }
 
-}, new URL("./apk-worker-client.js?v=eaed25920525", __base).href],
+}, new URL("./apk-worker-client.js?v=cde61bcb813c", __base).href],
 "layout-bounds.js": [(__e, __r, __m) => {
 __def(__e, { LAYOUT_BOUNDS_COLORS: () => LAYOUT_BOUNDS_COLORS, MAX_LAYOUT_RECTS: () => MAX_LAYOUT_RECTS, layoutBoundsRects: () => layoutBoundsRects, drawLayoutBounds: () => drawLayoutBounds });
 
@@ -2981,7 +3025,7 @@ ctx.beginPath();shape(r);mode==='fill'?ctx.fill(kind==='margin'?'evenodd':'nonze
 return rects.length;
 }
 
-}, new URL("./layout-bounds.js?v=eaed25920525", __base).href],
+}, new URL("./layout-bounds.js?v=cde61bcb813c", __base).href],
 "frame-meter.js": [(__e, __r, __m) => {
 __def(__e, { FRAME_BUDGET_MS: () => FRAME_BUDGET_MS, SLOW_FRAME_MS: () => SLOW_FRAME_MS, JITTER_MS: () => JITTER_MS, IDLE_DELAY_MS: () => IDLE_DELAY_MS, BUSY_GRACE_MS: () => BUSY_GRACE_MS, BAR_FRAMES: () => BAR_FRAMES, SAMPLE_MS: () => SAMPLE_MS, FPS_WINDOW_MS: () => FPS_WINDOW_MS, SAMPLES_KEPT: () => SAMPLES_KEPT, FRAME_STAGES: () => FRAME_STAGES, FrameProbe: () => FrameProbe, FrameMeter: () => FrameMeter });
 
@@ -3068,7 +3112,7 @@ windowSeconds:this.samples.length*SAMPLE_MS/1000,
 snapshot(at=this.now()){return{enabled:this.enabled,...this.summary(at),bars:this.frames.map(bar=>({...bar})),samples:this.samples.map(sample=>({...sample}))};}
 }
 
-}, new URL("./frame-meter.js?v=eaed25920525", __base).href],
+}, new URL("./frame-meter.js?v=cde61bcb813c", __base).href],
 "frame-graph.js": [(__e, __r, __m) => {
 __def(__e, { barScale: () => barScale, fpsScale: () => fpsScale, summaryLines: () => summaryLines, drawFrameGraph: () => drawFrameGraph });
 
@@ -3132,7 +3176,7 @@ ctx.fillStyle=GREEN;ctx.font=FONT(8);ctx.fillText('16.7 ms',bars.left,yBudget-9)
 if(!meter.frames.length){ctx.fillStyle=DIM;ctx.fillText('no frame drawn yet',bars.left,bars.top+14);}
 }
 
-}, new URL("./frame-graph.js?v=eaed25920525", __base).href],
+}, new URL("./frame-graph.js?v=cde61bcb813c", __base).href],
 "client-identity.js": [(__e, __r, __m) => {
 __def(__e, { destination: () => destination, destinationOfUrl: () => destinationOfUrl, clientCertHostMatches: () => clientCertHostMatches, parseLabKeystore: () => parseLabKeystore, clientIdentityStatus: () => clientIdentityStatus, identityKey: () => identityKey, NO_IDENTITY_CODE: () => NO_IDENTITY_CODE, relayUrl: () => relayUrl, forgetClientIdentities: () => forgetClientIdentities, registerClientIdentity: () => registerClientIdentity });
 
@@ -3215,7 +3259,7 @@ const response=await fetchFunction(relayUrl(proxyUrl,target,{'client-identity':'
 if(response.status!==204){const text=await response.text().catch(()=>'');throw new Error(`the relay did not accept the client identity for ${dest}: ${response.status} ${text.slice(0,200)}`);}
 }
 
-}, new URL("./client-identity.js?v=eaed25920525", __base).href],
+}, new URL("./client-identity.js?v=cde61bcb813c", __base).href],
 "device-settings.js": [(__e, __r, __m) => {
 __def(__e, { sanitizeHosts: () => sanitizeHosts, sanitizeProxyUrl: () => sanitizeProxyUrl, proxyState: () => proxyState, relayChannelState: () => relayChannelState, sanitizeCustomIdentity: () => sanitizeCustomIdentity, customIdentityForLoad: () => customIdentityForLoad, DEFAULT_ENGINE: () => DEFAULT_ENGINE, sanitizeSettings: () => sanitizeSettings, defaultDeviceSettings: () => defaultDeviceSettings, SETTINGS_VERSION: () => SETTINGS_VERSION, loadDeviceSettings: () => loadDeviceSettings, saveDeviceSettings: () => saveDeviceSettings, resolveDevice: () => resolveDevice, checkCustomScreen: () => checkCustomScreen, vmDeviceModel: () => vmDeviceModel, deviceForVM: () => deviceForVM });
 const { coreMemorySetting } = __r("core-memory.js");
@@ -3230,6 +3274,7 @@ const { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } = __r("relay-det
 const { tunnelEndpoint } = __r("tcp-tunnel.js");
 const { checkCustomIdentity } = __r("device-identity.js");
 const { sanitizeAdsConfig } = __r("google-ads-config.js");
+const { sanitizeNetworkCondition, DEFAULT_NETWORK_CONDITION } = __r("network-conditions.js");
 const KEY='apk-lab-device-v1';
 const ALLOWED={screen:[...SCREEN_PRESETS.map(p=>p.id),'custom'],orientation:['portrait','landscape'],connectivity:['online','offline','metered'],navigation:['gesture','buttons']};
 const HOST_PATTERN=/^(?:\*|(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?|\[[0-9a-f:.]+\](?::\d{1,5})?|[0-9a-f:]+:[0-9a-f:.]*)$/;
@@ -3273,8 +3318,8 @@ return{on,...fields};
 const customIdentityForLoad=settings=>checkCustomIdentity(settings?.customIdentity).value;
 const DEFAULT_ENGINE='wasm';
 function sanitizeSettings(input={}){
-const out={...DEFAULT_DEVICE,battery:{...DEFAULT_DEVICE.battery},network:{allowedHosts:[],proxyUrl:'',hostMap:[],clientCertHosts:[],clientCertAuto:false,relayChannel:false},memoryMiB:0,eventSeconds:0,location:sanitizeLocation(null)};
-if(input.network&&typeof input.network==='object'){out.network.allowedHosts=sanitizeHosts(input.network.allowedHosts);out.network.proxyUrl=sanitizeProxyUrl(input.network.proxyUrl);out.network.hostMap=sanitizeHostMap(input.network.hostMap);out.network.clientCertHosts=sanitizeHosts(input.network.clientCertHosts).filter(host=>host!=='*');out.network.clientCertAuto=input.network.clientCertAuto!==false;out.network.relayChannel=input.network.relayChannel===true;}
+const out={...DEFAULT_DEVICE,battery:{...DEFAULT_DEVICE.battery},network:{allowedHosts:[],proxyUrl:'',hostMap:[],clientCertHosts:[],clientCertAuto:false,relayChannel:false,condition:{...DEFAULT_NETWORK_CONDITION}},memoryMiB:0,eventSeconds:0,location:sanitizeLocation(null)};
+if(input.network&&typeof input.network==='object'){out.network.allowedHosts=sanitizeHosts(input.network.allowedHosts);out.network.proxyUrl=sanitizeProxyUrl(input.network.proxyUrl);out.network.hostMap=sanitizeHostMap(input.network.hostMap);out.network.clientCertHosts=sanitizeHosts(input.network.clientCertHosts).filter(host=>host!=='*');out.network.clientCertAuto=input.network.clientCertAuto!==false;out.network.relayChannel=input.network.relayChannel===true;out.network.condition=sanitizeNetworkCondition(input.network.condition);}
 for(const[name,values]of Object.entries(ALLOWED))if(values.includes(input[name]))out[name]=input[name];
 {const custom=checkCustomScreen(input.customScreen);out.customScreen=custom.value??DEFAULT_CUSTOM_SCREEN;if(out.screen==='custom'&&!custom.value)out.screen=DEFAULT_DEVICE.screen;}
 if(Number.isFinite(Number(input.fontScale)))out.fontScale=Math.min(2,Math.max(0.85,Number(input.fontScale)));
@@ -3330,7 +3375,7 @@ function saveDeviceSettings(settings){try{globalThis.localStorage?.setItem(KEY,J
 function vmDeviceModel(settings){const{raster,eventSeconds,memoryMiB,coreMemory,engine,...device}=deviceForVM(settings);return device;}
 function deviceForVM(settings){const{location,ads,renderer,headlessRender,microg,microgServices,customIdentity,arm64Native,arm64Translate,glesCpu,hardwareWindow,schedulingOf25,prepareFromLastRun,layoutBounds,frameGraph,...device}=settings;return device;}
 
-}, new URL("./device-settings.js?v=eaed25920525", __base).href],
+}, new URL("./device-settings.js?v=cde61bcb813c", __base).href],
 "device-fleet.js": [(__e, __r, __m) => {
 __def(__e, { DEFAULT_PROFILE_ID: () => DEFAULT_PROFILE_ID, DEVICES_STORAGE_KEY: () => DEVICES_STORAGE_KEY, MAX_SAVED_PROFILES: () => MAX_SAVED_PROFILES, COMPACT_CORE_MEMORY: () => COMPACT_CORE_MEMORY, storageDbForInstance: () => storageDbForInstance, instanceLabel: () => instanceLabel, nextSlotIndex: () => nextSlotIndex, createFleetStore: () => createFleetStore });
 
@@ -3478,7 +3523,7 @@ return saveCustom();
 return{list,get,has,create,duplicate,rename,remove,saveSettings};
 }
 
-}, new URL("./device-fleet.js?v=eaed25920525", __base).href],
+}, new URL("./device-fleet.js?v=cde61bcb813c", __base).href],
 "device-fleet-ui.js": [(__e, __r, __m) => {
 __def(__e, { createFleetUI: () => createFleetUI });
 
@@ -3807,7 +3852,7 @@ return li;
 return{render,switchTab,syncSlotBar};
 }
 
-}, new URL("./device-fleet-ui.js?v=eaed25920525", __base).href],
+}, new URL("./device-fleet-ui.js?v=cde61bcb813c", __base).href],
 "panel-sections.js": [(__e, __r, __m) => {
 __def(__e, { initCollapsibleSections: () => initCollapsibleSections });
 
@@ -3817,7 +3862,7 @@ for(const section of sections)section.open=false;
 return sections;
 }
 
-}, new URL("./panel-sections.js?v=eaed25920525", __base).href],
+}, new URL("./panel-sections.js?v=cde61bcb813c", __base).href],
 "warmup.js": [(__e, __r, __m) => {
 __def(__e, { WARM_WINDOW_MS: () => WARM_WINDOW_MS, WARM_SHARE: () => WARM_SHARE, WARM_POLL_MS: () => WARM_POLL_MS, WARM_HOT: () => WARM_HOT, firstTimeWork: () => firstTimeWork, WarmupTracker: () => WarmupTracker, warmupLabel: () => warmupLabel });
 
@@ -3859,7 +3904,7 @@ return{text:`● warm${warmup.warmAfterMs!==null?` in ${seconds(warmup.warmAfter
 title:`Warm: almost no first-time work in the last ${seconds(warmup.windowMs)} s. First-time work stopped ${warmup.warmAfterMs!==null?seconds(warmup.warmAfterMs)+' s after opening (confirmed after '+seconds(warmup.windowMs)+' s without it)':'—'}; first-time work in total: ${seconds(warmup.totalMs)} s.`};
 }
 
-}, new URL("./warmup.js?v=eaed25920525", __base).href],
+}, new URL("./warmup.js?v=cde61bcb813c", __base).href],
 "apk-shelf.js": [(__e, __r, __m) => {
 __def(__e, { SHELF_LIMIT: () => SHELF_LIMIT, shelfKey: () => shelfKey, printableShelfId: () => printableShelfId, resolveShelfApp: () => resolveShelfApp, ShelfFileError: () => ShelfFileError, checkApkBytes: () => checkApkBytes, createApkShelf: () => createApkShelf, indexedDbShelfBackend: () => indexedDbShelfBackend, memoryShelfBackend: () => memoryShelfBackend });
 
@@ -3982,14 +4027,14 @@ put:async(entry,{keepBlob=false}={})=>{const next=copy(entry);if(keepBlob)next.b
 return backend;
 }
 
-}, new URL("./apk-shelf.js?v=eaed25920525", __base).href],
+}, new URL("./apk-shelf.js?v=cde61bcb813c", __base).href],
 "iso-codes-data.js": [(__e, __r, __m) => {
 __def(__e, { ISO_COUNTRIES: () => ISO_COUNTRIES, ISO_LANGUAGES: () => ISO_LANGUAGES });
 
 const ISO_COUNTRIES={"AD":"AND","AE":"ARE","AF":"AFG","AG":"ATG","AI":"AIA","AL":"ALB","AM":"ARM","AO":"AGO","AQ":"ATA","AR":"ARG","AS":"ASM","AT":"AUT","AU":"AUS","AW":"ABW","AX":"ALA","AZ":"AZE","BA":"BIH","BB":"BRB","BD":"BGD","BE":"BEL","BF":"BFA","BG":"BGR","BH":"BHR","BI":"BDI","BJ":"BEN","BL":"BLM","BM":"BMU","BN":"BRN","BO":"BOL","BQ":"BES","BR":"BRA","BS":"BHS","BT":"BTN","BV":"BVT","BW":"BWA","BY":"BLR","BZ":"BLZ","CA":"CAN","CC":"CCK","CD":"COD","CF":"CAF","CG":"COG","CH":"CHE","CI":"CIV","CK":"COK","CL":"CHL","CM":"CMR","CN":"CHN","CO":"COL","CR":"CRI","CU":"CUB","CV":"CPV","CW":"CUW","CX":"CXR","CY":"CYP","CZ":"CZE","DE":"DEU","DJ":"DJI","DK":"DNK","DM":"DMA","DO":"DOM","DZ":"DZA","EC":"ECU","EE":"EST","EG":"EGY","EH":"ESH","ER":"ERI","ES":"ESP","ET":"ETH","FI":"FIN","FJ":"FJI","FK":"FLK","FM":"FSM","FO":"FRO","FR":"FRA","GA":"GAB","GB":"GBR","GD":"GRD","GE":"GEO","GF":"GUF","GG":"GGY","GH":"GHA","GI":"GIB","GL":"GRL","GM":"GMB","GN":"GIN","GP":"GLP","GQ":"GNQ","GR":"GRC","GS":"SGS","GT":"GTM","GU":"GUM","GW":"GNB","GY":"GUY","HK":"HKG","HM":"HMD","HN":"HND","HR":"HRV","HT":"HTI","HU":"HUN","ID":"IDN","IE":"IRL","IL":"ISR","IM":"IMN","IN":"IND","IO":"IOT","IQ":"IRQ","IR":"IRN","IS":"ISL","IT":"ITA","JE":"JEY","JM":"JAM","JO":"JOR","JP":"JPN","KE":"KEN","KG":"KGZ","KH":"KHM","KI":"KIR","KM":"COM","KN":"KNA","KP":"PRK","KR":"KOR","KW":"KWT","KY":"CYM","KZ":"KAZ","LA":"LAO","LB":"LBN","LC":"LCA","LI":"LIE","LK":"LKA","LR":"LBR","LS":"LSO","LT":"LTU","LU":"LUX","LV":"LVA","LY":"LBY","MA":"MAR","MC":"MCO","MD":"MDA","ME":"MNE","MF":"MAF","MG":"MDG","MH":"MHL","MK":"MKD","ML":"MLI","MM":"MMR","MN":"MNG","MO":"MAC","MP":"MNP","MQ":"MTQ","MR":"MRT","MS":"MSR","MT":"MLT","MU":"MUS","MV":"MDV","MW":"MWI","MX":"MEX","MY":"MYS","MZ":"MOZ","NA":"NAM","NC":"NCL","NE":"NER","NF":"NFK","NG":"NGA","NI":"NIC","NL":"NLD","NO":"NOR","NP":"NPL","NR":"NRU","NU":"NIU","NZ":"NZL","OM":"OMN","PA":"PAN","PE":"PER","PF":"PYF","PG":"PNG","PH":"PHL","PK":"PAK","PL":"POL","PM":"SPM","PN":"PCN","PR":"PRI","PS":"PSE","PT":"PRT","PW":"PLW","PY":"PRY","QA":"QAT","RE":"REU","RO":"ROU","RS":"SRB","RU":"RUS","RW":"RWA","SA":"SAU","SB":"SLB","SC":"SYC","SD":"SDN","SE":"SWE","SG":"SGP","SH":"SHN","SI":"SVN","SJ":"SJM","SK":"SVK","SL":"SLE","SM":"SMR","SN":"SEN","SO":"SOM","SR":"SUR","SS":"SSD","ST":"STP","SV":"SLV","SX":"SXM","SY":"SYR","SZ":"SWZ","TC":"TCA","TD":"TCD","TF":"ATF","TG":"TGO","TH":"THA","TJ":"TJK","TK":"TKL","TL":"TLS","TM":"TKM","TN":"TUN","TO":"TON","TR":"TUR","TT":"TTO","TV":"TUV","TW":"TWN","TZ":"TZA","UA":"UKR","UG":"UGA","UM":"UMI","US":"USA","UY":"URY","UZ":"UZB","VA":"VAT","VC":"VCT","VE":"VEN","VG":"VGB","VI":"VIR","VN":"VNM","VU":"VUT","WF":"WLF","WS":"WSM","YE":"YEM","YT":"MYT","ZA":"ZAF","ZM":"ZMB","ZW":"ZWE"};
 const ISO_LANGUAGES={"aa":"aar","ab":"abk","ae":"ave","af":"afr","ak":"aka","am":"amh","an":"arg","ar":"ara","as":"asm","av":"ava","ay":"aym","az":"aze","ba":"bak","be":"bel","bg":"bul","bh":"bih","bi":"bis","bm":"bam","bn":"ben","bo":"bod","br":"bre","bs":"bos","ca":"cat","ce":"che","ch":"cha","co":"cos","cr":"cre","cs":"ces","cu":"chu","cv":"chv","cy":"cym","da":"dan","de":"deu","dv":"div","dz":"dzo","ee":"ewe","el":"ell","en":"eng","eo":"epo","es":"spa","et":"est","eu":"eus","fa":"fas","ff":"ful","fi":"fin","fj":"fij","fo":"fao","fr":"fra","fy":"fry","ga":"gle","gd":"gla","gl":"glg","gn":"grn","gu":"guj","gv":"glv","ha":"hau","he":"heb","hi":"hin","ho":"hmo","hr":"hrv","ht":"hat","hu":"hun","hy":"hye","hz":"her","ia":"ina","id":"ind","ie":"ile","ig":"ibo","ii":"iii","ik":"ipk","in":"ind","io":"ido","is":"isl","it":"ita","iu":"iku","iw":"heb","ja":"jpn","ji":"yid","jv":"jav","ka":"kat","kg":"kon","ki":"kik","kj":"kua","kk":"kaz","kl":"kal","km":"khm","kn":"kan","ko":"kor","kr":"kau","ks":"kas","ku":"kur","kv":"kom","kw":"cor","ky":"kir","la":"lat","lb":"ltz","lg":"lug","li":"lim","ln":"lin","lo":"lao","lt":"lit","lu":"lub","lv":"lav","mg":"mlg","mh":"mah","mi":"mri","mk":"mkd","ml":"mal","mn":"mon","mo":"mol","mr":"mar","ms":"msa","mt":"mlt","my":"mya","na":"nau","nb":"nob","nd":"nde","ne":"nep","ng":"ndo","nl":"nld","nn":"nno","no":"nor","nr":"nbl","nv":"nav","ny":"nya","oc":"oci","oj":"oji","om":"orm","or":"ori","os":"oss","pa":"pan","pi":"pli","pl":"pol","ps":"pus","pt":"por","qu":"que","rm":"roh","rn":"run","ro":"ron","ru":"rus","rw":"kin","sa":"san","sc":"srd","sd":"snd","se":"sme","sg":"sag","si":"sin","sk":"slk","sl":"slv","sm":"smo","sn":"sna","so":"som","sq":"sqi","sr":"srp","ss":"ssw","st":"sot","su":"sun","sv":"swe","sw":"swa","ta":"tam","te":"tel","tg":"tgk","th":"tha","ti":"tir","tk":"tuk","tl":"tgl","tn":"tsn","to":"ton","tr":"tur","ts":"tso","tt":"tat","tw":"twi","ty":"tah","ug":"uig","uk":"ukr","ur":"urd","uz":"uzb","ve":"ven","vi":"vie","vo":"vol","wa":"wln","wo":"wol","xh":"xho","yi":"yid","yo":"yor","za":"zha","zh":"zho","zu":"zul"};
 
-}, new URL("./iso-codes-data.js?v=eaed25920525", __base).href],
+}, new URL("./iso-codes-data.js?v=cde61bcb813c", __base).href],
 "help-tips.js": [(__e, __r, __m) => {
 __def(__e, { initHelpTips: () => initHelpTips });
 
@@ -4145,7 +4190,7 @@ heading.after(wrap);
 return made;
 }
 
-}, new URL("./help-tips.js?v=eaed25920525", __base).href],
+}, new URL("./help-tips.js?v=cde61bcb813c", __base).href],
 "control-panel-ui.js": [(__e, __r, __m) => {
 __def(__e, { matchesQuery: () => matchesQuery, networkSummary: () => networkSummary, sectionSummaries: () => sectionSummaries, initControlPanelUI: () => initControlPanelUI });
 
@@ -4279,7 +4324,7 @@ control?.focus?.();
 return{filter,refresh};
 }
 
-}, new URL("./control-panel-ui.js?v=eaed25920525", __base).href],
+}, new URL("./control-panel-ui.js?v=cde61bcb813c", __base).href],
 "tool-dock.js": [(__e, __r, __m) => {
 __def(__e, { createToolDock: () => createToolDock });
 
@@ -4353,7 +4398,7 @@ layout();
 return{open,close,get active(){return S.active;},setHeight(value){S.height=clamp(value);layout();},state:S};
 }
 
-}, new URL("./tool-dock.js?v=eaed25920525", __base).href],
+}, new URL("./tool-dock.js?v=cde61bcb813c", __base).href],
 "permissions-panel.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_ICONS: () => PERMISSION_ICONS, createPermissionsPanel: () => createPermissionsPanel });
 
@@ -4517,7 +4562,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./permissions-panel.js?v=eaed25920525", __base).href],
+}, new URL("./permissions-panel.js?v=cde61bcb813c", __base).href],
 "shared-files-panel.js": [(__e, __r, __m) => {
 __def(__e, { formatBytes: () => formatBytes, openFileStore: () => openFileStore, createSharedFilesPanel: () => createSharedFilesPanel });
 
@@ -4718,7 +4763,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./shared-files-panel.js?v=eaed25920525", __base).href],
+}, new URL("./shared-files-panel.js?v=cde61bcb813c", __base).href],
 "app-data-panel.js": [(__e, __r, __m) => {
 __def(__e, { PREF_TYPES: () => PREF_TYPES, cellText: () => cellText, cellValue: () => cellValue, createAppDataPanel: () => createAppDataPanel });
 
@@ -4906,7 +4951,7 @@ return{refresh,open,openPrefs:name=>open({tab:'prefs',name}),openDatabase:name=>
 reset(){overview=null;view?.modal?.close?.('reset');view=null;if(summary)summary.textContent='—';if(openButton)openButton.disabled=true;setNote('Open and start an app to see the data it stored.');}};
 }
 
-}, new URL("./app-data-panel.js?v=eaed25920525", __base).href],
+}, new URL("./app-data-panel.js?v=cde61bcb813c", __base).href],
 "camera-lab.js": [(__e, __r, __m) => {
 __def(__e, { createCameraLab: () => createCameraLab, CAMERAS: () => CAMERAS });
 
@@ -5162,7 +5207,7 @@ refresh:renderPanel,
 }
 
 
-}, new URL("./camera-lab.js?v=eaed25920525", __base).href],
+}, new URL("./camera-lab.js?v=cde61bcb813c", __base).href],
 "overrides-panel.js": [(__e, __r, __m) => {
 __def(__e, { createOverridesPanel: () => createOverridesPanel });
 
@@ -5289,7 +5334,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./overrides-panel.js?v=eaed25920525", __base).href],
+}, new URL("./overrides-panel.js?v=cde61bcb813c", __base).href],
 "method-hooks-panel.js": [(__e, __r, __m) => {
 __def(__e, { ATTACH_WAIT_MS: () => ATTACH_WAIT_MS, CODE_BROWSER: () => CODE_BROWSER, createMethodHooksPanel: () => createMethodHooksPanel });
 
@@ -5416,18 +5461,18 @@ get state(){return S;},
 };
 }
 
-}, new URL("./method-hooks-panel.js?v=eaed25920525", __base).href],
+}, new URL("./method-hooks-panel.js?v=cde61bcb813c", __base).href],
 "code-tool-loader.js": [(__e, __r, __m) => {
 __def(__e, { BREAKPOINT_STORE_KEY: () => BREAKPOINT_STORE_KEY, LAZY_CODE_MODULES: () => LAZY_CODE_MODULES, savedBreakpoints: () => savedBreakpoints, hasSavedBreakpoints: () => hasSavedBreakpoints, pauseReasonText: () => pauseReasonText, pausedInfo: () => pausedInfo, createCodeTool: () => createCodeTool });
 
 const BREAKPOINT_STORE_KEY='apkweb.debugger.breakpoints.v1';
 const LAZY_CODE_MODULES=Object.freeze(['code-browser.js','code-browser-api.js','debugger-ui.js','debugger-controller.js','debugger-plugin-actions.js','smali-tools.js']);
 const DEFAULT_IMPORTS={
-browser:()=>__imp("./app-code-chunk.js?v=eaed25920525", "code-browser.js"),
-api:()=>__imp("./app-code-chunk.js?v=eaed25920525", "code-browser-api.js"),
-ui:()=>__imp("./app-code-chunk.js?v=eaed25920525", "debugger-ui.js"),
-controller:()=>__imp("./app-code-chunk.js?v=eaed25920525", "debugger-controller.js"),
-actions:()=>__imp("./app-code-chunk.js?v=eaed25920525", "debugger-plugin-actions.js"),
+browser:()=>__imp("./app-code-chunk.js?v=cde61bcb813c", "code-browser.js"),
+api:()=>__imp("./app-code-chunk.js?v=cde61bcb813c", "code-browser-api.js"),
+ui:()=>__imp("./app-code-chunk.js?v=cde61bcb813c", "debugger-ui.js"),
+controller:()=>__imp("./app-code-chunk.js?v=cde61bcb813c", "debugger-controller.js"),
+actions:()=>__imp("./app-code-chunk.js?v=cde61bcb813c", "debugger-plugin-actions.js"),
 };
 function defaultStorage(){try{return globalThis.localStorage??null;}catch{return null;}}
 function savedBreakpoints(storage,packageName){
@@ -5574,7 +5619,7 @@ get loads(){return[...L.loads];},
 };
 }
 
-}, new URL("./code-tool-loader.js?v=eaed25920525", __base).href],
+}, new URL("./code-tool-loader.js?v=cde61bcb813c", __base).href],
 "microg-entries-panel.js": [(__e, __r, __m) => {
 __def(__e, { renderMicrogApis: () => renderMicrogApis, createMicrogEntriesPanel: () => createMicrogEntriesPanel });
 
@@ -5636,7 +5681,7 @@ reset(){S.values=new Map();S.errors=new Map();clearTimeout(S.timer);render([]);}
 };
 }
 
-}, new URL("./microg-entries-panel.js?v=eaed25920525", __base).href],
+}, new URL("./microg-entries-panel.js?v=cde61bcb813c", __base).href],
 "microg-services-panel.js": [(__e, __r, __m) => {
 __def(__e, { microgServiceText: () => microgServiceText, microgServicesStatus: () => microgServicesStatus, microgSettingsSummary: () => microgSettingsSummary, createMicrogServicesPanel: () => createMicrogServicesPanel });
 
@@ -5682,7 +5727,7 @@ update(services,loadedMicrog){last={...last,effective:services?.effective??null,
 };
 }
 
-}, new URL("./microg-services-panel.js?v=eaed25920525", __base).href],
+}, new URL("./microg-services-panel.js?v=cde61bcb813c", __base).href],
 "microg-data-panel.js": [(__e, __r, __m) => {
 __def(__e, { microgDataText: () => microgDataText, canClearMicrogData: () => canClearMicrogData });
 
@@ -5703,7 +5748,7 @@ return`microG data kept on this device (shared by every app opened with microG):
 }
 const canClearMicrogData=({busy=false,running=false,loadedMicrog=false}={})=>!busy&&running&&loadedMicrog===true;
 
-}, new URL("./microg-data-panel.js?v=eaed25920525", __base).href],
+}, new URL("./microg-data-panel.js?v=cde61bcb813c", __base).href],
 "microg-account-panel.js": [(__e, __r, __m) => {
 __def(__e, { canAddGoogleAccount: () => canAddGoogleAccount, googleAccountText: () => googleAccountText });
 
@@ -5717,7 +5762,7 @@ if(outcome&&!outcome.ok)return outcome.error==='canceled'?'Sign-in canceled in m
 return relay?'Opens microG\'s sign-in screen on the device.':'Start the APK Lab Relay on this computer first (the lab finds it by itself; Device > Proxy shows it): Google\'s sign-in page loads on the device only through it.';
 }
 
-}, new URL("./microg-account-panel.js?v=eaed25920525", __base).href],
+}, new URL("./microg-account-panel.js?v=cde61bcb813c", __base).href],
 "microg-services.js": [(__e, __r, __m) => {
 __def(__e, { MICROG_SERVICES: () => MICROG_SERVICES, MICROG_SERVICE_IDS: () => MICROG_SERVICE_IDS, MICROG_SERVICES_OFF: () => MICROG_SERVICES_OFF, sanitizeMicrogServices: () => sanitizeMicrogServices, microgService: () => microgService, MICROG_NO_TELEMETRY_KEYS: () => MICROG_NO_TELEMETRY_KEYS, MICROG_ROM_DEFAULTS: () => MICROG_ROM_DEFAULTS, microgSettingRefusal: () => microgSettingRefusal, serviceOfKey: () => serviceOfKey });
 
@@ -5762,7 +5807,7 @@ return null;
 }
 const serviceOfKey=key=>MICROG_SERVICES.find(service=>service.keys.includes(key))??null;
 
-}, new URL("./microg-services.js?v=eaed25920525", __base).href],
+}, new URL("./microg-services.js?v=cde61bcb813c", __base).href],
 "microg-settings-dialog.js": [(__e, __r, __m) => {
 __def(__e, { microgSettingsTabs: () => microgSettingsTabs, createMicrogSettingsDialog: () => createMicrogSettingsDialog });
 
@@ -5819,7 +5864,7 @@ button?.addEventListener('click',()=>open());
 return{open,close:()=>modal?.close('code'),refresh,get isOpen(){return!!modal;}};
 }
 
-}, new URL("./microg-settings-dialog.js?v=eaed25920525", __base).href],
+}, new URL("./microg-settings-dialog.js?v=cde61bcb813c", __base).href],
 "orientation-lock.js": [(__e, __r, __m) => {
 __def(__e, { orientationControlState: () => orientationControlState, createOrientationLock: () => createOrientationLock });
 
@@ -5847,7 +5892,7 @@ if(note){note.textContent=state.text;note.hidden=!state.disabled;}
 return{show,reset:()=>show(null)};
 }
 
-}, new URL("./orientation-lock.js?v=eaed25920525", __base).href],
+}, new URL("./orientation-lock.js?v=cde61bcb813c", __base).href],
 "ignored-activities-panel.js": [(__e, __r, __m) => {
 __def(__e, { createIgnoredActivitiesPanel: () => createIgnoredActivitiesPanel });
 
@@ -5945,7 +5990,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./ignored-activities-panel.js?v=eaed25920525", __base).href],
+}, new URL("./ignored-activities-panel.js?v=cde61bcb813c", __base).href],
 "host-map-panel.js": [(__e, __r, __m) => {
 __def(__e, { createHostMapPanel: () => createHostMapPanel });
 
@@ -6072,16 +6117,16 @@ activeLines(){return activeRules().map(rule=>`${describeRule(parseRule(rule))} (
 };
 }
 
-}, new URL("./host-map-panel.js?v=eaed25920525", __base).href],
+}, new URL("./host-map-panel.js?v=cde61bcb813c", __base).href],
 "endpoint-mocks-panel.js": [(__e, __r, __m) => {
 __def(__e, { bodyFromFile: () => bodyFromFile, headersToJson: () => headersToJson, headersFromJson: () => headersFromJson, createEndpointMocksPanel: () => createEndpointMocksPanel });
 
-const { MOCK_METHODS, MAX_MOCKS, MAX_BODY_BYTES, defaultMock, normalizeMock, validateMock, loadMocks, saveMocks, bytesToBase64, mockLabel } = __r("endpoint-mocks.js");
+const { MOCK_METHODS, MOCK_MODES, MAX_MOCKS, MAX_BODY_BYTES, defaultMock, normalizeMock, validateMock, loadMocks, saveMocks, bytesToBase64, mockLabel } = __r("endpoint-mocks.js");
 const { createCodeEditor, formatBytes } = __r("code-editor.js");
 const { createBodyStore, splitForStorage } = __r("mock-body-store.js");
 const { listRow, detailList } = __r("list-rows.js");
 const { checkJson } = __r("json-tools.js");
-const FIELD_ERROR={method:'em-err-method',url:'em-err-url',query:'em-err-query',status:'em-err-status',reason:'em-err-status',headers:'em-err-headers',body:'em-err-body',delayMs:'em-err-delay'};
+const FIELD_ERROR={mode:'em-err-method',method:'em-err-method',url:'em-err-url',query:'em-err-query',status:'em-err-status',reason:'em-err-status',headers:'em-err-headers',body:'em-err-body',delayMs:'em-err-delay'};
 const FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const SAVE_DELAY_MS=300;
 const pad=value=>String(value).padStart(2,'0');
@@ -6130,7 +6175,7 @@ const bytes=mock.bodyBase64?Math.floor(mock.bodyBase64.length*3/4):checkOf(mock)
 const rows=detailList(doc,[
 ['Name',mock.name],
 ['Matches',`${mock.method==='ANY'?'Any method':mock.method} ${mock.url||'(no URL)'}${mock.query==='exact'?', exact query':''}${mock.bodyContains?`, body contains "${mock.bodyContains.slice(0,60)}"`:''}`],
-['Answers',`${mock.status}${mock.reason?` ${mock.reason}`:''}, ${headerCount(mock)}, ${bytes?formatBytes(bytes):'empty'} body${mock.bodyFile?` (${mock.bodyFile})`:''}${Number(mock.delayMs)>0?`, after ${mock.delayMs} ms`:''}`],
+['Answers',`${mock.mode==='json-patch'?'JSON Merge Patch (RFC 7386), ':''}${mock.status}${mock.reason?` ${mock.reason}`:''}, ${headerCount(mock)}, ${bytes?formatBytes(bytes):'empty'} body${mock.bodyFile?` (${mock.bodyFile})`:''}${Number(mock.delayMs)>0?`, after ${mock.delayMs} ms`:''}`],
 ['Used',`${hitText(hitsOf(mock))} since the app started`],
 ]);
 const nodes=[rows];
@@ -6143,7 +6188,7 @@ function row(mock,index){
 const n=index+1,label=`mock ${n}: ${mockLabel(mock)}`,error=problem(mock);
 const method=el('b','lr-tag em-method',mock.method),url=el('code','lr-text em-url',mock.url||'(no URL)');
 if(mock.name)url.title=mock.name;
-const code=el('span','lr-code em-code',String(mock.status));code.title='Response status';
+const code=el('span','lr-code em-code',mock.mode==='json-patch'?'PATCH':String(mock.status));code.title=mock.mode==='json-patch'?'JSON Merge Patch (RFC 7386)':'Response status';
 const hits=el('span','lr-count em-hits',String(hitsOf(mock)));hits.title=hitText(hitsOf(mock));hits.hidden=!hitsOf(mock);
 const state=el('span','lr-dot em-meta');state.dataset.state=error?'error':isActive(mock)?'ok':'';
 state.textContent=error?'!':'';state.title=error||(mock.enabled?'Active':'Off');state.setAttribute('role','status');
@@ -6257,7 +6302,7 @@ if(on)headersEditor.refresh();refreshDialog();return true;
 function collect(){
 const draft=S.draft,parsed=S.headersJson?headersFromJson(headersEditor.value):null;
 return normalizeMock({
-...draft,name:field('em-name').value,method:field('em-method').value,url:field('em-url').value,query:field('em-query').value,bodyContains:field('em-body-contains').value,
+...draft,name:field('em-name').value,mode:field('em-mode')?field('em-mode').value:(draft.mode??'replace'),method:field('em-method').value,url:field('em-url').value,query:field('em-query').value,bodyContains:field('em-body-contains').value,
 status:field('em-status-code').value,reason:field('em-reason').value,delayMs:field('em-delay').value,
 headers:parsed?parsed.rows??draft.headers:headerRows(),
 body:draft.bodyBase64?'':bodyEditor.value,bodyRef:false,
@@ -6300,6 +6345,7 @@ function openDialog(mock,opener,prefill=null){
 S.editing=mock?mock.id:null;S.draft=normalizeMock(mock??(prefill?{...defaultMock(),...prefill}:defaultMock()));S.opener=opener??document.activeElement;S.touched=new Set();S.submitted=false;
 const draft=S.draft;
 $('em-dialog-title').textContent=mock?'Edit mock':'Add mock';
+if(field('em-mode'))field('em-mode').value=MOCK_MODES.includes(draft.mode)?draft.mode:'replace';
 field('em-name').value=draft.name;field('em-method').value=MOCK_METHODS.includes(draft.method)?draft.method:'ANY';field('em-url').value=draft.url;field('em-query').value=draft.query==='exact'?'exact':'ignore';
 field('em-body-contains').value=draft.bodyContains;field('em-status-code').value=String(draft.status);field('em-reason').value=draft.reason;field('em-delay').value=String(draft.delayMs??0);
 S.headersJson=false;$('em-headers').replaceChildren();for(const item of draft.headers)headerRow(item);
@@ -6351,9 +6397,10 @@ $('em-dialog').addEventListener('mousedown',event=>{if(event.target===$('em-dial
 $('em-form').addEventListener('submit',submit);
 $('em-cancel').addEventListener('click',closeDialog);
 $('em-close').addEventListener('click',closeDialog);
-for(const[id,key]of[['em-method','method'],['em-url','url'],['em-query','query'],['em-status-code','status'],['em-reason','reason'],['em-delay','delayMs'],['em-body-contains','bodyContains'],['em-name','name']]){
-field(id).addEventListener('input',()=>{S.touched.add(key);refreshDialog();});
-field(id).addEventListener('change',()=>{S.touched.add(key);refreshDialog();});
+for(const[id,key]of[['em-mode','mode'],['em-method','method'],['em-url','url'],['em-query','query'],['em-status-code','status'],['em-reason','reason'],['em-delay','delayMs'],['em-body-contains','bodyContains'],['em-name','name']]){
+const node=field(id);if(!node)continue;
+node.addEventListener('input',()=>{S.touched.add(key);refreshDialog();});
+node.addEventListener('change',()=>{S.touched.add(key);refreshDialog();});
 }
 $('em-header-add').addEventListener('click',()=>{if($('em-headers').children.length>=64)return;headerRow().querySelector('input').focus();refreshDialog();});
 $('em-headers-mode').addEventListener('click',()=>{if(setHeadersJson(!S.headersJson))(S.headersJson?$('em-headers-json'):$('em-headers').querySelector('input')??$('em-header-add')).focus();});
@@ -6412,7 +6459,214 @@ get state(){return S;},
 };
 }
 
-}, new URL("./endpoint-mocks-panel.js?v=eaed25920525", __base).href],
+}, new URL("./endpoint-mocks-panel.js?v=cde61bcb813c", __base).href],
+"har-replay-panel.js": [(__e, __r, __m) => {
+__def(__e, { createHarReplayPanel: () => createHarReplayPanel });
+
+const { parseHarReplay, harDocumentFromNetlog, UNMATCHED_POLICIES, TIMING_MODES } = __r("har-replay.js");
+function createHarReplayPanel({$,vm,getNetlogEntries=()=>[],getPackage=()=>'app',trace=()=>{}}){
+const S={
+enabled:false,
+name:'',
+har:null,
+unmatched:'passthrough',
+looseQuery:false,
+ignoreQuery:'',
+matchBody:false,
+timing:'none',
+status:{active:false,name:'',count:0,hits:0,unmatched:0,unmatchedEntries:[]},
+error:'',
+attached:false,
+};
+const render=()=>{
+const summary=$('hr-summary'),statusEl=$('hr-status'),clearBtn=$('hr-clear');
+if(summary)summary.textContent=S.status.active?`${S.status.hits} hits`:S.har?'loaded':'off';
+if($('hr-enabled'))$('hr-enabled').checked=S.enabled;
+if($('hr-unmatched'))$('hr-unmatched').value=S.unmatched;
+if($('hr-timing'))$('hr-timing').value=S.timing;
+if($('hr-loose'))$('hr-loose').checked=S.looseQuery;
+if($('hr-ignore-query'))$('hr-ignore-query').value=S.ignoreQuery;
+if(clearBtn)clearBtn.disabled=!S.har&&!S.status.active;
+if(!statusEl)return;
+if(S.error){
+statusEl.textContent=`HAR replay error: ${S.error}`;
+statusEl.dataset.state='error';
+return;
+}
+if(S.status.active){
+const unmatchedText=S.status.unmatched?`, ${S.status.unmatched} unmatched`:'';
+statusEl.textContent=`Active: "${S.status.name}" (${S.status.count} entries, ${S.status.hits} hit${S.status.hits===1?'':'s'}${unmatchedText}, policy: ${S.status.unmatchedPolicy??S.unmatched}).`;
+statusEl.dataset.state='ok';
+return;
+}
+if(S.har){
+statusEl.textContent=`Loaded "${S.name}" (${S.har.entries.length} entries${S.har.skipped?`, ${S.har.skipped} skipped`:''}). Turn on "Enable HAR replay" to serve requests offline.`;
+statusEl.dataset.state='';
+return;
+}
+statusEl.textContent='No HAR loaded. Load a .har file or capture the current Network log.';
+statusEl.dataset.state='';
+};
+const configPayload=()=>(!S.enabled||!S.har)?{enabled:false}:{
+enabled:true,
+name:S.name||'recording.har',
+entries:S.har.entries,
+unmatched:UNMATCHED_POLICIES.includes(S.unmatched)?S.unmatched:'passthrough',
+looseQuery:S.looseQuery,
+ignoreQuery:S.ignoreQuery,
+matchBody:S.matchBody,
+timing:TIMING_MODES.includes(S.timing)?S.timing:'none',
+};
+async function apply(){
+if(!vm.worker){
+S.status={...S.status,active:false};
+render();
+return S.status;
+}
+try{
+const next=await vm.setHarReplay(configPayload());
+if(next?.error){
+S.error=next.error;
+S.status={active:false,name:'',count:0,hits:0,unmatched:0,unmatchedEntries:[]};
+}else{
+S.error='';
+S.status=next??{active:false,name:'',count:0,hits:0,unmatched:0,unmatchedEntries:[]};
+}
+}catch(error){
+S.error=String(error?.message??error);
+}
+render();
+return S.status;
+}
+async function loadHarInput(input,{name='recording.har',enabled=true,unmatched,looseQuery,ignoreQuery,matchBody,timing}={}){
+const parsed=parseHarReplay(input);
+if(!parsed.ok){
+S.error=parsed.error;
+render();
+return{ok:false,error:parsed.error};
+}
+S.error='';
+S.name=String(name||'recording.har').slice(0,160);
+S.har=parsed;
+S.enabled=enabled!==false;
+if(UNMATCHED_POLICIES.includes(unmatched))S.unmatched=unmatched;
+if(typeof looseQuery==='boolean')S.looseQuery=looseQuery;
+if(ignoreQuery!==undefined)S.ignoreQuery=Array.isArray(ignoreQuery)?ignoreQuery.join(', '):String(ignoreQuery??'');
+if(typeof matchBody==='boolean')S.matchBody=matchBody;
+if(TIMING_MODES.includes(timing))S.timing=timing;
+trace(`HAR replay: loaded "${S.name}" (${parsed.entries.length} entries${parsed.skipped?`, ${parsed.skipped} skipped`:''})`);
+const status=await apply();
+return{ok:true,status,skipped:parsed.skipped,warnings:parsed.warnings};
+}
+async function captureFromNetlog(options={}){
+const pkg=getPackage();
+const doc=harDocumentFromNetlog(getNetlogEntries(),{packageName:pkg,redactSensitive:options.redactSensitive!==false});
+return loadHarInput(doc,{name:options.name??`captured-${pkg||'app'}.har`,enabled:options.enabled!==false,unmatched:options.unmatched,looseQuery:options.looseQuery,ignoreQuery:options.ignoreQuery,matchBody:options.matchBody,timing:options.timing});
+}
+async function clear(){
+S.enabled=false;
+S.har=null;
+S.name='';
+S.error='';
+trace('HAR replay: cleared');
+return apply();
+}
+$('hr-enabled')?.addEventListener('change',()=>{S.enabled=$('hr-enabled').checked;apply();});
+$('hr-unmatched')?.addEventListener('change',()=>{S.unmatched=$('hr-unmatched').value;apply();});
+$('hr-timing')?.addEventListener('change',()=>{S.timing=$('hr-timing').value;apply();});
+$('hr-loose')?.addEventListener('change',()=>{S.looseQuery=$('hr-loose').checked;apply();});
+$('hr-ignore-query')?.addEventListener('change',()=>{S.ignoreQuery=$('hr-ignore-query').value;apply();});
+$('hr-clear')?.addEventListener('click',()=>{clear();});
+$('hr-capture')?.addEventListener('click',()=>{captureFromNetlog();});
+$('hr-load-btn')?.addEventListener('click',()=>{$('hr-file')?.click();});
+$('hr-file')?.addEventListener('change',async()=>{
+const file=$('hr-file').files?.[0];
+$('hr-file').value='';
+if(!file)return;
+try{
+const text=await file.text();
+await loadHarInput(text,{name:file.name,enabled:true});
+}catch(error){
+S.error=`Could not read ${file.name}: ${error?.message??error}`;
+render();
+}
+});
+render();
+return{
+async attach(){S.attached=true;if(S.enabled&&S.har)await apply();else render();},
+apply,
+updateStatus(status){if(!status)return;S.status=status;render();},
+loadHar:loadHarInput,
+captureFromNetlog,
+clear,
+status:()=>({...S.status,enabled:S.enabled,loaded:!!S.har}),
+get state(){return S;},
+};
+}
+
+}, new URL("./har-replay-panel.js?v=cde61bcb813c", __base).href],
+"network-conditions.js": [(__e, __r, __m) => {
+__def(__e, { NETWORK_CONDITION_PROFILES: () => NETWORK_CONDITION_PROFILES, NETWORK_CONDITION_PROFILE_IDS: () => NETWORK_CONDITION_PROFILE_IDS, DEFAULT_NETWORK_CONDITION: () => DEFAULT_NETWORK_CONDITION, sanitizeNetworkCondition: () => sanitizeNetworkCondition, isConditionActive: () => isConditionActive, shouldDropPacket: () => shouldDropPacket, abortableDelay: () => abortableDelay, networkConditionSummaryLine: () => networkConditionSummaryLine });
+
+const NETWORK_CONDITION_PROFILES=Object.freeze({
+normal:Object.freeze({label:'Normal (no throttling)',latencyMs:0,bandwidthKbps:0,packetLossPct:0}),
+'3g':Object.freeze({label:'3G (300 ms, 750 kbps)',latencyMs:300,bandwidthKbps:750,packetLossPct:0}),
+'slow-3g':Object.freeze({label:'Slow 3G (800 ms, 250 kbps)',latencyMs:800,bandwidthKbps:250,packetLossPct:0}),
+lossy:Object.freeze({label:'Lossy (120 ms, 15% packet loss)',latencyMs:120,bandwidthKbps:0,packetLossPct:15}),
+custom:Object.freeze({label:'Custom',latencyMs:0,bandwidthKbps:0,packetLossPct:0}),
+});
+const NETWORK_CONDITION_PROFILE_IDS=Object.freeze(Object.keys(NETWORK_CONDITION_PROFILES));
+const DEFAULT_NETWORK_CONDITION=Object.freeze({profile:'normal',latencyMs:0,bandwidthKbps:0,packetLossPct:0});
+const clampInt=(value,min,max,fallback=0)=>{
+const n=Number(value);
+return Number.isFinite(n)?Math.min(max,Math.max(min,Math.round(n))):fallback;
+};
+function sanitizeNetworkCondition(input){
+if(!input||typeof input!=='object')return{...DEFAULT_NETWORK_CONDITION};
+const rawProfile=String(input.profile??'normal').trim().toLowerCase();
+const profile=NETWORK_CONDITION_PROFILE_IDS.includes(rawProfile)?rawProfile:'normal';
+if(profile!=='custom'){
+const preset=NETWORK_CONDITION_PROFILES[profile];
+return{profile,latencyMs:preset.latencyMs,bandwidthKbps:preset.bandwidthKbps,packetLossPct:preset.packetLossPct};
+}
+return{
+profile:'custom',
+latencyMs:clampInt(input.latencyMs,0,30000,0),
+bandwidthKbps:clampInt(input.bandwidthKbps,0,1000000,0),
+packetLossPct:clampInt(input.packetLossPct,0,100,0),
+};
+}
+function isConditionActive(cond){
+return!!cond&&(Number(cond.latencyMs)>0||Number(cond.bandwidthKbps)>0||Number(cond.packetLossPct)>0);
+}
+function shouldDropPacket(cond,seq){
+const pct=Number(cond?.packetLossPct)||0;
+if(pct<=0)return false;
+if(pct>=100)return true;
+const bucket=(Math.imul(((seq|0)+1),2654435761)>>>0)%100;
+return bucket<pct;
+}
+function abortableDelay(ms,signal=null){
+const wait=Math.max(0,Math.round(Number(ms)||0));
+if(wait<=0)return Promise.resolve();
+if(signal?.aborted)return Promise.resolve();
+return new Promise(resolve=>{
+const onAbort=()=>{clearTimeout(timer);resolve();};
+const timer=setTimeout(()=>{signal?.removeEventListener?.('abort',onAbort);resolve();},wait);
+signal?.addEventListener?.('abort',onAbort,{once:true});
+});
+}
+function networkConditionSummaryLine(cond,stats=null){
+if(!isConditionActive(cond))return null;
+const parts=[];
+if(cond.latencyMs>0)parts.push(`latency ${cond.latencyMs} ms`);
+if(cond.bandwidthKbps>0)parts.push(`bandwidth ${cond.bandwidthKbps} kbps`);
+if(cond.packetLossPct>0)parts.push(`packet loss ${cond.packetLossPct}%`);
+const drops=Number(stats?.simulatedDrops)||0;
+return`Network condition ACTIVE (${cond.profile}): ${parts.join(', ')}${drops?` (${drops} request${drops===1?'':'s'} dropped)`:''}`;
+}
+
+}, new URL("./network-conditions.js?v=cde61bcb813c", __base).href],
 "blocked-calls-panel.js": [(__e, __r, __m) => {
 __def(__e, { createBlockedCallsPanel: () => createBlockedCallsPanel });
 
@@ -6566,7 +6820,7 @@ get state(){return S;},
 };
 }
 
-}, new URL("./blocked-calls-panel.js?v=eaed25920525", __base).href],
+}, new URL("./blocked-calls-panel.js?v=cde61bcb813c", __base).href],
 "ads-panel.js": [(__e, __r, __m) => {
 __def(__e, { createAdsPanel: () => createAdsPanel });
 
@@ -7008,7 +7262,7 @@ render();
 return{render,updateState,switchTab};
 }
 
-}, new URL("./ads-panel.js?v=eaed25920525", __base).href],
+}, new URL("./ads-panel.js?v=cde61bcb813c", __base).href],
 "plugin-store.js": [(__e, __r, __m) => {
 __def(__e, { STORAGE_KEY: () => STORAGE_KEY, MAX_PLUGINS: () => MAX_PLUGINS, MAX_CODE_CHARS: () => MAX_CODE_CHARS, MAX_NAME_CHARS: () => MAX_NAME_CHARS, newPluginId: () => newPluginId, normalizePlugin: () => normalizePlugin, blockHeight: () => blockHeight, validatePlugin: () => validatePlugin, loadPlugins: () => loadPlugins, savePlugins: () => savePlugins, BLANK_TEMPLATE: () => BLANK_TEMPLATE, blankPlugin: () => blankPlugin });
 
@@ -7041,7 +7295,7 @@ try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)re
 const BLANK_TEMPLATE={id:'blank',name:'Blank',description:'An empty extension.',code:"// Write here. Ready-made ones: the Extensions store (top of the page) or plugins.html#exemplos\nlab.on('screen', screen => lab.ui.text(screen.activity ?? '—', { id: 'screen' }));\n"};
 function blankPlugin(){return normalizePlugin({name:'New extension',code:BLANK_TEMPLATE.code,enabled:true});}
 
-}, new URL("./plugin-store.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-store.js?v=cde61bcb813c", __base).href],
 "config-bundle.js": [(__e, __r, __m) => {
 __def(__e, { CONFIG_FORMAT: () => CONFIG_FORMAT, CONFIG_VERSION: () => CONFIG_VERSION, CONFIG_PARTS: () => CONFIG_PARTS, PACKAGE_PARTS: () => PACKAGE_PARTS, MAX_RETURNS: () => MAX_RETURNS, MAX_IGNORED: () => MAX_IGNORED, NOT_INCLUDED: () => NOT_INCLUDED, configFileName: () => configFileName, buildConfigDocument: () => buildConfigDocument, serializeConfig: () => serializeConfig, parseConfigDocument: () => parseConfigDocument, describeConfigDocument: () => describeConfigDocument, planPluginImport: () => planPluginImport });
 
@@ -7059,7 +7313,7 @@ const NOT_INCLUDED='the app\'s data and files, account sessions and cookies, cre
 const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const canonical=value=>JSON.stringify(value,(key,item)=>isObject(item)?Object.fromEntries(Object.keys(item).sort().map(name=>[name,item[name]])):item);
 const DEVICE_KEYS=new Set(Object.keys(sanitizeSettings({})));
-const MOCK_KEYS=new Set(['id','enabled','name','method','url','query','bodyContains','status','reason','headers','body','bodyBase64','bodyFile','delayMs']);
+const MOCK_KEYS=new Set(['id','enabled','name','mode','method','url','query','bodyContains','status','reason','headers','body','bodyBase64','bodyFile','delayMs']);
 const BLOCK_KEYS=new Set(['id','enabled','scope','name','method','url','query','host']);
 const PERMISSION_STATES=['ask','allow','deny'];
 const fail=error=>({ok:false,error});
@@ -7090,7 +7344,14 @@ if(!isObject(device))return'device must be an object (the device settings).';
 const{version,...settings}=device,unknown=unknownKeys(settings,DEVICE_KEYS);
 if(unknown.length)return`device has settings this lab does not know: ${unknown.slice(0,5).join(', ')}.`;
 const clean=sanitizeSettings(settings);
-for(const key of Object.keys(settings))if(canonical(clean[key])!==canonical(settings[key]))return`device.${key} is not valid (${canonical(settings[key]).slice(0,80)}): it is not a value the Controls accept.`;
+for(const key of Object.keys(settings)){
+if(key==='network'&&isObject(settings.network)&&!('condition'in settings.network)){
+const{condition:_omit,...cleanWithoutCondition}=clean.network;
+if(canonical(cleanWithoutCondition)!==canonical(settings.network))return`device.${key} is not valid (${canonical(settings[key]).slice(0,80)}): it is not a value the Controls accept.`;
+continue;
+}
+if(canonical(clean[key])!==canonical(settings[key]))return`device.${key} is not valid (${canonical(settings[key]).slice(0,80)}): it is not a value the Controls accept.`;
+}
 return null;
 }
 const PLUGIN_KEYS=new Set(['id','name','code','enabled','packageFilter','updates','height']);
@@ -7210,7 +7471,7 @@ return{name:String(item.name).trim(),chars:String(item.code).length,replaces:at>
 return{rows,total:existing.length+rows.filter(row=>row.at<0).length};
 }
 
-}, new URL("./config-bundle.js?v=eaed25920525", __base).href],
+}, new URL("./config-bundle.js?v=cde61bcb813c", __base).href],
 "time-limits.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_SECONDS_STEPS: () => EVENT_SECONDS_STEPS, DEFAULT_EVENT_WALL_MS: () => DEFAULT_EVENT_WALL_MS, DEFAULT_OPERATION_MS: () => DEFAULT_OPERATION_MS, DEFAULT_MAIN_EVENT_CAP_MS: () => DEFAULT_MAIN_EVENT_CAP_MS, DEFAULT_HARD_CAP_MS: () => DEFAULT_HARD_CAP_MS, timeLimitsFor: () => timeLimitsFor, applyTimeLimits: () => applyTimeLimits });
 
@@ -7229,7 +7490,7 @@ if(monitor){if(monitor.budgetMs>0||monitor.active)monitor.budgetMs=limits.operat
 return limits;
 }
 
-}, new URL("./time-limits.js?v=eaed25920525", __base).href],
+}, new URL("./time-limits.js?v=cde61bcb813c", __base).href],
 "memory-budget.js": [(__e, __r, __m) => {
 __def(__e, { BYTES_PER_OBJECT: () => BYTES_PER_OBJECT, MIB: () => MIB, DEFAULT_OBJECTS: () => DEFAULT_OBJECTS, MIN_OBJECTS: () => MIN_OBJECTS, MAX_OBJECTS: () => MAX_OBJECTS, memoryBudget: () => memoryBudget, MEMORY_STEPS_MIB: () => MEMORY_STEPS_MIB, isMemoryStep: () => isMemoryStep, heapLimitFor: () => heapLimitFor });
 
@@ -7250,7 +7511,7 @@ if(MEMORY_STEPS_MIB.includes(options.memoryMiB))return memoryBudget({override:op
 return memoryBudget({deviceMemory:scope.navigator?.deviceMemory??null}).maxHeapObjects;
 }
 
-}, new URL("./memory-budget.js?v=eaed25920525", __base).href],
+}, new URL("./memory-budget.js?v=cde61bcb813c", __base).href],
 "core-memory.js": [(__e, __r, __m) => {
 __def(__e, { CORE_MEMORY_MODES: () => CORE_MEMORY_MODES, CORE_MEMORY_DEFAULT: () => CORE_MEMORY_DEFAULT, CORE_MEMORY_LIMITS: () => CORE_MEMORY_LIMITS, CORE_MEMORY_LABELS: () => CORE_MEMORY_LABELS, CORE_FIRST_HEAP_MIB: () => CORE_FIRST_HEAP_MIB, sanitizeCoreMemory: () => sanitizeCoreMemory, checkCoreMemory: () => checkCoreMemory, coreMemorySetting: () => coreMemorySetting, sameCoreMemory: () => sameCoreMemory, coreLayout: () => coreLayout, coreStartMessage: () => coreStartMessage });
 
@@ -7294,7 +7555,7 @@ const reason=String(error?.message??error).slice(0,400),hint="To open with the J
 return reason.includes('?engine=js')?reason:`The WebAssembly core did not start: ${reason}. ${hint}`;
 }
 
-}, new URL("./core-memory.js?v=eaed25920525", __base).href],
+}, new URL("./core-memory.js?v=cde61bcb813c", __base).href],
 "coop-isolation.js": [(__e, __r, __m) => {
 __def(__e, { COOP_SW_URL: () => COOP_SW_URL, COOP_RELOAD_KEY: () => COOP_RELOAD_KEY, isCrossOriginIsolated: () => isCrossOriginIsolated, coopSupport: () => coopSupport, clearCoopReloadGuard: () => clearCoopReloadGuard, findCoopRegistration: () => findCoopRegistration, ensureCoopIsolation: () => ensureCoopIsolation, disableCoopIsolation: () => disableCoopIsolation });
 
@@ -7368,7 +7629,7 @@ doReload();
 return{status:'reloading',unregistered:true};
 }
 
-}, new URL("./coop-isolation.js?v=eaed25920525", __base).href],
+}, new URL("./coop-isolation.js?v=cde61bcb813c", __base).href],
 "device-view.js": [(__e, __r, __m) => {
 __def(__e, { cssTransform: () => cssTransform, createViewState: () => createViewState, layerURLToShow: () => layerURLToShow, stackBackgroundImage: () => stackBackgroundImage, paintRgbaContentLayer: () => paintRgbaContentLayer, paintBitmapContentLayer: () => paintBitmapContentLayer, paintPixelLayer: () => paintPixelLayer, whenVmFree: () => whenVmFree, createDeviceView: () => createDeviceView });
 
@@ -8507,7 +8768,7 @@ if(meter)meter.frame(snapshot,{at:meterAt,drawMs:nowMs()-meterAt,putMs:runtimeFr
 return{resetWebViews:()=>webviews?.reset(),renderSnapshot,createView,queueComposeAction,flushPendingInputs,bindVM,runtimeFrames,renderSystemBars,updateSystemBarIcons,fitDevice,startClock,dispose};
 }
 
-}, new URL("./device-view.js?v=eaed25920525", __base).href],
+}, new URL("./device-view.js?v=cde61bcb813c", __base).href],
 "task-switcher.js": [(__e, __r, __m) => {
 __def(__e, { dragTransform: () => dragTransform, flingDismisses: () => flingDismisses, cardDismisses: () => cardDismisses, releaseVelocity: () => releaseVelocity, backPull: () => backPull, createTaskSwitcher: () => createTaskSwitcher });
 
@@ -8791,7 +9052,7 @@ const height=screen.offsetHeight;for(const node of targets()){node.style.transit
 };
 }
 
-}, new URL("./task-switcher.js?v=eaed25920525", __base).href],
+}, new URL("./task-switcher.js?v=cde61bcb813c", __base).href],
 "device-zoom.js": [(__e, __r, __m) => {
 __def(__e, { ZOOM_STEPS: () => ZOOM_STEPS, nextZoom: () => nextZoom, readZoom: () => readZoom, writeZoom: () => writeZoom, createDeviceZoom: () => createDeviceZoom });
 
@@ -8841,7 +9102,7 @@ sync();
 return{sync};
 }
 
-}, new URL("./device-zoom.js?v=eaed25920525", __base).href],
+}, new URL("./device-zoom.js?v=cde61bcb813c", __base).href],
 "diagnostic-report.js": [(__e, __r, __m) => {
 __def(__e, { causeOf: () => causeOf, stubsOf: () => stubsOf, buildDiagnosticReport: () => buildDiagnosticReport });
 
@@ -8874,7 +9135,7 @@ apiGaps||'',
 return{cause,text};
 }
 
-}, new URL("./diagnostic-report.js?v=eaed25920525", __base).href],
+}, new URL("./diagnostic-report.js?v=cde61bcb813c", __base).href],
 "api-gap-scan.js": [(__e, __r, __m) => {
 __def(__e, { FRAMEWORK: () => FRAMEWORK, WIDTH: () => WIDTH, simpleType: () => simpleType, scanApiGaps: () => scanApiGaps, API_GAPS_TITLE: () => API_GAPS_TITLE, formatApiGapReport: () => formatApiGapReport, compactApiGapReport: () => compactApiGapReport });
 
@@ -9114,7 +9375,7 @@ function compactApiGapReport(report,{classes=40,methods=6}={}){
 return report&&{...report,classes:report.classes.slice(0,classes).map(c=>({...c,methods:c.methods.slice(0,methods)})),native:report.native.slice(0,60)};
 }
 
-}, new URL("./api-gap-scan.js?v=eaed25920525", __base).href],
+}, new URL("./api-gap-scan.js?v=cde61bcb813c", __base).href],
 "logcat-panel.js": [(__e, __r, __m) => {
 __def(__e, { RENDER_MAX: () => RENDER_MAX, LEVEL_NAMES: () => LEVEL_NAMES, matchesFilter: () => matchesFilter, formatEntry: () => formatEntry, exportFileName: () => exportFileName, buildExport: () => buildExport, createLogcatStore: () => createLogcatStore, createLogcatPanel: () => createLogcatPanel });
 
@@ -9225,7 +9486,7 @@ flushNow(){if(timer!==null){clearTimeout(timer);renderNew();}},
 };
 }
 
-}, new URL("./logcat-panel.js?v=eaed25920525", __base).href],
+}, new URL("./logcat-panel.js?v=cde61bcb813c", __base).href],
 "compose-inspector-panel.js": [(__e, __r, __m) => {
 __def(__e, { MAX_COMPOSABLE_ROWS: () => MAX_COMPOSABLE_ROWS, BLINK_MS: () => BLINK_MS, MAX_BLINKS: () => MAX_BLINKS, flattenViews: () => flattenViews, semanticsName: () => semanticsName, buildLayoutBoundsElements: () => buildLayoutBoundsElements, recompositionBadge: () => recompositionBadge, recompositionTotal: () => recompositionTotal, causeText: () => causeText, sortComposables: () => sortComposables, elementOfComposable: () => elementOfComposable, REVIEW_NOTE: () => REVIEW_NOTE, buildElements: () => buildElements, screenKind: () => screenKind, SCREEN_KINDS: () => SCREEN_KINDS, formatBounds: () => formatBounds, cropProblem: () => cropProblem, cropRect: () => cropRect, fit: () => fit, matchesElement: () => matchesElement, exportJSON: () => exportJSON, detailRows: () => detailRows, createComposeInspectorPanel: () => createComposeInspectorPanel });
 
@@ -9710,12 +9971,13 @@ reset(){const open=root.open;release();setCount(open?'no capture':'closed');show
 };
 }
 
-}, new URL("./compose-inspector-panel.js?v=eaed25920525", __base).href],
+}, new URL("./compose-inspector-panel.js?v=cde61bcb813c", __base).href],
 "netlog-panel.js": [(__e, __r, __m) => {
-__def(__e, { RENDER_MAX: () => RENDER_MAX, CATEGORIES: () => CATEGORIES, CATEGORY_NAMES: () => CATEGORY_NAMES, categoryOf: () => categoryOf, matchesFilter: () => matchesFilter, formatTime: () => formatTime, formatSize: () => formatSize, formatDuration: () => formatDuration, statusLabel: () => statusLabel, describeOutcome: () => describeOutcome, formatEntry: () => formatEntry, channelNote: () => channelNote, redirectNote: () => redirectNote, redirectFailureHint: () => redirectFailureHint, routeNote: () => routeNote, blockNote: () => blockNote, mockNote: () => mockNote, exportFileName: () => exportFileName, buildText: () => buildText, buildHar: () => buildHar, addAllowedHost: () => addAllowedHost, hostIsAllowed: () => hostIsAllowed, createNetlogStore: () => createNetlogStore, createNetlogPanel: () => createNetlogPanel });
+__def(__e, { SENSITIVE_HEADERS: () => SENSITIVE_HEADERS, redactHarHeaders: () => redactHarHeaders, RENDER_MAX: () => RENDER_MAX, CATEGORIES: () => CATEGORIES, CATEGORY_NAMES: () => CATEGORY_NAMES, categoryOf: () => categoryOf, matchesFilter: () => matchesFilter, formatTime: () => formatTime, formatSize: () => formatSize, formatDuration: () => formatDuration, statusLabel: () => statusLabel, describeOutcome: () => describeOutcome, formatEntry: () => formatEntry, channelNote: () => channelNote, redirectNote: () => redirectNote, redirectFailureHint: () => redirectFailureHint, routeNote: () => routeNote, blockNote: () => blockNote, mockNote: () => mockNote, harReplayNote: () => harReplayNote, exportFileName: () => exportFileName, buildText: () => buildText, buildHar: () => buildHar, addAllowedHost: () => addAllowedHost, hostIsAllowed: () => hostIsAllowed, createNetlogStore: () => createNetlogStore, createNetlogPanel: () => createNetlogPanel });
 
 const { renderRequestDetails } = __r("netlog-details.js");
-const { MAX_ENTRIES } = __r("netlog.js");
+const { MAX_ENTRIES, SENSITIVE_HEADERS, redactHarHeaders } = __r("netlog.js");
+
 const { createReadingHold } = __r("reading-hold.js");
 const { sanitizeHosts } = __r("device-settings.js");
 const RENDER_MAX=500;
@@ -9732,11 +9994,12 @@ return'error';
 }
 function matchesFilter(entry,{text='',category='all'}={}){
 if(category==='mocked'){if(!entry.mockId&&!entry.routeId)return false;}
+else if(category==='har'){if(!entry.harReplay)return false;}
 else if(category==='redirected'){if(!entry.mappedUrl)return false;}
 else if(category==='proxied'){if(!entry.proxiedVia)return false;}
 else if(category!=='all'&&categoryOf(entry)!==category)return false;
 const needle=String(text).trim().toLowerCase();if(!needle)return true;
-return`${entry.method} ${entry.host}${entry.path} ${entry.status??''} ${entry.outcome}${entry.mockId?` mock ${entry.mockLabel??''}`:''}${entry.blockId?` blocked ${entry.blockLabel??''}`:''}${entry.routeId?` route ${entry.routeLabel??''}`:''}${entry.mappedUrl?` redirected ${entry.mappedUrl}`:''}${entry.proxiedVia?` proxy ${entry.proxiedVia}`:''}${entry.relayChannel==='mux'?' channel':entry.relayChannel==='fallback'?' fallback':''}`.toLowerCase().includes(needle)||entry.url.toLowerCase().includes(needle);
+return`${entry.method} ${entry.host}${entry.path} ${entry.status??''} ${entry.outcome}${entry.mockId?` mock ${entry.mockLabel??''}`:''}${entry.harReplay?` har replay ${entry.harReplay.name??''}`:''}${entry.blockId?` blocked ${entry.blockLabel??''}`:''}${entry.routeId?` route ${entry.routeLabel??''}`:''}${entry.mappedUrl?` redirected ${entry.mappedUrl}`:''}${entry.proxiedVia?` proxy ${entry.proxiedVia}`:''}${entry.relayChannel==='mux'?' channel':entry.relayChannel==='fallback'?' fallback':''}`.toLowerCase().includes(needle)||entry.url.toLowerCase().includes(needle);
 }
 const pad=(value,width=2)=>String(value).padStart(width,'0');
 function formatTime(wall){const d=new Date(wall);return`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(),3)}`;}
@@ -9773,7 +10036,7 @@ case'pending':return'Waiting for the response.';
 default:return entry.closedEarly?'The app closed the response before reading the whole body.':null;
 }
 }
-const formatEntry=entry=>`${formatTime(entry.wall)} ${entry.method} ${entry.host}${entry.path} -> ${statusLabel(entry)}${entry.routeId?' [ROUTE]':''}${entry.mockId&&!entry.routeId?' [MOCK]':''}${entry.blockId?' [BLOCKED]':''}${entry.mappedUrl?' [REDIRECTED]':''}${entry.proxiedVia?` [PROXY ${entry.proxiedVia}]`:''}${entry.relayChannel==='mux'?' [CHANNEL]':entry.relayChannel==='fallback'?' [CHANNEL FALLBACK]':''}  ${formatSize(entry.responseBytes)}  ${formatDuration(entry.durationMs)}`;
+const formatEntry=entry=>`${formatTime(entry.wall)} ${entry.method} ${entry.host}${entry.path} -> ${statusLabel(entry)}${entry.routeId?' [ROUTE]':''}${entry.harReplay?' [HAR]':''}${entry.mockId&&!entry.routeId?' [MOCK]':''}${entry.blockId?' [BLOCKED]':''}${entry.mappedUrl?' [REDIRECTED]':''}${entry.proxiedVia?` [PROXY ${entry.proxiedVia}]`:''}${entry.relayChannel==='mux'?' [CHANNEL]':entry.relayChannel==='fallback'?' [CHANNEL FALLBACK]':''}  ${formatSize(entry.responseBytes)}  ${formatDuration(entry.durationMs)}`;
 const channelNote=entry=>entry.relayChannel==='mux'?'Carried by the relay\'s parallel channel (Device › Parallel relay channel): one WebSocket to the relay holds every exchange at once, with no preflight and no per-origin connection limit.'
 :entry.relayChannel==='fallback'?`Parallel relay channel on, but not used for this exchange: ${entry.relayChannelNote??'the channel was not open'}. It went as a separate request, as without the setting.`
 :'Parallel relay channel on: waiting for the exchange to start.';
@@ -9793,6 +10056,7 @@ return parts.join(' ');
 const routeNote=entry=>`Held by a plugin network route: ${entry.routeLabel}${entry.routeChange?` (${entry.routeChange})`:' (unchanged)'}.`;
 const blockNote=entry=>`Blocked by you: rule "${entry.blockLabel}" (Blocked calls, Controls › Network). The lab did not make the call: the app saw ${entry.failure?.type?entry.failure.type.slice(1,-1).replaceAll('/','.'):'a connection failure'}${entry.failure?.message?` (${entry.failure.message})`:''}; nothing left the browser and nothing waited.`;
 const mockNote=entry=>`Answered by the lab: mock "${entry.mockLabel}" (Endpoint mocks, Controls); the request did not go to the network.`;
+const harReplayNote=entry=>`Replayed offline from HAR "${entry.harReplay?.name||'recording'}" (${entry.harReplay?.matchedBy??'exact'} match); the request did not go to the network.`;
 const stamp=date=>`${date.getFullYear()}${pad(date.getMonth()+1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 const exportFileName=(packageName,date=new Date(),extension='har')=>`netlog-${String(packageName||'app').replace(/[^A-Za-z0-9._-]+/g,'_')}-${stamp(date)}.${extension}`;
 function buildText(entries,{dropped=0}={}){
@@ -9800,7 +10064,7 @@ const lines=[];if(dropped>0)lines.push(`--------- ${dropped} earlier requests dr
 for(const entry of entries){
 lines.push(`#${entry.seq} ${formatEntry(entry)}  [${entry.api}, thread ${entry.thread}]`,`    ${entry.url}`);
 if(entry.mappedUrl){lines.push(`    ${redirectNote(entry)}`);const hint=redirectFailureHint(entry);if(hint)lines.push(`    ${hint}`);}
-if(entry.routeId)lines.push(`    ${routeNote(entry)}`);else if(entry.mockId)lines.push(`    ${mockNote(entry)}`);
+if(entry.routeId)lines.push(`    ${routeNote(entry)}`);else if(entry.harReplay)lines.push(`    ${harReplayNote(entry)}`);else if(entry.mockId)lines.push(`    ${mockNote(entry)}`);
 if(entry.finalUrl)lines.push(`    the server redirected (3xx) to ${entry.finalUrl}`);
 const note=describeOutcome(entry);if(note)lines.push(`    ${note}`);
 for(const[name,value]of entry.requestHeaders)lines.push(`    > ${name}: ${value}`);
@@ -9811,18 +10075,29 @@ return lines.join('\n')+(lines.length?'\n':'');
 }
 const harHeaders=headers=>headers.map(([name,value])=>({name,value}));
 const queryOf=url=>{try{return[...new URL(url).searchParams].map(([name,value])=>({name,value}));}catch{return[];}};
-function buildHar(entries,{dropped=0,creator={name:'APK Web Lab',version:'1'},packageName=''}={}){
+function buildHar(entries,{dropped=0,creator={name:'APK Web Lab',version:'1'},packageName='',includeBodies=false,redactSensitive=true,redactHeaders=null}={}){
+const redactSet=includeBodies&&redactSensitive?new Set([...SENSITIVE_HEADERS,...(redactHeaders??[]).map(h=>String(h).toLowerCase())]):null;
+const formatHeaders=headers=>redactSet?redactHarHeaders(headers,redactSet):harHeaders(headers);
+const bodyNote=includeBodies?`bodies included${redactSensitive?' (sensitive headers redacted)':''}`:'bodies omitted';
 return{log:{
-version:'1.2',creator,comment:`${packageName?`${packageName}; `:''}bodies omitted${dropped?`; ${dropped} earlier requests discarded`:''}`,
+version:'1.2',creator,comment:`${packageName?`${packageName}; `:''}${bodyNote}${dropped?`; ${dropped} earlier requests discarded`:''}`,
 entries:entries.map(entry=>{
 const location=entry.responseHeaders.find(([name])=>name.toLowerCase()==='location')?.[1]??'',time=entry.durationMs??-1;
+const reqContentType=entry.requestHeaders.find(([name])=>name.toLowerCase()==='content-type')?.[1]??'';
+const hasReqBody=includeBodies&&typeof entry.requestBody==='string'&&entry.requestBody.length>0;
+const hasResBody=includeBodies&&typeof entry.responseBody==='string'&&entry.responseBody.length>0;
+const content={size:entry.responseBytes,mimeType:(entry.contentType??'').split(';')[0].trim()||'x-unknown'};
+if(hasResBody){content.text=entry.responseBody;if(entry.responseBodyTruncated)content._truncated=true;}
+const request={method:entry.method,url:entry.url,...(entry.mappedUrl?{_mappedUrl:entry.mappedUrl,_mappedRule:entry.mappedRule}:{}),httpVersion:'HTTP/1.1',cookies:[],headers:formatHeaders(entry.requestHeaders),queryString:queryOf(entry.url),headersSize:-1,bodySize:entry.requestBytes};
+if(hasReqBody){request.postData={mimeType:reqContentType.split(';')[0].trim()||'text/plain',text:entry.requestBody,...(entry.requestBodyTruncated?{_truncated:true}:{})};}
 return{
 startedDateTime:new Date(entry.wall).toISOString(),time,
-request:{method:entry.method,url:entry.url,...(entry.mappedUrl?{_mappedUrl:entry.mappedUrl,_mappedRule:entry.mappedRule}:{}),httpVersion:'HTTP/1.1',cookies:[],headers:harHeaders(entry.requestHeaders),queryString:queryOf(entry.url),headersSize:-1,bodySize:entry.requestBytes},
-response:{status:entry.status??0,statusText:entry.status===null?'':entry.reason,httpVersion:'HTTP/1.1',cookies:[],headers:harHeaders(entry.responseHeaders),
-content:{size:entry.responseBytes,mimeType:(entry.contentType??'').split(';')[0].trim()||'x-unknown'},redirectURL:location,headersSize:-1,bodySize:entry.responseBytes},
+request,
+response:{status:entry.status??0,statusText:entry.status===null?'':entry.reason,httpVersion:'HTTP/1.1',cookies:[],headers:formatHeaders(entry.responseHeaders),
+content,redirectURL:location,headersSize:-1,bodySize:entry.responseBytes},
 cache:{},timings:{send:0,wait:Math.max(time,0),receive:0},
 ...(entry.mockId?{_mock:{id:entry.mockId,label:entry.mockLabel},comment:mockNote(entry)}:{}),
+...(entry.harReplay?{_harReplay:{...entry.harReplay},comment:harReplayNote(entry)}:{}),
 ...(entry.blockId?{_blocked:{id:entry.blockId,label:entry.blockLabel},comment:blockNote(entry)}:{}),
 ...(entry.routeId?{_route:{id:entry.routeId,label:entry.routeLabel,change:entry.routeChange},comment:routeNote(entry)}:{}),
 ...(entry.mappedUrl?{_redirect:{from:entry.url,to:entry.mappedUrl,rule:entry.mappedRule},comment:[redirectNote(entry),redirectFailureHint(entry)].filter(Boolean).join(' ')}:{}),
@@ -9880,7 +10155,7 @@ const hint=redirectFailureHint(entry);if(hint)block.append(el('div','netlog-note
 box.append(block);
 }
 if(entry.blockId)box.append(el('div','netlog-note netlog-note-blocked',blockNote(entry)));
-if(entry.routeId)box.append(el('div','netlog-note netlog-note-mock',routeNote(entry)));else if(entry.mockId)box.append(el('div','netlog-note netlog-note-mock',mockNote(entry)));
+if(entry.routeId)box.append(el('div','netlog-note netlog-note-mock',routeNote(entry)));else if(entry.harReplay)box.append(el('div','netlog-note netlog-note-mock',harReplayNote(entry)));else if(entry.mockId)box.append(el('div','netlog-note netlog-note-mock',mockNote(entry)));
 if(entry.proxiedVia)box.append(el('div','netlog-note',`Via proxy ${entry.proxiedVia} (Controls › Network › Proxy): the browser asked the proxy for the URL, and the proxy fetched ${entry.mappedUrl??entry.url}.`));
 if(entry.relayChannel)box.append(el('div','netlog-note',channelNote(entry)));
 if(entry.finalUrl)box.append(el('div','netlog-note',`The server redirected (3xx) and the transport followed to ${entry.finalUrl}`));
@@ -9903,7 +10178,7 @@ const notesOf=entry=>{
 const out=[],note=describeOutcome(entry);
 if(entry.mappedUrl){out.push(['nld-note-redirect',`Redirected (Redirect hosts, Controls): sent to ${entry.mappedUrl} by the rule ${entry.mappedRule}. The app sees the original URL; only the browser request went to the target.`]);const hint=redirectFailureHint(entry);if(hint)out.push(['nld-note-error',hint]);}
 if(entry.blockId)out.push(['nld-note-blocked',blockNote(entry)]);
-if(entry.routeId)out.push(['nld-note-mock',routeNote(entry)]);else if(entry.mockId)out.push(['nld-note-mock',mockNote(entry)]);
+if(entry.routeId)out.push(['nld-note-mock',routeNote(entry)]);else if(entry.harReplay)out.push(['nld-note-mock',harReplayNote(entry)]);else if(entry.mockId)out.push(['nld-note-mock',mockNote(entry)]);
 if(entry.proxiedVia)out.push(['',`Via proxy ${entry.proxiedVia} (Controls › Network › Proxy): the browser asked the proxy for the URL, and the proxy fetched ${entry.mappedUrl??entry.url}.`]);
 if(entry.relayChannel)out.push(['',channelNote(entry)]);
 if(entry.finalUrl)out.push(['',`The server redirected (3xx) and the transport followed to ${entry.finalUrl}`]);
@@ -9928,8 +10203,8 @@ details={seq:entry.seq,modal,box,view};renderDetails();
 };
 let lastTab='overview';
 const row=entry=>{
-const wrap=el('div',`netlog-entry cat-${categoryOf(entry)}${entry.mockId||entry.routeId?' is-mocked':''}${entry.mappedUrl?' is-redirected':''}${entry.proxiedVia?' is-proxied':''}`),line=el('div','netlog-line');
-const target=el('span','netlog-target',`${entry.host}${entry.path}`);if(entry.mockId)target.prepend(el('b','netlog-mock','MOCK'));
+const wrap=el('div',`netlog-entry cat-${categoryOf(entry)}${entry.mockId||entry.routeId||entry.harReplay?' is-mocked':''}${entry.mappedUrl?' is-redirected':''}${entry.proxiedVia?' is-proxied':''}`),line=el('div','netlog-line');
+const target=el('span','netlog-target',`${entry.host}${entry.path}`);if(entry.harReplay){const badge=el('b','netlog-har','HAR');badge.title=harReplayNote(entry);target.prepend(badge);}else if(entry.mockId)target.prepend(el('b','netlog-mock','MOCK'));
 if(entry.blockId){const badge=el('b','netlog-blocked','BLOCKED');badge.title=`Blocked by you: ${entry.blockLabel}`;target.prepend(badge);}
 if(entry.relayChannel==='mux'||entry.relayChannel==='fallback'){const badge=el('b',`netlog-channel${entry.relayChannel==='fallback'?' is-fallback':''}`,entry.relayChannel==='mux'?'CHANNEL':'NO CHANNEL');badge.title=channelNote(entry);target.prepend(badge);}
 if(entry.proxiedVia){const badge=el('b','netlog-proxied','PROXY');badge.title=`Via proxy ${entry.proxiedVia}`;target.prepend(badge);}
@@ -9976,8 +10251,8 @@ menu={node,opener,cleanup:()=>{doc.removeEventListener('mousedown',onDown,true);
 items.find(button=>!button.disabled)?.focus();
 }
 const updateCount=()=>{
-const refused=store.entries.filter(entry=>categoryOf(entry)==='refused').length,blocked=store.entries.filter(entry=>entry.blockId).length,mocked=store.entries.filter(entry=>entry.mockId).length,redirected=store.entries.filter(entry=>entry.mappedUrl).length;
-count.textContent=`${store.entries.length} ${store.entries.length===1?'request':'requests'}${refused?` · ${refused} refused`:''}${blocked?` · ${blocked} blocked`:''}${mocked?` · ${mocked} mocked`:''}${redirected?` · ${redirected} redirected`:''}${visibleCount!==store.entries.length?` · ${visibleCount} shown`:''}${store.dropped?` · ${store.dropped} dropped`:''}`;
+const refused=store.entries.filter(entry=>categoryOf(entry)==='refused').length,blocked=store.entries.filter(entry=>entry.blockId).length,mocked=store.entries.filter(entry=>entry.mockId).length,har=store.entries.filter(entry=>entry.harReplay).length,redirected=store.entries.filter(entry=>entry.mappedUrl).length;
+count.textContent=`${store.entries.length} ${store.entries.length===1?'request':'requests'}${refused?` · ${refused} refused`:''}${blocked?` · ${blocked} blocked`:''}${har?` · ${har} replayed`:''}${mocked?` · ${mocked} mocked`:''}${redirected?` · ${redirected} redirected`:''}${visibleCount!==store.entries.length?` · ${visibleCount} shown`:''}${store.dropped?` · ${store.dropped} dropped`:''}`;
 };
 const renderAll=()=>{
 timer=null;
@@ -10002,6 +10277,7 @@ q('.netlog-clear').addEventListener('click',()=>{store.clear();expanded.clear();
 q('.netlog-save').addEventListener('click',()=>{
 const f=filter(),entries=scopeSelect.value==='filtered'?store.entries.filter(entry=>matchesFilter(entry,f)):store.entries,name=getPackage();
 if(formatSelect.value==='text')save(exportFileName(name,new Date(),'txt'),buildText(entries,{dropped:store.dropped}),'text/plain;charset=utf-8');
+else if(formatSelect.value==='har-bodies')save(exportFileName(name,new Date(),'har'),JSON.stringify(buildHar(entries,{dropped:store.dropped,packageName:name,includeBodies:true,redactSensitive:true}),null,2),'application/json');
 else save(exportFileName(name,new Date(),'har'),JSON.stringify(buildHar(entries,{dropped:store.dropped,packageName:name}),null,2),'application/json');
 });
 renderAll();
@@ -10014,7 +10290,7 @@ flushNow(){if(timer!==null){clearTimeout(timer);renderAll();}},
 };
 }
 
-}, new URL("./netlog-panel.js?v=eaed25920525", __base).href],
+}, new URL("./netlog-panel.js?v=cde61bcb813c", __base).href],
 "plugin-host.js": [(__e, __r, __m) => {
 __def(__e, { EVENT_MS: () => EVENT_MS, RENDER_MS: () => RENDER_MS, COMPOSE_TREE_MS: () => COMPOSE_TREE_MS, SCREENSHOT_MS: () => SCREENSHOT_MS, MAX_IMAGE_BYTES: () => MAX_IMAGE_BYTES, VM_QUERY_GAP_MS: () => VM_QUERY_GAP_MS, MAX_CONSOLE: () => MAX_CONSOLE, MAX_ERRORS: () => MAX_ERRORS, MAX_BLOCKS: () => MAX_BLOCKS, MAX_LOG_BATCH: () => MAX_LOG_BATCH, MAX_PENDING_CALLS: () => MAX_PENDING_CALLS, MAX_MESSAGES_PER_SECOND: () => MAX_MESSAGES_PER_SECOND, MAX_TEXT: () => MAX_TEXT, MAX_TABLE_ROWS: () => MAX_TABLE_ROWS, MAX_TABLE_COLUMNS: () => MAX_TABLE_COLUMNS, MAX_JSON_CHARS: () => MAX_JSON_CHARS, MAX_DEBUG_EVENTS: () => MAX_DEBUG_EVENTS, PLUGIN_EVENTS: () => PLUGIN_EVENTS, screenFromSnapshot: () => screenFromSnapshot, screenKey: () => screenKey, packageMatches: () => packageMatches, sanitizeBlock: () => sanitizeBlock, layoutBoundsElementOut: () => layoutBoundsElementOut, blockValue: () => blockValue, blockData: () => blockData, outputsOf: () => outputsOf, applyUiOps: () => applyUiOps, createPluginHost: () => createPluginHost });
 
@@ -10474,7 +10750,7 @@ dispose(){for(const plugin of plugins.values())stopWorker(plugin);plugins.clear(
 };
 }
 
-}, new URL("./plugin-host.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-host.js?v=cde61bcb813c", __base).href],
 "screen-capture.js": [(__e, __r, __m) => {
 __def(__e, { MAX_CAPTURE_WIDTH: () => MAX_CAPTURE_WIDTH, MAX_DOM_NODES: () => MAX_DOM_NODES, MAX_PADDING: () => MAX_PADDING, paintScreen: () => paintScreen, regionOf: () => regionOf, renderDomElement: () => renderDomElement, drawnByDom: () => drawnByDom, captureImage: () => captureImage });
 
@@ -10593,7 +10869,7 @@ const width=canvas.width,height=canvas.height;canvas.width=0;canvas.height=0;
 return{blob,width,height,type:format,notes};
 }
 
-}, new URL("./screen-capture.js?v=eaed25920525", __base).href],
+}, new URL("./screen-capture.js?v=cde61bcb813c", __base).href],
 "app-palette.js": [(__e, __r, __m) => {
 __def(__e, { dominantColor: () => dominantColor, contrast: () => contrast, paletteFor: () => paletteFor, paletteCSS: () => paletteCSS, createAppPalette: () => createAppPalette });
 
@@ -10686,7 +10962,7 @@ clear(){S.pending++;S.color=null;S.palette=null;apply();},
 };
 }
 
-}, new URL("./app-palette.js?v=eaed25920525", __base).href],
+}, new URL("./app-palette.js?v=cde61bcb813c", __base).href],
 "screen-recorder.js": [(__e, __r, __m) => {
 __def(__e, { RECORDING_FORMATS: () => RECORDING_FORMATS, RECORDING_LIMITS: () => RECORDING_LIMITS, containerOf: () => containerOf, createScreenRecorder: () => createScreenRecorder });
 
@@ -10757,7 +11033,7 @@ get finished(){return finished;},
 };
 }
 
-}, new URL("./screen-recorder.js?v=eaed25920525", __base).href],
+}, new URL("./screen-recorder.js?v=cde61bcb813c", __base).href],
 "device-media.js": [(__e, __r, __m) => {
 __def(__e, { RECORD_MAX_SECONDS: () => RECORD_MAX_SECONDS, RECORD_FPS: () => RECORD_FPS, mediaFileName: () => mediaFileName, clockText: () => clockText, createDeviceMedia: () => createDeviceMedia });
 
@@ -10826,7 +11102,7 @@ setRecording(false);
 return{get recording(){return ours;},stop:()=>(ours?finish():Promise.resolve())};
 }
 
-}, new URL("./device-media.js?v=eaed25920525", __base).href],
+}, new URL("./device-media.js?v=cde61bcb813c", __base).href],
 "plugins-panel.js": [(__e, __r, __m) => {
 __def(__e, { editorKey: () => editorKey, renderBlock: () => renderBlock, releaseImages: () => releaseImages, powerStatsText: () => powerStatsText, createPluginsPanel: () => createPluginsPanel });
 
@@ -11161,7 +11437,7 @@ return{plugin:{...plugin},created:at<0};
 };
 }
 
-}, new URL("./plugins-panel.js?v=eaed25920525", __base).href],
+}, new URL("./plugins-panel.js?v=cde61bcb813c", __base).href],
 "extension-store.js": [(__e, __r, __m) => {
 __def(__e, { CATALOG_URL: () => CATALOG_URL, CATEGORY_LABELS: () => CATEGORY_LABELS, htmlText: () => htmlText, parseCatalog: () => parseCatalog, filterCatalog: () => filterCatalog, createExtensionStore: () => createExtensionStore });
 
@@ -11264,11 +11540,13 @@ return modal;
 return{open,load};
 }
 
-}, new URL("./extension-store.js?v=eaed25920525", __base).href],
+}, new URL("./extension-store.js?v=cde61bcb813c", __base).href],
 "mcp-tools.js": [(__e, __r, __m) => {
 __def(__e, { MAX_TEXT_CHARS: () => MAX_TEXT_CHARS, blobToBase64: () => blobToBase64, NETWORK_WAIT_MS: () => NETWORK_WAIT_MS, waitScreenReady: () => waitScreenReady, readyReport: () => readyReport, createMcpTools: () => createMcpTools });
 
 const { blockValue, outputsOf } = __r("plugin-host.js");
+const { createUiDiffTracker, matchesElementSelector } = __r("mcp-ui-diff.js");
+const { buildHar } = __r("netlog-panel.js");
 const MAX_TEXT_CHARS=400_000;
 const LEVEL_ORDER=['V','D','I','W','E','A'];
 const text=value=>{
@@ -11305,6 +11583,55 @@ if(result.networkPending){report.networkPending=result.networkPending;report.not
 return report;
 }
 function createMcpTools({debug=null,hook=null,controls=null,query,plugins=()=>[],pluginStore=null,clickButton=null,logcat=()=>[],network=()=>[],status=()=>({}),frameStats=()=>null,actions=null,input=null,waitNext=null,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),now=()=>Date.now()}){
+const uiTracker=createUiDiffTracker();
+const eventHistory=[];
+const seenNetEvents=new Set();
+const seenLogEvents=new Set();
+let lastScreenSig=null;
+let eventSeq=0;
+const pushEvent=(kind,data)=>{
+eventSeq++;
+eventHistory.push({seq:eventSeq,at:now(),kind,...data});
+if(eventHistory.length>500)eventHistory.splice(0,eventHistory.length-500);
+};
+const recordScreenEvent=screen=>{
+if(!screen||typeof screen!=='object')return;
+const sig=JSON.stringify({activity:screen.activity??null,dialogs:screen.dialogs??0,mode:screen.mode??null});
+if(sig===lastScreenSig)return;
+const prev=lastScreenSig;
+lastScreenSig=sig;
+if(prev!==null)pushEvent('screen',{activity:screen.activity??null,dialogs:screen.dialogs??0});
+};
+const syncEvents=async()=>{
+try{
+const screen=await query('screen',{});
+recordScreenEvent(screen);
+}catch{}
+for(const entry of network()){
+const key=entry?.seq??`${entry?.wall??0}:${entry?.method??''}:${entry?.url??''}`;
+if(seenNetEvents.has(key))continue;
+const isFailure=(entry?.outcome&&entry.outcome!=='response'&&entry.outcome!=='connected'&&entry.outcome!=='pending')||(Number(entry?.status)>=400);
+if(isFailure){
+seenNetEvents.add(key);
+pushEvent('network',{method:entry.method??null,url:entry.url??null,status:entry.status??null,outcome:entry.outcome??null,...(entry.failure?.message?{error:entry.failure.message}:{})});
+}
+}
+for(const entry of logcat()){
+if(entry?.level!=='E'&&entry?.level!=='A')continue;
+const key=entry?.seq??`${entry?.uptime??0}:${entry?.tag??''}:${entry?.message??''}`;
+if(seenLogEvents.has(key))continue;
+seenLogEvents.add(key);
+pushEvent('logcat',{level:entry.level,tag:entry.tag??null,message:String(entry.message??'').slice(0,400)});
+}
+if(seenNetEvents.size>4000)seenNetEvents.clear();
+if(seenLogEvents.size>4000)seenLogEvents.clear();
+};
+const resolveRefOrThrow=ref=>{
+const key=uiTracker.resolve(String(ref??''));
+if(!key)throw fail(`Unknown or stale ref "${ref}" (call ui_tree to refresh refs).`);
+return key;
+};
+const withRef=args=>(args?.ref&&!args?.element_key?{...args,element_key:resolveRefOrThrow(args.ref)}:args);
 const waitReady=(timeoutMs=15000,networkMs=NETWORK_WAIT_MS)=>waitScreenReady({screen:()=>query('screen',{}),requests:network,sleep,waitNext,now},bounded(timeoutMs,15000,100,120000),bounded(networkMs,NETWORK_WAIT_MS,0,120000));
 async function paged(method,args,limit){
 const items=[];let after=0,scanned=0,done=false;
@@ -11315,7 +11642,8 @@ if(result?.next===null||result?.next===undefined)done=true;else after=result.nex
 }
 return{items,scanned,done};
 }
-async function screenshotTarget(args){
+async function screenshotTarget(rawArgs){
+const args=withRef(rawArgs);
 if(args.bounds)return{bounds:args.bounds};
 if(args.element_key)return{key:String(args.element_key)};
 if(args.test_tag||args.text){
@@ -11335,7 +11663,40 @@ return entry=>(since===null||!(entry.seq<=since))&&(fromTime===null||!Number.isF
 async function afterInput(result,args){
 const wait=bounded(args.wait_ms,2000,0,20000),settledNow=wait>0?await waitScreenReady({screen:()=>query('screen',{}),requests:network,sleep,waitNext,now},wait,Math.min(wait,NETWORK_WAIT_MS)):{ready:false,screen:await query('screen',{})};
 if(wait===0&&settledNow.screen?.ready?.ready)settledNow.ready=true;
-const{note,...report}=readyReport(settledNow),content=[text({...result,...report})];
+recordScreenEvent(settledNow.screen);
+const{note,...report}=readyReport(settledNow);
+const extra={};
+if(args.until&&typeof args.until==='object'){
+const wantAbsent=args.until.absent===true;
+const untilMs=bounded(args.until.timeout_ms,wait||2000,0,20000);
+const deadline=now()+untilMs;
+let matched=false;
+for(;;){
+const els=await query('layoutBounds',{names:false}).catch(()=>null);
+if(!Array.isArray(els))break;
+const found=els.some(el=>matchesElementSelector(el,args.until,uiTracker.resolve));
+if(wantAbsent?!found:found){matched=true;break;}
+if(now()>=deadline)break;
+await sleep(100);
+}
+extra.until={matched,timedOut:!matched};
+}
+const needElements=args.diff!==false||(args.read&&typeof args.read==='object');
+if(needElements){
+const elements=await query('layoutBounds',{names:false}).catch(()=>null);
+if(Array.isArray(elements)){
+if(args.diff!==false){
+const diff=uiTracker.diff(elements);
+if(diff.hasBaseline)extra.uiDiff={summary:diff.summary,lines:diff.lines};
+else extra.uiCount=diff.added;
+}
+if(args.read&&typeof args.read==='object'){
+const matches=elements.filter(el=>matchesElementSelector(el,args.read,uiTracker.resolve)).slice(0,40);
+extra.read=matches.map(el=>({key:el.key,text:[...(el.texts??[]),...(el.editableText!=null?[el.editableText]:[])].join(' '),...(el.testTag?{testTag:el.testTag}:{}),...(el.role?{role:el.role}:{})}));
+}
+}
+}
+const content=[text({...result,...report,...extra})];
 if(args.screenshot){const shot=await query('screenshot',{maxWidth:args.max_width});content.unshift(await image(shot));}
 return content;
 }
@@ -11502,7 +11863,7 @@ return[text({requests:out,next})];
 async set_mock(args){
 if(!actions?.mock)throw fail('Mocks are not available on this page.');
 const headers=args.headers&&typeof args.headers==='object'?args.headers:undefined,body=args.body===undefined?'':typeof args.body==='string'?args.body:JSON.stringify(args.body);
-const result=await actions.mock({id:args.id,name:args.name??`MCP ${args.method??'ANY'} ${args.url??''}`.slice(0,120),method:args.method??'ANY',url:args.url,status:args.status??200,headers:headers??(typeof args.body==='object'&&args.body!==null?{'Content-Type':'application/json'}:undefined),body,delayMs:args.delay_ms??0,query:args.query});
+const result=await actions.mock({id:args.id,name:args.name??`MCP ${args.method??'ANY'} ${args.url??''}`.slice(0,120),method:args.method??'ANY',url:args.url,status:args.status??200,headers:headers??(typeof args.body==='object'&&args.body!==null?{'Content-Type':'application/json'}:undefined),body,delayMs:args.delay_ms??0,query:args.query,...(args.mode==='json-patch'?{mode:'json-patch'}:{})});
 return[text({id:result.id,note:'Active in Controls › Network › Endpoint mocks: the next request that matches gets this response without going to the network. Use reload so the app fetches again.'})];
 },
 async remove_mock(args){if(!actions?.unmock)throw fail('Mocks are not available on this page.');return[text(await actions.unmock(String(args.id??'')))];},
@@ -11530,14 +11891,93 @@ let document=args.document;if(typeof document==='string'){try{document=JSON.pars
 if(document===undefined||document===null)throw fail('document is required (the object export_config returns as "document", or the text of a file saved with Export).');
 return[text(await controls.config.import(document,{allowPlugins:args.allowPlugins===true}))];
 },
-async tap(args){if(!input?.tap)throw fail('Input is not available on this page.');return afterInput(await input.tap(args),args);},
-async type(args){if(!input?.type)throw fail('Input is not available on this page.');return afterInput(await input.type(args),args);},
-async scroll(args){if(!input?.scroll)throw fail('Input is not available on this page.');return afterInput(await input.scroll(args),args);},
-async scroll_to(args){
+async tap(args){if(!input?.tap)throw fail('Input is not available on this page.');return afterInput(await input.tap(withRef(args)),args);},
+async type(args){if(!input?.type)throw fail('Input is not available on this page.');return afterInput(await input.type(withRef(args)),args);},
+async scroll(args){if(!input?.scroll)throw fail('Input is not available on this page.');return afterInput(await input.scroll(withRef(args)),args);},
+async scroll_to(rawArgs){
 if(!input?.scrollTo)throw fail('Input is not available on this page.');
+const args=withRef(rawArgs);
 return afterInput(await input.scrollTo({target:scrollTargetOf(args),x:args.to_x,y:args.to_y,percentX:args.percent_x,percentY:args.percent_y}),args);
 },
-async scroll_info(args){if(!input?.scrollInfo)throw fail('Input is not available on this page.');return[text(await input.scrollInfo({target:scrollTargetOf(args)}))];},
+async scroll_info(args){if(!input?.scrollInfo)throw fail('Input is not available on this page.');return[text(await input.scrollInfo({target:scrollTargetOf(withRef(args))}))];},
+async ui_tree(args){
+const elements=await query('layoutBounds',{names:true});
+if(!Array.isArray(elements))return[text({count:0,lines:[],items:[]})];
+const filter=(args.text!==undefined||args.test_tag!==undefined||args.role!==undefined||args.clickable!==undefined||args.scrollable!==undefined||args.editable!==undefined)
+?{text:args.text,test_tag:args.test_tag,role:args.role,clickable:args.clickable,scrollable:args.scrollable,editable:args.editable}
+:null;
+const snap=uiTracker.snapshot(elements,{includeBounds:args.include_bounds===true,filter,limit:bounded(args.limit,200,1,1000)});
+return[text(snap)];
+},
+async steps(args){
+if(!Array.isArray(args.steps)||!args.steps.length)throw fail('steps is required (array of 1 to 50 action objects).');
+if(args.steps.length>50)throw fail('At most 50 steps per call.');
+const stopOnError=args.stop_on_error!==false;
+const trace=[];
+let completed=0;
+let ok=true;
+for(let i=0;i<args.steps.length;i++){
+const step=args.steps[i]??{};
+const action=String(step.action??'');
+try{
+let detail=null;
+if(action==='tap'){if(!input?.tap)throw fail('Input is not available.');detail=await input.tap(withRef(step));}
+else if(action==='type'){if(!input?.type)throw fail('Input is not available.');detail=await input.type(withRef(step));}
+else if(action==='scroll'){if(!input?.scroll)throw fail('Input is not available.');detail=await input.scroll(withRef(step));}
+else if(action==='scroll_to'){if(!input?.scrollTo)throw fail('Input is not available.');const s=withRef(step);detail=await input.scrollTo({target:scrollTargetOf(s),x:s.to_x,y:s.to_y,percentX:s.percent_x,percentY:s.percent_y});}
+else if(action==='back'){if(!input?.back)throw fail('Back is not available.');detail=await input.back();}
+else if(action==='wait'){const ms=bounded(step.ms,300,0,20000);await sleep(ms);detail={waitedMs:ms};}
+else if(action==='wait_ready'){detail=readyReport(await waitReady(step.timeout_ms,step.network_ms));}
+else if(action==='assert'){
+const elements=await query('layoutBounds',{names:false});
+if(!Array.isArray(elements))throw fail('layoutBounds unavailable for assert.');
+const found=elements.some(el=>matchesElementSelector(el,step,uiTracker.resolve));
+const wantAbsent=step.absent===true;
+if(wantAbsent?found:!found)throw fail(`Assertion failed: element ${wantAbsent?'should be absent':'not found'}.`);
+detail={asserted:true};
+}else{
+throw fail(`Unknown step action "${action}" (supported: tap, type, scroll, scroll_to, back, wait, wait_ready, assert).`);
+}
+trace.push({index:i,action,ok:true,...(detail?{detail}:{})});
+completed++;
+}catch(error){
+ok=false;
+trace.push({index:i,action,ok:false,error:String(error?.message??error)});
+if(stopOnError)break;
+}
+}
+const screen=await query('screen',{}).catch(()=>null);
+recordScreenEvent(screen);
+const elements=await query('layoutBounds',{names:false}).catch(()=>null);
+const diff=Array.isArray(elements)?uiTracker.diff(elements):null;
+const content=[text({ok,completed,total:args.steps.length,trace,activity:screen?.activity??null,ready:screen?.ready?.ready??null,...(diff?{uiDiff:diff.hasBaseline?{summary:diff.summary,lines:diff.lines}:{indexed:diff.added}}:{})})];
+if(args.screenshot){const shot=await query('screenshot',{maxWidth:args.max_width});content.unshift(await image(shot));}
+return content;
+},
+async events(args){
+await syncEvents();
+const latestSeq=eventHistory.length?eventHistory.at(-1).seq:eventSeq;
+if(args.start==='now')return[text({events:[],next:latestSeq})];
+const since=Number.isFinite(Number(args.since))?Number(args.since):0;
+const limit=bounded(args.limit,100,1,500);
+const items=eventHistory.filter(ev=>ev.seq>since).slice(-limit);
+return[text({events:items,next:latestSeq})];
+},
+async export_har(args){
+const needle=args.contains?String(args.contains).toLowerCase():null;
+const limit=bounded(args.limit,200,1,2000);
+const rows=network().filter(entry=>!needle||`${entry.method??''} ${entry.url??''}`.toLowerCase().includes(needle)).slice(-limit);
+const har=buildHar(rows,{packageName:status()?.packageName??'app',includeBodies:args.include_bodies!==false,redactSensitive:args.redact_sensitive!==false});
+return[text({count:rows.length,har})];
+},
+async set_har_replay(args){
+if(!controls?.harReplay?.set)throw fail('HAR replay is not available on this page.');
+return[text(await controls.harReplay.set(args))];
+},
+async har_replay_status(){
+if(!controls?.harReplay?.status)throw fail('HAR replay is not available on this page.');
+return[text(await controls.harReplay.status())];
+},
 async reload(args){if(!actions?.reload)throw fail('Reload is not available on this page.');return[text(await actions.reload(args.mode==='reopen'?'reopen':'recreate'))];},
 async app_data(args){
 if(!controls?.appData)throw fail('App data is not available on this page.');
@@ -11683,7 +12123,7 @@ catch(error){return{isError:true,content:[text(`${error?.code?`[${error.code}] `
 };
 }
 
-}, new URL("./mcp-tools.js?v=eaed25920525", __base).href],
+}, new URL("./mcp-tools.js?v=cde61bcb813c", __base).href],
 "adb-commands.js": [(__e, __r, __m) => {
 __def(__e, { SERIAL: () => SERIAL, devicePath: () => devicePath, parseLogcat: () => parseLogcat, uiHierarchyXml: () => uiHierarchyXml, parseIntentArgs: () => parseIntentArgs, ADB_HELP: () => ADB_HELP, createAdb: () => createAdb });
 
@@ -12349,7 +12789,7 @@ return{stdout:'',stderr:stderr+`${error?.code?`[${error.code}] `:''}${error?.mes
 };
 }
 
-}, new URL("./adb-commands.js?v=eaed25920525", __base).href],
+}, new URL("./adb-commands.js?v=cde61bcb813c", __base).href],
 "device-identity.js": [(__e, __r, __m) => {
 __def(__e, { BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256, IDENTITY_PROPERTIES: () => IDENTITY_PROPERTIES, ABI_PROPERTY_NAMES: () => ABI_PROPERTY_NAMES, DEVICE_CPU_COUNT: () => DEVICE_CPU_COUNT, DEVICE_CPUS: () => DEVICE_CPUS, deviceCpuCount: () => deviceCpuCount, deviceCpus: () => deviceCpus, deviceCurrentCpu: () => deviceCurrentCpu, cpuListText: () => cpuListText, CPU_MASK_BYTES: () => CPU_MASK_BYTES, cpuMaskBytes: () => cpuMaskBytes, ARM64_HWCAP: () => ARM64_HWCAP, ARM64_CNTFRQ_HZ: () => ARM64_CNTFRQ_HZ, abiConfiguration: () => abiConfiguration, identityProperties: () => identityProperties, deviceProperty: () => deviceProperty, devicePropertyNames: () => devicePropertyNames, constructFingerprint: () => constructFingerprint, constructDescription: () => constructDescription, CUSTOM_IDENTITY_FIELDS: () => CUSTOM_IDENTITY_FIELDS, PROPERTY_VALUE_MAX_BYTES: () => PROPERTY_VALUE_MAX_BYTES, customIdentityFieldError: () => customIdentityFieldError, checkCustomIdentity: () => checkCustomIdentity, customIdentityProperties: () => customIdentityProperties, customIdentityFor: () => customIdentityFor, customIdentityFieldsText: () => customIdentityFieldsText, identitySummary: () => identitySummary, identityText: () => identityText, identityTraceLine: () => identityTraceLine, identityProblems: () => identityProblems });
 
@@ -12487,7 +12927,7 @@ want('ro.build.version.security_patch',get('ro.build.version.security_patch')?.m
 return problems;
 }
 
-}, new URL("./device-identity.js?v=eaed25920525", __base).href],
+}, new URL("./device-identity.js?v=cde61bcb813c", __base).href],
 "custom-identity-panel.js": [(__e, __r, __m) => {
 __def(__e, { customIdentityStatus: () => customIdentityStatus, createCustomIdentityPanel: () => createCustomIdentityPanel });
 
@@ -12524,7 +12964,7 @@ function init(){for(const field of CUSTOM_IDENTITY_FIELDS){const control=input(f
 return{read,show,write,init};
 }
 
-}, new URL("./custom-identity-panel.js?v=eaed25920525", __base).href],
+}, new URL("./custom-identity-panel.js?v=cde61bcb813c", __base).href],
 "adb-terminal.js": [(__e, __r, __m) => {
 __def(__e, { createCommandHistory: () => createCommandHistory, resultLines: () => resultLines, createAdbTerminal: () => createAdbTerminal });
 
@@ -12592,7 +13032,7 @@ root.addEventListener('toggle',()=>{if(root.open){if(!output.childElementCount)p
 return{execute,clear,focus:()=>input.focus()};
 }
 
-}, new URL("./adb-terminal.js?v=eaed25920525", __base).href],
+}, new URL("./adb-terminal.js?v=cde61bcb813c", __base).href],
 "worker-memory.js": [(__e, __r, __m) => {
 __def(__e, { workerMemoryParts: () => workerMemoryParts, workerMemoryText: () => workerMemoryText, memorySummary: () => memorySummary });
 
@@ -12642,7 +13082,7 @@ if(health?.oomCount)notes.push(`OutOfMemoryError already thrown ${health.oomCoun
 return{text:total>0?`Memory ~${mib(total)}`:'Memory',total,ratio,limited:limit!==null,level:ratio>=0.9?'high':ratio>=0.7?'warn':'ok',rows,notes};
 }
 
-}, new URL("./worker-memory.js?v=eaed25920525", __base).href],
+}, new URL("./worker-memory.js?v=cde61bcb813c", __base).href],
 "mcp-link.js": [(__e, __r, __m) => {
 __def(__e, { MCP_DEFAULT_ORIGINS: () => MCP_DEFAULT_ORIGINS, MCP_DEFAULT_PORT: () => MCP_DEFAULT_PORT, MCP_DEFAULT_URL: () => MCP_DEFAULT_URL, MCP_SERVER_NAME: () => MCP_SERVER_NAME, MCP_SCRIPT_PLACEHOLDER: () => MCP_SCRIPT_PLACEHOLDER, MCP_RETRY_STEPS: () => MCP_RETRY_STEPS, mcpBridgePort: () => mcpBridgePort, migrateMcpSettings: () => migrateMcpSettings, mcpClientConfig: () => mcpClientConfig, mcpServeCommand: () => mcpServeCommand, mcpHttpAddress: () => mcpHttpAddress, mcpAgentCommand: () => mcpAgentCommand, MCP_AGENTS: () => MCP_AGENTS, mcpAgentSetup: () => mcpAgentSetup, createMcpLink: () => createMcpLink });
 
@@ -12770,7 +13210,7 @@ get state(){return{state:S.state,message:S.message,server:S.server,calls:S.calls
 };
 }
 
-}, new URL("./mcp-link.js?v=eaed25920525", __base).href],
+}, new URL("./mcp-link.js?v=cde61bcb813c", __base).href],
 "relay-detect.js": [(__e, __r, __m) => {
 __def(__e, { RELAY_DEFAULT_PORT: () => RELAY_DEFAULT_PORT, RELAY_NAME: () => RELAY_NAME, RELAY_AUTO_BASE: () => RELAY_AUTO_BASE, RELAY_AUTO_PROXY: () => RELAY_AUTO_PROXY, localNetworkAccess: () => localNetworkAccess, probeRelay: () => probeRelay, createRelayDetector: () => createRelayDetector, effectiveProxy: () => effectiveProxy, describeProxyForTrace: () => describeProxyForTrace });
 
@@ -12833,7 +13273,7 @@ if(proxy?.source==='auto')return`Network proxy: APK Lab Relay at ${proxy.host}${
 return'Network proxy: none (no relay running on 127.0.0.1:8787, Proxy field empty): the browser fetches each URL directly, CORS applies';
 }
 
-}, new URL("./relay-detect.js?v=eaed25920525", __base).href],
+}, new URL("./relay-detect.js?v=cde61bcb813c", __base).href],
 "relay-adb.js": [(__e, __r, __m) => {
 __def(__e, { ADB_CHANNEL_VERSION: () => ADB_CHANNEL_VERSION, KIND_IN: () => KIND_IN, KIND_OUT: () => KIND_OUT, KIND_ERR: () => KIND_ERR, REANNOUNCE_MS: () => REANNOUNCE_MS, relayAdbBase: () => relayAdbBase, adbChannelUrl: () => adbChannelUrl, consoleCommand: () => consoleCommand, framebufferBytes: () => framebufferBytes, createRelayAdb: () => createRelayAdb });
 
@@ -13099,7 +13539,7 @@ get state(){return{state:S.state,serial:S.serial,name:S.name,message:S.message,r
 };
 }
 
-}, new URL("./relay-adb.js?v=eaed25920525", __base).href],
+}, new URL("./relay-adb.js?v=cde61bcb813c", __base).href],
 "plugin-net-routes.js": [(__e, __r, __m) => {
 __def(__e, { MAX_ROUTES_PER_PLUGIN: () => MAX_ROUTES_PER_PLUGIN, createPluginNetRoutes: () => createPluginNetRoutes });
 
@@ -13160,7 +13600,7 @@ vm.netRouteDecision(Number(rid),decision??{action:'continue'});return{ok:true};
 };
 }
 
-}, new URL("./plugin-net-routes.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-net-routes.js?v=cde61bcb813c", __base).href],
 "lab-modal.js": [(__e, __r, __m) => {
 __def(__e, { MODAL_SIZES: () => MODAL_SIZES, MAX_MODAL_HTML: () => MAX_MODAL_HTML, createModalHost: () => createModalHost });
 
@@ -13232,7 +13672,7 @@ yes.focus?.();
 return{open:openModal,ask,closeAll:()=>{for(const modal of[...open.values()])modal.close('code');},get count(){return open.size;}};
 }
 
-}, new URL("./lab-modal.js?v=eaed25920525", __base).href],
+}, new URL("./lab-modal.js?v=cde61bcb813c", __base).href],
 "package-modal.js": [(__e, __r, __m) => {
 __def(__e, { defaultActivity: () => defaultActivity, activityRows: () => activityRows, filterActivities: () => filterActivities, packageFacts: () => packageFacts, SEARCH_FROM: () => SEARCH_FROM, openPackageModal: () => openPackageModal });
 
@@ -13361,7 +13801,7 @@ modal.element.querySelector?.('.lab-modal')?.classList?.add('pkg-modal');
 return Object.assign(modal,{search,list,refresh:render});
 }
 
-}, new URL("./package-modal.js?v=eaed25920525", __base).href],
+}, new URL("./package-modal.js?v=cde61bcb813c", __base).href],
 "custom-screen-panel.js": [(__e, __r, __m) => {
 __def(__e, { createCustomScreenPanel: () => createCustomScreenPanel });
 
@@ -13393,7 +13833,7 @@ return checked.value??fallback;
 };
 }
 
-}, new URL("./custom-screen-panel.js?v=eaed25920525", __base).href],
+}, new URL("./custom-screen-panel.js?v=cde61bcb813c", __base).href],
 "device-fullscreen.js": [(__e, __r, __m) => {
 __def(__e, { FULLSCREEN_MAX_SCALE: () => FULLSCREEN_MAX_SCALE, createDeviceFullscreen: () => createDeviceFullscreen });
 
@@ -13429,7 +13869,7 @@ doc.addEventListener('keydown',event=>{if(isOpen()&&event.key==='Escape'&&!event
 return{open,close,isOpen};
 }
 
-}, new URL("./device-fullscreen.js?v=eaed25920525", __base).href],
+}, new URL("./device-fullscreen.js?v=cde61bcb813c", __base).href],
 "lab-side-tabs.js": [(__e, __r, __m) => {
 __def(__e, { TAB_SIDES: () => TAB_SIDES, TAB_MODES: () => TAB_MODES, TAB_TRIGGERS: () => TAB_TRIGGERS, TAB_LIMITS: () => TAB_LIMITS, TAB_MEMORY_KEY: () => TAB_MEMORY_KEY, sanitizeTabSize: () => sanitizeTabSize, sanitizeTabConfig: () => sanitizeTabConfig, resolveTabPx: () => resolveTabPx, readTabMemory: () => readTabMemory, writeTabMemory: () => writeTabMemory, surfaceBridgeMain: () => surfaceBridgeMain, surfaceBridgeScript: () => surfaceBridgeScript, createSideTabHost: () => createSideTabHost, createTabAction: () => createTabAction });
 
@@ -13704,7 +14144,7 @@ return{id:tab.id,open:tab.open,config:tab.config};
 };
 }
 
-}, new URL("./lab-side-tabs.js?v=eaed25920525", __base).href],
+}, new URL("./lab-side-tabs.js?v=cde61bcb813c", __base).href],
 "lab-drag.js": [(__e, __r, __m) => {
 __def(__e, { devicePoint: () => devicePoint, elementAtPoint: () => elementAtPoint, MAX_GHOST_IMAGE_CHARS: () => MAX_GHOST_IMAGE_CHARS, DRAG_ELEMENT_MS: () => DRAG_ELEMENT_MS, ghostImage: () => ghostImage, createDragLayer: () => createDragLayer });
 
@@ -13773,7 +14213,7 @@ cancel(){remove();},
 };
 }
 
-}, new URL("./lab-drag.js?v=eaed25920525", __base).href],
+}, new URL("./lab-drag.js?v=cde61bcb813c", __base).href],
 "lab-scroll.js": [(__e, __r, __m) => {
 __def(__e, { SCROLL_LIMITS: () => SCROLL_LIMITS, scrollSelector: () => scrollSelector, findElement: () => findElement, resolveScrollTarget: () => resolveScrollTarget, scrollRequest: () => scrollRequest, scrollGoal: () => scrollGoal, scrollResult: () => scrollResult, contentShift: () => contentShift, createLabScroll: () => createLabScroll });
 
@@ -13927,7 +14367,7 @@ return scrollResult(target,info,{reached,steps,via:target.kind==='compose'?'Scro
 };
 }
 
-}, new URL("./lab-scroll.js?v=eaed25920525", __base).href],
+}, new URL("./lab-scroll.js?v=cde61bcb813c", __base).href],
 "gl-surfaces.js": [(__e, __r, __m) => {
 __def(__e, { createGlSurfaces: () => createGlSurfaces });
 
@@ -13966,7 +14406,7 @@ stats,
 };
 }
 
-}, new URL("./gl-surfaces.js?v=eaed25920525", __base).href],
+}, new URL("./gl-surfaces.js?v=cde61bcb813c", __base).href],
 "lab-highlight.js": [(__e, __r, __m) => {
 __def(__e, { HIGHLIGHT_LIMITS: () => HIGHLIGHT_LIMITS, HIGHLIGHT_COLOR: () => HIGHLIGHT_COLOR, sanitizeHighlightStyle: () => sanitizeHighlightStyle, createHighlightLayer: () => createHighlightLayer, createHighlightAction: () => createHighlightAction });
 
@@ -14054,7 +14494,7 @@ default:throw fail('bad-args',`unknown op: ${String(args.op).slice(0,20)}`);
 };
 }
 
-}, new URL("./lab-highlight.js?v=eaed25920525", __base).href],
+}, new URL("./lab-highlight.js?v=cde61bcb813c", __base).href],
 "lab-overlays.js": [(__e, __r, __m) => {
 __def(__e, { OVERLAY_PLACEMENTS: () => OVERLAY_PLACEMENTS, OVERLAY_ALIGNS: () => OVERLAY_ALIGNS, OVERLAY_LIMITS: () => OVERLAY_LIMITS, sanitizeOverlaySize: () => sanitizeOverlaySize, sanitizeOverlayConfig: () => sanitizeOverlayConfig, frameGeometry: () => frameGeometry, pageRect: () => pageRect, placeOverlay: () => placeOverlay, overlayBridgeMain: () => overlayBridgeMain, overlayBridgeScript: () => overlayBridgeScript, createOverlayHost: () => createOverlayHost, createOverlayAction: () => createOverlayAction });
 
@@ -14299,7 +14739,7 @@ throw fail('bad-args',`Unknown tracker operation: ${op.slice(0,20)}`);
 return{overlay,track,frame:()=>host.frame()};
 }
 
-}, new URL("./lab-overlays.js?v=eaed25920525", __base).href],
+}, new URL("./lab-overlays.js?v=cde61bcb813c", __base).href],
 "deep-link-panel.js": [(__e, __r, __m) => {
 __def(__e, { DEFAULT_ACTION: () => DEFAULT_ACTION, buildDeepLinkRequest: () => buildDeepLinkRequest, describeDeepLink: () => describeDeepLink });
 
@@ -14326,7 +14766,7 @@ const alternatives=outcome.alternatives?.length?`Also matching: ${outcome.altern
 return{state:'ok',message:`${lead}: ${shortName(outcome.activity)}`,detail:[outcome.filter?`Filter: ${outcome.filter}`:'Explicit component',alternatives].filter(Boolean).join('\n')};
 }
 
-}, new URL("./deep-link-panel.js?v=eaed25920525", __base).href],
+}, new URL("./deep-link-panel.js?v=cde61bcb813c", __base).href],
 "intent-resolver.js": [(__e, __r, __m) => {
 __def(__e, { MATCH_CATEGORY: () => MATCH_CATEGORY, MATCH_ADJUSTMENT_NORMAL: () => MATCH_ADJUSTMENT_NORMAL, NO_MATCH: () => NO_MATCH, CATEGORY_DEFAULT: () => CATEGORY_DEFAULT, ACTION_VIEW: () => ACTION_VIEW, parseUri: () => parseUri, matchGlob: () => matchGlob, matchAdvancedGlob: () => matchAdvancedGlob, matchData: () => matchData, describeFilter: () => describeFilter, matchFilter: () => matchFilter, normalizeIntentRequest: () => normalizeIntentRequest, describeIntent: () => describeIntent, resolveIntent: () => resolveIntent, resolveIntentFields: () => resolveIntentFields, unresolvedMessage: () => unresolvedMessage });
 
@@ -14530,7 +14970,7 @@ if(noFilter.length)rest.push(`${noFilter.length} Activit${noFilter.length===1?'y
 return`${head}. ${close.length?`Filters with this action that did not match:\n${rows.join('\n')}`:'No filter declares this action.'}${rest.length?`\n  (${rest.join('; ')})`:''}`;
 }
 
-}, new URL("./intent-resolver.js?v=eaed25920525", __base).href],
+}, new URL("./intent-resolver.js?v=cde61bcb813c", __base).href],
 "web-audio-player.js": [(__e, __r, __m) => {
 __def(__e, { createWebAudioPlayer: () => createWebAudioPlayer });
 
@@ -14572,7 +15012,7 @@ return true;
 };
 }
 
-}, new URL("./web-audio-player.js?v=eaed25920525", __base).href],
+}, new URL("./web-audio-player.js?v=cde61bcb813c", __base).href],
 "raster-cache.js": [(__e, __r, __m) => {
 __def(__e, { PNG_PREFIX: () => PNG_PREFIX, isTrustedRasterURL: () => isTrustedRasterURL, hashRaster: () => hashRaster, createRasterSender: () => createRasterSender, createRasterReceiver: () => createRasterReceiver });
 
@@ -14711,7 +15151,7 @@ return snapshot;
 }};
 }
 
-}, new URL("./raster-cache.js?v=eaed25920525", __base).href],
+}, new URL("./raster-cache.js?v=cde61bcb813c", __base).href],
 "plugin-power.js": [(__e, __r, __m) => {
 __def(__e, { POWER_LEVELS: () => POWER_LEVELS, DEFAULT_POWER: () => DEFAULT_POWER, POWER_STORAGE_KEY: () => POWER_STORAGE_KEY, POWER: () => POWER, POWER_NOTES: () => POWER_NOTES, sanitizePower: () => sanitizePower, powerParams: () => powerParams, loadPower: () => loadPower, savePower: () => savePower, planPluginServe: () => planPluginServe, withScanDefaults: () => withScanDefaults, BATCH_QUERIES: () => BATCH_QUERIES, BATCH_MAX: () => BATCH_MAX });
 
@@ -14754,7 +15194,7 @@ return out;
 const BATCH_QUERIES=Object.freeze(['activity','viewModels','fragments','inspect','field','statics','staticField','classes','compositionLocals','methods','resourceIds']);
 const BATCH_MAX=50;
 
-}, new URL("./plugin-power.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-power.js?v=cde61bcb813c", __base).href],
 "debug-channel.js": [(__e, __r, __m) => {
 __def(__e, { DEBUG_CHANNEL_BYTES: () => DEBUG_CHANNEL_BYTES, createDebugChannelBuffer: () => createDebugChannelBuffer, sendDebugCommand: () => sendDebugCommand, SharedDebugChannel: () => SharedDebugChannel });
 
@@ -14790,7 +15230,7 @@ reply(id,outcome){try{this.post({type:'debug-reply',id,...outcome});}catch{}}
 close(){this.closed=true;}
 }
 
-}, new URL("./debug-channel.js?v=eaed25920525", __base).href],
+}, new URL("./debug-channel.js?v=cde61bcb813c", __base).href],
 "host-map.js": [(__e, __r, __m) => {
 __def(__e, { isLoopbackHost: () => isLoopbackHost, ruleKey: () => ruleKey, parseRule: () => parseRule, describeRule: () => describeRule, sanitizeHostMap: () => sanitizeHostMap, mapUrl: () => mapUrl, hostMapServesHost: () => hostMapServesHost, noteRedirect: () => noteRedirect, describeRedirects: () => describeRedirects, hostMapSummaryLines: () => hostMapSummaryLines, hitText: () => hitText });
 
@@ -14907,7 +15347,7 @@ if(pending)parts.push(`${pending} in progress`);
 return parts.join(' · ');
 }
 
-}, new URL("./host-map.js?v=eaed25920525", __base).href],
+}, new URL("./host-map.js?v=cde61bcb813c", __base).href],
 "device-profile.js": [(__e, __r, __m) => {
 __def(__e, { SCREEN_PRESETS: () => SCREEN_PRESETS, SCREEN_DENSITY: () => SCREEN_DENSITY, CUSTOM_SCREEN_LIMITS: () => CUSTOM_SCREEN_LIMITS, DEFAULT_CUSTOM_SCREEN: () => DEFAULT_CUSTOM_SCREEN, checkCustomScreen: () => checkCustomScreen, DEFAULT_DEVICE: () => DEFAULT_DEVICE, GESTURE_NAVIGATION_INSET_DP: () => GESTURE_NAVIGATION_INSET_DP, resolveDevice: () => resolveDevice });
 
@@ -14953,7 +15393,7 @@ device.fontScale=Math.min(2,Math.max(0.85,Number(device.fontScale)||1));device.a
 return Object.freeze(device);
 }
 
-}, new URL("./device-profile.js?v=eaed25920525", __base).href],
+}, new URL("./device-profile.js?v=cde61bcb813c", __base).href],
 "runtime-permissions.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_SDK: () => DEVICE_SDK, BACKGROUND_LOCATION: () => BACKGROUND_LOCATION, FINE_LOCATION: () => FINE_LOCATION, COARSE_LOCATION: () => COARSE_LOCATION, SECTIONS: () => SECTIONS, OTHER_SECTION: () => OTHER_SECTION, sectionOf: () => sectionOf, groupOf: () => groupOf, levelOf: () => levelOf, requestOf: () => requestOf, listRuntimePermissions: () => listRuntimePermissions, emptyConfig: () => emptyConfig, sanitizeConfig: () => sanitizeConfig, stateOf: () => stateOf, computeGranted: () => computeGranted, rationale: () => rationale, planRequest: () => planRequest, answerDialog: () => answerDialog, setState: () => setState, settleRequest: () => settleRequest, DEFAULT_LOCATION: () => DEFAULT_LOCATION, sanitizeLocation: () => sanitizeLocation });
 
@@ -15096,7 +15536,7 @@ if(input.accuracy!==''&&input.accuracy!==null&&accuracy>=0&&accuracy<=100000)out
 return out;
 }
 
-}, new URL("./runtime-permissions.js?v=eaed25920525", __base).href],
+}, new URL("./runtime-permissions.js?v=cde61bcb813c", __base).href],
 "gpu-raster.js": [(__e, __r, __m) => {
 __def(__e, { RENDERERS: () => RENDERERS, DEFAULT_RENDERER: () => DEFAULT_RENDERER, DEFAULT_SETTING_RENDERER: () => DEFAULT_SETTING_RENDERER, sanitizeRendererSetting: () => sanitizeRendererSetting, sanitizeRenderer: () => sanitizeRenderer, SHARED_MIN: () => SHARED_MIN, SHARED_MAX: () => SHARED_MAX, SLOW_FRAME_MS: () => SLOW_FRAME_MS, SLOW_FRAMES: () => SLOW_FRAMES, MAX_LOST_RECOVERIES: () => MAX_LOST_RECOVERIES, GpuRasterError: () => GpuRasterError, lostReason: () => lostReason, createWebGLRasterEngine: () => createWebGLRasterEngine, GpuRasterController: () => GpuRasterController, dropBackendRasters: () => dropBackendRasters, bitmapRasterUsable: () => bitmapRasterUsable });
 
@@ -15351,7 +15791,7 @@ return dropped;
 }
 const bitmapRasterUsable=(runtime,value)=>value?.kind==='bitmap-raster'&&((value.bitmap?.width??0)>0||!!runtime.displayRasterHeld?.(value.rasterId));
 
-}, new URL("./gpu-raster.js?v=eaed25920525", __base).href],
+}, new URL("./gpu-raster.js?v=cde61bcb813c", __base).href],
 "tcp-tunnel.js": [(__e, __r, __m) => {
 __def(__e, { tunnelEndpoint: () => tunnelEndpoint, openTunnelSession: () => openTunnelSession });
 
@@ -15401,7 +15841,7 @@ else connect();
 return session;
 }
 
-}, new URL("./tcp-tunnel.js?v=eaed25920525", __base).href],
+}, new URL("./tcp-tunnel.js?v=cde61bcb813c", __base).href],
 "google-ads-config.js": [(__e, __r, __m) => {
 __def(__e, { AD_FORMATS: () => AD_FORMATS, AD_FORMAT_LABELS: () => AD_FORMAT_LABELS, AD_LOAD_ERRORS: () => AD_LOAD_ERRORS, AD_SHOW_ERRORS: () => AD_SHOW_ERRORS, AD_INSPECTOR_ERRORS: () => AD_INSPECTOR_ERRORS, AD_PRECISION_TYPES: () => AD_PRECISION_TYPES, ADS_DOMAIN: () => ADS_DOMAIN, DEFAULT_AD_ID: () => DEFAULT_AD_ID, MAX_AD_RULES: () => MAX_AD_RULES, MAX_AD_LATENCY_MS: () => MAX_AD_LATENCY_MS, MAX_AD_COUNTDOWN_SEC: () => MAX_AD_COUNTDOWN_SEC, newAdRuleId: () => newAdRuleId, defaultFormatConfig: () => defaultFormatConfig, defaultAdsConfig: () => defaultAdsConfig, defaultAdRule: () => defaultAdRule, sanitizeAdRule: () => sanitizeAdRule, sanitizeAdsConfig: () => sanitizeAdsConfig, ADS_PRESETS: () => ADS_PRESETS, applyAdsPreset: () => applyAdsPreset, matchesAdUnitPattern: () => matchesAdUnitPattern, resolveAdPlan: () => resolveAdPlan, adsBadgeSummary: () => adsBadgeSummary });
 
@@ -15872,7 +16312,7 @@ if(runtimeState?.counters?.loads)parts.push(`${runtimeState.counters.loads} req`
 return parts.join(' · ');
 }
 
-}, new URL("./google-ads-config.js?v=eaed25920525", __base).href],
+}, new URL("./google-ads-config.js?v=cde61bcb813c", __base).href],
 "time-breakdown.js": [(__e, __r, __m) => {
 __def(__e, { clockNow: () => clockNow, BUCKET: () => BUCKET, BUCKET_COUNT: () => BUCKET_COUNT, BUCKET_KEYS: () => BUCKET_KEYS, inBucket: () => inBucket, bucketsText: () => bucketsText, TIME_SAMPLE_CROSSINGS: () => TIME_SAMPLE_CROSSINGS, overheadNow: () => overheadNow, measurementOverhead: () => measurementOverhead, TimeBreakdown: () => TimeBreakdown, timeReport: () => timeReport, createLoadTiming: () => createLoadTiming, loadTimingText: () => loadTimingText });
 
@@ -16062,7 +16502,7 @@ finish(){close();return{totalMs:Math.round(last-started),phases:[...phases].map(
 }
 const loadTimingText=timing=>timing?`APK load: ${timing.totalMs} ms (${timing.phases.slice(0,8).map(([phase,ms])=>`${phase} ${ms} ms`).join(', ')})`:'';
 
-}, new URL("./time-breakdown.js?v=eaed25920525", __base).href],
+}, new URL("./time-breakdown.js?v=cde61bcb813c", __base).href],
 "shared-storage.js": [(__e, __r, __m) => {
 __def(__e, { MAX_FILES: () => MAX_FILES, MAX_FILE_BYTES: () => MAX_FILE_BYTES, MAX_TOTAL_BYTES: () => MAX_TOTAL_BYTES, PICK_IMAGES_MAX_LIMIT: () => PICK_IMAGES_MAX_LIMIT, ACTION: () => ACTION, EXTRA: () => EXTRA, AUTHORITY: () => AUTHORITY, PICKER_PREFIX: () => PICKER_PREFIX, SYSTEM_PICKERS: () => SYSTEM_PICKERS, kindOf: () => kindOf, directoryOf: () => directoryOf, readPermissionFor: () => readPermissionFor, mimeMatches: () => mimeMatches, mimeMatchesAny: () => mimeMatchesAny, extensionOf: () => extensionOf, titleOf: () => titleOf, safeName: () => safeName, uniqueName: () => uniqueName, fileRecord: () => fileRecord, pickerSpec: () => pickerSpec, pickerCandidates: () => pickerCandidates, settleSelection: () => settleSelection, uriFor: () => uriFor, parseStorageUri: () => parseStorageUri, QuerySyntaxError: () => QuerySyntaxError, compileSelection: () => compileSelection, parseSortOrder: () => parseSortOrder, sortRows: () => sortRows });
 
@@ -16274,7 +16714,7 @@ const sorted=order.keys.length?[...rows].sort((a,b)=>{for(const key of order.key
 return order.limit===null?sorted.slice(order.offset):sorted.slice(order.offset,order.offset+order.limit);
 }
 
-}, new URL("./shared-storage.js?v=eaed25920525", __base).href],
+}, new URL("./shared-storage.js?v=cde61bcb813c", __base).href],
 "camera-source.js": [(__e, __r, __m) => {
 __def(__e, { SOURCE_KINDS: () => SOURCE_KINDS, drawTestPattern: () => drawTestPattern, createCameraSource: () => createCameraSource });
 
@@ -16378,7 +16818,7 @@ dispose(){release();},
 return api;
 }
 
-}, new URL("./camera-source.js?v=eaed25920525", __base).href],
+}, new URL("./camera-source.js?v=cde61bcb813c", __base).href],
 "camera-frames.js": [(__e, __r, __m) => {
 __def(__e, { LENS_FACING_FRONT: () => LENS_FACING_FRONT, LENS_FACING_BACK: () => LENS_FACING_BACK, FORMAT: () => FORMAT, SENSOR_ARRAY: () => SENSOR_ARRAY, STREAM_SIZES: () => STREAM_SIZES, CAMERAS: () => CAMERAS, cameraById: () => cameraById, supportsSize: () => supportsSize, roundStreamSize: () => roundStreamSize, testPatternRGBA: () => testPatternRGBA, rgbaToYuv420: () => rgbaToYuv420, scaleRGBA: () => scaleRGBA, rotateRGBA: () => rotateRGBA, inlineThumbnailSize: () => inlineThumbnailSize, exifOrientation: () => exifOrientation, withExifOrientation: () => withExifOrientation, meanLuma: () => meanLuma });
 
@@ -16452,7 +16892,7 @@ return out;
 }
 function meanLuma(y){let sum=0;for(let i=0;i<y.length;i++)sum+=y[i];return y.length?sum/y.length:0;}
 
-}, new URL("./camera-frames.js?v=eaed25920525", __base).href],
+}, new URL("./camera-frames.js?v=cde61bcb813c", __base).href],
 "media-codec-backend.js": [(__e, __r, __m) => {
 __def(__e, { AVC_PROFILE: () => AVC_PROFILE, AVC_LEVEL: () => AVC_LEVEL, avcLevelFor: () => avcLevelFor, avcCodecFor: () => avcCodecFor, probeWebCodecs: () => probeWebCodecs, createWebCodecsBackend: () => createWebCodecsBackend });
 
@@ -16518,7 +16958,7 @@ return{width,height,rgba:new Uint8Array(context.getImageData(0,0,width,height).d
 };
 }
 
-}, new URL("./media-codec-backend.js?v=eaed25920525", __base).href],
+}, new URL("./media-codec-backend.js?v=cde61bcb813c", __base).href],
 "media-mp4.js": [(__e, __r, __m) => {
 __def(__e, { NAL: () => NAL, nalType: () => nalType, splitAnnexB: () => splitAnnexB, joinAnnexB: () => joinAnnexB, lengthPrefixed: () => lengthPrefixed, splitLengthPrefixed: () => splitLengthPrefixed, avcConfigurationRecord: () => avcConfigurationRecord, parseAvcConfigurationRecord: () => parseAvcConfigurationRecord, avcCodecString: () => avcCodecString, createMp4Writer: () => createMp4Writer });
 
@@ -16602,7 +17042,7 @@ flushHeld(null);muxer.finalize();state.finished=true;
 };
 }
 
-}, new URL("./media-mp4.js?v=eaed25920525", __base).href],
+}, new URL("./media-mp4.js?v=cde61bcb813c", __base).href],
 "method-overrides.js": [(__e, __r, __m) => {
 __def(__e, { smaliTypeToJava: () => smaliTypeToJava, parseMethodSpec: () => parseMethodSpec, parseReturnValue: () => parseReturnValue, HOOK_KINDS: () => HOOK_KINDS, PAGE_OWNER: () => PAGE_OWNER, hookRegistry: () => hookRegistry, updateHooks: () => updateHooks, hookOn: () => hookOn, hookDetail: () => hookDetail, applyMethodOverrides: () => applyMethodOverrides, RUN_BODY: () => RUN_BODY, setMethodInterceptor: () => setMethodInterceptor, setMethodInterceptors: () => setMethodInterceptors, setMethodInterceptorMap: () => setMethodInterceptorMap, hookedMethodKeys: () => hookedMethodKeys, overrideHit: () => overrideHit, hookCall: () => hookCall, describeMethodOverrides: () => describeMethodOverrides, overrideSummaryLines: () => overrideSummaryLines, searchMethods: () => searchMethods, returnTypesOf: () => returnTypesOf });
 
@@ -16876,7 +17316,7 @@ if(cls)for(const nameSig of cls.methods.keys())if(nameSig.startsWith(prefix))out
 return out;
 }
 
-}, new URL("./method-overrides.js?v=eaed25920525", __base).href],
+}, new URL("./method-overrides.js?v=cde61bcb813c", __base).href],
 "microg-apis.js": [(__e, __r, __m) => {
 __def(__e, { MICROG_APIS: () => MICROG_APIS, MICROG_API_STATE_LABELS: () => MICROG_API_STATE_LABELS });
 
@@ -16905,7 +17345,7 @@ const MICROG_APIS=Object.freeze([
 ]);
 const MICROG_API_STATE_LABELS=Object.freeze({works:'works',stub:'microG stub',fails:'explicit failure',online:'needs a server (off by default)'});
 
-}, new URL("./microg-apis.js?v=eaed25920525", __base).href],
+}, new URL("./microg-apis.js?v=cde61bcb813c", __base).href],
 "ignored-activities.js": [(__e, __r, __m) => {
 __def(__e, { activityDescriptor: () => activityDescriptor, applyIgnoredActivities: () => applyIgnoredActivities, ignoreActivityStart: () => ignoreActivityStart, describeIgnoredActivities: () => describeIgnoredActivities, ignoredActivitiesLine: () => ignoredActivitiesLine });
 
@@ -16958,7 +17398,7 @@ const list=[...active.values()],starts=list.reduce((sum,record)=>sum+record.hits
 return`Ignored activities ACTIVE: ${list.length} (${starts} ${starts===1?'launch discarded':'launches discarded'}): ${list.map(record=>`${record.name} ×${record.hits}`).join(', ')}`;
 }
 
-}, new URL("./ignored-activities.js?v=eaed25920525", __base).href],
+}, new URL("./ignored-activities.js?v=cde61bcb813c", __base).href],
 "list-rows.js": [(__e, __r, __m) => {
 __def(__e, { closeRowMenu: () => closeRowMenu, openRowMenu: () => openRowMenu, listRow: () => listRow, detailList: () => detailList });
 
@@ -17036,14 +17476,15 @@ dl.append(dt,dd);
 return dl;
 }
 
-}, new URL("./list-rows.js?v=eaed25920525", __base).href],
+}, new URL("./list-rows.js?v=cde61bcb813c", __base).href],
 "endpoint-mocks.js": [(__e, __r, __m) => {
-__def(__e, { MOCK_METHODS: () => MOCK_METHODS, MAX_MOCKS: () => MAX_MOCKS, MAX_BODY_BYTES: () => MAX_BODY_BYTES, MAX_DELAY_MS: () => MAX_DELAY_MS, MAX_HEADERS: () => MAX_HEADERS, STORAGE_PREFIX: () => STORAGE_PREFIX, EXPORT_FORMAT: () => EXPORT_FORMAT, HOST_PATTERN: () => HOST_PATTERN, IPV6: () => IPV6, newMockId: () => newMockId, defaultMock: () => defaultMock, normalizeMock: () => normalizeMock, parsePattern: () => parsePattern, sameQuery: () => sameQuery, gunzip: () => gunzip, bytesToBase64: () => bytesToBase64, validateMock: () => validateMock, mockMatches: () => mockMatches, matchEndpointMock: () => matchEndpointMock, mockServesHost: () => mockServesHost, mockLabel: () => mockLabel, applyEndpointMocks: () => applyEndpointMocks, noteMockHit: () => noteMockHit, describeEndpointMocks: () => describeEndpointMocks, endpointMockSummaryLines: () => endpointMockSummaryLines, loadMocks: () => loadMocks, saveMocks: () => saveMocks });
+__def(__e, { MOCK_METHODS: () => MOCK_METHODS, MOCK_MODES: () => MOCK_MODES, MAX_MOCKS: () => MAX_MOCKS, MAX_BODY_BYTES: () => MAX_BODY_BYTES, MAX_DELAY_MS: () => MAX_DELAY_MS, MAX_HEADERS: () => MAX_HEADERS, STORAGE_PREFIX: () => STORAGE_PREFIX, EXPORT_FORMAT: () => EXPORT_FORMAT, HOST_PATTERN: () => HOST_PATTERN, IPV6: () => IPV6, newMockId: () => newMockId, applyJsonMergePatch: () => applyJsonMergePatch, defaultMock: () => defaultMock, normalizeMock: () => normalizeMock, parsePattern: () => parsePattern, sameQuery: () => sameQuery, gunzip: () => gunzip, bytesToBase64: () => bytesToBase64, validateMock: () => validateMock, mockMatches: () => mockMatches, matchEndpointMock: () => matchEndpointMock, mockServesHost: () => mockServesHost, mockLabel: () => mockLabel, applyEndpointMocks: () => applyEndpointMocks, noteMockHit: () => noteMockHit, describeEndpointMocks: () => describeEndpointMocks, endpointMockSummaryLines: () => endpointMockSummaryLines, loadMocks: () => loadMocks, saveMocks: () => saveMocks });
 
 const { inflateRaw } = __r("inflate.js");
 const { REASONS } = __r("virtual-http-socket.js");
 const { utf8Length } = __r("json-tools.js");
 const MOCK_METHODS=['ANY','GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'];
+const MOCK_MODES=['replace','json-patch'];
 const MAX_MOCKS=50,MAX_BODY_BYTES=32*1024*1024,MAX_DELAY_MS=600000,MAX_HEADERS=64;
 const STORAGE_PREFIX='apkweb-endpoint-mocks-v1:';
 const EXPORT_FORMAT='apkweb-endpoint-mocks';
@@ -17058,8 +17499,18 @@ function newMockId(){
 try{if(typeof globalThis.crypto?.randomUUID==='function')return'm-'+globalThis.crypto.randomUUID().slice(0,13);}catch{}
 return`m-${Date.now().toString(36)}-${(++counter).toString(36)}`;
 }
+const isPlainObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+function applyJsonMergePatch(target,patch){
+if(!isPlainObject(patch))return structuredClone(patch);
+const out=isPlainObject(target)?structuredClone(target):{};
+for(const[key,value]of Object.entries(patch)){
+if(value===null)delete out[key];
+else out[key]=applyJsonMergePatch(out[key],value);
+}
+return out;
+}
 function defaultMock(){
-return{id:newMockId(),enabled:true,name:'',method:'ANY',url:'',query:'ignore',bodyContains:'',status:200,reason:'',headers:[{name:'Content-Type',value:'application/json'}],body:'',bodyBase64:null,bodyFile:'',delayMs:0};
+return{id:newMockId(),enabled:true,name:'',mode:'replace',method:'ANY',url:'',query:'ignore',bodyContains:'',status:200,reason:'',headers:[{name:'Content-Type',value:'application/json'}],body:'',bodyBase64:null,bodyFile:'',delayMs:0};
 }
 function headerRows(value){
 if(Array.isArray(value))return value.slice(0,MAX_HEADERS*2).map(item=>Array.isArray(item)?{name:String(item[0]??''),value:String(item[1]??'')}:{name:String(item?.name??''),value:String(item?.value??'')});
@@ -17070,7 +17521,7 @@ function normalizeMock(raw){
 const r=raw&&typeof raw==='object'?raw:{},text=(v,max)=>String(v??'').slice(0,max);
 return{
 id:typeof r.id==='string'&&/^[\w-]{1,40}$/.test(r.id)?r.id:newMockId(),
-enabled:r.enabled!==false,name:text(r.name,120),method:text(r.method??'ANY',20).trim().toUpperCase()||'ANY',url:text(r.url,4000).trim(),
+enabled:r.enabled!==false,name:text(r.name,120),mode:r.mode===undefined||r.mode==='replace'?'replace':r.mode==='json-patch'?'json-patch':text(r.mode,32),method:text(r.method??'ANY',20).trim().toUpperCase()||'ANY',url:text(r.url,4000).trim(),
 query:r.query==='exact'?'exact':r.query===undefined||r.query==='ignore'?'ignore':text(r.query,20),bodyContains:text(r.bodyContains,2000),
 status:r.status??200,reason:text(r.reason,200),headers:headerRows(r.headers),
 body:text(r.body,MAX_BODY_BYTES+1),bodyBase64:typeof r.bodyBase64==='string'&&r.bodyBase64?r.bodyBase64.slice(0,Math.ceil(MAX_BODY_BYTES*4/3)+8):null,bodyFile:text(r.bodyFile,200),
@@ -17135,6 +17586,7 @@ return globalThis.btoa(binary);
 }
 function validateMock(input,{checkBody=true,bodyBytes=null}={}){
 const mock=normalizeMock(input),errors=[],warnings=[],error=(field,message)=>errors.push({field,message}),warn=(field,message)=>warnings.push({field,message});
+if(!MOCK_MODES.includes(mock.mode))error('mode',`Invalid mode: use ${MOCK_MODES.join(' or ')}.`);
 if(!MOCK_METHODS.includes(mock.method))error('method',`Invalid method: use ${MOCK_METHODS.join(', ')}.`);
 const pattern=parsePattern(mock.url);if(pattern.error)error('url',pattern.error);
 if(mock.query!=='ignore'&&mock.query!=='exact')error('query','Invalid query mode: use "ignore" or "exact".');
@@ -17159,7 +17611,16 @@ else if(checkBody)body=encoder.encode(mock.body);
 const bodyLength=mock.bodyBase64||checkBody?body.length:bodyBytes??utf8Length(mock.body);
 if(bodyLength>MAX_BODY_BYTES)error('body',`The body is larger than ${MAX_BODY_BYTES/1048576} MiB.`);
 const contentType=header('content-type')[0]??'';
-if(checkBody&&/json/i.test(contentType)&&!mock.bodyBase64&&mock.body.trim()){try{JSON.parse(mock.body);}catch(e){warn('body',`The body is not valid JSON (Content-Type ${contentType}): ${String(e?.message??e).slice(0,120)}. It will be sent anyway.`);}}
+let parsedPatch=null;
+if(mock.mode==='json-patch'){
+if(mock.bodyBase64)error('body','JSON Merge Patch requires a JSON text body, not a binary file.');
+else if(checkBody){
+const rawPatch=mock.body.trim()||'{}';
+try{parsedPatch=JSON.parse(rawPatch);}catch(e){error('body',`JSON Merge Patch body is not valid JSON: ${String(e?.message??e).slice(0,120)}.`);}
+}
+}else if(checkBody&&/json/i.test(contentType)&&!mock.bodyBase64&&mock.body.trim()){
+try{JSON.parse(mock.body);}catch(e){warn('body',`The body is not valid JSON (Content-Type ${contentType}): ${String(e?.message??e).slice(0,120)}. It will be sent anyway.`);}
+}
 if((status===204||status===304)&&bodyLength)warn('body',`${status} responses have no body: the configured body is not sent.`);
 const encodings=header('content-encoding').join(',').split(',').map(v=>v.trim().toLowerCase()).filter(v=>v&&v!=='identity');
 let delivered=body,decoded=false;
@@ -17177,7 +17638,7 @@ let out=decoded?headers.filter(([name])=>!['content-encoding','content-length'].
 if(!decoded&&!lengths.length&&status!==204&&status!==304)out=[...out,['Content-Length',String(body.length)]];
 return{
 errors,warnings,mock,bodyBytes:bodyLength,
-compiled:{method:mock.method,pattern,query:mock.query,bodyContains:mock.bodyContains,response:{status,reason:mock.reason.trim()||REASONS[status]||'',headers:out,body:status===204||status===304?new Uint8Array(0):delivered,delayMs}},
+compiled:{mode:mock.mode,method:mock.method,pattern,query:mock.query,bodyContains:mock.bodyContains,response:{status,reason:mock.reason.trim()||REASONS[status]||'',headers:out,body:status===204||status===304?new Uint8Array(0):delivered,delayMs,...(mock.mode==='json-patch'?{patch:parsedPatch}:{})}},
 };
 }
 function mockMatches(compiled,request){
@@ -17202,6 +17663,7 @@ function mockServesHost(records,host,port=null,{hostless=true}={}){
 const name=String(host??'').toLowerCase().replace(/^\[|\]$/g,'');
 for(const record of records??[]){
 const pattern=record.compiled?.pattern;if(!pattern)continue;
+if(record.compiled?.mode==='json-patch')continue;
 if(!pattern.host){if(hostless)return true;continue;}
 const hostOk=pattern.hostRe?pattern.hostRe.test(name):pattern.host.replace(/^\[|\]$/g,'')===name;
 if(hostOk&&(pattern.port===null||port===null||pattern.port===Number(port)))return true;
@@ -17250,7 +17712,7 @@ function saveMocks(pkg,mocks,storage=undefined){
 try{const store=storage===undefined?globalThis.localStorage:storage;if(!store)return false;store.setItem(STORAGE_PREFIX+pkg,JSON.stringify(mocks.map(normalizeMock)));return true;}catch{return false;}
 }
 
-}, new URL("./endpoint-mocks.js?v=eaed25920525", __base).href],
+}, new URL("./endpoint-mocks.js?v=cde61bcb813c", __base).href],
 "code-editor.js": [(__e, __r, __m) => {
 __def(__e, { LARGE_CHARS: () => LARGE_CHARS, PREVIEW_CHARS: () => PREVIEW_CHARS, LONG_LINE: () => LONG_LINE, CHECK_DELAY_MS: () => CHECK_DELAY_MS, SLICE_CHARS: () => SLICE_CHARS, formatBytes: () => formatBytes, editKey: () => editKey, createCodeEditor: () => createCodeEditor });
 
@@ -17508,7 +17970,7 @@ area.closest?.('.ce')?.setAttribute?.('data-lang',language);
 return api;
 }
 
-}, new URL("./code-editor.js?v=eaed25920525", __base).href],
+}, new URL("./code-editor.js?v=cde61bcb813c", __base).href],
 "mock-body-store.js": [(__e, __r, __m) => {
 __def(__e, { INLINE_BODY_CHARS: () => INLINE_BODY_CHARS, DB_NAME: () => DB_NAME, STORE: () => STORE, splitForStorage: () => splitForStorage, createBodyStore: () => createBodyStore });
 
@@ -17543,7 +18005,7 @@ for(const key of keys)if(String(key).startsWith(`${pkg}\u0000`)&&!wanted.has(key
 };
 }
 
-}, new URL("./mock-body-store.js?v=eaed25920525", __base).href],
+}, new URL("./mock-body-store.js?v=cde61bcb813c", __base).href],
 "json-tools.js": [(__e, __r, __m) => {
 __def(__e, { utf8Length: () => utf8Length, createJsonScanner: () => createJsonScanner, checkJson: () => checkJson, createJsonFormatter: () => createJsonFormatter, formatJson: () => formatJson, runSteps: () => runSteps, tokenizeJsonLine: () => tokenizeJsonLine, matchBracketJson: () => matchBracketJson, positionOf: () => positionOf });
 
@@ -17765,7 +18227,324 @@ for(let i=text.indexOf('\n');i>=0&&i<offset;i=text.indexOf('\n',i+1)){line++;sta
 return{line,col:offset-start+1};
 }
 
-}, new URL("./json-tools.js?v=eaed25920525", __base).href],
+}, new URL("./json-tools.js?v=cde61bcb813c", __base).href],
+"har-replay.js": [(__e, __r, __m) => {
+__def(__e, { MAX_HAR_ENTRIES: () => MAX_HAR_ENTRIES, UNMATCHED_POLICIES: () => UNMATCHED_POLICIES, TIMING_MODES: () => TIMING_MODES, canonicalUrlKey: () => canonicalUrlKey, parseHarReplay: () => parseHarReplay, harDocumentFromNetlog: () => harDocumentFromNetlog, applyHarReplay: () => applyHarReplay, matchHarReplay: () => matchHarReplay, harReplayServesHost: () => harReplayServesHost, describeHarReplay: () => describeHarReplay, harReplaySummaryLines: () => harReplaySummaryLines });
+
+const { REASONS } = __r("virtual-http-socket.js");
+const { SENSITIVE_HEADERS, redactHarHeaders } = __r("netlog.js");
+const MAX_HAR_ENTRIES=2000;
+const UNMATCHED_POLICIES=['passthrough','fail','error'];
+const TIMING_MODES=['none','recorded'];
+const MAX_REPLAY_DELAY_MS=30000;
+const MAX_UNMATCHED_LOG=50;
+const SKIP_RESPONSE_HEADERS=new Set(['content-encoding','content-length','transfer-encoding','connection','keep-alive']);
+const encoder=new TextEncoder();
+const decoder=new TextDecoder('utf-8',{fatal:false});
+function base64ToBytes(text){
+if(typeof globalThis.atob!=='function')throw new Error('base64 decoding unavailable');
+const binary=globalThis.atob(String(text).replace(/\s+/g,'')),out=new Uint8Array(binary.length);
+for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);
+return out;
+}
+function canonicalUrlKey(urlString,{ignoreQuery=[],dropQuery=false}={}){
+let u;
+try{u=new URL(String(urlString??''));}catch{return String(urlString??'').trim();}
+const protocol=u.protocol.toLowerCase();
+const host=u.hostname.toLowerCase();
+const defaultPort=protocol==='https:'?'443':protocol==='http:'?'80':'';
+const port=u.port&&u.port!==defaultPort?`:${u.port}`:'';
+const pathname=u.pathname||'/';
+if(dropQuery)return`${protocol}//${host}${port}${pathname}`;
+const ignored=new Set((ignoreQuery??[]).map(name=>String(name).trim().toLowerCase()).filter(Boolean));
+const pairs=[];
+for(const[key,value]of u.searchParams){
+if(ignored.has(key.toLowerCase()))continue;
+pairs.push([key,value]);
+}
+pairs.sort((a,b)=>(a[0]<b[0]?-1:a[0]>b[0]?1:a[1]<b[1]?-1:a[1]>b[1]?1:0));
+const query=pairs.length?'?'+pairs.map(([k,v])=>`${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&'):'';
+return`${protocol}//${host}${port}${pathname}${query}`;
+}
+function normalizeHeaderPairs(rawHeaders){
+const out=[];
+if(!Array.isArray(rawHeaders))return out;
+for(const item of rawHeaders){
+const name=String(Array.isArray(item)?item[0]:item?.name??'').trim();
+const value=String(Array.isArray(item)?item[1]:item?.value??'');
+if(!name||name.startsWith(':')||/[\r\n\0]/.test(name)||/[\r\n\0]/.test(value))continue;
+out.push([name,value]);
+}
+return out;
+}
+function parseHarReplay(input,{maxEntries=MAX_HAR_ENTRIES}={}){
+let doc=input;
+if(typeof input==='string'){
+if(!input.trim())return{ok:false,error:'HAR input is empty.'};
+try{doc=JSON.parse(input);}catch(error){return{ok:false,error:`Invalid HAR JSON: ${String(error?.message??error).slice(0,120)}`};}
+}
+if(!doc||typeof doc!=='object'||!doc.log||!Array.isArray(doc.log.entries)){
+return{ok:false,error:'Expected a HAR 1.2 document with log.entries array.'};
+}
+const entries=[],hosts=new Set(),warnings=[];
+let skipped=0;
+for(const raw of doc.log.entries){
+if(entries.length>=maxEntries){
+warnings.push(`Entry limit (${maxEntries}) reached; remaining entries skipped.`);
+break;
+}
+const req=raw?.request,res=raw?.response;
+const rawUrl=String(req?.url??'').trim();
+let parsedUrl;
+try{parsedUrl=new URL(rawUrl);}catch{skipped++;continue;}
+if(parsedUrl.protocol!=='http:'&&parsedUrl.protocol!=='https:'){skipped++;continue;}
+const status=Number(res?.status);
+if(!Number.isInteger(status)||status<100||status>599){skipped++;continue;}
+const method=String(req?.method??'GET').trim().toUpperCase()||'GET';
+const content=res?.content??{};
+let body=new Uint8Array(0);
+if(typeof content.text==='string'&&content.text.length>0&&status!==204&&status!==304){
+if(String(content.encoding??'').toLowerCase()==='base64'){
+try{body=base64ToBytes(content.text);}catch{
+warnings.push(`Skipped invalid base64 body for ${method} ${rawUrl}.`);
+body=new Uint8Array(0);
+}
+}else{
+body=encoder.encode(content.text);
+}
+}
+const headers=normalizeHeaderPairs(res?.headers).filter(([name])=>!SKIP_RESPONSE_HEADERS.has(name.toLowerCase()));
+if(!headers.some(([name])=>name.toLowerCase()==='content-type')&&typeof content.mimeType==='string'&&content.mimeType&&content.mimeType!=='x-unknown'){
+headers.push(['Content-Type',content.mimeType]);
+}
+if(status!==204&&status!==304)headers.push(['Content-Length',String(body.length)]);
+const rawTime=Number(raw?.time);
+const timeMs=Number.isFinite(rawTime)&&rawTime>0?Math.min(MAX_REPLAY_DELAY_MS,Math.round(rawTime)):0;
+const reason=String(res?.statusText??'').trim()||REASONS[status]||'';
+const requestBody=typeof req?.postData?.text==='string'?req.postData.text:null;
+hosts.add(parsedUrl.hostname.toLowerCase());
+if(parsedUrl.port)hosts.add(`${parsedUrl.hostname.toLowerCase()}:${parsedUrl.port}`);
+entries.push({method,url:rawUrl,status,reason,headers,body,requestBody,timeMs});
+}
+if(!entries.length)return{ok:false,error:'HAR document contains no replayable HTTP(S) responses.'};
+return{ok:true,entries,skipped,hosts:[...hosts],warnings};
+}
+function harDocumentFromNetlog(entries,{packageName='',redactSensitive=true,redactHeaders=null}={}){
+const redactSet=redactSensitive?new Set([...SENSITIVE_HEADERS,...(redactHeaders??[]).map(h=>String(h).toLowerCase())]):null;
+const formatHeaders=headers=>redactSet?redactHarHeaders(headers,redactSet):(headers??[]).map(([name,value])=>({name:String(name),value:String(value)}));
+const harEntries=[];
+for(const entry of entries??[]){
+if(!entry||entry.outcome!=='response'||!Number.isInteger(entry.status))continue;
+if(!/^https?:\/\//i.test(String(entry.url??'')))continue;
+const reqContentType=(entry.requestHeaders??[]).find(([name])=>String(name).toLowerCase()==='content-type')?.[1]??'';
+const request={
+method:entry.method??'GET',
+url:entry.url,
+httpVersion:'HTTP/1.1',
+cookies:[],
+headers:formatHeaders(entry.requestHeaders),
+queryString:(()=>{try{return[...new URL(entry.url).searchParams].map(([name,value])=>({name,value}));}catch{return[];}})(),
+headersSize:-1,
+bodySize:entry.requestBytes??0,
+};
+if(typeof entry.requestBody==='string'&&entry.requestBody.length>0){
+request.postData={mimeType:reqContentType.split(';')[0].trim()||'text/plain',text:entry.requestBody};
+}
+const content={size:entry.responseBytes??0,mimeType:String(entry.contentType??'').split(';')[0].trim()||'x-unknown'};
+if(typeof entry.responseBody==='string'&&entry.responseBody.length>0)content.text=entry.responseBody;
+harEntries.push({
+startedDateTime:new Date(entry.wall??Date.now()).toISOString(),
+time:Number.isFinite(entry.durationMs)?entry.durationMs:0,
+request,
+response:{
+status:entry.status,
+statusText:String(entry.reason??REASONS[entry.status]??''),
+httpVersion:'HTTP/1.1',
+cookies:[],
+headers:formatHeaders(entry.responseHeaders),
+content,
+redirectURL:(entry.responseHeaders??[]).find(([name])=>String(name).toLowerCase()==='location')?.[1]??'',
+headersSize:-1,
+bodySize:entry.responseBytes??0,
+},
+cache:{},
+timings:{send:0,wait:Math.max(Number(entry.durationMs)||0,0),receive:0},
+});
+}
+return{
+log:{
+version:'1.2',
+creator:{name:'APK Web Lab',version:'1'},
+comment:`${packageName?`${packageName}; `:''}captured for HAR replay${redactSensitive?' (sensitive headers redacted)':''}`,
+entries:harEntries,
+},
+};
+}
+function emptyStatus(){
+return{active:false,name:'',count:0,hits:0,unmatched:0,unmatchedPolicy:'passthrough',looseQuery:false,timing:'none',unmatchedEntries:[],hosts:[],warnings:[]};
+}
+function applyHarReplay(runtime,rawConfig){
+const platform=runtime?.platform;
+if(!platform)return emptyStatus();
+if(!rawConfig||rawConfig.enabled===false){
+platform.harReplay=null;
+return emptyStatus();
+}
+let parsed;
+if(Array.isArray(rawConfig.entries)){
+const hosts=new Set();
+const normalized=rawConfig.entries.map(item=>{
+try{
+const u=new URL(String(item.url));
+hosts.add(u.hostname.toLowerCase());
+if(u.port)hosts.add(`${u.hostname.toLowerCase()}:${u.port}`);
+}catch{}
+const body=item.body instanceof Uint8Array?item.body:typeof item.body==='string'?encoder.encode(item.body):new Uint8Array(0);
+return{
+method:String(item.method??'GET').toUpperCase(),
+url:String(item.url??''),
+status:Number(item.status??200),
+reason:String(item.reason??REASONS[item.status]??''),
+headers:Array.isArray(item.headers)?item.headers.map(([n,v])=>[String(n),String(v)]):[],
+body,
+requestBody:typeof item.requestBody==='string'?item.requestBody:null,
+timeMs:Number.isFinite(Number(item.timeMs))?Math.max(0,Math.min(MAX_REPLAY_DELAY_MS,Math.round(Number(item.timeMs)))):0,
+};
+});
+parsed=normalized.length?{ok:true,entries:normalized,skipped:0,hosts:[...hosts],warnings:[]}:{ok:false,error:'HAR replay has no entries.'};
+}else if(rawConfig.har!==undefined&&rawConfig.har!==null&&rawConfig.har!==''){
+parsed=parseHarReplay(rawConfig.har);
+}else{
+platform.harReplay=null;
+return emptyStatus();
+}
+if(!parsed.ok){
+platform.harReplay=null;
+return{...emptyStatus(),error:parsed.error};
+}
+const ignoreQuery=(Array.isArray(rawConfig.ignoreQuery)?rawConfig.ignoreQuery:typeof rawConfig.ignoreQuery==='string'?rawConfig.ignoreQuery.split(/[,\s]+/):[])
+.map(v=>String(v).trim()).filter(Boolean);
+const unmatched=UNMATCHED_POLICIES.includes(rawConfig.unmatched)?rawConfig.unmatched:'passthrough';
+const timing=TIMING_MODES.includes(rawConfig.timing)?rawConfig.timing:'none';
+const looseQuery=rawConfig.looseQuery===true;
+const matchBody=rawConfig.matchBody===true;
+const name=String(rawConfig.name??'recording.har').trim().slice(0,160)||'recording.har';
+const exactMap=new Map(),looseMap=new Map();
+const push=(map,key,entry)=>{
+let bucket=map.get(key);
+if(!bucket)map.set(key,bucket={list:[],cursor:0});
+bucket.list.push(entry);
+};
+for(const entry of parsed.entries){
+push(exactMap,`${entry.method} ${canonicalUrlKey(entry.url,{ignoreQuery})}`,entry);
+push(looseMap,`${entry.method} ${canonicalUrlKey(entry.url,{dropQuery:true})}`,entry);
+}
+const state={
+enabled:true,
+name,
+unmatched,
+looseQuery,
+ignoreQuery,
+matchBody,
+timing,
+exactMap,
+looseMap,
+hosts:new Set(parsed.hosts.map(h=>h.toLowerCase())),
+count:parsed.entries.length,
+hits:0,
+unmatchedCount:0,
+unmatchedLog:[],
+warnings:parsed.warnings??[],
+warned:false,
+};
+platform.harReplay=state;
+runtime.record?.(`NET HAR replay: on ("${name}", ${state.count} entries, unmatched=${unmatched}${looseQuery?', loose-query':''}${ignoreQuery.length?`, ignore-query=${ignoreQuery.join(',')}`:''}${matchBody?', match-body':''}, timing=${timing})`);
+return describeHarReplay(runtime);
+}
+function takeFromBucket(bucket,state,request){
+if(!bucket||!bucket.list.length)return null;
+if(state.matchBody){
+const reqText=request.body?.length?decoder.decode(request.body):null;
+const len=bucket.list.length;
+for(let offset=0;offset<len;offset++){
+const idx=(bucket.cursor+offset)%len;
+const candidate=bucket.list[idx];
+if((candidate.requestBody??null)===reqText){
+bucket.cursor=Math.min(idx+1,len-1);
+return candidate;
+}
+}
+return null;
+}
+const idx=Math.min(bucket.cursor,bucket.list.length-1);
+if(bucket.cursor<bucket.list.length-1)bucket.cursor++;
+return bucket.list[idx];
+}
+function matchHarReplay(state,request){
+if(!state?.enabled)return null;
+const method=String(request.method??'GET').toUpperCase();
+const exactKey=`${method} ${canonicalUrlKey(request.url,{ignoreQuery:state.ignoreQuery})}`;
+let entry=takeFromBucket(state.exactMap.get(exactKey),state,request);
+let matchedBy='exact';
+if(!entry&&state.looseQuery){
+const looseKey=`${method} ${canonicalUrlKey(request.url,{dropQuery:true})}`;
+entry=takeFromBucket(state.looseMap.get(looseKey),state,request);
+matchedBy='loose-query';
+}
+if(!entry){
+state.unmatchedCount++;
+if(state.unmatchedLog.length<MAX_UNMATCHED_LOG)state.unmatchedLog.push({method,url:String(request.url??'')});
+return null;
+}
+state.hits++;
+return{
+entry,
+matchedBy,
+response:{
+status:entry.status,
+reason:entry.reason,
+headers:entry.headers.map(([n,v])=>[n,v]),
+body:entry.body,
+delayMs:state.timing==='recorded'?entry.timeMs:0,
+},
+};
+}
+function harReplayServesHost(state,host,port=null){
+if(!state?.enabled)return false;
+if(state.unmatched!=='passthrough')return true;
+const lower=String(host??'').toLowerCase().replace(/^\[|\]$/g,'');
+if(!lower)return false;
+if(port!==null&&state.hosts.has(`${lower}:${Number(port)}`))return true;
+return state.hosts.has(lower);
+}
+function describeHarReplay(runtime){
+const state=runtime?.platform?.harReplay;
+if(!state?.enabled)return emptyStatus();
+return{
+active:true,
+name:state.name,
+count:state.count,
+hits:state.hits,
+unmatched:state.unmatchedCount,
+unmatchedPolicy:state.unmatched,
+looseQuery:state.looseQuery,
+ignoreQuery:[...state.ignoreQuery],
+matchBody:state.matchBody,
+timing:state.timing,
+unmatchedEntries:state.unmatchedLog.map(item=>({...item})),
+hosts:[...state.hosts].filter(h=>!h.includes(':')),
+warnings:[...state.warnings],
+};
+}
+function harReplaySummaryLines(runtime){
+const state=runtime?.platform?.harReplay;
+if(!state?.enabled)return null;
+return[
+`HAR replay ACTIVE: "${state.name}" (${state.count} entries, ${state.hits} hit${state.hits===1?'':'s'}, ${state.unmatchedCount} unmatched, policy=${state.unmatched}, timing=${state.timing})`,
+];
+}
+
+}, new URL("./har-replay.js?v=cde61bcb813c", __base).href],
 "blocked-calls.js": [(__e, __r, __m) => {
 __def(__e, { BLOCK_SCOPES: () => BLOCK_SCOPES, MAX_BLOCKS: () => MAX_BLOCKS, STORAGE_PREFIX: () => STORAGE_PREFIX, BLOCKED_OUTCOME: () => BLOCKED_OUTCOME, newBlockId: () => newBlockId, defaultBlock: () => defaultBlock, normalizeBlock: () => normalizeBlock, parseHostRule: () => parseHostRule, validateBlock: () => validateBlock, blockLabel: () => blockLabel, blockMatches: () => blockMatches, matchBlockedCall: () => matchBlockedCall, blockedHost: () => blockedHost, applyBlockedCalls: () => applyBlockedCalls, noteBlockHit: () => noteBlockHit, describeBlockedCalls: () => describeBlockedCalls, blockedCallSummaryLines: () => blockedCallSummaryLines, loadBlocks: () => loadBlocks, saveBlocks: () => saveBlocks, blockRuleOf: () => blockRuleOf, findBlock: () => findBlock });
 
@@ -17894,7 +18673,7 @@ const wanted=normalizeBlock(rule);
 return blocks.findIndex(block=>block.scope===wanted.scope&&(wanted.scope==='host'?block.host.toLowerCase()===wanted.host.toLowerCase():block.method===wanted.method&&block.url===wanted.url&&block.query===wanted.query));
 }
 
-}, new URL("./blocked-calls.js?v=eaed25920525", __base).href],
+}, new URL("./blocked-calls.js?v=cde61bcb813c", __base).href],
 "webview-slot.js": [(__e, __r, __m) => {
 __def(__e, { webViewSlotState: () => webViewSlotState, updateWebViewSlot: () => updateWebViewSlot });
 
@@ -17910,7 +18689,7 @@ element.dataset.webviewDocument=info?.document??'';
 return element;
 }
 
-}, new URL("./webview-slot.js?v=eaed25920525", __base).href],
+}, new URL("./webview-slot.js?v=cde61bcb813c", __base).href],
 "webview-frame.js": [(__e, __r, __m) => {
 __def(__e, { FRAME_SANDBOX: () => FRAME_SANDBOX, FRAME_ATTRIBUTES: () => FRAME_ATTRIBUTES, RELAY_FRAME_ALLOW: () => RELAY_FRAME_ALLOW, sandboxFor: () => sandboxFor, sandboxIsSafe: () => sandboxIsSafe, staticTitle: () => staticTitle, frameSource: () => frameSource, withBase: () => withBase, createWebViewManager: () => createWebViewManager, webViewIds: () => webViewIds });
 
@@ -18189,7 +18968,7 @@ for(const view of views??[]){if(view?.kind==='webview'&&Number.isSafeInteger(vie
 return out;
 }
 
-}, new URL("./webview-frame.js?v=eaed25920525", __base).href],
+}, new URL("./webview-frame.js?v=cde61bcb813c", __base).href],
 "pointer-claim.js": [(__e, __r, __m) => {
 __def(__e, { CONTROL_SELECTOR: () => CONTROL_SELECTOR, SEMANTIC_CONTROL_SELECTOR: () => SEMANTIC_CONTROL_SELECTOR, DRAG_SLOP: () => DRAG_SLOP, claimKind: () => claimKind, gestureHost: () => gestureHost });
 
@@ -18211,13 +18990,13 @@ for(let node=host;node;node=node.parentElement)if(node._pointerBound&&claimKind(
 return chosen;
 }
 
-}, new URL("./pointer-claim.js?v=eaed25920525", __base).href],
+}, new URL("./pointer-claim.js?v=cde61bcb813c", __base).href],
 "protected-native.js": [(__e, __r, __m) => {
 __def(__e, { PROTECTED_NATIVE_LIBRARY: () => PROTECTED_NATIVE_LIBRARY });
 
 const PROTECTED_NATIVE_LIBRARY=/^(?:[0-9a-f]{4,6}|.*(?:guard|protect|shield|tamper|tmxprofiling|threatmetrix|toolchecker|rootbeer|promon|appdome|arxan|jiagu|secneo|bangcle|ijiami|softpos|payment|attest|integrity).*)$/i;
 
-}, new URL("./protected-native.js?v=eaed25920525", __base).href],
+}, new URL("./protected-native.js?v=cde61bcb813c", __base).href],
 "native-library-hints.js": [(__e, __r, __m) => {
 __def(__e, { LIBRARY_HINTS: () => LIBRARY_HINTS, guessLibrary: () => guessLibrary, describeNativeLibrary: () => describeNativeLibrary });
 
@@ -18296,7 +19075,7 @@ hints:guessLibrary({exportNames:elf.exportNames,importNames:elf.importNames,byte
 };
 }
 
-}, new URL("./native-library-hints.js?v=eaed25920525", __base).href],
+}, new URL("./native-library-hints.js?v=cde61bcb813c", __base).href],
 "logcat.js": [(__e, __r, __m) => {
 __def(__e, { LEVELS: () => LEVELS, MAX_LINES: () => MAX_LINES, FLUSH_MS: () => FLUSH_MS, COUNT_MS: () => COUNT_MS, OPEN_TAIL: () => OPEN_TAIL, MAX_LINE_CHARS: () => MAX_LINE_CHARS, parseTraceLine: () => parseTraceLine, splitMessage: () => splitMessage, formatThreadtime: () => formatThreadtime, rowToEntry: () => rowToEntry, createLogcat: () => createLogcat });
 
@@ -18375,7 +19154,7 @@ return this;
 };
 }
 
-}, new URL("./logcat.js?v=eaed25920525", __base).href],
+}, new URL("./logcat.js?v=cde61bcb813c", __base).href],
 "reading-hold.js": [(__e, __r, __m) => {
 __def(__e, { createReadingHold: () => createReadingHold });
 
@@ -18393,7 +19172,7 @@ doc?.addEventListener?.('selectionchange',()=>{if(!pressed)release();});
 return{busy,onRelease(fn){waiting.add(fn);},release};
 }
 
-}, new URL("./reading-hold.js?v=eaed25920525", __base).href],
+}, new URL("./reading-hold.js?v=cde61bcb813c", __base).href],
 "netlog-details.js": [(__e, __r, __m) => {
 __def(__e, { DETAIL_TABS: () => DETAIL_TABS, curlOf: () => curlOf, prettyJson: () => prettyJson, renderRequestDetails: () => renderRequestDetails });
 
@@ -18472,13 +19251,15 @@ binaryNote:entry.complete?'The body is not text (or arrived compressed in a form
 box.append(summary,toolbar,tabs,panel);
 }
 
-}, new URL("./netlog-details.js?v=eaed25920525", __base).href],
+}, new URL("./netlog-details.js?v=cde61bcb813c", __base).href],
 "netlog.js": [(__e, __r, __m) => {
-__def(__e, { MAX_ENTRIES: () => MAX_ENTRIES, FLUSH_MS: () => FLUSH_MS, OUTCOMES: () => OUTCOMES, splitUrl: () => splitUrl, outcomeOfFailure: () => outcomeOfFailure, BODY_TEXT_BYTES: () => BODY_TEXT_BYTES, createNetlog: () => createNetlog });
+__def(__e, { MAX_ENTRIES: () => MAX_ENTRIES, FLUSH_MS: () => FLUSH_MS, OUTCOMES: () => OUTCOMES, SENSITIVE_HEADERS: () => SENSITIVE_HEADERS, redactHarHeaders: () => redactHarHeaders, splitUrl: () => splitUrl, outcomeOfFailure: () => outcomeOfFailure, BODY_TEXT_BYTES: () => BODY_TEXT_BYTES, createNetlog: () => createNetlog });
 
 const MAX_ENTRIES=5000;
 const FLUSH_MS=100;
 const OUTCOMES=['pending','response','refused-by-allowlist','offline','unknown-host','timeout','aborted','error','unsupported','connected','blocked-by-user'];
+const SENSITIVE_HEADERS=new Set(['authorization','proxy-authorization','cookie','set-cookie','x-api-key','x-auth-token']);
+const redactHarHeaders=(headers,redactSet=SENSITIVE_HEADERS)=>(headers??[]).map(([name,value])=>({name:String(name),value:redactSet?.has(String(name).toLowerCase())?'[REDACTED]':String(value)}));
 const DEFAULT_PORTS={'http:':80,'https:':443};
 function splitUrl(text){
 try{
@@ -18516,7 +19297,7 @@ const entry={seq:seq++,uptime:rounded(clock.now()),wall:Math.floor(clock.wall())
 method:String(fields.method??'GET'),url,scheme:fields.scheme??parts.scheme,host:fields.host??parts.host,port:fields.port??parts.port,path:fields.path??parts.path,
 requestHeaders:pairs(fields.headers),requestBytes:fields.bytes??0,outcome:'pending',complete:false,status:null,reason:'',responseHeaders:[],contentType:null,responseBytes:0,
 finalUrl:null,redirects:0,closedEarly:false,durationMs:null,failure:null,refusedHost:null,mappedUrl:fields.mappedUrl??null,mappedRule:fields.mappedRule??null,
-mockId:fields.mockId??null,mockLabel:fields.mockLabel??null,blockId:fields.blockId??null,blockLabel:fields.blockLabel??null,routeId:fields.route?.id??null,routeLabel:fields.route?.label??null,routeChange:fields.route?.changed??null,proxiedVia:fields.proxiedVia??null,relayChannel:fields.relayChannel??null,relayChannelNote:null};
+mockId:fields.mockId??null,mockLabel:fields.mockLabel??null,harReplay:fields.harReplay??null,blockId:fields.blockId??null,blockLabel:fields.blockLabel??null,routeId:fields.route?.id??null,routeLabel:fields.route?.label??null,routeChange:fields.route?.changed??null,proxiedVia:fields.proxiedVia??null,relayChannel:fields.relayChannel??null,relayChannelNote:null};
 const sent=fields.body;
 if(sent?.length){try{const head=sent.subarray?sent.subarray(0,BODY_TEXT_BYTES):sent.slice(0,BODY_TEXT_BYTES),text=new TextDecoder('utf-8',{fatal:sent.length<=BODY_TEXT_BYTES}).decode(head);if(!text.includes('\0')){entry.requestBody=text;entry.requestBodyTruncated=sent.length>BODY_TEXT_BYTES;}}catch{}}
 buffer.push(entry);total++;
@@ -18531,7 +19312,7 @@ try{entry.responseBody=new TextDecoder('utf-8',{fatal:false}).decode(op.capture)
 entry.outcome=outcome;entry.complete=true;entry.failure=failure;entry.durationMs=Math.max(0,rounded(clock.now()-entry.uptime));return touch(entry);
 };
 const api={
-begin(request,{api:via='java.net',mapped=null,mock=null,proxy=null,channel=null,route=null}={}){return create({route,body:request.body??null,api:via,method:request.method,url:request.url,headers:request.headers,bytes:request.body?.length??0,proxiedVia:mock?null:proxy,mappedUrl:mock?null:mapped?.url??null,mappedRule:mock?null:mapped?.rule??null,mockId:mock?.id??null,mockLabel:mock?.label??null,relayChannel:mock?null:channel});},
+begin(request,{api:via='java.net',mapped=null,mock=null,harReplay=null,proxy=null,channel=null,route=null}={}){return create({route,body:request.body??null,api:via,method:request.method,url:request.url,headers:request.headers,bytes:request.body?.length??0,proxiedVia:mock||harReplay?null:proxy,mappedUrl:mock||harReplay?null:mapped?.url??null,mappedRule:mock||harReplay?null:mapped?.rule??null,mockId:mock?.id??null,mockLabel:mock?.label??null,harReplay:harReplay?{name:String(harReplay.name??''),matchedBy:String(harReplay.matchedBy??'exact')}:null,relayChannel:mock||harReplay?null:channel});},
 refuse({api:via='java.net',kind='http',method='GET',url,host,port=null,headers=[],bytes=0,offline=false}){
 const entry=create({api:via,kind,method,url,host,port,headers,bytes});entry.refusedHost=offline?null:(host??entry.host);
 return end(entry,offline?'offline':'refused-by-allowlist');
@@ -18586,7 +19367,7 @@ function structuredCloneEntry(entry){
 return{...entry,requestHeaders:entry.requestHeaders.map(h=>[...h]),responseHeaders:entry.responseHeaders.map(h=>[...h]),failure:entry.failure?{...entry.failure}:null};
 }
 
-}, new URL("./netlog.js?v=eaed25920525", __base).href],
+}, new URL("./netlog.js?v=cde61bcb813c", __base).href],
 "plugin-runtime.js": [(__e, __r, __m) => {
 __def(__e, { pluginWorkerMain: () => pluginWorkerMain, pluginWorkerSource: () => pluginWorkerSource });
 
@@ -19018,7 +19799,7 @@ post({t:'ready'});
 }
 const pluginWorkerSource=()=>`(${pluginWorkerMain.toString()})(self);\n`;
 
-}, new URL("./plugin-runtime.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-runtime.js?v=cde61bcb813c", __base).href],
 "render-variant-image.js": [(__e, __r, __m) => {
 __def(__e, { encodeVariantImages: () => encodeVariantImages });
 
@@ -19041,7 +19822,7 @@ entry.image={width:image.width,height:image.height,scale:image.scale,type:format
 return result;
 }
 
-}, new URL("./render-variant-image.js?v=eaed25920525", __base).href],
+}, new URL("./render-variant-image.js?v=cde61bcb813c", __base).href],
 "plugin-buttons.js": [(__e, __r, __m) => {
 __def(__e, { BUTTON_LIMITS: () => BUTTON_LIMITS, BUTTON_VARIANTS: () => BUTTON_VARIANTS, BUTTON_PLACEMENTS: () => BUTTON_PLACEMENTS, buttonText: () => buttonText, buttonId: () => buttonId, sanitizeButtonConfig: () => sanitizeButtonConfig, buttonOut: () => buttonOut, syncButtons: () => syncButtons, buttonItems: () => buttonItems });
 
@@ -19104,7 +19885,7 @@ return nodes.length>0;
 }
 const buttonItems=(plugin,live,placement)=>(live?.buttons??[]).filter(button=>button.placement===placement).map(button=>({key:`${plugin.id}:${button.id}`,pluginId:plugin.id,pluginName:plugin.name,button}));
 
-}, new URL("./plugin-buttons.js?v=eaed25920525", __base).href],
+}, new URL("./plugin-buttons.js?v=cde61bcb813c", __base).href],
 "lab-target.js": [(__e, __r, __m) => {
 __def(__e, { TARGET_KEYS: () => TARGET_KEYS, targetSelector: () => targetSelector, resourceNameCandidates: () => resourceNameCandidates, selectorResourceNames: () => selectorResourceNames, resolveSelector: () => resolveSelector, matchTargets: () => matchTargets, chooseTarget: () => chooseTarget, describeSelector: () => describeSelector, targetNotFound: () => targetNotFound });
 
@@ -19192,7 +19973,178 @@ const unknown=selector.unknownViewId?` The APK has no resource id ${String(selec
 return fail('not-found',`No component on the screen with ${describeSelector(selector)}.${unknown} See lab.layoutBounds() for the current ids and keys.`);
 }
 
-}, new URL("./lab-target.js?v=eaed25920525", __base).href],
+}, new URL("./lab-target.js?v=cde61bcb813c", __base).href],
+"mcp-ui-diff.js": [(__e, __r, __m) => {
+__def(__e, { matchesElementSelector: () => matchesElementSelector, createUiDiffTracker: () => createUiDiffTracker });
+
+const textList=element=>[...(element?.texts??[]),...(element?.editableText!=null?[element.editableText]:[]),...(element?.contentDescriptions??[])].filter(value=>value!==null&&value!==undefined&&String(value)!=='').map(String);
+const primaryLabel=element=>{
+if(element?.editableText!=null&&String(element.editableText)!=='')return String(element.editableText);
+if(Array.isArray(element?.texts)&&element.texts.length)return element.texts.map(String).join(' ');
+if(Array.isArray(element?.contentDescriptions)&&element.contentDescriptions.length)return element.contentDescriptions.map(String).join(' ');
+return'';
+};
+const hasAction=(element,name)=>Array.isArray(element?.actions)&&element.actions.some(action=>(typeof action==='string'?action:action?.name)===name);
+const escapeText=value=>String(value).replace(/\s+/g,' ').trim().slice(0,120);
+const elementSignature=element=>JSON.stringify({
+name:element?.name??'',
+role:element?.role??'',
+label:primaryLabel(element),
+tag:element?.testTag??'',
+actions:(element?.actions??[]).map(a=>typeof a==='string'?a:a?.name??'').sort(),
+enabled:element?.enabled!==false,
+checked:element?.checked??null,
+selected:element?.selected??null,
+});
+function formatCompactItem(ref,element,{includeBounds=false}={}){
+const parts=[ref];
+const role=element?.role||element?.name||element?.type||element?.kind||'';
+if(role)parts.push(`[${role}]`);
+const label=escapeText(primaryLabel(element));
+if(label)parts.push(`"${label}"`);
+if(element?.testTag)parts.push(`tag=${element.testTag}`);
+const flags=[];
+if(hasAction(element,'OnClick')||element?.clickable)flags.push('clickable');
+if(hasAction(element,'SetText')||element?.editableText!=null)flags.push('editable');
+if(hasAction(element,'ScrollBy')||element?.scrollable)flags.push('scrollable');
+if(element?.enabled===false)flags.push('disabled');
+if(element?.checked===true)flags.push('checked');
+if(element?.selected===true)flags.push('selected');
+if(flags.length)parts.push(flags.join(','));
+if(includeBounds&&element?.bounds){
+const b=element.bounds;
+parts.push(`@${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}`);
+}
+return parts.join(' ');
+}
+function matchesElementSelector(element,selector,resolveRef=null){
+if(!selector||typeof selector!=='object')return true;
+if(selector.ref){
+const targetKey=resolveRef?resolveRef(selector.ref):null;
+if(!targetKey||element?.key!==targetKey)return false;
+}
+if(selector.key&&element?.key!==String(selector.key))return false;
+if(selector.test_tag!==undefined&&selector.test_tag!==null&&element?.testTag!==String(selector.test_tag))return false;
+if(selector.role!==undefined&&selector.role!==null){
+const wantRole=String(selector.role).toLowerCase();
+const gotRole=String(element?.role??element?.name??'').toLowerCase();
+if(gotRole!==wantRole)return false;
+}
+if(selector.exact_text!==undefined&&selector.exact_text!==null){
+const want=String(selector.exact_text);
+if(!textList(element).some(value=>value===want))return false;
+}
+if(selector.text!==undefined&&selector.text!==null){
+const want=String(selector.text).toLowerCase();
+if(!textList(element).some(value=>value.toLowerCase().includes(want)))return false;
+}
+if(selector.clickable===true&&!(hasAction(element,'OnClick')||element?.clickable))return false;
+if(selector.clickable===false&&(hasAction(element,'OnClick')||element?.clickable))return false;
+if(selector.scrollable===true&&!(hasAction(element,'ScrollBy')||element?.scrollable))return false;
+if(selector.scrollable===false&&(hasAction(element,'ScrollBy')||element?.scrollable))return false;
+if(selector.editable===true&&!(hasAction(element,'SetText')||element?.editableText!=null))return false;
+if(selector.editable===false&&(hasAction(element,'SetText')||element?.editableText!=null))return false;
+if(selector.enabled===true&&element?.enabled===false)return false;
+if(selector.enabled===false&&element?.enabled!==false)return false;
+return true;
+}
+function createUiDiffTracker(){
+const keyToRef=new Map();
+const refToKey=new Map();
+let nextId=1;
+let baseline=null;
+const ensureRef=key=>{
+const k=String(key??'');
+if(!k)return`e${nextId++}`;
+let ref=keyToRef.get(k);
+if(!ref){
+ref=`e${nextId++}`;
+keyToRef.set(k,ref);
+refToKey.set(ref,k);
+}
+return ref;
+};
+const resolve=ref=>{
+if(typeof ref!=='string')return null;
+return refToKey.get(ref.trim())??null;
+};
+const buildMap=(elements,includeBounds=false)=>{
+const map=new Map();
+for(const element of elements??[]){
+const key=String(element?.key??'');
+if(!key)continue;
+const ref=ensureRef(key);
+map.set(key,{
+ref,
+key,
+sig:elementSignature(element),
+label:primaryLabel(element),
+line:formatCompactItem(ref,element,{includeBounds}),
+element,
+});
+}
+return map;
+};
+return{
+resolve,
+reset(){
+keyToRef.clear();
+refToKey.clear();
+nextId=1;
+baseline=null;
+},
+snapshot(elements,{includeBounds=false,filter=null,limit=200}={}){
+const current=buildMap(elements,includeBounds);
+baseline=current;
+const entries=[...current.values()].filter(entry=>!filter||matchesElementSelector(entry.element,filter,resolve));
+const shown=entries.slice(0,Math.max(1,limit));
+return{
+count:current.size,
+matched:entries.length,
+shown:shown.length,
+lines:shown.map(entry=>entry.line),
+items:shown.map(entry=>({
+ref:entry.ref,
+key:entry.key,
+name:entry.element?.name??null,
+role:entry.element?.role??null,
+text:entry.label||null,
+testTag:entry.element?.testTag??null,
+actions:entry.element?.actions??[],
+...(includeBounds&&entry.element?.bounds?{bounds:entry.element.bounds}:{}),
+})),
+};
+},
+diff(elements,{includeBounds=false,maxLines=80}={}){
+const current=buildMap(elements,includeBounds);
+if(!baseline){
+baseline=current;
+return{hasBaseline:false,added:current.size,removed:0,changed:0,unchanged:0,lines:[],summary:`${current.size} elements indexed (call ui_tree to list them)`};
+}
+const added=[],removed=[],changed=[];
+let unchanged=0;
+for(const[key,entry]of current){
+const prev=baseline.get(key);
+if(!prev)added.push(`+ ${entry.line}`);
+else if(prev.sig!==entry.sig){
+const prevLabel=escapeText(prev.label),curLabel=escapeText(entry.label);
+if(prevLabel!==curLabel)changed.push(`~ ${entry.ref} "${prevLabel}" -> "${curLabel}"${entry.element?.testTag?` tag=${entry.element.testTag}`:''}`);
+else changed.push(`~ ${entry.line}`);
+}else unchanged++;
+}
+for(const[key,prev]of baseline){
+if(!current.has(key))removed.push(`- ${prev.line}`);
+}
+baseline=current;
+const lines=[...changed,...added,...removed].slice(0,maxLines);
+const totalChanges=added.length+removed.length+changed.length;
+const summary=totalChanges===0?'no UI changes':`+${added.length} -${removed.length} ~${changed.length}`;
+return{hasBaseline:true,added:added.length,removed:removed.length,changed:changed.length,unchanged,lines,summary};
+},
+};
+}
+
+}, new URL("./mcp-ui-diff.js?v=cde61bcb813c", __base).href],
 "adb-shell.js": [(__e, __r, __m) => {
 __def(__e, { AdbError: () => AdbError, unsupported: () => unsupported, usage: () => usage, splitLine: () => splitLine, parseLine: () => parseLine, FILTERS: () => FILTERS, runList: () => runList });
 
@@ -19334,7 +20286,7 @@ stdout+=result.stdout??'';if(result.images?.length)images=images.concat(result.i
 return{stdout,code,images,binary,redirect};
 }
 
-}, new URL("./adb-shell.js?v=eaed25920525", __base).href],
+}, new URL("./adb-shell.js?v=cde61bcb813c", __base).href],
 "zip-store.js": [(__e, __r, __m) => {
 __def(__e, { crc32: () => crc32, storedZip: () => storedZip });
 
@@ -19359,7 +20311,7 @@ for(const part of[...parts,...central,end]){out.set(part,at);at+=part.length;}
 return out;
 }
 
-}, new URL("./zip-store.js?v=eaed25920525", __base).href],
+}, new URL("./zip-store.js?v=cde61bcb813c", __base).href],
 "device-identity-data.js": [(__e, __r, __m) => {
 __def(__e, { DEVICE_IDENTITY_TAG: () => DEVICE_IDENTITY_TAG, DEVICE_IDENTITY_PROPERTIES: () => DEVICE_IDENTITY_PROPERTIES, DEVICE_IDENTITY_ABI_PROPERTIES: () => DEVICE_IDENTITY_ABI_PROPERTIES, FINGERPRINT_PARTS: () => FINGERPRINT_PARTS, BUILD_FIELD_PROPERTIES: () => BUILD_FIELD_PROPERTIES, VARIANT_RULES: () => VARIANT_RULES, RELEASE_TAG_CHANGES: () => RELEASE_TAG_CHANGES, LAB_PLATFORM_CERTIFICATE_SHA256: () => LAB_PLATFORM_CERTIFICATE_SHA256 });
 
@@ -19372,7 +20324,7 @@ const VARIANT_RULES={"user":{"ro.secure":"1","security.perf_harden":"1","ro.adb.
 const RELEASE_TAG_CHANGES=["-test-keys","-dev-keys","+release-keys"];
 const LAB_PLATFORM_CERTIFICATE_SHA256="dcc4bbf5a80a560984d0385a865a7921962664772b10a69feacd2dacfa5df9f9";
 
-}, new URL("./device-identity-data.js?v=eaed25920525", __base).href],
+}, new URL("./device-identity-data.js?v=cde61bcb813c", __base).href],
 "permission-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_SOURCE: () => PERMISSION_SOURCE, FRAMEWORK_PERMISSIONS: () => FRAMEWORK_PERMISSIONS });
 
@@ -20145,7 +21097,7 @@ const FRAMEWORK_PERMISSIONS={
 "com.android.voicemail.permission.WRITE_VOICEMAIL":"signature|privileged|role"
 };
 
-}, new URL("./permission-data.js?v=eaed25920525", __base).href],
+}, new URL("./permission-data.js?v=cde61bcb813c", __base).href],
 "permission-groups-data.js": [(__e, __r, __m) => {
 __def(__e, { PERMISSION_GROUPS: () => PERMISSION_GROUPS });
 
@@ -20193,7 +21145,7 @@ const PERMISSION_GROUPS={
 "com.android.voicemail.permission.ADD_VOICEMAIL":"PHONE"
 };
 
-}, new URL("./permission-groups-data.js?v=eaed25920525", __base).href],
+}, new URL("./permission-groups-data.js?v=cde61bcb813c", __base).href],
 "webgl-contexts.js": [(__e, __r, __m) => {
 __def(__e, { WORKER_WEBGL_CONTEXTS: () => WORKER_WEBGL_CONTEXTS, trackWebGLContext: () => trackWebGLContext, releaseWebGLContext: () => releaseWebGLContext, liveWebGLContexts: () => liveWebGLContexts, freeWebGLContexts: () => freeWebGLContexts, lossCause: () => lossCause, resetWebGLContexts: () => resetWebGLContexts });
 
@@ -20219,7 +21171,7 @@ return`pushed out by a newer WebGL context (${entry.evictedBy.label}): the brows
 }
 function resetWebGLContexts(){live.length=0;nextId=1;}
 
-}, new URL("./webgl-contexts.js?v=eaed25920525", __base).href],
+}, new URL("./webgl-contexts.js?v=cde61bcb813c", __base).href],
 "vendor/mp4-muxer/5.2.2/mp4-muxer.mjs": [(__e, __r, __m) => {
 __def(__e, { ArrayBufferTarget: () => ArrayBufferTarget, FileSystemWritableFileStreamTarget: () => FileSystemWritableFileStreamTarget, Muxer: () => Muxer, StreamTarget: () => StreamTarget });
 var __accessCheck=(obj,member,msg)=>{
@@ -21902,7 +22854,7 @@ throw new Error("Cannot add new video or audio chunks after the file has been fi
 };
 
 
-}, new URL("./vendor/mp4-muxer/5.2.2/mp4-muxer.mjs?v=eaed25920525", __base).href],
+}, new URL("./vendor/mp4-muxer/5.2.2/mp4-muxer.mjs?v=cde61bcb813c", __base).href],
 "interpreter.js": [(__e, __r, __m) => {
 __def(__e, { bindSupport: () => bindSupport, PendingCall: () => PendingCall, Invoke: () => Invoke, BodyInvoke: () => BodyInvoke, Frame: () => Frame, T2_THRESHOLD: () => T2_THRESHOLD, JIT_THRESHOLD: () => JIT_THRESHOLD, JIT_LOOPS: () => JIT_LOOPS, foldDirectCalls: () => foldDirectCalls, missingResultCall: () => missingResultCall, debugCatchTarget: () => debugCatchTarget, currentThread: () => currentThread, runNested: () => runNested, runSlice: () => runSlice });
 const { APKError } = __r("apk-error.js");
@@ -22993,7 +23945,7 @@ const first=u[pc+2];if(first+a>regs.length)fail('Invalid invoke-range registers'
 const out=new Array(a);for(let j=0;j<a;j++)out[j]=first+j;return out;
 }
 
-}, new URL("./interpreter.js?v=eaed25920525", __base).href],
+}, new URL("./interpreter.js?v=cde61bcb813c", __base).href],
 "inflate.js": [(__e, __r, __m) => {
 __def(__e, { inflateRaw: () => inflateRaw });
 
@@ -23232,7 +24184,7 @@ if(outPosition!==expectedSize)throw new Error('Inflated size mismatch');
 return out;
 }
 
-}, new URL("./inflate.js?v=eaed25920525", __base).href],
+}, new URL("./inflate.js?v=cde61bcb813c", __base).href],
 "virtual-http-socket.js": [(__e, __r, __m) => {
 __def(__e, { HIGH_WATER: () => HIGH_WATER, CHUNK: () => CHUNK, MAX_HEAD: () => MAX_HEAD, MAX_BODY: () => MAX_BODY, SocketFailure: () => SocketFailure, NotServed: () => NotServed, describeBytes: () => describeBytes, badRequestLineByte: () => badRequestLineByte, RequestParser: () => RequestParser, REASONS: () => REASONS, serializeResponseHead: () => serializeResponseHead, CONTINUE: () => CONTINUE, targetUrl: () => targetUrl, VirtualHttpSocket: () => VirtualHttpSocket });
 
@@ -23548,7 +24500,7 @@ net.blockCall(block,{api:'Socket',method:request.method,url:url.href,host,port,h
 throw new SocketFailure('Ljava/net/SocketException;','sendto failed: ENETUNREACH (Network is unreachable)');
 }
 const mock=net.matchMock?.({method:request.method,url:url.href,body:request.body})??null;
-if(!mock&&!(net.permits?net.permits(url.href,host,port):net.online&&net.allowed(host,port))){
+if(!mock&&!net.harReplayHandles?.(host,port)&&!(net.permits?net.permits(url.href,host,port):net.online&&net.allowed(host,port))){
 net.stats.denied++;if(!net.online)net.stats.offlineRejections++;
 net.logRefusal({api:'Socket',method:request.method,url:url.href,host,port,headers,bytes:request.body.length});
 throw new SocketFailure('Ljava/net/SocketException;','sendto failed: ENETUNREACH (Network is unreachable)');
@@ -23567,7 +24519,7 @@ this.exchange={op,request,headSent:false,framing:'none',declared:null,delivered:
 }
 }
 
-}, new URL("./virtual-http-socket.js?v=eaed25920525", __base).href],
+}, new URL("./virtual-http-socket.js?v=cde61bcb813c", __base).href],
 "js-tools.js": [(__e, __r, __m) => {
 __def(__e, { KEYWORDS: () => KEYWORDS, START_STATE: () => START_STATE, tokenizeJsLine: () => tokenizeJsLine, lineStates: () => lineStates, jsBrackets: () => jsBrackets, compileError: () => compileError, createJsCheck: () => createJsCheck, checkJs: () => checkJs });
 
@@ -23704,7 +24656,7 @@ return check;
 }
 function checkJs(code,options){const check=createJsCheck(code,options);while(!check.step().done){}return check.result;}
 
-}, new URL("./js-tools.js?v=eaed25920525", __base).href],
+}, new URL("./js-tools.js?v=cde61bcb813c", __base).href],
 "webview-bridge.js": [(__e, __r, __m) => {
 __def(__e, { isInterfaceName: () => isInterfaceName, buildCsp: () => buildCsp, bridgeScript: () => bridgeScript, injectIntoHead: () => injectIntoHead, bridgeMarkup: () => bridgeMarkup, asciiMarkup: () => asciiMarkup, relayCsp: () => relayCsp, ENCODE_SOURCE: () => ENCODE_SOURCE, encodeResult: () => encodeResult });
 
@@ -24227,7 +25179,7 @@ const BRIDGE=`(function () {
   hello();
 })();`;
 
-}, new URL("./webview-bridge.js?v=eaed25920525", __base).href],
+}, new URL("./webview-bridge.js?v=cde61bcb813c", __base).href],
 "webview-resources.js": [(__e, __r, __m) => {
 __def(__e, { MAX_RESOURCES: () => MAX_RESOURCES, MAX_CSS_DEPTH: () => MAX_CSS_DEPTH, RESOURCE_MAX_BYTES: () => RESOURCE_MAX_BYTES, mimeForPath: () => mimeForPath, ASSET_PREFIX: () => ASSET_PREFIX, assetEntry: () => assetEntry, toBase64: () => toBase64, dataUrl: () => dataUrl, tags: () => tags, rewriteCss: () => rewriteCss, rewriteDocument: () => rewriteDocument });
 
@@ -24390,7 +25342,7 @@ for(const e of edits){if(e.start<at)continue;out+=text.slice(at,e.start)+e.text;
 return{html:out+text.slice(at),...stats};
 }
 
-}, new URL("./webview-resources.js?v=eaed25920525", __base).href],
+}, new URL("./webview-resources.js?v=cde61bcb813c", __base).href],
 "native-inspector.js": [(__e, __r, __m) => {
 __def(__e, { inspectELF: () => inspectELF });
 const { APKError } = __r("apk-error.js");
@@ -24567,7 +25519,7 @@ if(!symbolTables.length)warnings.push('No inspectable dynamic symbol table; JNI 
 return result;
 }
 
-}, new URL("./native-inspector.js?v=eaed25920525", __base).href],
+}, new URL("./native-inspector.js?v=cde61bcb813c", __base).href],
 "apk-error.js": [(__e, __r, __m) => {
 __def(__e, { APKError: () => APKError });
 
@@ -24575,7 +25527,7 @@ class APKError extends Error{
 constructor(message,details=null){super(message);this.name='APKError';if(details)this.details=details;}
 }
 
-}, new URL("./apk-error.js?v=eaed25920525", __base).href],
+}, new URL("./apk-error.js?v=cde61bcb813c", __base).href],
 "scheduler.js": [(__e, __r, __m) => {
 __def(__e, { Blocked: () => Blocked, defineWaitKind: () => defineWaitKind, waitKindDefined: () => waitKindDefined, waitFromData: () => waitFromData, describeWait: () => describeWait, deadlineData: () => deadlineData, javaId: () => javaId, javaRef: () => javaRef, VMThread: () => VMThread, QUANTUM: () => QUANTUM, Scheduler: () => Scheduler });
 const { APKError } = __r("apk-error.js");
@@ -24867,7 +25819,7 @@ blocked=result;
 }
 }
 
-}, new URL("./scheduler.js?v=eaed25920525", __base).href],
+}, new URL("./scheduler.js?v=cde61bcb813c", __base).href],
 "baseline-compiler.js": [(__e, __r, __m) => {
 __def(__e, { EXIT: () => EXIT, YIELD: () => YIELD, CALL: () => CALL, RET: () => RET, MAX_COMPILED_UNITS: () => MAX_COMPILED_UNITS, DIRECT_DEPTH: () => DIRECT_DEPTH, compileMethod: () => compileMethod });
 
@@ -25192,7 +26144,7 @@ return null;
 }
 }
 
-}, new URL("./baseline-compiler.js?v=eaed25920525", __base).href],
+}, new URL("./baseline-compiler.js?v=cde61bcb813c", __base).href],
 "websocket-bridge.js": [(__e, __r, __m) => {
 __def(__e, { WS_GUID: () => WS_GUID, OPCODE: () => OPCODE, MAX_MESSAGE: () => MAX_MESSAGE, sha1: () => sha1, acceptKey: () => acceptKey, encodeFrame: () => encodeFrame, closePayload: () => closePayload, FrameDecoder: () => FrameDecoder, websocketRequest: () => websocketRequest, openWebSocketSession: () => openWebSocketSession });
 
@@ -25290,7 +26242,7 @@ session.dispose=()=>{session.closed=true;try{if(socket.readyState<2)socket.close
 return session;
 }
 
-}, new URL("./websocket-bridge.js?v=eaed25920525", __base).href],
+}, new URL("./websocket-bridge.js?v=cde61bcb813c", __base).href],
 "java-arrays.js": [(__e, __r, __m) => {
 __def(__e, { ByteCells: () => ByteCells, CharCells: () => CharCells, ShortCells: () => ShortCells, IntCells: () => IntCells, LongCells: () => LongCells, ELEMENT_BYTES: () => ELEMENT_BYTES, cellsClassOf: () => cellsClassOf, isPrimitiveArrayType: () => isPrimitiveArrayType, newCells: () => newCells, cellsFrom: () => cellsFrom, copyCells: () => copyCells, cellBytes: () => cellBytes, unsignedBytes: () => unsignedBytes, unsharedBytes: () => unsharedBytes, NO_FIELDS: () => NO_FIELDS });
 const { APKError } = __r("apk-error.js");
@@ -25361,6 +26313,6 @@ return HAS_SAB&&ArrayBuffer.isView(bytes)&&bytes.buffer instanceof SharedArrayBu
 const NO_FIELDS=new(class NoFields extends Map{set(key){throw new APKError(`A Java array has no instance fields (storing ${String(key)})`,{kind:'java-array-no-fields'});}})();
 Object.freeze(NO_FIELDS);
 
-}, new URL("./java-arrays.js?v=eaed25920525", __base).href],
+}, new URL("./java-arrays.js?v=cde61bcb813c", __base).href],
 });
 __r("app.js");

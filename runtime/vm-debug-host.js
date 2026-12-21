@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=eaed25920525';
-import { createHostRegistry } from './host-contract.js?v=eaed25920525';
-import { RUNTIME_STAT_NAMES, allocCount, resetAllocCount, runtimeStat, runtimeStatsArray, setAllocCounting, ALLOC_KIND } from './runtime-stats.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=cde61bcb813c';
+import { createHostRegistry } from './host-contract.js?v=cde61bcb813c';
+import { RUNTIME_STAT_NAMES, allocCount, resetAllocCount, runtimeStat, runtimeStatsArray, setAllocCounting, ALLOC_KIND } from './runtime-stats.js?v=cde61bcb813c';
 
 // android.os.Debug and the parts of dalvik.system.VMDebug it delegates to (frameworks/base core/java/android/os/Debug.java and libcore dalvik/system/VMDebug.java,
 // android-13.0.0_r1). The runtime statistics, allocation counts and collector figures come from the lab's own collector (src/runtime-stats.js); the native heap is the VM's

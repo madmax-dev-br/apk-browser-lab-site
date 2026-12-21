@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=eaed25920525';
-import { lookup, allocateFd, state as libcoreState } from './libcore-io-native.js?v=eaed25920525';
-import { processKernel, newPipe, E as KERNEL_ERRNO, SIG } from './process-kernel.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=cde61bcb813c';
+import { lookup, allocateFd, state as libcoreState } from './libcore-io-native.js?v=cde61bcb813c';
+import { processKernel, newPipe, E as KERNEL_ERRNO, SIG } from './process-kernel.js?v=cde61bcb813c';
 
 // The natives under java.lang.ProcessBuilder / Process (libcore ojluni UNIXProcess.java, ProcessEnvironment.java, UNIXProcess_md.c):
 //   forkAndExec   starts a program of the device's /system/bin (src/system-image.js: toybox, mksh as sh, toolbox) as a process of the lab's kernel (src/process-kernel.js), a

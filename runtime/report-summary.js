@@ -1,18 +1,20 @@
 // The compact block at the very top of "Copy diagnostics" and "Screen state": what a person photographing the screen needs first -- memory, who holds it, the one-line uncaught exceptions,
 // the main thread and the busiest methods. The long sections (threads, queue, profile, log) follow it.
-import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=eaed25920525';
-import { staticRetentionLines } from './heap-gc.js?v=eaed25920525';
-import { overrideSummaryLines } from './method-overrides.js?v=eaed25920525';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=eaed25920525';
-import { endpointMockSummaryLines } from './endpoint-mocks.js?v=eaed25920525';
-import { blockedCallSummaryLines } from './blocked-calls.js?v=eaed25920525';
-import { configImportSummaryLines } from './config-import-note.js?v=eaed25920525';
-import { networkRouteSummaryLines } from './network-routes.js?v=eaed25920525';
-import { hostMapSummaryLines } from './host-map.js?v=eaed25920525';
-import { attributeGap } from './worker-task-log.js?v=eaed25920525';
-import { loadImageText } from './load-image.js?v=eaed25920525';
-import { identityText } from './device-identity.js?v=eaed25920525';
-import { adsSummaryLines } from './google-ads-host.js?v=eaed25920525';
+import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=cde61bcb813c';
+import { staticRetentionLines } from './heap-gc.js?v=cde61bcb813c';
+import { overrideSummaryLines } from './method-overrides.js?v=cde61bcb813c';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=cde61bcb813c';
+import { endpointMockSummaryLines } from './endpoint-mocks.js?v=cde61bcb813c';
+import { blockedCallSummaryLines } from './blocked-calls.js?v=cde61bcb813c';
+import { harReplaySummaryLines } from './har-replay.js?v=cde61bcb813c';
+import { networkConditionSummaryLine } from './network-conditions.js?v=cde61bcb813c';
+import { configImportSummaryLines } from './config-import-note.js?v=cde61bcb813c';
+import { networkRouteSummaryLines } from './network-routes.js?v=cde61bcb813c';
+import { hostMapSummaryLines } from './host-map.js?v=cde61bcb813c';
+import { attributeGap } from './worker-task-log.js?v=cde61bcb813c';
+import { loadImageText } from './load-image.js?v=cde61bcb813c';
+import { identityText } from './device-identity.js?v=cde61bcb813c';
+import { adsSummaryLines } from './google-ads-host.js?v=cde61bcb813c';
 const dotted = type => String(type ?? '?').replace(/^L|;$/g, '').replaceAll('/', '.');
 const MiB = 1048576, BYTES_PER_OBJECT = 1600;
 
@@ -87,6 +89,8 @@ export function reportSummary(runtime, { heartbeat = null, error = null, tela = 
   part(() => { const lines = entryEditLines(runtime); if (lines) out.push(...lines); });   // APK files edited by the user in the Code browser (src/code-service.js): never silent
   part(() => { const line = ignoredActivitiesLine(runtime); if (line) out.push(line); });   // debugging tool in use: never silent (src/ignored-activities.js)
   part(() => { const lines = endpointMockSummaryLines(runtime); if (lines) out.push(...lines); });
+  part(() => { const lines = harReplaySummaryLines(runtime); if (lines) out.push(...lines); });
+  part(() => { const line = networkConditionSummaryLine(runtime.network?.policy?.condition, runtime.network?.stats); if (line) out.push(line); });
   part(() => { const lines = blockedCallSummaryLines(runtime); if (lines) out.push(...lines); });   // calls the user chose not to make: never silent (src/blocked-calls.js)
   part(() => { const lines = configImportSummaryLines(runtime); if (lines) out.push(...lines); });   // plugins brought by an import: never silent
   part(() => { const lines = networkRouteSummaryLines(runtime); if (lines) out.push(...lines); });   // plugin network routes (lab.route): never silent   // debugging tool in use: never silent (src/endpoint-mocks.js)

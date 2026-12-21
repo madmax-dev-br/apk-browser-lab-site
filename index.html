@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('apkweb-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
-  <script>try{if(typeof Worker==='function'){var _u='./runtime/apk-worker-boot.js?v=eaed25920525';var _w=new Worker(_u,{type:'module',name:'apk-dex-vm'});_w.postMessage({type:'prewarm'});window.__apkEarlyWorker={worker:_w,url:new URL(_u,location.href).href,prewarmed:true};}}catch{}</script>
+  <script>try{if(typeof Worker==='function'){var _u='./runtime/apk-worker-boot.js?v=cde61bcb813c';var _w=new Worker(_u,{type:'module',name:'apk-dex-vm'});_w.postMessage({type:'prewarm'});window.__apkEarlyWorker={worker:_w,url:new URL(_u,location.href).href,prewarmed:true};}}catch{}</script>
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=eaed25920525") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=eaed25920525">
-  <link rel="stylesheet" href="./lab-theme.css?v=eaed25920525">
-  <meta name="apk-browser-build" content="eaed25920525">
+  <style>@import url("./styles.css?v=cde61bcb813c") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=cde61bcb813c">
+  <link rel="stylesheet" href="./lab-theme.css?v=cde61bcb813c">
+  <meta name="apk-browser-build" content="cde61bcb813c">
 </head>
 <body>
   <header class="topbar">
@@ -147,6 +147,12 @@
               <summary><h3 id="cp-network-title">Network</h3><span id="cp-sum-network" class="cp-badge cp-sum" title="Connectivity, proxy or relay, redirects and mocks in effect"></span><span class="trace-chevron" aria-hidden="true">⌄</span></summary><div class="cp-body">
               <section class="cp-sub" id="cp-sub-connection" aria-labelledby="cp-sub-connection-title"><h4 class="cp-subtitle" id="cp-sub-connection-title">Connection</h4>
                 <div class="cp-item" data-keywords="internet wifi wi-fi mobile data metered offline airplane"><label for="dev-network">Connectivity</label><select id="dev-network"><option value="online">Wi‑Fi (unmetered)</option><option value="metered">Mobile data (metered)</option><option value="offline">No connection</option></select></div>
+                <div class="cp-item" data-keywords="throttle latency bandwidth 3g lossy packet loss slow"><label for="dev-net-condition">Network condition</label><select id="dev-net-condition"><option value="normal">Normal (no throttling)</option><option value="3g">3G (300 ms, 750 kbps)</option><option value="slow-3g">Slow 3G (800 ms, 250 kbps)</option><option value="lossy">Lossy (120 ms, 15% loss)</option><option value="custom">Custom</option></select></div>
+                <div id="dev-net-condition-custom" class="cp-coords" hidden>
+                  <label class="cp-field" for="dev-net-latency"><span>Latency (ms)</span><input id="dev-net-latency" type="number" min="0" max="30000" step="10" value="0"></label>
+                  <label class="cp-field" for="dev-net-bandwidth"><span>Bandwidth (kbps)</span><input id="dev-net-bandwidth" type="number" min="0" max="1000000" step="50" value="0"></label>
+                  <label class="cp-field" for="dev-net-loss"><span>Packet loss (%)</span><input id="dev-net-loss" type="number" min="0" max="100" step="1" value="0"></label>
+                </div>
                 <div class="cp-item" data-keywords="allowlist whitelist domains"><label for="dev-hosts-all">Allow all hosts</label><input id="dev-hosts-all" type="checkbox" role="switch" aria-describedby="dev-hosts-note"></div>
                 <div class="cp-item cp-stack" data-keywords="allowlist whitelist domains"><label for="dev-hosts">Allowed network hosts</label><input id="dev-hosts" type="text" spellcheck="false" autocomplete="off" placeholder="api.example.com, *.cdn.example.com" aria-describedby="dev-hosts-note"></div>
                 <p id="dev-hosts-note" class="cp-note">With "Allow all hosts" on (default) any name can be reached, still subject to CORS on the server (or to a proxy of your own). Off, only the hosts in the list are reachable and, with no hosts in the list, every name fails as on an offline phone.</p>
@@ -170,6 +176,16 @@
                 <ul id="em-list" class="lr-list em-list" aria-label="Endpoint mocks, in priority order"></ul>
                 <p id="em-status" class="cp-note lr-status" role="status" aria-live="polite">No mocks.</p>
                 <div class="lr-foot"><button id="em-add" class="cp-button lr-add" type="button">Add mock</button></div>
+              </section>
+              <section class="cp-sub" id="cp-sub-har" aria-labelledby="cp-har-title" data-keywords="har replay offline recording capture network"><h4 class="cp-subtitle" id="cp-har-title">HAR Replay<span id="hr-summary" class="cp-badge">off</span></h4>
+                <p class="cp-note">Replays recorded HTTP(S) responses from a HAR 1.2 file offline. Precedence: Blocked calls &rarr; plugin routes &rarr; Endpoint mocks &rarr; HAR Replay &rarr; real network.</p>
+                <div class="cp-item"><label for="hr-enabled">Enable HAR replay</label><input id="hr-enabled" type="checkbox" role="switch"></div>
+                <div class="cp-item"><label for="hr-unmatched">Unmatched requests</label><select id="hr-unmatched"><option value="passthrough">Pass through to network</option><option value="fail">Fail (ConnectException)</option><option value="error">Return 599 HAR Unmatched</option></select></div>
+                <div class="cp-item"><label for="hr-timing">Response timing</label><select id="hr-timing"><option value="none">Instant</option><option value="recorded">Recorded duration</option></select></div>
+                <div class="cp-item"><label for="hr-loose">Loose query match</label><input id="hr-loose" type="checkbox" role="switch"></div>
+                <div class="cp-item cp-stack"><label for="hr-ignore-query">Ignore query params</label><input id="hr-ignore-query" type="text" spellcheck="false" autocomplete="off" placeholder="_ts, nonce, cacheBust"></div>
+                <p id="hr-status" class="cp-note lr-status" role="status" aria-live="polite">No HAR loaded. Load a .har file or capture the current Network log.</p>
+                <div class="lr-foot"><button id="hr-load-btn" class="cp-button lr-add" type="button">Load .har…</button><input id="hr-file" type="file" accept=".har,.json,application/json" hidden><button id="hr-capture" class="cp-button lr-add" type="button">Capture current log</button><button id="hr-clear" class="cp-button lr-add" type="button" disabled>Clear</button></div>
               </section>
               <section class="cp-sub" id="cp-sub-blocked" aria-labelledby="cp-blocked-title" data-keywords="blocked calls ignore endpoint host block fail network save resources"><h4 class="cp-subtitle" id="cp-blocked-title">Blocked calls<span id="bc-summary" class="cp-badge">0 active</span></h4>
                 <p class="cp-note ov-warning">Debugging tool: an app call that matches a rule here <b>is not made</b>. The lab does not fetch it, does not use the relay and does not wait: the app gets at once the failure of a connection that cannot be made (ConnectException, or UnknownHostException for a host name). A rule is an endpoint (method and URL pattern, as in the endpoint mocks) or a whole host, and it comes before the mocks, the allowed hosts list, Redirect hosts and the Proxy. Applies to HttpURLConnection, OkHttp and other clients over java.net.Socket (WebSocket upgrades included), DownloadManager and WebView loads the lab can see; a page the browser loads straight into a WebView frame is not seen. Each call is counted, marked "blocked by you" in the Network panel, written to the trace and cited in the Summary. Nothing is blocked until you add a rule; you can also right-click a request in the Network panel.</p>
@@ -577,7 +593,7 @@
           <div class="logcat-bar"><input class="logcat-filter" type="search" placeholder="Filter by tag or text" aria-label="Filter logcat by tag or text"><select class="logcat-level" aria-label="Minimum level"><option value="V">V Verbose</option><option value="D">D Debug</option><option value="I">I Info</option><option value="W">W Warning</option><option value="E">E Error</option></select><label class="logcat-auto"><input class="logcat-autoscroll" type="checkbox" checked> Scroll</label><button class="logcat-clear" type="button">Clear</button><select class="logcat-scope" aria-label="What to save"><option value="all">Save all</option><option value="filtered">Save filtered</option></select><button class="logcat-save" type="button">Save</button></div>
           <div class="logcat-lines" role="log" aria-live="off"></div></details>
         <details id="netlog" class="trace logcat netlog"><summary><span>Network</span><span class="netlog-count">0 requests</span><span class="trace-chevron">⌄</span></summary>
-          <div class="logcat-bar"><input class="netlog-filter" type="search" placeholder="Filter by host, path or method" aria-label="Filter requests by host, path or method"><select class="netlog-category" aria-label="Filter by result"><option value="all">All</option><option value="ok">2xx</option><option value="redirect">3xx</option><option value="fail">4xx / 5xx</option><option value="refused">Refused</option><option value="blocked">Blocked by you</option><option value="error">Errors</option><option value="pending">In progress</option><option value="mocked">Mocked</option><option value="redirected">Redirected</option><option value="proxied">Via proxy</option></select><label class="logcat-auto"><input class="netlog-autoscroll" type="checkbox" checked> Scroll</label><button class="netlog-clear" type="button">Clear</button><select class="netlog-scope" aria-label="What to save"><option value="all">Save all</option><option value="filtered">Save filtered</option></select><select class="netlog-format" aria-label="Format"><option value="har">HAR 1.2</option><option value="text">Text</option></select><button class="netlog-save" type="button">Save</button></div>
+          <div class="logcat-bar"><input class="netlog-filter" type="search" placeholder="Filter by host, path or method" aria-label="Filter requests by host, path or method"><select class="netlog-category" aria-label="Filter by result"><option value="all">All</option><option value="ok">2xx</option><option value="redirect">3xx</option><option value="fail">4xx / 5xx</option><option value="refused">Refused</option><option value="blocked">Blocked by you</option><option value="error">Errors</option><option value="pending">In progress</option><option value="mocked">Mocked</option><option value="har">HAR replay</option><option value="redirected">Redirected</option><option value="proxied">Via proxy</option></select><label class="logcat-auto"><input class="netlog-autoscroll" type="checkbox" checked> Scroll</label><button class="netlog-clear" type="button">Clear</button><select class="netlog-scope" aria-label="What to save"><option value="all">Save all</option><option value="filtered">Save filtered</option></select><select class="netlog-format" aria-label="Format"><option value="har">HAR 1.2</option><option value="har-bodies">HAR 1.2 (with bodies)</option><option value="text">Text</option></select><button class="netlog-save" type="button">Save</button></div>
           <div class="netlog-rows" role="log" aria-live="off"></div></details>
         <details id="adb-terminal" class="trace logcat adb-terminal"><summary><span>Terminal</span><span class="adb-count">adb</span><span class="trace-actions"><button class="adb-clear" type="button" title="Clears the terminal output">Clear</button></span><span class="trace-chevron">⌄</span></summary>
           <div class="adb-screen" tabindex="-1">
@@ -605,13 +621,14 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"><span id="dock-device-badge" class="dock-device-badge" hidden></span></div>
   </div>
-  <script type="module" src="./app-bundle.js?v=eaed25920525"></script>
+  <script type="module" src="./app-bundle.js?v=cde61bcb813c"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>
     <p id="em-dialog-help" class="em-help">A request of the app that matches gets this response from the lab, without the network.</p>
     <form id="em-form" novalidate>
       <fieldset class="em-fieldset"><legend>Request</legend>
+        <label class="em-field em-wide" for="em-mode"><span>Mode</span><select id="em-mode"><option value="replace">Replace response</option><option value="json-patch">JSON Merge Patch (RFC 7386)</option></select></label>
         <label class="em-field" for="em-method"><span>Method</span><select id="em-method" aria-describedby="em-err-method"></select></label>
         <label class="em-field" for="em-query"><span>Query</span><select id="em-query" aria-describedby="em-err-query"><option value="ignore">Ignore</option><option value="exact">Exact</option></select></label>
         <small id="em-err-method" class="em-error" hidden></small><small id="em-err-query" class="em-error" hidden></small>

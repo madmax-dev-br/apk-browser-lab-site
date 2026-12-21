@@ -96,7 +96,7 @@ catch(error){self.postMessage({id,error:String(error?.message??error)});}
 return;
 }
 if(data?.op==='image-file'){
-try{const{readImageFileHere}=loadImageModule??=await import('./load-image.js?v=eaed25920525');const at=performance.now(),bytes=await readImageFileHere(data),sum=contentSum(bytes);self.postMessage({id,bytes,sum,ms:performance.now()-at},[bytes.buffer]);}
+try{const{readImageFileHere}=loadImageModule??=await import('./load-image.js?v=cde61bcb813c');const at=performance.now(),bytes=await readImageFileHere(data),sum=contentSum(bytes);self.postMessage({id,bytes,sum,ms:performance.now()-at},[bytes.buffer]);}
 catch(error){self.postMessage({id,error:`${error?.name??'Error'}: ${String(error?.message??error)}`});}
 return;
 }
@@ -110,7 +110,7 @@ else self.postMessage({id,bytes,crc:outCrc},[bytes.buffer]);
 }catch(error){self.postMessage({id,error:String(error?.message??error)});}
 };
 
-}, new URL("./zip-inflate-worker.js?v=eaed25920525", __base).href],
+}, new URL("./zip-inflate-worker.js?v=cde61bcb813c", __base).href],
 "runtime/inflate.js": [(__e, __r, __m) => {
 __def(__e, { inflateRaw: () => inflateRaw });
 
@@ -349,7 +349,7 @@ if(outPosition!==expectedSize)throw new Error('Inflated size mismatch');
 return out;
 }
 
-}, new URL("./inflate.js?v=eaed25920525", __base).href],
+}, new URL("./inflate.js?v=cde61bcb813c", __base).href],
 "runtime/zip-entry.js": [(__e, __r, __m) => {
 __def(__e, { crc32: () => crc32, crc32Combine: () => crc32Combine, warmCrc32: () => warmCrc32, ContentSum: () => ContentSum, contentSum: () => contentSum, inflateEntryGzipVerified: () => inflateEntryGzipVerified, inflateEntryWithCrc: () => inflateEntryWithCrc, inflateEntry: () => inflateEntry });
 
@@ -485,7 +485,7 @@ for(const chunk of chunks){data.set(chunk,p);p+=chunk.length;}
 return data;
 }
 
-}, new URL("./zip-entry.js?v=eaed25920525", __base).href],
+}, new URL("./zip-entry.js?v=cde61bcb813c", __base).href],
 "runtime/apk-error.js": [(__e, __r, __m) => {
 __def(__e, { APKError: () => APKError });
 
@@ -493,6 +493,6 @@ class APKError extends Error{
 constructor(message,details=null){super(message);this.name='APKError';if(details)this.details=details;}
 }
 
-}, new URL("./apk-error.js?v=eaed25920525", __base).href],
+}, new URL("./apk-error.js?v=cde61bcb813c", __base).href],
 });
 __r("runtime/zip-inflate-worker.js");

@@ -1,15 +1,16 @@
-import { coreMemorySetting } from './core-memory.js?v=eaed25920525';
-import { isMemoryStep } from './memory-budget.js?v=eaed25920525';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=eaed25920525';
-import { sanitizeHostMap } from './host-map.js?v=eaed25920525';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=eaed25920525';
-import { sanitizeLocation } from './runtime-permissions.js?v=eaed25920525';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=eaed25920525';
-import { sanitizeMicrogServices } from './microg-services.js?v=eaed25920525';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=eaed25920525';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=eaed25920525';
-import { checkCustomIdentity } from './device-identity.js?v=eaed25920525';
-import { sanitizeAdsConfig } from './google-ads-config.js?v=eaed25920525';
+import { coreMemorySetting } from './core-memory.js?v=cde61bcb813c';
+import { isMemoryStep } from './memory-budget.js?v=cde61bcb813c';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=cde61bcb813c';
+import { sanitizeHostMap } from './host-map.js?v=cde61bcb813c';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=cde61bcb813c';
+import { sanitizeLocation } from './runtime-permissions.js?v=cde61bcb813c';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=cde61bcb813c';
+import { sanitizeMicrogServices } from './microg-services.js?v=cde61bcb813c';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=cde61bcb813c';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=cde61bcb813c';
+import { checkCustomIdentity } from './device-identity.js?v=cde61bcb813c';
+import { sanitizeAdsConfig } from './google-ads-config.js?v=cde61bcb813c';
+import { sanitizeNetworkCondition, DEFAULT_NETWORK_CONDITION } from './network-conditions.js?v=cde61bcb813c';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };
@@ -67,8 +68,8 @@ export const customIdentityForLoad = settings => checkCustomIdentity(settings?.c
 // scripts/build-web.mjs rewrites the next line for APKWEB_DEFAULT_ENGINE=js: a build whose default is the JavaScript VM.
 export const DEFAULT_ENGINE = 'wasm';
 export function sanitizeSettings(input = {}) {
-  const out = { ...DEFAULT_DEVICE, battery: { ...DEFAULT_DEVICE.battery }, network: { allowedHosts: [], proxyUrl: '', hostMap: [], clientCertHosts: [], clientCertAuto: false, relayChannel: false }, memoryMiB: 0, eventSeconds: 0, location: sanitizeLocation(null) };   // memoryMiB: Java heap budget of the VM in MiB, 0 = automatic; applies at the next load
-  if (input.network && typeof input.network === 'object') { out.network.allowedHosts = sanitizeHosts(input.network.allowedHosts); out.network.proxyUrl = sanitizeProxyUrl(input.network.proxyUrl); out.network.hostMap = sanitizeHostMap(input.network.hostMap); out.network.clientCertHosts = sanitizeHosts(input.network.clientCertHosts).filter(host => host !== '*'); out.network.clientCertAuto = input.network.clientCertAuto !== false;   /* a network given without it (the page's saved settings from before 2026-11-27) gets it on; the player says false itself */ out.network.relayChannel = input.network.relayChannel === true; }   // clientCertAuto (owner, 2026-11-27): the app's own client certificate also for hosts not listed, when the app built its SSLContext with a KeyManager; on unless turned off   // clientCertHosts: where the device presents the app's client certificate (mTLS) through the relay; never every host. relayChannel: "Parallel relay channel" (src/relay-mux.js): off here (embedders), on in the lab page's defaults
+  const out = { ...DEFAULT_DEVICE, battery: { ...DEFAULT_DEVICE.battery }, network: { allowedHosts: [], proxyUrl: '', hostMap: [], clientCertHosts: [], clientCertAuto: false, relayChannel: false, condition: { ...DEFAULT_NETWORK_CONDITION } }, memoryMiB: 0, eventSeconds: 0, location: sanitizeLocation(null) };   // memoryMiB: Java heap budget of the VM in MiB, 0 = automatic; applies at the next load
+  if (input.network && typeof input.network === 'object') { out.network.allowedHosts = sanitizeHosts(input.network.allowedHosts); out.network.proxyUrl = sanitizeProxyUrl(input.network.proxyUrl); out.network.hostMap = sanitizeHostMap(input.network.hostMap); out.network.clientCertHosts = sanitizeHosts(input.network.clientCertHosts).filter(host => host !== '*'); out.network.clientCertAuto = input.network.clientCertAuto !== false;   /* a network given without it (the page's saved settings from before 2026-11-27) gets it on; the player says false itself */ out.network.relayChannel = input.network.relayChannel === true; out.network.condition = sanitizeNetworkCondition(input.network.condition); }   // clientCertAuto (owner, 2026-11-27): the app's own client certificate also for hosts not listed, when the app built its SSLContext with a KeyManager; on unless turned off   // clientCertHosts: where the device presents the app's client certificate (mTLS) through the relay; never every host. relayChannel: "Parallel relay channel" (src/relay-mux.js): off here (embedders), on in the lab page's defaults
   for (const [name, values] of Object.entries(ALLOWED)) if (values.includes(input[name])) out[name] = input[name];
   { const custom = checkCustomScreen(input.customScreen); out.customScreen = custom.value ?? DEFAULT_CUSTOM_SCREEN; if (out.screen === 'custom' && !custom.value) out.screen = DEFAULT_DEVICE.screen; }   // "Personalizado" { width, height, unit: 'dp' | 'px' } (device-profile.js checkCustomScreen); kept while a preset is selected so switching back restores it
   if (Number.isFinite(Number(input.fontScale))) out.fontScale = Math.min(2, Math.max(0.85, Number(input.fontScale)));

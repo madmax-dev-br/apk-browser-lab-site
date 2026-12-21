@@ -1,10 +1,10 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=eaed25920525';
-import { createRasterReceiver } from './raster-cache.js?v=eaed25920525';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=eaed25920525';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=eaed25920525';
+import { createWebAudioPlayer } from './web-audio-player.js?v=cde61bcb813c';
+import { createRasterReceiver } from './raster-cache.js?v=cde61bcb813c';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=cde61bcb813c';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=cde61bcb813c';
 const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=eaed25920525', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=cde61bcb813c', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
     this.customFactory = typeof workerFactory === 'function';
     this.workerFactory = workerFactory || ((url) => {
@@ -263,6 +263,8 @@ export class APKWorkerClient {
   /** The Worker's plugin serving stats { served, ms, deferred, rejected, maxMs, batches, batched, queued } and its level; null without a Worker. */
   async pluginPowerStatus() { if (!this.worker) return null; const reply = await this.sideCall('plugin-power', {}, 2000); return { level: reply.level, stats: reply.stats }; }
   async setEndpointMocks(mocks) { return (await this.sideCall('endpoint-mocks', { mocks })).statuses; }
+  /** Offline HAR 1.2 replay (src/har-replay.js): installs or clears the active recording; resolves its live status. */
+  async setHarReplay(config) { return (await this.sideCall('har-replay', { config })).status; }
   /** "Blocked calls" (src/blocked-calls.js): replaces the VM's rules; one status per rule. */
   /** An import of the Controls' configuration carried plugins: the VM keeps the note for its trace and the Resumo (src/config-import-note.js). */
   async noteConfigImport(note) { return (await this.sideCall('config-import-note', { note })).count; }

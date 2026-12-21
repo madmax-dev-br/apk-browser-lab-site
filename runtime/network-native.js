@@ -1,21 +1,23 @@
-import { APKError } from './apk-error.js?v=eaed25920525';
-import { throwNew } from './java-throw.js?v=eaed25920525';
-import { mapUrl, hostMapServesHost, noteRedirect } from './host-map.js?v=eaed25920525';
-import { matchEndpointMock, mockServesHost, noteMockHit } from './endpoint-mocks.js?v=eaed25920525';
-import { matchBlockedCall, blockedHost, noteBlockHit } from './blocked-calls.js?v=eaed25920525';
-import { noteRouteHit, continuedRequest, fulfilledResponse, abortFailure, ROUTE_TIMEOUT_MS, MAX_ROUTED_BODY_BYTES } from './network-routes.js?v=eaed25920525';
-import { Blocked } from './scheduler.js?v=eaed25920525';
-import { captureBody } from './network-capture.js?v=eaed25920525';
-import { OS_CONSTANTS } from './os-constants-data.js?v=eaed25920525';
-import { openExchange, describeFailure } from './network-transport.js?v=eaed25920525';
-import { WorkerExecutor } from './network-worker-executor.js?v=eaed25920525';
-import { parseNetworkSecurityConfig, cleartextPermittedFor, trustConfigFor } from './network-security-config.js?v=eaed25920525';
-import { TransportAuthority } from './transport-ca.js?v=eaed25920525';
-import { openWebSocketSession } from './websocket-bridge.js?v=eaed25920525';
-import { tunnelEndpoint, openTunnelSession } from './tcp-tunnel.js?v=eaed25920525';
-import { RelayMux, muxEndpoint, endpointHost, unavailableChannel } from './relay-mux.js?v=eaed25920525';
-import { destination, destinationOfUrl, identityKey, registerClientIdentity, forgetClientIdentities } from './client-identity.js?v=eaed25920525';
-import { ExchangeTrace, NetTrace } from './net-trace.js?v=eaed25920525';
+import { APKError } from './apk-error.js?v=cde61bcb813c';
+import { throwNew } from './java-throw.js?v=cde61bcb813c';
+import { mapUrl, hostMapServesHost, noteRedirect } from './host-map.js?v=cde61bcb813c';
+import { matchEndpointMock, mockServesHost, noteMockHit, applyJsonMergePatch } from './endpoint-mocks.js?v=cde61bcb813c';
+import { matchHarReplay, harReplayServesHost } from './har-replay.js?v=cde61bcb813c';
+import { sanitizeNetworkCondition, isConditionActive, shouldDropPacket, abortableDelay } from './network-conditions.js?v=cde61bcb813c';
+import { matchBlockedCall, blockedHost, noteBlockHit } from './blocked-calls.js?v=cde61bcb813c';
+import { noteRouteHit, continuedRequest, fulfilledResponse, abortFailure, ROUTE_TIMEOUT_MS, MAX_ROUTED_BODY_BYTES } from './network-routes.js?v=cde61bcb813c';
+import { Blocked } from './scheduler.js?v=cde61bcb813c';
+import { captureBody } from './network-capture.js?v=cde61bcb813c';
+import { OS_CONSTANTS } from './os-constants-data.js?v=cde61bcb813c';
+import { openExchange, describeFailure } from './network-transport.js?v=cde61bcb813c';
+import { WorkerExecutor } from './network-worker-executor.js?v=cde61bcb813c';
+import { parseNetworkSecurityConfig, cleartextPermittedFor, trustConfigFor } from './network-security-config.js?v=cde61bcb813c';
+import { TransportAuthority } from './transport-ca.js?v=cde61bcb813c';
+import { openWebSocketSession } from './websocket-bridge.js?v=cde61bcb813c';
+import { tunnelEndpoint, openTunnelSession } from './tcp-tunnel.js?v=cde61bcb813c';
+import { RelayMux, muxEndpoint, endpointHost, unavailableChannel } from './relay-mux.js?v=cde61bcb813c';
+import { destination, destinationOfUrl, identityKey, registerClientIdentity, forgetClientIdentities } from './client-identity.js?v=cde61bcb813c';
+import { ExchangeTrace, NetTrace } from './net-trace.js?v=cde61bcb813c';
 
 
 // The web device's network: the boundary between the original java.net classes in framework.dex and the browser's fetch.
@@ -66,7 +68,7 @@ export class NetworkBridge {
   get policy() {
     if (this.platform.networkPolicy) return this.platform.networkPolicy;
     const network = this.platform.device?.network;
-    if (this.derived?.source !== network) this.derived = { source: network, value: { allowedHosts: network?.allowedHosts ?? [], proxyUrl: network?.proxyUrl ?? '', hostMap: network?.hostMap ?? [], clientCertHosts: network?.clientCertHosts ?? [], clientCertAuto: network?.clientCertAuto === true, relayChannel: network?.relayChannel === true, fetch: null, redirect: 'auto' } };
+    if (this.derived?.source !== network) this.derived = { source: network, value: { allowedHosts: network?.allowedHosts ?? [], proxyUrl: network?.proxyUrl ?? '', hostMap: network?.hostMap ?? [], clientCertHosts: network?.clientCertHosts ?? [], clientCertAuto: network?.clientCertAuto === true, relayChannel: network?.relayChannel === true, condition: sanitizeNetworkCondition(network?.condition), fetch: null, redirect: 'auto' } };
     return this.derived.value;
   }
   /** The Worker's network log (src/netlog.js), or null (tests, hosts that attach none). */
@@ -148,7 +150,7 @@ export class NetworkBridge {
    * become possible), else this realm's fetch. policy.executor can force 'main' or 'worker'. */
   executorFor() {
     const policy = this.policy;
-    if (policy.fetch || policy.executor === 'main') return 'main';
+    if (policy.fetch || policy.executor === 'main' || isConditionActive(policy.condition)) return 'main';
     if (WorkerExecutor.available()) return 'worker';
     if (policy.executor === 'worker') throw new APKError('The synchronous network worker needs worker_threads (Node) or a cross-origin isolated page (SharedArrayBuffer + Workers)', { kind: BOUNDARY });
     return 'main';
@@ -159,11 +161,15 @@ export class NetworkBridge {
     const routes = this.platform.netRoutes; if (routes) { const route = matchEndpointMock(routes, request); if (route) return route; }
     const mocks = this.platform.endpointMocks; return mocks ? matchEndpointMock(mocks, request) : null;
   }
-  /** Can a mock (or a plugin's route) answer requests for this host (name lookups and Socket.connect let it through)? */
+  /** Can a mock (or a plugin's route, or active HAR replay) answer requests for this host (name lookups and Socket.connect let it through)? */
   mockServesHost(host, port = null, options) {
     const routes = this.platform.netRoutes; if (routes && mockServesHost(routes, host, port, options)) return true;
-    const mocks = this.platform.endpointMocks; return mocks ? mockServesHost(mocks, host, port, options) : false;
+    const mocks = this.platform.endpointMocks; if (mocks && mockServesHost(mocks, host, port, options)) return true;
+    if (this.harReplayHandles(host, port)) return true;
+    return false;
   }
+  /** True when active offline HAR replay handles `host`(:port). */
+  harReplayHandles(host, port = null) { return harReplayServesHost(this.platform.harReplay, host, port); }
   /** The active "Blocked calls" rule (src/blocked-calls.js) that stops `request` { method, url }, or null. Asked before everything else: a blocked call is never mocked, routed, refused or sent. */
   matchBlock(request) { const rules = this.platform.blockedCalls; return rules ? matchBlockedCall(rules, request) : null; }
   /** The host rule that stops `host`(:port) (a name lookup passes no port: only a rule without one applies), or null. */
@@ -196,7 +202,22 @@ export class NetworkBridge {
   /** The exchange of `op` once nothing (or a plugin's route) holds it any more: a mock's answer, or the executor's real exchange. */
   proceed(op, request, mock) {
     if (op.routed) { const block = this.matchBlock(request); if (block) return this.failBlocked(op, block, request); }   // what a plugin's route lets go out is checked again: it may have changed the URL
+    if (mock?.compiled?.mode === 'json-patch') return this.startJsonPatchMock(op, mock);
     if (mock) return this.startMock(op, mock);
+    if (this.platform.harReplay?.enabled) {
+      const replay = this.platform.harReplay;
+      const hit = matchHarReplay(replay, request);
+      if (hit) return this.startHarReplay(op, hit);
+      if (replay.unmatched === 'fail') {
+        const failure = { type: 'Ljava/net/ConnectException;', message: `HAR replay: no recorded entry for ${request.method} ${request.url}` };
+        op.log = this.log?.begin(request, { api: request.api, harReplay: { name: replay.name, matchedBy: 'unmatched-fail' }, route: op.routed ?? null }) ?? null;
+        op.executor = 'har'; op.error = failure; op.ended = false; this.stats.failures++; this.observe(op); this.signal(); return op;
+      }
+      if (replay.unmatched === 'error') {
+        const body = new TextEncoder().encode(JSON.stringify({ error: 'HAR replay unmatched', method: request.method, url: request.url }));
+        return this.startHarReplay(op, { matchedBy: 'unmatched-599', response: { status: 599, reason: 'HAR Unmatched', headers: [['Content-Type', 'application/json'], ['Content-Length', String(body.length)]], body, delayMs: 0 } });
+      }
+    }
     this.stats.bytesOut += request.body?.length ?? 0;
     op.executor = this.executorFor(); const mapped = this.redirectFor(request.url); op.log = this.log?.begin(request, { api: request.api, mapped, proxy: proxyHost(this.policy.proxyUrl), channel: this.relayChannelOn() ? 'pending' : null, route: op.routed ?? null }) ?? null;
     if (mapped) { op.redirect = { record: noteRedirect(this.runtime, this.redirects, mapped, request), settled: false }; this.stats.redirected = (this.stats.redirected ?? 0) + 1; }
@@ -295,6 +316,83 @@ export class NetworkBridge {
       } });
     if (session.error) { record.error = session.error; this.log?.observe(entry, record); }
     return session;
+  }
+  /** A request answered from offline HAR replay: delivered through the same VM-clock path as mocks. */
+  startHarReplay(op, hit) {
+    const request = op.request, replay = this.platform.harReplay, response = hit.response;
+    op.executor = 'mock'; this.stats.harReplayed = (this.stats.harReplayed ?? 0) + 1;
+    op.log = this.log?.begin(request, { api: request.api, harReplay: { name: replay?.name ?? 'recording.har', matchedBy: hit.matchedBy }, route: op.routed ?? null }) ?? null;
+    if (replay && !replay.warned) { replay.warned = true; this.runtime.record?.(`LOG W APKWebLab: HAR replay: ${request.method} ${request.url} -> ${response.status}`); }
+    op.mock = { readyAt: this.platform.clock.now() + (response.delayMs ?? 0), response, delivered: false };
+    (this.mockWaiting ??= new Set()).add(op);
+    if (!this.deliverMock(op)) this.signal();
+    return op;
+  }
+  /** A JSON Merge Patch (RFC 7386) mock: fetches the real upstream response (obeying allowlist/offline policy), merges the patch into JSON bodies, and delivers it. */
+  startJsonPatchMock(op, record) {
+    const request = op.request, url = new URL(request.url), port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+    if (!this.permits(request.url, url.hostname, port)) {
+      this.stats.denied++; if (!this.online) this.stats.offlineRejections++;
+      this.logRefusal({ api: request.api, method: request.method, url: request.url, host: url.hostname, port, headers: request.headers, bytes: request.body?.length ?? 0 });
+      op.executor = 'blocked'; op.error = { type: 'Ljava/net/ConnectException;', message: `failed to connect to ${url.hostname} (port ${port}): ENETUNREACH (Network is unreachable)` }; this.stats.failures++; this.signal(); return op;
+    }
+    const mapped = this.redirectFor(request.url);
+    this.stats.mocked = (this.stats.mocked ?? 0) + 1;
+    this.stats.bytesOut += request.body?.length ?? 0;
+    op.executor = 'main';
+    op.log = this.log?.begin(request, { api: request.api, mapped, proxy: proxyHost(this.policy.proxyUrl), mock: { id: record.id, label: `${record.label} [PATCH]` }, route: op.routed ?? null }) ?? null;
+    if (mapped) { op.redirect = { record: noteRedirect(this.runtime, this.redirects, mapped, request), settled: false }; this.stats.redirected = (this.stats.redirected ?? 0) + 1; }
+    noteMockHit(this.runtime, record, request);
+    const shadow = new Operation(0, request); shadow.executor = 'main'; shadow.highWater = Infinity;
+    op.onAbort = () => shadow.abort();
+    const decoder = new TextDecoder('utf-8', { fatal: false }), encoder = new TextEncoder();
+    const finishPatch = async () => {
+      await this.run(shadow);
+      if (op.closed) return;
+      if (shadow.error) { op.error = shadow.error; return; }
+      if (!shadow.head) { op.error = { type: 'Ljava/io/IOException;', message: 'no response' }; return; }
+      const total = shadow.queue.reduce((n, piece) => n + piece.length, 0);
+      const rawBody = new Uint8Array(total); let at = 0;
+      for (const piece of shadow.queue) { rawBody.set(piece, at); at += piece.length; }
+      const patch = record.compiled.response.patch;
+      let outBody = rawBody;
+      let outHeaders = shadow.head.headers.map(([name, value]) => [name, value]);
+      if (request.method !== 'HEAD' && shadow.head.status !== 204 && shadow.head.status !== 304) {
+        let parsed = null;
+        try { parsed = JSON.parse(decoder.decode(rawBody)); } catch { parsed = undefined; }
+        if (parsed === undefined) {
+          this.runtime?.record?.(`NET json-patch mock "${record.label}" skipped: upstream response is not valid JSON (${request.method} ${request.url})`);
+        } else {
+          const merged = applyJsonMergePatch(parsed, patch);
+          outBody = encoder.encode(JSON.stringify(merged));
+        }
+      }
+      // Merge extra headers from the mock (override upstream header of same name, except Content-Length which is recomputed).
+      const mockHeaders = record.compiled.response.headers.filter(([name]) => name.toLowerCase() !== 'content-length');
+      for (const [name, value] of mockHeaders) {
+        const lower = name.toLowerCase();
+        if (lower === 'content-type' && outHeaders.some(([h]) => h.toLowerCase() === 'content-type')) continue;
+        outHeaders = outHeaders.filter(([h]) => h.toLowerCase() !== lower);
+        outHeaders.push([name, value]);
+      }
+      outHeaders = outHeaders.filter(([h]) => h.toLowerCase() !== 'content-length');
+      if (shadow.head.status !== 204 && shadow.head.status !== 304) outHeaders.push(['Content-Length', String(outBody.length)]);
+      const delayMs = Number(record.compiled.response.delayMs) || 0;
+      const response = { status: shadow.head.status, reason: shadow.head.reason, headers: outHeaders, body: request.method === 'HEAD' ? new Uint8Array(0) : outBody, url: shadow.head.url ?? request.url };
+      if (delayMs > 0) {
+        op.executor = 'mock';
+        op.mock = { readyAt: this.platform.clock.now() + delayMs, response, delivered: false };
+        (this.mockWaiting ??= new Set()).add(op);
+        this.deliverMock(op);
+        return;
+      }
+      op.head = { version: shadow.head.version ?? 'HTTP/1.1', status: response.status, reason: response.reason, url: response.url, headers: response.headers };
+      if (response.status >= 300 && response.status < 400) this.stats.redirectsObserved++;
+      if (response.body.length) { captureBody(op, response.body); for (let i = 0; i < response.body.length; i += CHUNK) { const piece = response.body.slice(i, i + CHUNK); op.queue.push(piece); op.queued += piece.length; op.received += piece.length; } }
+      op.ended = true;
+    };
+    finishPatch().catch(error => { op.error ??= describeFailure(error, request, request.timedOut); this.stats.failures++; }).finally(() => { this.observe(op); this.signal(); });
+    return op;
   }
   /** A request a mock answers: the operation is filled by deliverMock() once the mock's delay has passed on the VM clock; no executor, no fetch. */
   startMock(op, record) {
@@ -487,12 +585,25 @@ export class NetworkBridge {
 
   async run(op) {
     const { request } = op, policy = this.policy;
+    const cond = sanitizeNetworkCondition(policy.condition), throttled = isConditionActive(cond);
+    if (throttled && cond.packetLossPct > 0 && shouldDropPacket(cond, this.stats.requests)) {
+      await abortableDelay(Math.min(cond.latencyMs || 20, 200), op.abortController?.signal);
+      if (op.closed) return;
+      this.stats.simulatedDrops = (this.stats.simulatedDrops ?? 0) + 1;
+      op.error = { type: 'Ljava/net/SocketException;', message: `Connection reset (simulated network packet loss: ${cond.packetLossPct}%)` };
+      this.stats.failures++;
+      return;
+    }
     const identity = this.clientIdentityReady(request.url); if (identity) await identity;   // the relay has the client identity before the request that needs it
     { const dest = destinationOfUrl(this.redirectFor(request.url)?.url ?? request.url); if (dest && this.clientIdentities?.get(dest)?.job) this.noteClientIdentityUse(dest); }
     const { head, reader } = await openExchange(request, { fetch: this.fetchFunction(), proxyUrl: policy.proxyUrl, redirect: policy.redirect ?? 'auto', hostMap: policy.hostMap ?? [], signal: op.abortController?.signal, dropped: this.droppedRequestHeaders, clientIdentity: this.clientIdentityFor(request.url), mux: this.relayChannel() });
     if (head.clientIdentityRenewed) { delete head.clientIdentityRenewed; this.noteClientIdentityRenewed(destinationOfUrl(this.redirectFor(request.url)?.url ?? request.url)); }
     if (head.relayChannel) { this.noteChannelOf(op, head); delete head.relayChannel; delete head.relayChannelNote; }
     if (op.closed || op.error !== null) { try { await reader?.cancel(); } catch { /* ignored */ } return; }
+    if (throttled && cond.latencyMs > 0) {
+      await abortableDelay(cond.latencyMs, op.abortController?.signal);
+      if (op.closed || op.error !== null) { try { await reader?.cancel(); } catch { /* ignored */ } return; }
+    }
     if (head.status >= 300 && head.status < 400) this.stats.redirectsObserved++;
     op.head = head; op.trace?.arrived('head'); this.observe(op); this.signal();
     if (!reader) { op.ended = true; op.trace?.arrived('end'); return; }
@@ -504,6 +615,13 @@ export class NetworkBridge {
       try { step = await op.reader.read(); } catch (error) { if (op.closed) return; op.error = describeFailure(error, request, request.timedOut); this.stats.failures++; return; }
       if (step.done) { op.ended = true; op.trace?.arrived('end'); return; }
       const bytes = step.value instanceof Uint8Array ? step.value : new Uint8Array(step.value);
+      if (throttled && cond.bandwidthKbps > 0 && bytes.length > 0) {
+        const delayMs = Math.ceil((bytes.length * 8) / cond.bandwidthKbps);
+        if (delayMs > 0) {
+          await abortableDelay(Math.min(delayMs, 30000), op.abortController?.signal);
+          if (op.closed || op.error !== null) { try { await op.reader.cancel(); } catch { /* ignored */ } return; }
+        }
+      }
       for (let at = 0; at < bytes.length; at += CHUNK) { const piece = bytes.subarray(at, at + CHUNK); op.queue.push(piece); op.queued += piece.length; }
       captureBody(op, bytes); this.stats.bytesIn += bytes.length; op.received += bytes.length; op.trace?.arrived('piece', bytes.length); this.observe(op);
       this.signal();
@@ -636,7 +754,7 @@ export function createNetworkNativeBindings() {
     if (blocked) { const message = `failed to connect to ${shown} (port ${port}) from /:: (port 0)${connectTimeout > 0 ? ` after ${connectTimeout}ms` : ''}: connect failed: ENETUNREACH (Network is unreachable)`; net.blockCall(blocked, { method: text(runtime, method), url, host: parsed.hostname, port, headers: namedHeaders(), bytes: bodyArray ? runtime.object(bodyArray).elements.length : 0 }, { type: 'Ljava/net/ConnectException;', message }); throwNew(runtime, 'Ljava/net/ConnectException;', message); }
     const mock = net.matchMock({ method: text(runtime, method), url, body });   // "Mock de endpoints": answered by the lab, before the policy
     const refuse = () => { net.stats.denied++; if (!net.online) net.stats.offlineRejections++; net.logRefusal({ method: text(runtime, method), url, host: parsed.hostname, port, headers: namedHeaders(), bytes: bodyArray ? runtime.object(bodyArray).elements.length : 0 }); throwNew(runtime, 'Ljava/net/ConnectException;', `failed to connect to ${shown} (port ${port}) from /:: (port 0)${connectTimeout > 0 ? ` after ${connectTimeout}ms` : ''}: connect failed: ENETUNREACH (Network is unreachable)`); };
-    if (!mock && !net.permits(url, parsed.hostname, port)) refuse();   // a request a "Redirecionar hosts" rule maps goes where the rule says, whatever the allow list
+    if (!mock && !net.harReplayHandles(parsed.hostname, port) && !net.permits(url, parsed.hostname, port)) refuse();   // a request a "Redirecionar hosts" rule maps goes where the rule says, whatever the allow list
     const reserved = net.ops.get(ticket);
     if (!reserved || reserved.closed) throwNew(runtime, 'Ljava/net/SocketException;', 'Socket closed');
     const op = net.start({ method: text(runtime, method), url, headers, body, redirect, connectTimeout, readTimeout, mock, block: null }, reserved);

@@ -1,7 +1,9 @@
 // The MCP tools as the lab page answers them (scripts/lab-mcp.mjs lists them for the MCP client and forwards each call here). Every tool reads what the page already has:
 // the plugin host's read-only queries (src/plugin-host.js query: the same ones plugins use, same limits), the plugins' output, the Logcat and network stores. Results are MCP
 // content: text (JSON, compact) and images (base64). DOM-free except Blob reading; no process.*.
-import { blockValue, outputsOf } from './plugin-host.js?v=eaed25920525';
+import { blockValue, outputsOf } from './plugin-host.js?v=cde61bcb813c';
+import { createUiDiffTracker, matchesElementSelector } from './mcp-ui-diff.js?v=cde61bcb813c';
+import { buildHar } from './netlog-panel.js?v=cde61bcb813c';
 
 export const MAX_TEXT_CHARS = 400_000;
 const LEVEL_ORDER = ['V', 'D', 'I', 'W', 'E', 'A'];
@@ -57,6 +59,55 @@ export function readyReport(result) {
  * frameStats(): the summary of "Show frame rate" (current / average / minimum FPS, janky frames, idle) while that option is on, else null; lab_status adds it as `frameRate`. status(): what the page knows about the loaded APK. clickButton(pluginId, buttonId): a click on a plugin's button (lab.button), resolved when its handler finished. sleep(ms).
  */
 export function createMcpTools({ debug = null, hook = null, controls = null, query, plugins = () => [], pluginStore = null, clickButton = null, logcat = () => [], network = () => [], status = () => ({}), frameStats = () => null, actions = null, input = null, waitNext = null, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+  const uiTracker = createUiDiffTracker();
+  const eventHistory = [];
+  const seenNetEvents = new Set();
+  const seenLogEvents = new Set();
+  let lastScreenSig = null;
+  let eventSeq = 0;
+  const pushEvent = (kind, data) => {
+    eventSeq++;
+    eventHistory.push({ seq: eventSeq, at: now(), kind, ...data });
+    if (eventHistory.length > 500) eventHistory.splice(0, eventHistory.length - 500);
+  };
+  const recordScreenEvent = screen => {
+    if (!screen || typeof screen !== 'object') return;
+    const sig = JSON.stringify({ activity: screen.activity ?? null, dialogs: screen.dialogs ?? 0, mode: screen.mode ?? null });
+    if (sig === lastScreenSig) return;
+    const prev = lastScreenSig;
+    lastScreenSig = sig;
+    if (prev !== null) pushEvent('screen', { activity: screen.activity ?? null, dialogs: screen.dialogs ?? 0 });
+  };
+  const syncEvents = async () => {
+    try {
+      const screen = await query('screen', {});
+      recordScreenEvent(screen);
+    } catch { /* screen unavailable */ }
+    for (const entry of network()) {
+      const key = entry?.seq ?? `${entry?.wall ?? 0}:${entry?.method ?? ''}:${entry?.url ?? ''}`;
+      if (seenNetEvents.has(key)) continue;
+      const isFailure = (entry?.outcome && entry.outcome !== 'response' && entry.outcome !== 'connected' && entry.outcome !== 'pending') || (Number(entry?.status) >= 400);
+      if (isFailure) {
+        seenNetEvents.add(key);
+        pushEvent('network', { method: entry.method ?? null, url: entry.url ?? null, status: entry.status ?? null, outcome: entry.outcome ?? null, ...(entry.failure?.message ? { error: entry.failure.message } : {}) });
+      }
+    }
+    for (const entry of logcat()) {
+      if (entry?.level !== 'E' && entry?.level !== 'A') continue;
+      const key = entry?.seq ?? `${entry?.uptime ?? 0}:${entry?.tag ?? ''}:${entry?.message ?? ''}`;
+      if (seenLogEvents.has(key)) continue;
+      seenLogEvents.add(key);
+      pushEvent('logcat', { level: entry.level, tag: entry.tag ?? null, message: String(entry.message ?? '').slice(0, 400) });
+    }
+    if (seenNetEvents.size > 4000) seenNetEvents.clear();
+    if (seenLogEvents.size > 4000) seenLogEvents.clear();
+  };
+  const resolveRefOrThrow = ref => {
+    const key = uiTracker.resolve(String(ref ?? ''));
+    if (!key) throw fail(`Unknown or stale ref "${ref}" (call ui_tree to refresh refs).`);
+    return key;
+  };
+  const withRef = args => (args?.ref && !args?.element_key ? { ...args, element_key: resolveRefOrThrow(args.ref) } : args);
   const waitReady = (timeoutMs = 15000, networkMs = NETWORK_WAIT_MS) => waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, waitNext, now }, bounded(timeoutMs, 15000, 100, 120000), bounded(networkMs, NETWORK_WAIT_MS, 0, 120000));
   /** instances / referrers: the runtime's short pages, walked until `limit` items or the end (as lab.instances does). */
   async function paged(method, args, limit) {
@@ -68,7 +119,8 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
     }
     return { items, scanned, done };
   }
-  async function screenshotTarget(args) {
+  async function screenshotTarget(rawArgs) {
+    const args = withRef(rawArgs);
     if (args.bounds) return { bounds: args.bounds };
     if (args.element_key) return { key: String(args.element_key) };
     if (args.test_tag || args.text) {
@@ -87,11 +139,44 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
     if (args.from_time !== undefined && !Number.isFinite(fromTime)) throw fail(`invalid from_time: ${args.from_time} (use ISO 8601 or milliseconds since 1970).`);
     return entry => (since === null || !(entry.seq <= since)) && (fromTime === null || !Number.isFinite(entry.wall) || entry.wall >= fromTime);
   }
-  /** After an input: wait for the screen to settle (up to wait_ms), then the screen and, when asked, its image. */
+  /** After an input: wait for the screen to settle (up to wait_ms), optional until/read selectors, incremental UI diff, and optional screenshot. */
   async function afterInput(result, args) {
     const wait = bounded(args.wait_ms, 2000, 0, 20000), settledNow = wait > 0 ? await waitScreenReady({ screen: () => query('screen', {}), requests: network, sleep, waitNext, now }, wait, Math.min(wait, NETWORK_WAIT_MS)) : { ready: false, screen: await query('screen', {}) };
     if (wait === 0 && settledNow.screen?.ready?.ready) settledNow.ready = true;
-    const { note, ...report } = readyReport(settledNow), content = [text({ ...result, ...report })];
+    recordScreenEvent(settledNow.screen);
+    const { note, ...report } = readyReport(settledNow);
+    const extra = {};
+    if (args.until && typeof args.until === 'object') {
+      const wantAbsent = args.until.absent === true;
+      const untilMs = bounded(args.until.timeout_ms, wait || 2000, 0, 20000);
+      const deadline = now() + untilMs;
+      let matched = false;
+      for (;;) {
+        const els = await query('layoutBounds', { names: false }).catch(() => null);
+        if (!Array.isArray(els)) break;
+        const found = els.some(el => matchesElementSelector(el, args.until, uiTracker.resolve));
+        if (wantAbsent ? !found : found) { matched = true; break; }
+        if (now() >= deadline) break;
+        await sleep(100);
+      }
+      extra.until = { matched, timedOut: !matched };
+    }
+    const needElements = args.diff !== false || (args.read && typeof args.read === 'object');
+    if (needElements) {
+      const elements = await query('layoutBounds', { names: false }).catch(() => null);
+      if (Array.isArray(elements)) {
+        if (args.diff !== false) {
+          const diff = uiTracker.diff(elements);
+          if (diff.hasBaseline) extra.uiDiff = { summary: diff.summary, lines: diff.lines };
+          else extra.uiCount = diff.added;
+        }
+        if (args.read && typeof args.read === 'object') {
+          const matches = elements.filter(el => matchesElementSelector(el, args.read, uiTracker.resolve)).slice(0, 40);
+          extra.read = matches.map(el => ({ key: el.key, text: [...(el.texts ?? []), ...(el.editableText != null ? [el.editableText] : [])].join(' '), ...(el.testTag ? { testTag: el.testTag } : {}), ...(el.role ? { role: el.role } : {}) }));
+        }
+      }
+    }
+    const content = [text({ ...result, ...report, ...extra })];
     if (args.screenshot) { const shot = await query('screenshot', { maxWidth: args.max_width }); content.unshift(await image(shot)); }
     return content;
   }
@@ -268,7 +353,7 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
     async set_mock(args) {
       if (!actions?.mock) throw fail('Mocks are not available on this page.');
       const headers = args.headers && typeof args.headers === 'object' ? args.headers : undefined, body = args.body === undefined ? '' : typeof args.body === 'string' ? args.body : JSON.stringify(args.body);
-      const result = await actions.mock({ id: args.id, name: args.name ?? `MCP ${args.method ?? 'ANY'} ${args.url ?? ''}`.slice(0, 120), method: args.method ?? 'ANY', url: args.url, status: args.status ?? 200, headers: headers ?? (typeof args.body === 'object' && args.body !== null ? { 'Content-Type': 'application/json' } : undefined), body, delayMs: args.delay_ms ?? 0, query: args.query });
+      const result = await actions.mock({ id: args.id, name: args.name ?? `MCP ${args.method ?? 'ANY'} ${args.url ?? ''}`.slice(0, 120), method: args.method ?? 'ANY', url: args.url, status: args.status ?? 200, headers: headers ?? (typeof args.body === 'object' && args.body !== null ? { 'Content-Type': 'application/json' } : undefined), body, delayMs: args.delay_ms ?? 0, query: args.query, ...(args.mode === 'json-patch' ? { mode: 'json-patch' } : {}) });
       return [text({ id: result.id, note: 'Active in Controls › Network › Endpoint mocks: the next request that matches gets this response without going to the network. Use reload so the app fetches again.' })];
     },
     async remove_mock(args) { if (!actions?.unmock) throw fail('Mocks are not available on this page.'); return [text(await actions.unmock(String(args.id ?? '')))]; },
@@ -298,15 +383,94 @@ export function createMcpTools({ debug = null, hook = null, controls = null, que
       return [text(await controls.config.import(document, { allowPlugins: args.allowPlugins === true }))];
     },
     // ---- input: the page's own input paths (a real touch on Compose, a click on a View, SetText, ScrollBy) ----
-    async tap(args) { if (!input?.tap) throw fail('Input is not available on this page.'); return afterInput(await input.tap(args), args); },
-    async type(args) { if (!input?.type) throw fail('Input is not available on this page.'); return afterInput(await input.type(args), args); },
-    async scroll(args) { if (!input?.scroll) throw fail('Input is not available on this page.'); return afterInput(await input.scroll(args), args); },
+    async tap(args) { if (!input?.tap) throw fail('Input is not available on this page.'); return afterInput(await input.tap(withRef(args)), args); },
+    async type(args) { if (!input?.type) throw fail('Input is not available on this page.'); return afterInput(await input.type(withRef(args)), args); },
+    async scroll(args) { if (!input?.scroll) throw fail('Input is not available on this page.'); return afterInput(await input.scroll(withRef(args)), args); },
     // to a position (px = dp) or a percentage of the scroll range, as lab.scrollTo / lab.scrollToPercent of the plugins (src/lab-scroll.js): the app's own scroll, steered until it gets there
-    async scroll_to(args) {
+    async scroll_to(rawArgs) {
       if (!input?.scrollTo) throw fail('Input is not available on this page.');
+      const args = withRef(rawArgs);
       return afterInput(await input.scrollTo({ target: scrollTargetOf(args), x: args.to_x, y: args.to_y, percentX: args.percent_x, percentY: args.percent_y }), args);
     },
-    async scroll_info(args) { if (!input?.scrollInfo) throw fail('Input is not available on this page.'); return [text(await input.scrollInfo({ target: scrollTargetOf(args) }))]; },
+    async scroll_info(args) { if (!input?.scrollInfo) throw fail('Input is not available on this page.'); return [text(await input.scrollInfo({ target: scrollTargetOf(withRef(args)) }))]; },
+    async ui_tree(args) {
+      const elements = await query('layoutBounds', { names: true });
+      if (!Array.isArray(elements)) return [text({ count: 0, lines: [], items: [] })];
+      const filter = (args.text !== undefined || args.test_tag !== undefined || args.role !== undefined || args.clickable !== undefined || args.scrollable !== undefined || args.editable !== undefined)
+        ? { text: args.text, test_tag: args.test_tag, role: args.role, clickable: args.clickable, scrollable: args.scrollable, editable: args.editable }
+        : null;
+      const snap = uiTracker.snapshot(elements, { includeBounds: args.include_bounds === true, filter, limit: bounded(args.limit, 200, 1, 1000) });
+      return [text(snap)];
+    },
+    async steps(args) {
+      if (!Array.isArray(args.steps) || !args.steps.length) throw fail('steps is required (array of 1 to 50 action objects).');
+      if (args.steps.length > 50) throw fail('At most 50 steps per call.');
+      const stopOnError = args.stop_on_error !== false;
+      const trace = [];
+      let completed = 0;
+      let ok = true;
+      for (let i = 0; i < args.steps.length; i++) {
+        const step = args.steps[i] ?? {};
+        const action = String(step.action ?? '');
+        try {
+          let detail = null;
+          if (action === 'tap') { if (!input?.tap) throw fail('Input is not available.'); detail = await input.tap(withRef(step)); }
+          else if (action === 'type') { if (!input?.type) throw fail('Input is not available.'); detail = await input.type(withRef(step)); }
+          else if (action === 'scroll') { if (!input?.scroll) throw fail('Input is not available.'); detail = await input.scroll(withRef(step)); }
+          else if (action === 'scroll_to') { if (!input?.scrollTo) throw fail('Input is not available.'); const s = withRef(step); detail = await input.scrollTo({ target: scrollTargetOf(s), x: s.to_x, y: s.to_y, percentX: s.percent_x, percentY: s.percent_y }); }
+          else if (action === 'back') { if (!input?.back) throw fail('Back is not available.'); detail = await input.back(); }
+          else if (action === 'wait') { const ms = bounded(step.ms, 300, 0, 20000); await sleep(ms); detail = { waitedMs: ms }; }
+          else if (action === 'wait_ready') { detail = readyReport(await waitReady(step.timeout_ms, step.network_ms)); }
+          else if (action === 'assert') {
+            const elements = await query('layoutBounds', { names: false });
+            if (!Array.isArray(elements)) throw fail('layoutBounds unavailable for assert.');
+            const found = elements.some(el => matchesElementSelector(el, step, uiTracker.resolve));
+            const wantAbsent = step.absent === true;
+            if (wantAbsent ? found : !found) throw fail(`Assertion failed: element ${wantAbsent ? 'should be absent' : 'not found'}.`);
+            detail = { asserted: true };
+          } else {
+            throw fail(`Unknown step action "${action}" (supported: tap, type, scroll, scroll_to, back, wait, wait_ready, assert).`);
+          }
+          trace.push({ index: i, action, ok: true, ...(detail ? { detail } : {}) });
+          completed++;
+        } catch (error) {
+          ok = false;
+          trace.push({ index: i, action, ok: false, error: String(error?.message ?? error) });
+          if (stopOnError) break;
+        }
+      }
+      const screen = await query('screen', {}).catch(() => null);
+      recordScreenEvent(screen);
+      const elements = await query('layoutBounds', { names: false }).catch(() => null);
+      const diff = Array.isArray(elements) ? uiTracker.diff(elements) : null;
+      const content = [text({ ok, completed, total: args.steps.length, trace, activity: screen?.activity ?? null, ready: screen?.ready?.ready ?? null, ...(diff ? { uiDiff: diff.hasBaseline ? { summary: diff.summary, lines: diff.lines } : { indexed: diff.added } } : {}) })];
+      if (args.screenshot) { const shot = await query('screenshot', { maxWidth: args.max_width }); content.unshift(await image(shot)); }
+      return content;
+    },
+    async events(args) {
+      await syncEvents();
+      const latestSeq = eventHistory.length ? eventHistory.at(-1).seq : eventSeq;
+      if (args.start === 'now') return [text({ events: [], next: latestSeq })];
+      const since = Number.isFinite(Number(args.since)) ? Number(args.since) : 0;
+      const limit = bounded(args.limit, 100, 1, 500);
+      const items = eventHistory.filter(ev => ev.seq > since).slice(-limit);
+      return [text({ events: items, next: latestSeq })];
+    },
+    async export_har(args) {
+      const needle = args.contains ? String(args.contains).toLowerCase() : null;
+      const limit = bounded(args.limit, 200, 1, 2000);
+      const rows = network().filter(entry => !needle || `${entry.method ?? ''} ${entry.url ?? ''}`.toLowerCase().includes(needle)).slice(-limit);
+      const har = buildHar(rows, { packageName: status()?.packageName ?? 'app', includeBodies: args.include_bodies !== false, redactSensitive: args.redact_sensitive !== false });
+      return [text({ count: rows.length, har })];
+    },
+    async set_har_replay(args) {
+      if (!controls?.harReplay?.set) throw fail('HAR replay is not available on this page.');
+      return [text(await controls.harReplay.set(args))];
+    },
+    async har_replay_status() {
+      if (!controls?.harReplay?.status) throw fail('HAR replay is not available on this page.');
+      return [text(await controls.harReplay.status())];
+    },
     async reload(args) { if (!actions?.reload) throw fail('Reload is not available on this page.'); return [text(await actions.reload(args.mode === 'reopen' ? 'reopen' : 'recreate'))]; },
     // ---- the Controls panel (controls: src/app.js mcpControls) ----
     async app_data(args) {

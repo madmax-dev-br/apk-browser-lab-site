@@ -20,6 +20,9 @@
 export const MAX_ENTRIES = 5000;
 export const FLUSH_MS = 100;
 export const OUTCOMES = ['pending', 'response', 'refused-by-allowlist', 'offline', 'unknown-host', 'timeout', 'aborted', 'error', 'unsupported', 'connected', 'blocked-by-user'];
+export const SENSITIVE_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-api-key', 'x-auth-token']);
+/** Returns headers as HAR `{ name, value }` objects, redacting names present in `redactSet`. */
+export const redactHarHeaders = (headers, redactSet = SENSITIVE_HEADERS) => (headers ?? []).map(([name, value]) => ({ name: String(name), value: redactSet?.has(String(name).toLowerCase()) ? '[REDACTED]' : String(value) }));
 
 const DEFAULT_PORTS = { 'http:': 80, 'https:': 443 };
 /** URL text -> { scheme, host, port, path } (path keeps the query); text that is not an absolute URL leaves the parts empty. */
@@ -68,7 +71,7 @@ export function createNetlog({ post = () => {}, clock = { now: () => 0, wall: ()
       method: String(fields.method ?? 'GET'), url, scheme: fields.scheme ?? parts.scheme, host: fields.host ?? parts.host, port: fields.port ?? parts.port, path: fields.path ?? parts.path,
       requestHeaders: pairs(fields.headers), requestBytes: fields.bytes ?? 0, outcome: 'pending', complete: false, status: null, reason: '', responseHeaders: [], contentType: null, responseBytes: 0,
       finalUrl: null, redirects: 0, closedEarly: false, durationMs: null, failure: null, refusedHost: null, mappedUrl: fields.mappedUrl ?? null, mappedRule: fields.mappedRule ?? null,   // mappedUrl: where "Redirecionar hosts" sent it (src/host-map.js)
-      mockId: fields.mockId ?? null, mockLabel: fields.mockLabel ?? null, blockId: fields.blockId ?? null, blockLabel: fields.blockLabel ?? null, routeId: fields.route?.id ?? null, routeLabel: fields.route?.label ?? null, routeChange: fields.route?.changed ?? null, proxiedVia: fields.proxiedVia ?? null, relayChannel: fields.relayChannel ?? null, relayChannelNote: null };   // proxiedVia: the host of the proxy (Dispositivo › Proxy) the browser's request went through   // the "Mock de endpoints" entry that answered it in the lab (src/endpoint-mocks.js); it never went to the network
+      mockId: fields.mockId ?? null, mockLabel: fields.mockLabel ?? null, harReplay: fields.harReplay ?? null, blockId: fields.blockId ?? null, blockLabel: fields.blockLabel ?? null, routeId: fields.route?.id ?? null, routeLabel: fields.route?.label ?? null, routeChange: fields.route?.changed ?? null, proxiedVia: fields.proxiedVia ?? null, relayChannel: fields.relayChannel ?? null, relayChannelNote: null };   // proxiedVia: the host of the proxy (Dispositivo › Proxy) the browser's request went through   // the "Mock de endpoints" entry that answered it in the lab (src/endpoint-mocks.js); it never went to the network
     const sent = fields.body;   // the request body as text (the detail's Request tab): the first BODY_TEXT_BYTES of a body that decodes as UTF-8 without NULs; a binary one is only counted
     if (sent?.length) { try { const head = sent.subarray ? sent.subarray(0, BODY_TEXT_BYTES) : sent.slice(0, BODY_TEXT_BYTES), text = new TextDecoder('utf-8', { fatal: sent.length <= BODY_TEXT_BYTES }).decode(head); if (!text.includes('\0')) { entry.requestBody = text; entry.requestBodyTruncated = sent.length > BODY_TEXT_BYTES; } } catch { /* binary or cut inside a character: counted only */ } }
     buffer.push(entry); total++;
@@ -84,7 +87,7 @@ export function createNetlog({ post = () => {}, clock = { now: () => 0, wall: ()
   };
   const api = {
     /** A request that started: `request` is the network layer's { method, url, headers, body }. Returns the entry (kept by the caller to update it). */
-    begin(request, { api: via = 'java.net', mapped = null, mock = null, proxy = null, channel = null, route = null } = {}) { return create({ route, body: request.body ?? null, api: via, method: request.method, url: request.url, headers: request.headers, bytes: request.body?.length ?? 0, proxiedVia: mock ? null : proxy, mappedUrl: mock ? null : mapped?.url ?? null, mappedRule: mock ? null : mapped?.rule ?? null, mockId: mock?.id ?? null, mockLabel: mock?.label ?? null, relayChannel: mock ? null : channel }); },
+    begin(request, { api: via = 'java.net', mapped = null, mock = null, harReplay = null, proxy = null, channel = null, route = null } = {}) { return create({ route, body: request.body ?? null, api: via, method: request.method, url: request.url, headers: request.headers, bytes: request.body?.length ?? 0, proxiedVia: mock || harReplay ? null : proxy, mappedUrl: mock || harReplay ? null : mapped?.url ?? null, mappedRule: mock || harReplay ? null : mapped?.rule ?? null, mockId: mock?.id ?? null, mockLabel: mock?.label ?? null, harReplay: harReplay ? { name: String(harReplay.name ?? ''), matchedBy: String(harReplay.matchedBy ?? 'exact') } : null, relayChannel: mock || harReplay ? null : channel }); },
     /** A request the policy refused before anything left the device: outcome 'offline' when the device is offline, else 'refused-by-allowlist' (with the host). */
     refuse({ api: via = 'java.net', kind = 'http', method = 'GET', url, host, port = null, headers = [], bytes = 0, offline = false }) {
       const entry = create({ api: via, kind, method, url, host, port, headers, bytes }); entry.refusedHost = offline ? null : (host ?? entry.host);

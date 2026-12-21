@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=eaed25920525';
-import { FRAMEWORK_RESOURCES } from './jca-resources.js?v=eaed25920525';
+import { createHostRegistry } from './host-contract.js?v=cde61bcb813c';
+import { FRAMEWORK_RESOURCES } from './jca-resources.js?v=cde61bcb813c';
 
 // Platform boundary of the original java.security / javax.crypto / Conscrypt classes in the framework DEX (framework-aosp/jca-sources.txt):
 //   * java.lang.System.logE/logW/logI (libcore hidden logging helpers the Provider framework calls) go to the VM trace like logcat lines;
