@@ -1,8 +1,8 @@
-import { bitsFloat, floatBits } from './host-contract.js?v=cde61bcb813c';
-import { APKError } from './apk-error.js?v=cde61bcb813c';
-import { installSoundPool } from './sound-pool-host.js?v=cde61bcb813c';
-import { createServiceKit, OBJECT, STRING, LIST, DEVICE_FEATURES } from './service-kit.js?v=cde61bcb813c';
-import { installCameraManager } from './camera-host.js?v=cde61bcb813c';
+import { bitsFloat, floatBits } from './host-contract.js?v=a57fbd9b203c';
+import { APKError } from './apk-error.js?v=a57fbd9b203c';
+import { installSoundPool } from './sound-pool-host.js?v=a57fbd9b203c';
+import { createServiceKit, OBJECT, STRING, LIST, DEVICE_FEATURES } from './service-kit.js?v=a57fbd9b203c';
+import { installCameraManager } from './camera-host.js?v=a57fbd9b203c';
 
 // System services of the hardware a phone has (or lacks), answered the way an API 33 phone answers when that hardware or account is absent (android-13.0.0_r1 sources of each
 // manager, SystemServiceRegistry and the service implementations). The virtual device advertises only DEVICE_FEATURES (src/service-kit.js): Wi-Fi, no Bluetooth, NFC, camera, USB

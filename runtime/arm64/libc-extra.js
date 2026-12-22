@@ -1,16 +1,16 @@
 // More of bionic for the ARM64 process (src/arm64/libc.js has the core): locales and wide characters as bionic has them (one UTF-8 "C.UTF-8" locale, which
 // libc++ initializes at start-up), time conversion, sorting and searching (comparators run as native code), sscanf, setjmp/longjmp, directories and paths,
 // process limits and identity, and more of libm. Sockets and event-loop primitives (poll, epoll, eventfd) are not here: they fail by name.
-import { APKError } from '../apk-error.js?v=cde61bcb813c';
-import { CPU_MASK_BYTES, cpuMaskBytes } from '../device-identity.js?v=cde61bcb813c';
-import { formatC, variadic, vaList } from './libc.js?v=cde61bcb813c';
-import { addSockets } from './sockets.js?v=cde61bcb813c';
-import { addMoreLibc } from './libc-more.js?v=cde61bcb813c';
-import { addSyscalls } from './syscalls.js?v=cde61bcb813c';
-import { addSignals } from './signals.js?v=cde61bcb813c';
-import { addTimers } from './timers.js?v=cde61bcb813c';
-import { utf8 } from './text.js?v=cde61bcb813c';
-import { parseCFloat, roundBinary, bitsToNumber, BINARY32, BINARY64, BINARY128 } from './strtod.js?v=cde61bcb813c';
+import { APKError } from '../apk-error.js?v=a57fbd9b203c';
+import { CPU_MASK_BYTES, cpuMaskBytes } from '../device-identity.js?v=a57fbd9b203c';
+import { formatC, variadic, vaList } from './libc.js?v=a57fbd9b203c';
+import { addSockets } from './sockets.js?v=a57fbd9b203c';
+import { addMoreLibc } from './libc-more.js?v=a57fbd9b203c';
+import { addSyscalls } from './syscalls.js?v=a57fbd9b203c';
+import { addSignals } from './signals.js?v=a57fbd9b203c';
+import { addTimers } from './timers.js?v=a57fbd9b203c';
+import { utf8 } from './text.js?v=a57fbd9b203c';
+import { parseCFloat, roundBinary, bitsToNumber, BINARY32, BINARY64, BINARY128 } from './strtod.js?v=a57fbd9b203c';
 
 const ENOENT = 2, EINVAL = 22, ENOTDIR = 20, EEXIST = 17;
 const decoder = utf8, encoder = new TextEncoder();

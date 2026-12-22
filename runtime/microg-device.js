@@ -1,10 +1,10 @@
-import { APKError } from './apk-error.js?v=cde61bcb813c';
-import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=cde61bcb813c';
-import { MICROG_ENTRY_POINTS, microgEntryMethodSmali } from './microg-entry-points.js?v=cde61bcb813c';
-import { parseReturnValue } from './method-overrides.js?v=cde61bcb813c';
-import { MICROG_STUBS, microgStubMethodSmali, MICROG_STUB_ANSWERS } from './microg-stubs.js?v=cde61bcb813c';
-import { MICROG_ROM_DEFAULTS, MICROG_NO_TELEMETRY_KEYS, MICROG_SERVICES, sanitizeMicrogServices, microgSettingRefusal, serviceOfKey } from './microg-services.js?v=cde61bcb813c';
-import { installDroidGuard, droidGuardNativeUnavailable } from './microg-droidguard.js?v=cde61bcb813c';
+import { APKError } from './apk-error.js?v=a57fbd9b203c';
+import { RUN_BODY, setMethodInterceptor } from './method-overrides.js?v=a57fbd9b203c';
+import { MICROG_ENTRY_POINTS, microgEntryMethodSmali } from './microg-entry-points.js?v=a57fbd9b203c';
+import { parseReturnValue } from './method-overrides.js?v=a57fbd9b203c';
+import { MICROG_STUBS, microgStubMethodSmali, MICROG_STUB_ANSWERS } from './microg-stubs.js?v=a57fbd9b203c';
+import { MICROG_ROM_DEFAULTS, MICROG_NO_TELEMETRY_KEYS, MICROG_SERVICES, sanitizeMicrogServices, microgSettingRefusal, serviceOfKey } from './microg-services.js?v=a57fbd9b203c';
+import { installDroidGuard, droidGuardNativeUnavailable } from './microg-droidguard.js?v=a57fbd9b203c';
 
 const DEALIAS = /\$\$ldr\d+;/g;   // a companion package's classes are defined under a loader alias (Lfoo/Bar$$ldrN;): the de-aliased form matches the table's plain descriptors
 const dealias = text => String(text).replace(DEALIAS, ';');

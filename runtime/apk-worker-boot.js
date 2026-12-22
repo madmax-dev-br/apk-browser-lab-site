@@ -1,15 +1,15 @@
 const queue = [];
 self.onmessage = event => { queue.push(event); };
 self.__apkDataCache = new Map();
-const ready = import('./apk-worker.js?v=cde61bcb813c');
+const ready = import('./apk-worker.js?v=a57fbd9b203c');
 try {
   if (typeof Worker === "function" && typeof DecompressionStream === "function") {
     const n = Math.max(1, Math.min(4, (Number(navigator?.hardwareConcurrency) || 2) - 1));
-    const wUrl = new URL('./zip-inflate-worker-bundle.js?v=cde61bcb813c', import.meta.url);
+    const wUrl = new URL('./zip-inflate-worker-bundle.js?v=a57fbd9b203c', import.meta.url);
     self.__apkBootInflateWorkers = Array.from({ length: n }, () => new Worker(wUrl, { type: "module", name: "apk-zip-inflate" }));
   }
 } catch {}
-const coreResp = fetch(new URL('../vmcore/core.wasm?v=cde61bcb813c', import.meta.url).href);
+const coreResp = fetch(new URL('../vmcore/core.wasm?v=a57fbd9b203c', import.meta.url).href);
 self.__apkBootstrapCoreWasm = coreResp.then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); });
 self.__apkBootstrapCoreWasm.catch(() => {});
 self.__apkBootstrapCoreCompiled = self.__apkBootstrapCoreWasm.then(buf => {
@@ -21,7 +21,7 @@ self.__apkBootstrapCoreCompiled = self.__apkBootstrapCoreWasm.then(buf => {
 self.__apkBootstrapCoreCompiled.catch(() => {});
 ready.then(() => {
   const pending = queue.splice(0); for (const event of pending) self.onmessage?.(event);
-  for (const d of ['./data/framework-constants.json?v=cde61bcb813c', './data/hidden-member-tables.json?v=cde61bcb813c']) {
+  for (const d of ['./data/framework-constants.json?v=a57fbd9b203c', './data/hidden-member-tables.json?v=a57fbd9b203c']) {
     const u = new URL(d, import.meta.url).href;
     fetch(u, { priority: "low" }).then(r => r.ok ? r.json() : null).then(j => { if (j) self.__apkDataCache.set(u, j); }).catch(() => {});
   }

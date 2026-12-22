@@ -1,5 +1,5 @@
 // Controls › Network › HAR Replay panel (src/har-replay.js): load a .har file or capture the current Network log for offline replay.
-import { parseHarReplay, harDocumentFromNetlog, UNMATCHED_POLICIES, TIMING_MODES } from './har-replay.js?v=cde61bcb813c';
+import { parseHarReplay, harDocumentFromNetlog, UNMATCHED_POLICIES, TIMING_MODES } from './har-replay.js?v=a57fbd9b203c';
 
 export function createHarReplayPanel({ $, vm, getNetlogEntries = () => [], getPackage = () => 'app', trace = () => {} }) {
   const S = {

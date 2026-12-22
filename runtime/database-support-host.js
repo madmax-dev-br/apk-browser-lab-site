@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=cde61bcb813c';
-import { fieldOffset } from './unsafe-native.js?v=cde61bcb813c';
+import { createHostRegistry } from './host-contract.js?v=a57fbd9b203c';
+import { fieldOffset } from './unsafe-native.js?v=a57fbd9b203c';
 
 // Platform contract for the hidden/internal framework APIs that android.database and android.database.sqlite (Android 13 sources, compiled into the
 // framework DEX) call: dalvik.system.CloseGuard, dalvik.system.BlockGuard, android.os.FileUtils.setPermissions, android.os.StrictMode SQLite leak

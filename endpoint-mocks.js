@@ -12,9 +12,9 @@
 // URL pattern: "http(s)://host[:port]/path[?query]" or a host-less "/path[?query]" (any scheme, host and port). A host label may be "*" (one label: "*.exemplo.com"); a path segment
 // "*" is exactly one segment, "*" inside a segment is any text without "/", and "**" is any number of segments. Without a port the pattern takes any port.
 // Query "exact": the request has exactly the pattern's parameters (any order; a value "*" takes any value); "ignore": the query is not looked at.
-import { inflateRaw } from './inflate.js?v=cde61bcb813c';
-import { REASONS } from './virtual-http-socket.js?v=cde61bcb813c';
-import { utf8Length } from './json-tools.js?v=cde61bcb813c';
+import { inflateRaw } from './inflate.js?v=a57fbd9b203c';
+import { REASONS } from './virtual-http-socket.js?v=a57fbd9b203c';
+import { utf8Length } from './json-tools.js?v=a57fbd9b203c';
 
 export const MOCK_METHODS = ['ANY', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 export const MOCK_MODES = ['replace', 'json-patch'];

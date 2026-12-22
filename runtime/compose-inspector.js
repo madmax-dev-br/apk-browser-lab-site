@@ -9,9 +9,9 @@
 // built from what the node really has: the semantics Role, an editable text, the semantics text, and the measure policy class (source 'semantics' or 'layout'). Never invented.
 //
 // With recomposition counting on (src/compose-recompositions.js) each node also carries `recomposition`: the counts of the restart group that emits it. Off, nothing is read for it.
-import { createComposeSemanticsDriver } from './compose-semantics.js?v=cde61bcb813c';
-import { composableName, composeOwnerViews, reachableRoots, rootComposition, walkComposition } from './compose-compositions.js?v=cde61bcb813c';
-import { composableRows, nodeRecomposition, recompositionStatus } from './compose-recompositions.js?v=cde61bcb813c';
+import { createComposeSemanticsDriver } from './compose-semantics.js?v=a57fbd9b203c';
+import { composableName, composeOwnerViews, reachableRoots, rootComposition, walkComposition } from './compose-compositions.js?v=a57fbd9b203c';
+import { composableRows, nodeRecomposition, recompositionStatus } from './compose-recompositions.js?v=a57fbd9b203c';
 export { composableName };
 
 const VIEW = 'Landroid/view/View;', OWNER_VIEW = 'Landroidx/compose/ui/platform/AndroidComposeView;', NODE = 'Landroidx/compose/ui/node/LayoutNode;';

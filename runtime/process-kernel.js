@@ -15,13 +15,13 @@
 // What an untrusted_app's processes may not do fails as it fails on a device: no write to the read-only partitions (EROFS), no listing of /data or another app's data
 // (EACCES), no other uid's processes in /proc (hidepid=invisible: ENOENT), no mount, module, reboot, time or hostname changes (EPERM), no relabeling (EACCES).
 // What the lab does not model fails naming it (ENOSYS and a trace line): sockets, inotify, timers.
-import { Blocked, VMThread } from './scheduler.js?v=cde61bcb813c';
-import { APP_PID, ZYGOTE_PID, INIT_PID } from './virtual-pids.js?v=cde61bcb813c';
-import { deviceProperty, devicePropertyNames, CPU_MASK_BYTES, cpuMaskBytes, deviceCurrentCpu } from './device-identity.js?v=cde61bcb813c';
-import { ANDROID_IDS } from './android-ids-data.js?v=cde61bcb813c';
-import { installSystemImage, SEARCH_ONLY, mountOf, mountTable, unameFields, appSecurityContext, IMAGE_TIME_MS } from './system-image.js?v=cde61bcb813c';
-import { processComm } from './procfs.js?v=cde61bcb813c';
-import { inode, state as libcoreState } from './libcore-io-native.js?v=cde61bcb813c';
+import { Blocked, VMThread } from './scheduler.js?v=a57fbd9b203c';
+import { APP_PID, ZYGOTE_PID, INIT_PID } from './virtual-pids.js?v=a57fbd9b203c';
+import { deviceProperty, devicePropertyNames, CPU_MASK_BYTES, cpuMaskBytes, deviceCurrentCpu } from './device-identity.js?v=a57fbd9b203c';
+import { ANDROID_IDS } from './android-ids-data.js?v=a57fbd9b203c';
+import { installSystemImage, SEARCH_ONLY, mountOf, mountTable, unameFields, appSecurityContext, IMAGE_TIME_MS } from './system-image.js?v=a57fbd9b203c';
+import { processComm } from './procfs.js?v=a57fbd9b203c';
+import { inode, state as libcoreState } from './libcore-io-native.js?v=a57fbd9b203c';
 
 // errno as the programs' C library numbers them (Emscripten's libc uses WASI's numbering; strerror gives the usual text)
 export const E = { ACCES: 2, AFNOSUPPORT: 5, AGAIN: 6, BADF: 8, BUSY: 10, CHILD: 12, EXIST: 20, FAULT: 21, INTR: 27, INVAL: 28, IO: 29, ISDIR: 31, LOOP: 32, MFILE: 33, NAMETOOLONG: 37,

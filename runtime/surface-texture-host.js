@@ -1,4 +1,4 @@
-import { createHostRegistry, floatBits } from './host-contract.js?v=cde61bcb813c';
+import { createHostRegistry, floatBits } from './host-contract.js?v=a57fbd9b203c';
 
 // android.graphics.SurfaceTexture and the Surface made from it, as the in-memory objects they are before any producer or GL consumer exists
 // (frameworks/base/graphics/java/android/graphics/SurfaceTexture.java, core/jni/android_graphics_SurfaceTexture.cpp, core/java/android/view/Surface.java, android-13.0.0_r1).

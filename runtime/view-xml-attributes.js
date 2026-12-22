@@ -1,6 +1,6 @@
-import { runtimeStateMap } from './runtime-state.js?v=cde61bcb813c';
-import { parseSignature, floatBits } from './host-contract.js?v=cde61bcb813c';
-import { APKError } from './apk-error.js?v=cde61bcb813c';
+import { runtimeStateMap } from './runtime-state.js?v=a57fbd9b203c';
+import { parseSignature, floatBits } from './host-contract.js?v=a57fbd9b203c';
+import { APKError } from './apk-error.js?v=a57fbd9b203c';
 
 // The attribute pass of the android.view.View and android.view.ViewGroup constructors and of ViewGroup.LayoutParams / MarginLayoutParams, as android-13.0.0_r1 runs it:
 // one TypedArray over the class's styleable (the tag's attributes, its style="", the default style and the theme, in Android's precedence: AndroidStyleBackend.obtain), read in

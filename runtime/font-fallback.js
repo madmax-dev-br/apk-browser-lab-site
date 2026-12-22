@@ -1,5 +1,5 @@
-import {APKError} from './apk-runtime.js?v=cde61bcb813c';
-import {sha256Hex} from './font-shelf.js?v=cde61bcb813c';
+import {APKError} from './apk-runtime.js?v=a57fbd9b203c';
+import {sha256Hex} from './font-shelf.js?v=a57fbd9b203c';
 
 /** Android font fallback (Minikin FontCollection) over the vendored Android 13 fallback chain.
  *

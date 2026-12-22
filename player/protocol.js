@@ -1,10 +1,10 @@
 // Versioned host <-> frame message schema and the <apk-player> configuration model. No DOM: shared by the host script, the frame and the tests.
-import { checkCoreMemory } from '../core-memory.js?v=cde61bcb813c';
-import { sanitizeSettings, checkCustomScreen } from '../device-settings.js?v=cde61bcb813c';
-import { buildDiagnosticReport } from '../diagnostic-report.js?v=cde61bcb813c';
-import { parseRule } from '../host-map.js?v=cde61bcb813c';
-import { EVENT_SECONDS_STEPS } from '../time-limits.js?v=cde61bcb813c';
-import { isMemoryStep } from '../memory-budget.js?v=cde61bcb813c';
+import { checkCoreMemory } from '../core-memory.js?v=a57fbd9b203c';
+import { sanitizeSettings, checkCustomScreen } from '../device-settings.js?v=a57fbd9b203c';
+import { buildDiagnosticReport } from '../diagnostic-report.js?v=a57fbd9b203c';
+import { parseRule } from '../host-map.js?v=a57fbd9b203c';
+import { EVENT_SECONDS_STEPS } from '../time-limits.js?v=a57fbd9b203c';
+import { isMemoryStep } from '../memory-budget.js?v=a57fbd9b203c';
 export const PROTOCOL = 'apk-player';
 /** Envelope version: every message carries it; a frame or host of another version is refused. Unchanged since the first release, so old hosts keep working. */
 export const VERSION = 1;

@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=cde61bcb813c';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=cde61bcb813c';
+import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=a57fbd9b203c';
 const MANAGER = 'Landroid/view/accessibility/AccessibilityManager;';
 const VIEW = 'Landroid/view/View;', DELEGATE = 'Landroid/view/View$AccessibilityDelegate;', PROVIDER = 'Landroid/view/accessibility/AccessibilityNodeProvider;';
 const DELEGATE_FIELD = `${VIEW}->mAccessibilityDelegate:${DELEGATE}`;

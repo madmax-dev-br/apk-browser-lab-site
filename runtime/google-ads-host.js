@@ -14,13 +14,13 @@
 //     counters, detected ad units, active ads, RequestConfiguration, and a bounded structured event log.
 // DOM-free and no process.*.
 
-import { createHostRegistry, floatBits, doubleBits } from './host-contract.js?v=cde61bcb813c';
-import { setMethodInterceptors, setMethodInterceptorMap, RUN_BODY } from './method-overrides.js?v=cde61bcb813c';
-import { GC_ROOTS } from './heap-gc.js?v=cde61bcb813c';
+import { createHostRegistry, floatBits, doubleBits } from './host-contract.js?v=a57fbd9b203c';
+import { setMethodInterceptors, setMethodInterceptorMap, RUN_BODY } from './method-overrides.js?v=a57fbd9b203c';
+import { GC_ROOTS } from './heap-gc.js?v=a57fbd9b203c';
 import {
   ADS_DOMAIN, AD_INSPECTOR_ERRORS, AD_SHOW_ERRORS, AD_FORMAT_LABELS,
   sanitizeAdsConfig, resolveAdPlan, defaultAdsConfig,
-} from './google-ads-config.js?v=cde61bcb813c';
+} from './google-ads-config.js?v=a57fbd9b203c';
 
 const OBJ = 'Ljava/lang/Object;', STR = 'Ljava/lang/String;', CHARS = 'Ljava/lang/CharSequence;';
 const CTX = 'Landroid/content/Context;', ACT = 'Landroid/app/Activity;', VIEW = 'Landroid/view/View;';

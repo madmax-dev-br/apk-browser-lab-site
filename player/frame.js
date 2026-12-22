@@ -1,15 +1,15 @@
 // Entry of dist/player/frame.html: device frame + system bars + rendering, driven by postMessage from the embedding page.
-import { APKWorkerClient } from '../apk-worker-client.js?v=cde61bcb813c';
-import { createDeviceView, createViewState } from '../device-view.js?v=cde61bcb813c';
-import { createGlSurfaces } from '../gl-surfaces.js?v=cde61bcb813c';
-import { sanitizeSettings } from '../device-settings.js?v=cde61bcb813c';
-import { createFrameController } from './frame-controller.js?v=cde61bcb813c';
-import { validateHostMessage, envelope, REVISION, CAPABILITIES } from './protocol.js?v=cde61bcb813c';
-import { createPluginHost } from '../plugin-host.js?v=cde61bcb813c';
-import { captureImage } from '../screen-capture.js?v=cde61bcb813c';
-import { layoutBoundsRects, drawLayoutBounds } from '../layout-bounds.js?v=cde61bcb813c';
-import { PERMISSION_ICONS } from '../permissions-panel.js?v=cde61bcb813c';
-import { createSandboxedWorkerFactory } from './plugin-sandbox.js?v=cde61bcb813c';
+import { APKWorkerClient } from '../apk-worker-client.js?v=a57fbd9b203c';
+import { createDeviceView, createViewState } from '../device-view.js?v=a57fbd9b203c';
+import { createGlSurfaces } from '../gl-surfaces.js?v=a57fbd9b203c';
+import { sanitizeSettings } from '../device-settings.js?v=a57fbd9b203c';
+import { createFrameController } from './frame-controller.js?v=a57fbd9b203c';
+import { validateHostMessage, envelope, REVISION, CAPABILITIES } from './protocol.js?v=a57fbd9b203c';
+import { createPluginHost } from '../plugin-host.js?v=a57fbd9b203c';
+import { captureImage } from '../screen-capture.js?v=a57fbd9b203c';
+import { layoutBoundsRects, drawLayoutBounds } from '../layout-bounds.js?v=a57fbd9b203c';
+import { PERMISSION_ICONS } from '../permissions-panel.js?v=a57fbd9b203c';
+import { createSandboxedWorkerFactory } from './plugin-sandbox.js?v=a57fbd9b203c';
 
 const parentOrigin = new URLSearchParams(location.search).get('parent');
 const $ = id => document.getElementById(id) ?? (frameStub[id] ??= Object.assign(document.createElement('div'), { id }));
