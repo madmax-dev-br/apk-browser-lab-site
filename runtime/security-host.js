@@ -1,9 +1,9 @@
-import { createHostRegistry, doubleBits, bitsDouble } from './host-contract.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { Blocked } from './scheduler.js?v=42ab01ec5e8e';
-import { networkOf } from './network-native.js?v=42ab01ec5e8e';
-import { installTlsSockets, TRUST_KEY, KEYS_KEY } from './tls-socket-host.js?v=42ab01ec5e8e';
-import { platformTrust, keyStoreManager } from './platform-trust.js?v=42ab01ec5e8e';
+import { createHostRegistry, doubleBits, bitsDouble } from './host-contract.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { Blocked } from './scheduler.js?v=b8d1e5be8dd1';
+import { networkOf } from './network-native.js?v=b8d1e5be8dd1';
+import { installTlsSockets, TRUST_KEY, KEYS_KEY } from './tls-socket-host.js?v=b8d1e5be8dd1';
+import { platformTrust, keyStoreManager } from './platform-trust.js?v=b8d1e5be8dd1';
 
 // java.net.IDN and the javax.net.ssl surface (TrustManagerFactory, KeyManagerFactory, SSLContext) for libraries that probe the platform at launch (OkHttp's Platform.get(),
 // host name normalisation). java.security.Security / Provider / KeyStore and the providers (Conscrypt, the Android Keystore) are the original libcore and Conscrypt

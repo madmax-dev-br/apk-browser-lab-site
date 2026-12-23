@@ -1,14 +1,13 @@
-import { gcRoot } from './heap-gc.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { Blocked } from './scheduler.js?v=42ab01ec5e8e';
-import { createHostRegistry } from './host-contract.js?v=42ab01ec5e8e';
-import { getVectorGraphics } from './vector-native.js?v=42ab01ec5e8e';
-import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=42ab01ec5e8e';
-import { createBitmapOps } from './bitmap-ops-host.js?v=42ab01ec5e8e';
-import { encodeOpaqueStoredPng } from './png-store.js?v=42ab01ec5e8e';
-import { requireBitmapExtent } from './bitmap-extent.js?v=42ab01ec5e8e';
-import { primeDecodedImage } from './skia-canvas-host.js?v=42ab01ec5e8e';
-import { runtimeStateMap } from './runtime-state.js?v=42ab01ec5e8e';
+import { gcRoot } from './heap-gc.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
+import { getVectorGraphics } from './vector-native.js?v=b8d1e5be8dd1';
+import { jpegNativeScale, sampledDimension, samplePixels } from './image-codecs.js?v=b8d1e5be8dd1';
+import { createBitmapOps } from './bitmap-ops-host.js?v=b8d1e5be8dd1';
+import { encodeOpaqueStoredPng } from './png-store.js?v=b8d1e5be8dd1';
+import { requireBitmapExtent } from './bitmap-extent.js?v=b8d1e5be8dd1';
+import { primeDecodedImage } from './skia-canvas-host.js?v=b8d1e5be8dd1';
+import { runtimeStateMap } from './runtime-state.js?v=b8d1e5be8dd1';
 
 const DECODE_CACHE_MAX = 256, DECODE_CACHE_BYTES = 64 * 1024 * 1024;
 const decodeCaches = runtimeStateMap('src/bitmap-codec-host.js decode cache');
@@ -240,122 +239,101 @@ export function createBitmapCodecHost(platform) {
         return bitmap;
       }
     }
-    function finishWithLab(lab) {
-      if (lab === false) { r.record('LOG E BitmapFactory: Unable to decode stream: codec rejected the data'); return null; }
-      let image = lab ? lab.image : canvasKit.MakeImageFromEncoded(bytes);
-      if (!image && !(lab && o.justBounds)) { r.record('LOG E BitmapFactory: Unable to decode stream: codec rejected the data'); return null; }
-      try {
-        const sample = lab ? 1 : requested, srcWidth = lab ? lab.srcWidth : image.width(), srcHeight = lab ? lab.srcHeight : image.height();   // a lab decode is already at the sampled size
-        const width = lab ? lab.width : Math.max(1, Math.floor(image.width() / sample)), height = lab ? lab.height : Math.max(1, Math.floor(image.height() / sample));
-        const scaledWidth = scale === 1 ? width : Math.max(1, Math.trunc(width * scale + 0.5)), scaledHeight = scale === 1 ? height : Math.max(1, Math.trunc(height * scale + 0.5));
-        const alpha = lab ? lab.alpha : image.getImageInfo().alphaType.value !== canvasKit.AlphaType.Opaque.value;
-        // SkAndroidCodec::computeOutputColorType: ARGB_4444 -> N32; RGB_565 only for an opaque image; RGBA_F16 as requested; the rest N32. HARDWARE decodes as N32 and is then uploaded (immutable, no CPU pixel access).
-        const decoded = configName === 'RGB_565' && !alpha ? 'RGB_565' : configName === 'RGBA_F16' ? 'RGBA_F16' : 'ARGB_8888';
-        const outConfig = hardware ? o.inPreferredConfig : host.enumValue(CONFIG, host.CONFIGS, decoded);
-        writeOptions(r, optionsRef, [['outWidth', 'I', scaledWidth], ['outHeight', 'I', scaledHeight], ['outMimeType', STRING, mime], ['outConfig', CONFIG, outConfig]]);
-        if (o.justBounds) return null;
-        requireBitmapExtent(r, scaledWidth, scaledHeight, decoded === 'RGBA_F16' ? 8 : decoded === 'RGB_565' ? 2 : 4, message => fail(message, { width: scaledWidth, height: scaledHeight }));   // as on Android: any size that fits (src/bitmap-extent.js)
-        // Fast path for native-size decoded rasters (lab RGBA8 or original PNG bytes) and resampled rasters:
-        // skip eager PNG encoding and base64; DecodedRaster encodes lazily if `.dataURL` is ever read.
-        const nativeSize = scaledWidth === image.width() && scaledHeight === image.height();
-        let useRawPixels = !!(lab && nativeSize && lab.rgba);
-        const useNativePng = !useRawPixels && mime === 'image/png' && !lab && nativeSize;
-        let rawPixelsOut = useRawPixels ? lab.rgba : null, primedImage = image, resampledImage = null;
-        let png = null, encodedHere = false;
-        if (!useRawPixels && !useNativePng) {
-          encodedHere = true;
-          if (lab && nativeSize) png = image.encodeToBytes(canvasKit.ImageFormat.PNG, 100);
-          if (!png) {
-            const surface = canvasKit.MakeSurface(scaledWidth, scaledHeight); if (!surface) fail('Skia raster allocation failed');
+    const lab = labDecoder(r, bytes, mime, requested, o.justBounds);
+    if (lab === false) { r.record('LOG E BitmapFactory: Unable to decode stream: codec rejected the data'); return null; }
+    let image = lab ? lab.image : canvasKit.MakeImageFromEncoded(bytes);
+    if (!image && !(lab && o.justBounds)) { r.record('LOG E BitmapFactory: Unable to decode stream: codec rejected the data'); return null; }
+    try {
+      const sample = lab ? 1 : requested, srcWidth = lab ? lab.srcWidth : image.width(), srcHeight = lab ? lab.srcHeight : image.height();   // a lab decode is already at the sampled size
+      const width = lab ? lab.width : Math.max(1, Math.floor(image.width() / sample)), height = lab ? lab.height : Math.max(1, Math.floor(image.height() / sample));
+      const scaledWidth = scale === 1 ? width : Math.max(1, Math.trunc(width * scale + 0.5)), scaledHeight = scale === 1 ? height : Math.max(1, Math.trunc(height * scale + 0.5));
+      const alpha = lab ? lab.alpha : image.getImageInfo().alphaType.value !== canvasKit.AlphaType.Opaque.value;
+      // SkAndroidCodec::computeOutputColorType: ARGB_4444 -> N32; RGB_565 only for an opaque image; RGBA_F16 as requested; the rest N32. HARDWARE decodes as N32 and is then uploaded (immutable, no CPU pixel access).
+      const decoded = configName === 'RGB_565' && !alpha ? 'RGB_565' : configName === 'RGBA_F16' ? 'RGBA_F16' : 'ARGB_8888';
+      const outConfig = hardware ? o.inPreferredConfig : host.enumValue(CONFIG, host.CONFIGS, decoded);
+      writeOptions(r, optionsRef, [['outWidth', 'I', scaledWidth], ['outHeight', 'I', scaledHeight], ['outMimeType', STRING, mime], ['outConfig', CONFIG, outConfig]]);
+      if (o.justBounds) return null;
+      requireBitmapExtent(r, scaledWidth, scaledHeight, decoded === 'RGBA_F16' ? 8 : decoded === 'RGB_565' ? 2 : 4, message => fail(message, { width: scaledWidth, height: scaledHeight }));   // as on Android: any size that fits (src/bitmap-extent.js)
+      // Fast path for native-size decoded rasters (lab RGBA8 or original PNG bytes) and resampled rasters:
+      // skip eager PNG encoding and base64; DecodedRaster encodes lazily if `.dataURL` is ever read.
+      const nativeSize = scaledWidth === image.width() && scaledHeight === image.height();
+      let useRawPixels = !!(lab && nativeSize && lab.rgba);
+      const useNativePng = !useRawPixels && mime === 'image/png' && !lab && nativeSize;
+      let rawPixelsOut = useRawPixels ? lab.rgba : null, primedImage = image, resampledImage = null;
+      let png = null, encodedHere = false;
+      if (!useRawPixels && !useNativePng) {
+        encodedHere = true;
+        if (lab && nativeSize) png = image.encodeToBytes(canvasKit.ImageFormat.PNG, 100);
+        if (!png) {
+          const surface = canvasKit.MakeSurface(scaledWidth, scaledHeight); if (!surface) fail('Skia raster allocation failed');
+          try {
+            const canvas = surface.getCanvas(), paint = new canvasKit.Paint();
+            canvas.clear(canvasKit.TRANSPARENT);
+            canvas.drawImageRectOptions(image, canvasKit.LTRBRect(0, 0, image.width(), image.height()), canvasKit.LTRBRect(0, 0, scaledWidth, scaledHeight), requested > 1 && scale === 1 ? canvasKit.FilterMode.Nearest : canvasKit.FilterMode.Linear, canvasKit.MipmapMode.None, paint);
+            paint.delete(); surface.flush(); const snapshot = surface.makeImageSnapshot();
             try {
-              const canvas = surface.getCanvas(), paint = new canvasKit.Paint();
-              canvas.clear(canvasKit.TRANSPARENT);
-              canvas.drawImageRectOptions(image, canvasKit.LTRBRect(0, 0, image.width(), image.height()), canvasKit.LTRBRect(0, 0, scaledWidth, scaledHeight), requested > 1 && scale === 1 ? canvasKit.FilterMode.Nearest : canvasKit.FilterMode.Linear, canvasKit.MipmapMode.None, paint);
-              paint.delete(); surface.flush(); const snapshot = surface.makeImageSnapshot();
-              try {
-                const px = snapshot.readPixels(0, 0, { width: scaledWidth, height: scaledHeight, colorType: canvasKit.ColorType.RGBA_8888, alphaType: alpha ? canvasKit.AlphaType.Premul : canvasKit.AlphaType.Opaque, colorSpace: canvasKit.ColorSpace.SRGB });
-                if (px) {
-                  rawPixelsOut = px; useRawPixels = true; resampledImage = snapshot; primedImage = snapshot;
-                } else {
-                  const opaque = !alpha ? snapshot.readPixels(0, 0, { width: scaledWidth, height: scaledHeight, colorType: canvasKit.ColorType.RGBA_8888, alphaType: canvasKit.AlphaType.Unpremul, colorSpace: canvasKit.ColorSpace.SRGB }) : null;
-                  png = (opaque && encodeOpaqueStoredPng(opaque, scaledWidth, scaledHeight)) ?? snapshot.encodeToBytes(canvasKit.ImageFormat.PNG, 100);
-                }
-              } finally { if (resampledImage !== snapshot) snapshot.delete(); }
-            } finally { surface.dispose(); }
+              const px = snapshot.readPixels(0, 0, { width: scaledWidth, height: scaledHeight, colorType: canvasKit.ColorType.RGBA_8888, alphaType: alpha ? canvasKit.AlphaType.Premul : canvasKit.AlphaType.Opaque, colorSpace: canvasKit.ColorSpace.SRGB });
+              if (px) {
+                rawPixelsOut = px; useRawPixels = true; resampledImage = snapshot; primedImage = snapshot;
+              } else {
+                const opaque = !alpha ? snapshot.readPixels(0, 0, { width: scaledWidth, height: scaledHeight, colorType: canvasKit.ColorType.RGBA_8888, alphaType: canvasKit.AlphaType.Unpremul, colorSpace: canvasKit.ColorSpace.SRGB }) : null;
+                png = (opaque && encodeOpaqueStoredPng(opaque, scaledWidth, scaledHeight)) ?? snapshot.encodeToBytes(canvasKit.ImageFormat.PNG, 100);
+              }
+            } finally { if (resampledImage !== snapshot) snapshot.delete(); }
+          } finally { surface.dispose(); }
+        }
+      }
+      try {
+        let bitmap = o.inBitmap;
+        if (bitmap) {
+          const state = host.live(bitmap);
+          if (state.mutable === false) r.throwJava('Ljava/lang/IllegalArgumentException;', 'Problem decoding into existing bitmap');
+          if (scaledWidth * scaledHeight * host.CONFIG_INFO[hardware ? 'ARGB_8888' : decoded].bytes > state.allocBytes) r.throwJava('Ljava/lang/IllegalArgumentException;', 'Problem decoding into existing bitmap');
+          host.reset(state, scaledWidth, scaledHeight); state.config = hardware ? host.enumValue(CONFIG, host.CONFIGS, 'ARGB_8888') : outConfig; state.hasAlpha = decoded === 'RGB_565' ? false : alpha;
+        } else bitmap = host.create(scaledWidth, scaledHeight, hardware ? host.enumValue(CONFIG, host.CONFIGS, 'ARGB_8888') : outConfig, alpha, null, { mutable: o.inMutable && !hardware });
+        const state = host.live(bitmap);
+        if (hardware) host.makeHardware(state);
+        state.density = scale !== 1 ? target : density || DENSITY_DEFAULT; r.storeField(r.object(bitmap).fields, `${BITMAP}->mDensity:I`, state.density);
+        const label = lab ? lab.label : 'official Skia codec';
+        let raster, cacheEntryWeight, cacheRecord;
+        if (useRawPixels || useNativePng) {
+          const opaqueN32 = useRawPixels && !alpha && decoded === 'ARGB_8888';
+          const premulN32 = useRawPixels && alpha && decoded === 'ARGB_8888';
+          const rawKey = `raw:${++rawRasterSeq}:${scaledWidth}x${scaledHeight}`;
+          const rawPixels = useRawPixels ? rawPixelsOut : null, pngBytes = useNativePng ? bytes : null;
+          if (rawPixels) { rawCanvasKits.set(rawPixels, canvasKit); lastRasterCanvasKit = canvasKit; }
+          if (primedImage && primeDecodedImage(canvasKit, rawKey, primedImage)) {
+            if (primedImage === resampledImage) resampledImage = null;
+            else if (primedImage === image) image = null;
+          }
+          raster = new DecodedRaster(scaledWidth, scaledHeight, rawKey, rawPixels, alpha, pngBytes, opaqueN32, premulN32);
+          cacheEntryWeight = rawPixels ? bytes.length + rawPixels.byteLength : bytes.length;
+          cacheRecord = { bytes, srcWidth, srcHeight, scaledWidth, scaledHeight, alpha, decoded, label, rawKey, rawPixels, rawAlpha: alpha, pngBytes, dataURL: null, opaqueN32, premulN32, weight: cacheEntryWeight };
+        } else {
+          const dataURL = 'data:image/png;base64,' + base64(png), opaqueN32 = encodedHere && !alpha && decoded === 'ARGB_8888';
+          if (image && nativeSize && (lab || !alpha || mime === 'image/png')) {
+            if (primeDecodedImage(canvasKit, dataURL, image)) image = null;
+          }
+          raster = { kind: 'raster', dataURL, width: scaledWidth, height: scaledHeight, ...(opaqueN32 ? { opaqueN32: true } : {}) };
+          cacheEntryWeight = bytes.length + dataURL.length;
+          cacheRecord = { bytes, srcWidth, srcHeight, scaledWidth, scaledHeight, alpha, decoded, label, rawKey: null, rawPixels: null, rawAlpha: alpha, pngBytes: null, dataURL, opaqueN32, premulN32: false, weight: cacheEntryWeight };
+        }
+        if (dCache && dKey && cacheEntryWeight <= DECODE_CACHE_BYTES / 3) {
+          const prev = dCache.entries.get(dKey);
+          if (prev !== undefined) { dCache.entries.delete(dKey); dCache.bytes -= prev.weight; }
+          dCache.entries.set(dKey, cacheRecord);
+          dCache.bytes += cacheEntryWeight;
+          while (dCache.entries.size > DECODE_CACHE_MAX || dCache.bytes > DECODE_CACHE_BYTES) {
+            const [oldKey, old] = dCache.entries.entries().next().value;
+            if (oldKey === dKey) break;
+            dCache.entries.delete(oldKey); dCache.bytes -= old.weight;
           }
         }
-        try {
-          let bitmap = o.inBitmap;
-          if (bitmap) {
-            const state = host.live(bitmap);
-            if (state.mutable === false) r.throwJava('Ljava/lang/IllegalArgumentException;', 'Problem decoding into existing bitmap');
-            if (scaledWidth * scaledHeight * host.CONFIG_INFO[hardware ? 'ARGB_8888' : decoded].bytes > state.allocBytes) r.throwJava('Ljava/lang/IllegalArgumentException;', 'Problem decoding into existing bitmap');
-            host.reset(state, scaledWidth, scaledHeight); state.config = hardware ? host.enumValue(CONFIG, host.CONFIGS, 'ARGB_8888') : outConfig; state.hasAlpha = decoded === 'RGB_565' ? false : alpha;
-          } else bitmap = host.create(scaledWidth, scaledHeight, hardware ? host.enumValue(CONFIG, host.CONFIGS, 'ARGB_8888') : outConfig, alpha, null, { mutable: o.inMutable && !hardware });
-          const state = host.live(bitmap);
-          if (hardware) host.makeHardware(state);
-          state.density = scale !== 1 ? target : density || DENSITY_DEFAULT; r.storeField(r.object(bitmap).fields, `${BITMAP}->mDensity:I`, state.density);
-          const label = lab ? lab.label : 'official Skia codec';
-          let raster, cacheEntryWeight, cacheRecord;
-          if (useRawPixels || useNativePng) {
-            const opaqueN32 = useRawPixels && !alpha && decoded === 'ARGB_8888';
-            const premulN32 = useRawPixels && alpha && decoded === 'ARGB_8888';
-            const rawKey = `raw:${++rawRasterSeq}:${scaledWidth}x${scaledHeight}`;
-            const rawPixels = useRawPixels ? rawPixelsOut : null, pngBytes = useNativePng ? bytes : null;
-            if (rawPixels) { rawCanvasKits.set(rawPixels, canvasKit); lastRasterCanvasKit = canvasKit; }
-            if (primedImage && primeDecodedImage(canvasKit, rawKey, primedImage)) {
-              if (primedImage === resampledImage) resampledImage = null;
-              else if (primedImage === image) image = null;
-            }
-            raster = new DecodedRaster(scaledWidth, scaledHeight, rawKey, rawPixels, alpha, pngBytes, opaqueN32, premulN32);
-            cacheEntryWeight = rawPixels ? bytes.length + rawPixels.byteLength : bytes.length;
-            cacheRecord = { bytes, srcWidth, srcHeight, scaledWidth, scaledHeight, alpha, decoded, label, rawKey, rawPixels, rawAlpha: alpha, pngBytes, dataURL: null, opaqueN32, premulN32, weight: cacheEntryWeight };
-          } else {
-            const dataURL = 'data:image/png;base64,' + base64(png), opaqueN32 = encodedHere && !alpha && decoded === 'ARGB_8888';
-            if (image && nativeSize && (lab || !alpha || mime === 'image/png')) {
-              if (primeDecodedImage(canvasKit, dataURL, image)) image = null;
-            }
-            raster = { kind: 'raster', dataURL, width: scaledWidth, height: scaledHeight, ...(opaqueN32 ? { opaqueN32: true } : {}) };
-            cacheEntryWeight = bytes.length + dataURL.length;
-            cacheRecord = { bytes, srcWidth, srcHeight, scaledWidth, scaledHeight, alpha, decoded, label, rawKey: null, rawPixels: null, rawAlpha: alpha, pngBytes: null, dataURL, opaqueN32, premulN32: false, weight: cacheEntryWeight };
-          }
-          if (dCache && dKey && cacheEntryWeight <= DECODE_CACHE_BYTES / 3) {
-            const prev = dCache.entries.get(dKey);
-            if (prev !== undefined) { dCache.entries.delete(dKey); dCache.bytes -= prev.weight; }
-            dCache.entries.set(dKey, cacheRecord);
-            dCache.bytes += cacheEntryWeight;
-            while (dCache.entries.size > DECODE_CACHE_MAX || dCache.bytes > DECODE_CACHE_BYTES) {
-              const [oldKey, old] = dCache.entries.entries().next().value;
-              if (oldKey === dKey) break;
-              dCache.entries.delete(oldKey); dCache.bytes -= old.weight;
-            }
-          }
-          host.recordNative(state.handle, { op: 'raster', raster, args: [0, 0] });
-          r.record(`HOST BitmapFactory.decode ${mime} ${srcWidth}x${srcHeight} -> ${scaledWidth}x${scaledHeight} [${label}]`);
-          return bitmap;
-        } finally { resampledImage?.delete(); }
-      } finally { image?.delete(); }
-    }
-    // Offload heavy JPEG/WebP decoding on background Java threads (Dispatchers.IO, Coil/Glide) to a helper Worker running the exact SHA-256-verified lab-codecs Wasm module, keeping UI frames hitch-free.
-    if (r.multiThreaded && r.thread && r.thread !== r.scheduler?.main && platform.hostEventLoop === true && r.decodePool?.available && !o.justBounds && (mime === 'image/jpeg' || mime === 'image/webp') && bytes.length >= 4096 && typeof r.skia?.codecBaseURL === 'function') {
-      const wait = { done: false, result: undefined, failed: false };
-      const roots = [optionsRef, paddingRef, o.inBitmap, o.inPreferredConfig].filter(Boolean);
-      r.decodePool.decodeImage({ bytes, mime, sample: requested, codecBaseURL: r.skia.codecBaseURL() })
-        .then(res => { wait.result = res; wait.done = true; platform.onExternalActivity?.(); }, () => { wait.failed = true; wait.done = true; platform.onExternalActivity?.(); });
-      return new Blocked({
-        reason: 'BitmapFactory.decode',
-        ready: () => wait.done,
-        roots,
-        finish: () => {
-          if (wait.failed || wait.result === null || wait.result === undefined) return finishWithLab(labDecoder(r, bytes, mime, requested, false));
-          if (wait.result === false) return finishWithLab(false);
-          const res = wait.result;
-          const img = canvasKit.MakeImage({ width: res.width, height: res.height, alphaType: res.alpha ? canvasKit.AlphaType.Premul : canvasKit.AlphaType.Opaque, colorType: canvasKit.ColorType.RGBA_8888, colorSpace: canvasKit.ColorSpace.SRGB }, res.rgba, res.width * 4);
-          return finishWithLab({ ...res, image: img });
-        },
-      });
-    }
-    return finishWithLab(labDecoder(r, bytes, mime, requested, o.justBounds));
+        host.recordNative(state.handle, { op: 'raster', raster, args: [0, 0] });
+        r.record(`HOST BitmapFactory.decode ${mime} ${srcWidth}x${srcHeight} -> ${scaledWidth}x${scaledHeight} [${label}]`);
+        return bitmap;
+      } finally { resampledImage?.delete(); }
+    } finally { image?.delete(); }
   }
   // A copy of `length` bytes of a byte[]'s elements from `offset`, as unsigned bytes: a byte-wide typed view (the WebAssembly core's cells) is copied as memory, anything else element by element
   const copyBytes = (e, offset, length) => ArrayBuffer.isView(e) && e.BYTES_PER_ELEMENT === 1 ? new Uint8Array(e.buffer, e.byteOffset + offset, length).slice() : Uint8Array.from(e.slice(offset, offset + length), v => v & 255);

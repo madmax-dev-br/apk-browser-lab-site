@@ -1,4 +1,4 @@
-import { createHostRegistry } from './host-contract.js?v=42ab01ec5e8e';
+import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
 
 // The platform side of android.os.Parcel (original Parcel.java in framework.dex, natives in parcel-native.js): hidden framework hooks Parcel calls around transactions, and the
 // Parcel serialisation of the VM's Bundle/PersistableBundle (BaseBundle.writeToParcelInner / readFromParcelInner wire format: length, BUNDLE_MAGIC, count, then key + typed value

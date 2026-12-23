@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
-import { breakParagraphs } from './text-layout-native.js?v=42ab01ec5e8e';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=42ab01ec5e8e';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=42ab01ec5e8e';
-import { getVectorGraphics } from './vector-native.js?v=42ab01ec5e8e';
+import { APKError } from './apk-runtime.js?v=b8d1e5be8dd1';
+import { breakParagraphs } from './text-layout-native.js?v=b8d1e5be8dd1';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=b8d1e5be8dd1';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=b8d1e5be8dd1';
+import { getVectorGraphics } from './vector-native.js?v=b8d1e5be8dd1';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));

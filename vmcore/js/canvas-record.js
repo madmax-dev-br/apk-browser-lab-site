@@ -18,7 +18,7 @@
 // created at its full size and never grown: src/core-memory.js).
 //
 // The JavaScript VM has no payload: there the hosts' states stay as they were and nothing here runs.
-import { addCleaner, defineCleanerKind, snapshotSymbol } from '../../runtime/snapshot-kinds.js?v=42ab01ec5e8e';
+import { addCleaner, defineCleanerKind, snapshotSymbol } from '../../runtime/snapshot-kinds.js?v=b8d1e5be8dd1';
 
 /** canvas.h: the Canvas record's payload. */
 export const CANVAS_RECORD = Object.freeze({

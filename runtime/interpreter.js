@@ -1,7 +1,7 @@
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { BUCKET } from './time-breakdown.js?v=42ab01ec5e8e';
-import { Blocked, QUANTUM } from './scheduler.js?v=42ab01ec5e8e';
-import { compileMethod, EXIT, YIELD, CALL, RET, MAX_COMPILED_UNITS, DIRECT_DEPTH } from './baseline-compiler.js?v=42ab01ec5e8e';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { BUCKET } from './time-breakdown.js?v=b8d1e5be8dd1';
+import { Blocked, QUANTUM } from './scheduler.js?v=b8d1e5be8dd1';
+import { compileMethod, EXIT, YIELD, CALL, RET, MAX_COMPILED_UNITS, DIRECT_DEPTH } from './baseline-compiler.js?v=b8d1e5be8dd1';
 
 // Frame-based DEX interpreter.
 //

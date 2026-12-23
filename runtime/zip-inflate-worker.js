@@ -1,9 +1,9 @@
 // Helper Worker of src/zip-inflate-pool.js: expands one deflated APK entry at a time (the same inflateEntry and crc32 as APKArchive, src/zip-entry.js) and sends the bytes back
 // transferred, with their CRC-32. It checks nothing itself: the VM Worker compares size and CRC with the entry's central-directory record and, on any error here, expands the
 // entry again on its own thread, so every failure has the message it always had.
-import { crc32, inflateEntryWithCrc, inflateEntryGzipVerified, warmCrc32, contentSum } from './zip-entry.js?v=42ab01ec5e8e';
+import { crc32, inflateEntryWithCrc, inflateEntryGzipVerified, warmCrc32, contentSum } from './zip-entry.js?v=b8d1e5be8dd1';
 
-let loadImageModule = null, imageCodecsModule = null, imageCodecsState = null;
+let loadImageModule = null;
 // Started with the page, idle until an APK arrives: defer the first warmCrc32 round slightly so an immediately queued DEX job starts right away instead of blocking on warm-up.
 let busyWork = false;
 setTimeout(async () => { for (let round = 0; round < 3 && !busyWork; round++) { warmCrc32(); if (!busyWork) await new Promise(resolve => setTimeout(resolve, 150)); } }, 400);
@@ -79,52 +79,10 @@ self.onmessage = async ({ data }) => {
     catch (error) { self.postMessage({ id, error: String(error?.message ?? error) }); }
     return;
   }
-  // off-thread JPEG/WebP decoding on this helper Worker using the exact SHA-256-verified lab-codecs Wasm module (keeps BitmapFactory.decode* on background Java threads from stalling UI frames)
-  if (data?.op === 'decode-image') {
-    try {
-      const mod = imageCodecsModule ??= await import('./image-codecs.js?v=42ab01ec5e8e');
-      const baseURL = data.codecBaseURL;
-      if (!imageCodecsState || imageCodecsState.baseURL !== baseURL) {
-        imageCodecsState = { baseURL, promise: mod.loadLabCodecs({ baseURL: new URL(baseURL), includeAvif: false }).then(r => r.codecs) };
-      }
-      const codecs = await imageCodecsState.promise;
-      const bytes = new Uint8Array(data.bytes), mime = data.mime, sample = Math.max(1, data.sample | 0);
-      let result = null;
-      if (mime === 'image/jpeg') {
-        const info = codecs.jpegInfo(bytes);
-        if (!info) result = false;
-        else {
-          const { native, rest } = mod.jpegNativeScale(sample), scaledWidth = Math.ceil(info.width / native), scaledHeight = Math.ceil(info.height / native);
-          const width = mod.sampledDimension(scaledWidth, rest), height = mod.sampledDimension(scaledHeight, rest);
-          const decoded = codecs.jpegDecode(bytes, native);
-          if (!decoded) result = false;
-          else {
-            const picked = mod.samplePixels(decoded.rgba, decoded.width, decoded.height, rest);
-            result = { width, height, srcWidth: info.width, srcHeight: info.height, alpha: false, label: `libjpeg-turbo 2.1.0${native > 1 ? ` DCT 1/${native}` : ''}${rest > 1 ? ` sampled ${rest}` : ''}`, rgba: picked.rgba };
-          }
-        }
-      } else if (mime === 'image/webp') {
-        const info = codecs.webpInfo(bytes);
-        if (!info) result = false;
-        else if (!info.hasAnimation) {
-          const width = mod.sampledDimension(info.width, sample), height = mod.sampledDimension(info.height, sample);
-          const decoded = codecs.webpDecode(bytes, true);
-          if (!decoded) result = false;
-          else {
-            const picked = mod.samplePixels(decoded.rgba, decoded.width, decoded.height, sample);
-            result = { width, height, srcWidth: info.width, srcHeight: info.height, alpha: info.hasAlpha, label: `libwebp 1.2.2${sample > 1 ? ` sampled ${sample}` : ''}`, rgba: picked.rgba };
-          }
-        }
-      }
-      if (result && result.rgba) self.postMessage({ id, result }, [result.rgba.buffer]);
-      else self.postMessage({ id, result });
-    } catch (error) { self.postMessage({ id, error: String(error?.message ?? error) }); }
-    return;
-  }
   // one file of a load image (src/load-image.js): read here from the origin private file system, its checksum taken, the bytes sent back transferred. The VM Worker compares the
   // checksum and the length with the image's header; an error names its kind (NotFoundError: the file is missing)
   if (data?.op === 'image-file') {
-    try { const { readImageFileHere } = loadImageModule ??= await import('./load-image.js?v=42ab01ec5e8e'); const at = performance.now(), bytes = await readImageFileHere(data), sum = contentSum(bytes); self.postMessage({ id, bytes, sum, ms: performance.now() - at }, [bytes.buffer]); }
+    try { const { readImageFileHere } = loadImageModule ??= await import('./load-image.js?v=b8d1e5be8dd1'); const at = performance.now(), bytes = await readImageFileHere(data), sum = contentSum(bytes); self.postMessage({ id, bytes, sum, ms: performance.now() - at }, [bytes.buffer]); }
     catch (error) { self.postMessage({ id, error: `${error?.name ?? 'Error'}: ${String(error?.message ?? error)}` }); }
     return;
   }

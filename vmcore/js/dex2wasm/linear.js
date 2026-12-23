@@ -7,8 +7,8 @@
 //   deoptimize seamlessly back into interp.c with exact instruction/call counts and exact stack frames.
 // - Entry from interp.c uses Method.fast = FAST_COMPILED (31) | (tableIndex << 5): zero overhead on non-compiled methods.
 // - Browser-Worker-safe (shared & unshared memory, zero Node APIs, zero global 54k-class hierarchy scan).
-import { Module, Code, T, OP } from './wasm-encoder.js?v=42ab01ec5e8e';
-import { buildCfg, emitStructured } from './dex-ir.js?v=42ab01ec5e8e';
+import { Module, Code, T, OP } from './wasm-encoder.js?v=b8d1e5be8dd1';
+import { buildCfg, emitStructured } from './dex-ir.js?v=b8d1e5be8dd1';
 
 export const KIND = t => t === 'V' ? null : t === 'F' ? 'F' : t === 'J' ? 'J' : t === 'D' ? 'D' : (t[0] === 'L' || t[0] === '[') ? 'R' : 'I';
 export const WT = { I: T.i32, R: T.i32, Z: T.i32, F: T.f32, J: T.i64, D: T.f64 };
@@ -17,9 +17,9 @@ const STORE_OF = { n: OP.i32_store, f: OP.f32_store, w: OP.i64_store, d: OP.f64_
 const METHOD = { code: 0, registers: 4, ins: 8, kind: 12, owner: 16, flags: 20, vtableIndex: 24, pool: 28, id: 32, fast: 44 };
 const CLASS = { super: 0, instanceSize: 4, flags: 12, depth: 16, display: 20, vtable: 24, itable: 32, initState: 48, component: 64 };
 const TH = {
-  stackBase: 4, stackEnd: 8, status: 12, detail: 16, interrupt: 20, steps: 32, maxSteps: 40, result: 48, calls: 56,
+  stackBase: 4, stackEnd: 8, status: 12, detail: 16, interrupt: 20, quantumCut: 28, steps: 32, maxSteps: 40, result: 48, calls: 56,
   tlabTop: 68, tlabEnd: 72, quantum: 76, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148,
-  flags: 2160, quantumCut: 2212, args: 2304,
+  flags: 2160, args: 2304,
 };
 const GC_OFF = { base: 4, end: 8, startBits: 12, grow: 196, cards: 432 };
 const HOST_STATE_TIER_ENTER = 228;
@@ -382,7 +382,7 @@ export class LinearCompiler {
     c.get(0).gset(this.G.t);
     c.get(0).ld32(TH.stackEnd).gset(this.G.stackEnd);
     c.get(0).ld32(TH.maxDepth).tee(10).if_(T.i32).get(10).else_().i32c(0x7fffffff).end().gset(this.G.maxDepth);
-    c.get(0).ld32(TH.quantum).tee(10).if_(T.i32).get(10).else_().i32c(20000).end().gset(this.G.quantum);
+    c.get(0).ld32(TH.quantumCut).if_(T.i32).i32c(0).else_().get(0).ld32(TH.quantum).tee(10).if_(T.i32).get(10).else_().i32c(20000).end().end().gset(this.G.quantum);
     c.i32c(0).gset(this.G.pending);
     // Dispatch uniform wrapper at tableIndex + N
     c.get(2).get(3).get(1).i32c(N).op(OP.i32_add);
@@ -422,8 +422,8 @@ export class LinearCompiler {
     c.end();
     // Host trampoline (METHOD_UNBOUND or NATIVE_DEFER)
     c.gget(this.G.t).get(0).get(1).get(2).get(3).gget(this.G.t).i32c(TH.args).op(OP.i32_add).get(4).call(this.F.invokeHost).set(6);
-    // Respect slice deadline quantum cut from host-bridge.js
-    c.gget(this.G.t).ld32(TH.quantumCut).if_().gget(this.G.t).i32c(0).st32(TH.quantumCut).i32c(0).gset(this.G.quantum).end();
+    // Respect slice deadline quantum cut from host-bridge.js (leave t->quantumCut set so pollSlow and interp.c also see it on return)
+    c.gget(this.G.t).ld32(TH.quantumCut).if_().i32c(0).gset(this.G.quantum).end();
     c.get(6).eqz_().if_().i32c(0).ret().end();
     c.get(6).i32c(HOST_THROW).op(OP.i32_eq).if_().i32c(48).ret().end();
     c.get(6).i32c(HOST_FRAME).op(OP.i32_eq).if_().i32c(5).ret().end();

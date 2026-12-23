@@ -1,6 +1,6 @@
-import { createHostRegistry } from './host-contract.js?v=42ab01ec5e8e';
-import { bestDateTimePattern, defaultHourCycle } from './date-skeleton.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
+import { bestDateTimePattern, defaultHourCycle } from './date-skeleton.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
 
 // android.icu.text / android.icu.util classes mapped over the lab's java.text hosts and the engine's CLDR data (Intl). Android 13 ships ICU4J as android.icu.*; the lab does not carry ICU4J (hundreds
 // of classes plus its resource bundles), so each android.icu class below is a thin object holding the java.text / java.util object it maps to (`inner`) and forwarding the same-named API:

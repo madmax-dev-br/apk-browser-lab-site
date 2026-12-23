@@ -2,12 +2,12 @@
 // entries that run the JNI bridge's own handlers (src/jni-host.js JniBridge.handlersFor: the same JNI semantics as for the lab's WebAssembly libraries), and the
 // library objects the bridge binds native methods to (Java_ export names and RegisterNatives). Arguments follow AAPCS64: integers and pointers in X0-X7, float and
 // double in V0-V7, the rest on the stack; "..." arguments of Call<Type>Method continue in the same registers, a va_list is AAPCS64's structure.
-import { APKError } from '../apk-error.js?v=42ab01ec5e8e';
-import { Blocked } from '../scheduler.js?v=42ab01ec5e8e';
-import { JNI_FUNCTIONS } from '../jni-function-table.js?v=42ab01ec5e8e';
-import { variadic, vaList } from './libc.js?v=42ab01ec5e8e';
-import { registerArm64Memory } from '../unsafe-native.js?v=42ab01ec5e8e';
-import { utf8 } from './text.js?v=42ab01ec5e8e';
+import { APKError } from '../apk-error.js?v=b8d1e5be8dd1';
+import { Blocked } from '../scheduler.js?v=b8d1e5be8dd1';
+import { JNI_FUNCTIONS } from '../jni-function-table.js?v=b8d1e5be8dd1';
+import { variadic, vaList } from './libc.js?v=b8d1e5be8dd1';
+import { registerArm64Memory } from '../unsafe-native.js?v=b8d1e5be8dd1';
+import { utf8 } from './text.js?v=b8d1e5be8dd1';
 
 const JNI_OK = 0, JNI_EVERSION = -3, VERSIONS = new Set([0x10001, 0x10002, 0x10004, 0x10006, 0x10008]);
 // JNI parameters that are 32-bit integers (jint, jsize, jboolean, jbyte, jchar, jshort) rather than pointers or references: on AAPCS64 only their low 32 bits are defined

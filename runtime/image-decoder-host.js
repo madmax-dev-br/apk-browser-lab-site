@@ -1,6 +1,6 @@
-import { createHostRegistry } from './host-contract.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { declaredFrameCount } from './animated-image.js?v=42ab01ec5e8e';
+import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { declaredFrameCount } from './animated-image.js?v=b8d1e5be8dd1';
 
 // android.graphics.ImageDecoder (API 28+, android-13.0.0_r1 ImageDecoder.java) over the lab's bitmap codec: a Source is the encoded bytes (byte[], ByteBuffer, File, raw resource, asset, content Uri,
 // Callable<AssetFileDescriptor> is not modelled); decodeBitmap / decodeDrawable decode with BitmapFactory, call the OnHeaderDecodedListener with the decoder and the ImageInfo (size, mime type,

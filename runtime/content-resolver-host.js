@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=42ab01ec5e8e';
+import { APKError } from './apk-runtime.js?v=b8d1e5be8dd1';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=b8d1e5be8dd1';
 const RESOLVER = 'Landroid/content/ContentResolver;', URI = 'Landroid/net/Uri;', GLOBAL = 'Landroid/provider/Settings$Global;', OBSERVER = 'Landroid/database/ContentObserver;';
 const fail = message => { throw new APKError(message, { kind: 'virtual-content-provider-unsupported' }); };
 const keys = new Set();

@@ -1,10 +1,10 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=42ab01ec5e8e';
-import { createRasterReceiver } from './raster-cache.js?v=42ab01ec5e8e';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=42ab01ec5e8e';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=42ab01ec5e8e';
+import { createWebAudioPlayer } from './web-audio-player.js?v=b8d1e5be8dd1';
+import { createRasterReceiver } from './raster-cache.js?v=b8d1e5be8dd1';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=b8d1e5be8dd1';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=b8d1e5be8dd1';
 const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=42ab01ec5e8e', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=b8d1e5be8dd1', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
     this.customFactory = typeof workerFactory === 'function';
     this.workerFactory = workerFactory || ((url) => {

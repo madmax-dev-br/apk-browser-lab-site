@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { DIGESTS } from './crypto-host.js?v=42ab01ec5e8e';
-import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=42ab01ec5e8e';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { DIGESTS } from './crypto-host.js?v=b8d1e5be8dd1';
+import { knownDigest, noteDigest } from './shared-asset-bytes.js?v=b8d1e5be8dd1';
 
 // AOSP Minikin (android-13.0.0_r1 frameworks/minikin) with HarfBuzz 3.1.1 and ICU 70.1 in one wasm32 module (vendor/minikin/android-13.0.0_r1/minikin.wasm,
 // scripts/wasm/build-minikin.sh). The module is loaded synchronously the first time a text native needs it (a Worker's synchronous read, Node's fs), so an app

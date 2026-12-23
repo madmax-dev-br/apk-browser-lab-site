@@ -1,7 +1,7 @@
-import { runtimeStateMap } from './runtime-state.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { JavaException } from './apk-runtime.js?v=42ab01ec5e8e';
-import { bitsDouble, doubleBits } from './host-contract.js?v=42ab01ec5e8e';
+import { runtimeStateMap } from './runtime-state.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { JavaException } from './apk-runtime.js?v=b8d1e5be8dd1';
+import { bitsDouble, doubleBits } from './host-contract.js?v=b8d1e5be8dd1';
 
 // Host bindings for the framework's SQLite natives.
 //

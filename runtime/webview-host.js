@@ -1,10 +1,10 @@
-import { gcRoot } from './heap-gc.js?v=42ab01ec5e8e';
-import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=42ab01ec5e8e';
-import { isInterfaceName } from './webview-bridge.js?v=42ab01ec5e8e';
-import { APKError } from './apk-error.js?v=42ab01ec5e8e';
-import { Invoke } from './interpreter.js?v=42ab01ec5e8e';
-import { deviceProperty } from './device-identity.js?v=42ab01ec5e8e';
-import { unsharedBytes } from './java-arrays.js?v=42ab01ec5e8e';
+import { gcRoot } from './heap-gc.js?v=b8d1e5be8dd1';
+import { createHostRegistry, floatBits, doubleBits, bitsFloat, bitsDouble } from './host-contract.js?v=b8d1e5be8dd1';
+import { isInterfaceName } from './webview-bridge.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
+import { Invoke } from './interpreter.js?v=b8d1e5be8dd1';
+import { deviceProperty } from './device-identity.js?v=b8d1e5be8dd1';
+import { unsharedBytes } from './java-arrays.js?v=b8d1e5be8dd1';
 
 // android.webkit.WebView and its public companions for the browser VM (design: docs/APK-REAL-TASKS.md, task 33).
 //

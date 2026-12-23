@@ -1,6 +1,6 @@
 // Synchronous SHA-256 (FIPS 180-4). crypto.subtle.digest is asynchronous, but native libraries are linked from inside the running interpreter, which cannot
 // suspend; the lazily fetched modules are verified with this. Verified against crypto in tests/native-library-fetch.test.mjs.
-import { DIGESTS } from './crypto-host.js?v=42ab01ec5e8e';
+import { DIGESTS } from './crypto-host.js?v=b8d1e5be8dd1';
 
 const HEX_BYTE = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
 

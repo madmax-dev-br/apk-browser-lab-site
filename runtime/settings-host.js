@@ -1,5 +1,5 @@
-import { createHostRegistry, floatBits } from './host-contract.js?v=42ab01ec5e8e';
-import { DIGESTS } from './crypto-host.js?v=42ab01ec5e8e';
+import { createHostRegistry, floatBits } from './host-contract.js?v=b8d1e5be8dd1';
+import { DIGESTS } from './crypto-host.js?v=b8d1e5be8dd1';
 
 // android.provider.Settings.Secure / Global / System as an app (not a system app) sees them: reads of the keys a stock Android 13 device exposes, taken from the virtual device
 // (font scale, animation scale, 24-hour clock, airplane mode follow the Dispositivo panel), ANDROID_ID derived per (package, device) like Android 8+'s per-app-signing-key value,

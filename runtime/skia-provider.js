@@ -1,16 +1,16 @@
-import {APKError} from './apk-runtime.js?v=42ab01ec5e8e';
-import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=42ab01ec5e8e';
-import {PathApproxProvider} from './path-approx-provider.js?v=42ab01ec5e8e';
-import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=42ab01ec5e8e';
-import {prewarmSkiaParagraph} from './skia-paragraph.js?v=42ab01ec5e8e';
-import {createFontFallback} from './font-fallback.js?v=42ab01ec5e8e';
-import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=42ab01ec5e8e';
-import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=42ab01ec5e8e';
-import {FontShelf,digestAhead} from './font-shelf.js?v=42ab01ec5e8e';
-import {loadMinikin} from './minikin-provider.js?v=42ab01ec5e8e';
-import {createMinikinText} from './minikin-text.js?v=42ab01ec5e8e';
-import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=42ab01ec5e8e';
-import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=42ab01ec5e8e';
+import {APKError} from './apk-runtime.js?v=b8d1e5be8dd1';
+import {defineSkiaKind,describeSkia} from './snapshot-kinds.js?v=b8d1e5be8dd1';
+import {PathApproxProvider} from './path-approx-provider.js?v=b8d1e5be8dd1';
+import {createSkiaCanvasHost,rasterizeSkiaCanvas,measureSkiaText} from './skia-canvas-host.js?v=b8d1e5be8dd1';
+import {prewarmSkiaParagraph} from './skia-paragraph.js?v=b8d1e5be8dd1';
+import {createFontFallback} from './font-fallback.js?v=b8d1e5be8dd1';
+import {SYSTEM_FONT_IMAGE,FONTS_XML} from './system-font-image-data.js?v=b8d1e5be8dd1';
+import {createSystemFontStore,systemFontFile} from './system-fonts.js?v=b8d1e5be8dd1';
+import {FontShelf,digestAhead} from './font-shelf.js?v=b8d1e5be8dd1';
+import {loadMinikin} from './minikin-provider.js?v=b8d1e5be8dd1';
+import {createMinikinText} from './minikin-text.js?v=b8d1e5be8dd1';
+import {sharedAssetBytesIfLoaded} from './shared-asset-bytes.js?v=b8d1e5be8dd1';
+import { loadLabCodecs, LAB_CODECS_VERSION } from './image-codecs.js?v=b8d1e5be8dd1';
 // A Roboto face of the backend is named by its weight and slant (snapshot restore asks the backend for the same face again; src/snapshot-kinds.js).
 defineSkiaKind('Roboto face',(runtime,{weight,italic})=>runtime.skia.selectTypeface(weight,italic));
 const MAX_WASM=16*1024*1024,MAX_FONT=4*1024*1024,MAX_MODULE=1024*1024;
@@ -41,7 +41,7 @@ function browserSyncReader(url,limit){
 /** Official, pinned Skia CPU backend. Initialization is async; every drawing call is synchronous. */
 export class SkiaProvider{
  constructor({codecTimeoutMs=20000,codecReadBytes=null,fontReader=null,baseURL=new URL('../vendor/canvaskit/0.42.0/',import.meta.url),metadata=null,wasmBytes=null,fontBytes=null,moduleBytes=null,fetchImpl=globalThis.fetch,initialize=null,pathApproxProvider=null,inflatePool=null}={}){
-  this.baseURL=baseURL;this.codecTimeoutMs=codecTimeoutMs;this.codecReadBytes=codecReadBytes;this.fontReader=fontReader;this.metadata=metadata;this.wasmBytes=wasmBytes;this.fontBytes=fontBytes;this.moduleBytes=moduleBytes;this.usesDefaultFetch=fetchImpl===globalThis.fetch;this.fetch=typeof fetchImpl==='function'?fetchImpl.bind(globalThis):null;this.initialize=initialize;this.pathApproxProvider=pathApproxProvider;this.inflatePool=inflatePool;this.pending=null;
+  this.baseURL=baseURL;this.codecTimeoutMs=codecTimeoutMs;this.codecReadBytes=codecReadBytes;this.fontReader=fontReader;this.metadata=metadata;this.wasmBytes=wasmBytes;this.fontBytes=fontBytes;this.moduleBytes=moduleBytes;this.fetch=typeof fetchImpl==='function'?fetchImpl.bind(globalThis):null;this.initialize=initialize;this.pathApproxProvider=pathApproxProvider;this.inflatePool=inflatePool;this.pending=null;
  }
  load({onProgress=null}={}){return this.pending??=this.loadOnce(onProgress).catch(error=>{this.pending=null;throw error;});}
  // Asset bytes fetched ahead, while the Worker waits for an APK (src/apk-worker.js warmAssets): the image codec modules apk-loader prepares for most apps, and the font fallback
@@ -150,7 +150,7 @@ export class SkiaProvider{
   const fontBoxes=new WeakMap();   // Skia typeface -> the font's head bounding box, for the faces whose metrics CanvasKit gives without bounds (variable fonts)
   const systemFonts=createSystemFontStore({CK,fallback,fontBoxes});   // the named families of Android's fonts.xml; a font file is read when a family is first asked for
   const pathApprox=await pathApproxLoading;
-  const result={pathApprox,codecs:null,codecsError:null,prepareCodecs:null,codecBaseURL:()=>this.codecBaseURL().href,CanvasKit:CK,typeface,fontManager,selectTypeface,fallback,systemFonts,fontBoxes,metadata:{...metadata,enabled:true,backend:'official-Skia-Wasm/CPU-MakeSurface',integrity:'verified-SHA-256',wasmTransport:node?'verified-local-file':'verified-Blob-URL',heapBytes:CK.HEAPU8.buffer.byteLength,font:'Roboto Regular',fontMatching:'original-Skia-FontMgr/nearest-installed-style',domRequired:false,webGLRequired:false,pathApproximation:pathApprox.metadata,textShaping:'Roboto simple glyph runs; other text is itemized through the Android 13 fallback chain (vendor/android-fonts) and shaped by SkParagraph/HarfBuzz; code points no chain font has fail explicitly'},createHost:runtime=>createSkiaCanvasHost(runtime,result),measureText:(text,state={})=>measureSkiaText(result,text,state),rasterizeCanvas:(runtime,graphics,receiver,width,height,options)=>rasterizeSkiaCanvas(runtime,result,graphics,receiver,width,height,options)};
+  const result={pathApprox,codecs:null,codecsError:null,prepareCodecs:null,CanvasKit:CK,typeface,fontManager,selectTypeface,fallback,systemFonts,fontBoxes,metadata:{...metadata,enabled:true,backend:'official-Skia-Wasm/CPU-MakeSurface',integrity:'verified-SHA-256',wasmTransport:node?'verified-local-file':'verified-Blob-URL',heapBytes:CK.HEAPU8.buffer.byteLength,font:'Roboto Regular',fontMatching:'original-Skia-FontMgr/nearest-installed-style',domRequired:false,webGLRequired:false,pathApproximation:pathApprox.metadata,textShaping:'Roboto simple glyph runs; other text is itemized through the Android 13 fallback chain (vendor/android-fonts) and shaped by SkParagraph/HarfBuzz; code points no chain font has fail explicitly'},createHost:runtime=>createSkiaCanvasHost(runtime,result),measureText:(text,state={})=>measureSkiaText(result,text,state),rasterizeCanvas:(runtime,graphics,receiver,width,height,options)=>rasterizeSkiaCanvas(runtime,result,graphics,receiver,width,height,options)};
   // AOSP Minikin (src/minikin-provider.js, src/minikin-text.js): read and instantiated synchronously the first time a text native asks for it, over the same font files
   // the backend draws with; one module and one set of font copies per policy for the life of the backend.
   const backendFaces=fonts.map(f=>({weight:f.weight,italic:!!f.italic,bytes:assets[f.file]})),minikinTexts=new Map();let minikinModule=null;

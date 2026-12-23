@@ -1,9 +1,9 @@
 // The page path of the WebAssembly core: fetches and compiles core.wasm once per Worker and attaches it to a runtime created with engine 'wasm' (host-bridge.js attachWasmEngine).
 // Default (realThreads: false): unshared memory (vmcore/js/unshared.js), one Worker, green threads.
 // Opt-in (realThreads: true): shared WebAssembly.Memory (SharedArrayBuffer) + parallel Worker pool (vmcore/js/real-threads.js), requiring COOP/COEP cross-origin isolation.
-import { attachWasmEngine } from './host-bridge.js?v=42ab01ec5e8e';
-import { unsharedCore } from './unshared.js?v=42ab01ec5e8e';
-import { realThreadsSupport } from './real-threads.js?v=42ab01ec5e8e';
+import { attachWasmEngine } from './host-bridge.js?v=b8d1e5be8dd1';
+import { unsharedCore } from './unshared.js?v=b8d1e5be8dd1';
+import { realThreadsSupport } from './real-threads.js?v=b8d1e5be8dd1';
 
 // Feature probe: minimal valid Wasm module exercising SIMD128 (v128.const) + Tail-Call (return_call).
 // Supported on Chrome 112+, Firefox 121+, Safari 18.2+; older runtimes transparently fall back to base core.wasm.
@@ -27,10 +27,10 @@ export function primeCoreCompiled(promise, variant = null) {
     compiledUnshared = Promise.resolve(promise).catch(() => { compiledUnshared = null; activeCoreVariant = 'base'; return compileUnshared(); });
   }
 }
-const unsharedURL = () => new URL('../core-unshared.wasm?v=42ab01ec5e8e', import.meta.url);
-const tcUnsharedURL = () => new URL('../core-tc-unshared.wasm?v=42ab01ec5e8e', import.meta.url);
-const tcSharedURL = () => new URL('../core-tc.wasm?v=42ab01ec5e8e', import.meta.url);
-const fetchBytes = () => rawBytes ??= fetch(new URL('../core.wasm?v=42ab01ec5e8e', import.meta.url)).then(async response => {
+const unsharedURL = () => new URL('../core-unshared.wasm?v=b8d1e5be8dd1', import.meta.url);
+const tcUnsharedURL = () => new URL('../core-tc-unshared.wasm?v=b8d1e5be8dd1', import.meta.url);
+const tcSharedURL = () => new URL('../core-tc.wasm?v=b8d1e5be8dd1', import.meta.url);
+const fetchBytes = () => rawBytes ??= fetch(new URL('../core.wasm?v=b8d1e5be8dd1', import.meta.url)).then(async response => {
   if (!response.ok) throw new Error(`vmcore: core.wasm could not be fetched (HTTP ${response.status})`);
   return response.arrayBuffer();
 });
