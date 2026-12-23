@@ -49,9 +49,25 @@ async function copyText(text) {
   let done = false; try { done = document.execCommand('copy'); } catch { done = false; }
   area.remove(); return done;
 }
+function isDefaultRelayOrigin(loc) {
+  return (loc.protocol === 'https:' && loc.hostname === 'madmax-dev-br.github.io' && !loc.port)
+    || (loc.protocol === 'http:' && (loc.hostname === '127.0.0.1' || loc.hostname === 'localhost') && loc.port === '8765');
+}
+function rewriteRelayCode(block, code) {
+  const rel = block.dataset.relayCmd;
+  if (!rel || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
+  try {
+    const scriptUrl = new URL(rel, document.baseURI || location.href).href;
+    const cmd = isDefaultRelayOrigin(location)
+      ? `curl -fsSL ${scriptUrl} | node`
+      : `curl -fsSL ${scriptUrl} | node - --origin ${location.origin}`;
+    code.textContent = code.textContent.replace(/^curl\s+-fsSL\s+\S+\s+\|\s+node(?:\s+[^\n]*)?$/m, cmd);
+  } catch { /* keep static fallback */ }
+}
 for (const block of document.querySelectorAll('.code')) {
   const pre = block.querySelector('pre'), code = pre?.querySelector('code') ?? pre;
   if (!pre) continue;
+  rewriteRelayCode(block, code);
   const text = code.textContent.replace(/\n$/, ''), name = block.dataset.name ?? '', grammar = grammarOf(text);
   try { colour(code, grammar); } catch { /* the block stays plain */ }
   const bar = document.createElement('div'), label = document.createElement('span'), copy = document.createElement('button');

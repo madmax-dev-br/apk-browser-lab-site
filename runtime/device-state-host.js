@@ -1,11 +1,11 @@
-import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
-import { defineIntentFilterMatching } from './intent-filter-host.js?v=b8d1e5be8dd1';
-import { installNetworkCallbacks } from './network-callbacks.js?v=b8d1e5be8dd1';
-import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
-import { resolveDevice } from './device-profile.js?v=b8d1e5be8dd1';
-import { configurationFor, resourceProfileFor } from './device-configuration.js?v=b8d1e5be8dd1';
-import { gcRoot } from './heap-gc.js?v=b8d1e5be8dd1';
-import { installBroadcastQueue } from './broadcast-queue.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-error.js?v=c3cc2e934d2f';
+import { defineIntentFilterMatching } from './intent-filter-host.js?v=c3cc2e934d2f';
+import { installNetworkCallbacks } from './network-callbacks.js?v=c3cc2e934d2f';
+import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
+import { resolveDevice } from './device-profile.js?v=c3cc2e934d2f';
+import { configurationFor, resourceProfileFor } from './device-configuration.js?v=c3cc2e934d2f';
+import { gcRoot } from './heap-gc.js?v=c3cc2e934d2f';
+import { installBroadcastQueue } from './broadcast-queue.js?v=c3cc2e934d2f';
 // Live changes of the virtual device (Settings panel) with ActivityThread semantics:
 //   new Configuration -> resource selector re-run (original ResTable_config matching) -> live Themes rebased -> per Activity: onConfigurationChanged when the
 //   manifest's android:configChanges covers every changed bit, otherwise relaunch with saved state -> Application/ComponentCallbacks -> window re-layout/insets.

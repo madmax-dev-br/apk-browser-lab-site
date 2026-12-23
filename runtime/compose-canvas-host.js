@@ -1,10 +1,10 @@
-import {APKError} from './apk-runtime.js?v=b8d1e5be8dd1';
-import {measureSkiaParagraph} from './skia-paragraph.js?v=b8d1e5be8dd1';
-import {getVectorGraphics} from './vector-native.js?v=b8d1e5be8dd1';
-import {deferRaster,layerReplay} from './deferred-raster.js?v=b8d1e5be8dd1';
+import {APKError} from './apk-runtime.js?v=c3cc2e934d2f';
+import {measureSkiaParagraph} from './skia-paragraph.js?v=c3cc2e934d2f';
+import {getVectorGraphics} from './vector-native.js?v=c3cc2e934d2f';
+import {deferRaster,layerReplay} from './deferred-raster.js?v=c3cc2e934d2f';
 const VIEW='Landroid/view/View;',GROUP='Landroid/view/ViewGroup;',CANVAS='Landroid/graphics/Canvas;',DRAWABLE='Landroid/graphics/drawable/Drawable;',MATRIX='Landroid/graphics/Matrix;',PAINT='Landroid/graphics/Paint;';
 const NODE='Landroid/graphics/RenderNode;',DISPLAY='Landroid/graphics/RecordingCanvas;',HOST='Landroid/graphics/RenderNode$AnimationHost;';   // API 33 RenderNode/RecordingCanvas (the hardware frontend View.updateDisplayListIfDirty records into)
-import {isComposeOwner} from './compose-owner.js?v=b8d1e5be8dd1';
+import {isComposeOwner} from './compose-owner.js?v=c3cc2e934d2f';
 const keys=new Set();
 for(const signature of ['insertReorderBarrier()V','insertInorderBarrier()V'])keys.add('Landroid/graphics/Canvas;->'+signature);
 for(const [owner,signatures] of [[VIEW,['draw(Landroid/graphics/Canvas;)V','onDraw(Landroid/graphics/Canvas;)V','dispatchDraw(Landroid/graphics/Canvas;)V','getDrawingTime()J','updateDisplayListIfDirty()Landroid/graphics/RenderNode;']],[GROUP,['dispatchDraw(Landroid/graphics/Canvas;)V','drawChild(Landroid/graphics/Canvas;Landroid/view/View;J)Z']]])for(const signature of signatures)keys.add(owner+'->'+signature);

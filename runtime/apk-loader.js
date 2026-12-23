@@ -1,22 +1,22 @@
-import { usesProcesses } from './system-programs.js?v=b8d1e5be8dd1';
-import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=b8d1e5be8dd1';
-import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=b8d1e5be8dd1';
-import { elfBuildId } from './elf-build-id.js?v=b8d1e5be8dd1';
+import { usesProcesses } from './system-programs.js?v=c3cc2e934d2f';
+import { APKError, APKRuntime, BinaryReader, DexFile, DexProgram, dottedName } from './apk-runtime.js?v=c3cc2e934d2f';
+import { detectReactNativeVersion, detectHermesBytecodeVersion, formatVersion } from './rn-version.js?v=c3cc2e934d2f';
+import { elfBuildId } from './elf-build-id.js?v=c3cc2e934d2f';
 const ARM64_LIB_DIR = 'lib/arm64-v8a/';
-import { crc32 } from './zip-entry.js?v=b8d1e5be8dd1';
-import { resolveDevice } from './device-profile.js?v=b8d1e5be8dd1';
-import { resourceProfileFor } from './device-configuration.js?v=b8d1e5be8dd1';
-import { JniBridge } from './jni-host.js?v=b8d1e5be8dd1';
-import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=b8d1e5be8dd1';
-import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=b8d1e5be8dd1';
-import { AndroidResources } from './android-resources.js?v=b8d1e5be8dd1';
-import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=b8d1e5be8dd1';
-import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=b8d1e5be8dd1';
-import { FrameworkProvider } from './framework-provider.js?v=b8d1e5be8dd1';
-import { APKArchive, takeDexPrecomputed } from './apk-archive.js?v=b8d1e5be8dd1';
-import { createSyncRawInflater } from './zip-native.js?v=b8d1e5be8dd1';
-import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=b8d1e5be8dd1';
-import { knownDigest } from './shared-asset-bytes.js?v=b8d1e5be8dd1';
+import { crc32 } from './zip-entry.js?v=c3cc2e934d2f';
+import { resolveDevice } from './device-profile.js?v=c3cc2e934d2f';
+import { resourceProfileFor } from './device-configuration.js?v=c3cc2e934d2f';
+import { JniBridge } from './jni-host.js?v=c3cc2e934d2f';
+import { providerForApk, shipsArm64ReactNative, withoutReactNativeForArm64 } from './native-provider-variants.js?v=c3cc2e934d2f';
+import { getDefaultJavacryptoProvider } from './javacrypto-native.js?v=c3cc2e934d2f';
+import { AndroidResources } from './android-resources.js?v=c3cc2e934d2f';
+import { AndroidPlatform, LAYOUTS_PROFILE_WIDGETS } from './android-platform.js?v=c3cc2e934d2f';
+import { LAYOUTS_PROFILE_ATTRIBUTES, LINE_BREAK_ATTRIBUTES } from './host-styleables.js?v=c3cc2e934d2f';
+import { FrameworkProvider } from './framework-provider.js?v=c3cc2e934d2f';
+import { APKArchive, takeDexPrecomputed } from './apk-archive.js?v=c3cc2e934d2f';
+import { createSyncRawInflater } from './zip-native.js?v=c3cc2e934d2f';
+import { identityTraceLine, checkCustomIdentity, customIdentityFor, deviceProperty } from './device-identity.js?v=c3cc2e934d2f';
+import { knownDigest } from './shared-asset-bytes.js?v=c3cc2e934d2f';
 export { APKArchive };
 
 const _poolString = (text, utf16) => { const bytes = []; if (utf16) { bytes.push(text.length, 0); for (const c of text) bytes.push(c.charCodeAt(0), 0); bytes.push(0, 0); } else { bytes.push(text.length, text.length); for (const c of text) bytes.push(c.charCodeAt(0)); bytes.push(0); } return bytes; };
@@ -672,7 +672,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   const prefetchDex = () => archive.prefetch(archive.entries.has('resources.arsc') ? [...dexFiles, 'resources.arsc'] : dexFiles, MAX_DEX, options.inflatePool);   // every DEX file (and deflated resources.arsc) expands at once in the helper Workers (the browser Worker's pool), while this thread reads the manifest and parses each file as it arrives
   if (options.loadImage) {
     await report('image', 0, 1, undefined, 'Looking for a load image of this APK');
-    const { beginLoadImage, routeImageReads } = await import('./load-image.js?v=b8d1e5be8dd1');
+    const { beginLoadImage, routeImageReads } = await import('./load-image.js?v=c3cc2e934d2f');
     routeImageReads(archive);   // after installSplits: the image covers the view's names, the splits' entries included
     archive.reads = new Set();
     const { opened } = await beginLoadImage(archive, { pool: options.inflatePool, ...options.loadImage });   // its files being read; the helper Workers check them in parallel
@@ -754,7 +754,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
     if (!specStarted.zlib && !options.zlibBackend && options.zlibProvider && dex.someType(['Ljava/util/zip/', 'Ljava/util/jar/'])) fireSpec('zlib', options.zlibProvider);
     if (!specStarted.conv && !options.icuConverterBackend && options.icuConverterProvider && dex.someType(CONV_PREFIXES, isConvType)) fireSpec('conv', options.icuConverterProvider);
     if (!specStarted.config && options.enableConfigurationProfile !== false && options.frameworkProfileProviders?.configuration && dex.hasType('Landroid/content/res/Configuration;')) fireSpec('config', options.frameworkProfileProviders.configuration);
-    if (glesModulePromise === null && dex.someType(['Landroid/opengl/', 'Ljavax/microedition/khronos/'])) { glesModulePromise = import('./gles-native.js?v=b8d1e5be8dd1'); glesModulePromise.catch(() => {}); }
+    if (glesModulePromise === null && dex.someType(['Landroid/opengl/', 'Ljavax/microedition/khronos/'])) { glesModulePromise = import('./gles-native.js?v=c3cc2e934d2f'); glesModulePromise.catch(() => {}); }
   };
   const apkBytesView = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
   let earlyPlatform = null;
@@ -1054,7 +1054,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   let nativeLibraryProvider=baseNativeLibraryProvider;
   if(sqlcipherLoading){
     const sqlcipher=await sqlcipherLoading;
-    if(sqlcipher){const{nativeProviderWithSqlcipher}=await import('./sqlcipher-native.js?v=b8d1e5be8dd1');nativeLibraryProvider=await nativeProviderWithSqlcipher(nativeLibraryProvider,sqlcipher);warnings.push(...sqlcipher.notes);}
+    if(sqlcipher){const{nativeProviderWithSqlcipher}=await import('./sqlcipher-native.js?v=c3cc2e934d2f');nativeLibraryProvider=await nativeProviderWithSqlcipher(nativeLibraryProvider,sqlcipher);warnings.push(...sqlcipher.notes);}
   }
   // Conscrypt's native layer (libjavacrypto/libssl/libcrypto, built from AOSP's own sources) belongs to the platform: every app's JNI bridge can link it; the bytes are fetched only when a class loads the library.
   {const javacrypto=baseJavacryptoProvider??getDefaultJavacryptoProvider();if(javacrypto)nativeLibraryProvider=javacrypto.compose(nativeLibraryProvider);}
@@ -1089,7 +1089,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   // preinstalled companions flagged with the option, the only packages whose reported signature the option changes. Absent = off: the device has no Play services.
   let microgModule = null;
   if (options.microg) {
-    microgModule = await import('./microg-device.js?v=b8d1e5be8dd1');
+    microgModule = await import('./microg-device.js?v=c3cc2e934d2f');
     const { MICROG_PACKAGES } = microgModule;
     const { version, packages } = options.microg;
     if (typeof version !== 'string' || !Array.isArray(packages) || packages.length !== MICROG_PACKAGES.length) fail(`The microG option needs its version and the ${MICROG_PACKAGES.length} packages ${MICROG_PACKAGES.join(', ')}`);
@@ -1111,7 +1111,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
   if (Number.isFinite(minSdk) && minSdk > deviceSdk) throw new APKError(`INSTALL_FAILED_OLDER_SDK: Requires newer sdk version #${minSdk} (current version is #${deviceSdk})`, { kind: 'install-failed-older-sdk', minSdkVersion: minSdk, deviceSdk });
   let glesModule = null, nativeBindings = framework?.nativeBindings;
   if (nativeBindings && (options.arm64Native === true || hasCompanion || glesModulePromise !== null || files.some(file => file.dex.someType(['Landroid/opengl/', 'Ljavax/microedition/khronos/'])))) {
-    glesModule = await (glesModulePromise ?? import('./gles-native.js?v=b8d1e5be8dd1'));
+    glesModule = await (glesModulePromise ?? import('./gles-native.js?v=c3cc2e934d2f'));
     const prevProps = nativeBindings.systemProperties;
     nativeBindings = new Map([...nativeBindings, ...glesModule.createGlesNativeBindings()]);
     nativeBindings.systemProperties = prevProps;
@@ -1197,7 +1197,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
     runtime.reactNativeVersion = detectReactNativeVersion(runtime); runtime.hermesBytecodeVersion = await detectHermesBytecodeVersion(archive);
   }
   runtime.nativeVersionMismatch = options.nativeVersionMismatch === true;   // opt-in: serve the lab's React Native libraries to an app of another release (jni-host.js #requireVersions), reported
-  if (options.arm64Native) { const { createArm64Native } = await import('./arm64/glue.js?v=b8d1e5be8dd1'); runtime.arm64 = createArm64Native(runtime, { translate: options.arm64Translate !== false }); }   // arm64Translate: the translation tier for hot code (src/arm64/translate.js), on unless false   // the app's arm64-v8a libraries run in the ARM64 interpreter (docs/ARM64-NATIVE.md); off unless asked
+  if (options.arm64Native) { const { createArm64Native } = await import('./arm64/glue.js?v=c3cc2e934d2f'); runtime.arm64 = createArm64Native(runtime, { translate: options.arm64Translate !== false }); }   // arm64Translate: the translation tier for hot code (src/arm64/translate.js), on unless false   // the app's arm64-v8a libraries run in the ARM64 interpreter (docs/ARM64-NATIVE.md); off unless asked
   runtime.record(identityTraceLine(runtime));   // the device identity, fixed for every app (src/device-identity.js); its ABIs follow the ARM64 option just set
   if (nativeLibraryProvider) {
     let provider = providerForApk(nativeLibraryProvider, runtime.apkSha256, formatVersion(runtime.reactNativeVersion));
@@ -1284,7 +1284,7 @@ export async function loadAPK(arrayBuffer, options = {}) {
       }
       await report('native', count, Math.min(selected.length, maxFiles), library.path, `Inspecting ELF metadata: ${library.path}`);
       count++; total += library.bytes;
-      try { const { inspectELF } = await import('./native-inspector.js?v=b8d1e5be8dd1'); library.elf = inspectELF(await archive.extract(library.path, maxBytes), { ...limits, maxBytes }); library.elfInspection = 'complete'; }
+      try { const { inspectELF } = await import('./native-inspector.js?v=c3cc2e934d2f'); library.elf = inspectELF(await archive.extract(library.path, maxBytes), { ...limits, maxBytes }); library.elfInspection = 'complete'; }
       catch (error) { library.elfInspection = 'error'; library.elfError = error.message; }
       await yieldControl();
     }

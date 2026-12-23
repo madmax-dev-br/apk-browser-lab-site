@@ -2,7 +2,7 @@
 // in release APKs to seed PrepareAhead on the very first run before any per-APK history exists in IndexedDB.
 // Supports ART binary profile format P (010\0, Android 9-11 — the universal format shipped inside APKs).
 // Pure JS, DOM-free, no process.*.
-import { inflateRaw } from './inflate.js?v=b8d1e5be8dd1';
+import { inflateRaw } from './inflate.js?v=c3cc2e934d2f';
 
 const MAGIC_PROF = 0x00666f72; // 'prof' little-endian check done byte-by-byte below
 const MAX_CLASSES = 12000;

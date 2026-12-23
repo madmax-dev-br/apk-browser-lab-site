@@ -1,16 +1,16 @@
-import { coreMemorySetting } from './core-memory.js?v=b8d1e5be8dd1';
-import { isMemoryStep } from './memory-budget.js?v=b8d1e5be8dd1';
-import { EVENT_SECONDS_STEPS } from './time-limits.js?v=b8d1e5be8dd1';
-import { sanitizeHostMap } from './host-map.js?v=b8d1e5be8dd1';
-import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=b8d1e5be8dd1';
-import { sanitizeLocation } from './runtime-permissions.js?v=b8d1e5be8dd1';
-import { sanitizeRendererSetting } from './gpu-raster.js?v=b8d1e5be8dd1';
-import { sanitizeMicrogServices } from './microg-services.js?v=b8d1e5be8dd1';
-import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=b8d1e5be8dd1';
-import { tunnelEndpoint } from './tcp-tunnel.js?v=b8d1e5be8dd1';
-import { checkCustomIdentity } from './device-identity.js?v=b8d1e5be8dd1';
-import { sanitizeAdsConfig } from './google-ads-config.js?v=b8d1e5be8dd1';
-import { sanitizeNetworkCondition, DEFAULT_NETWORK_CONDITION } from './network-conditions.js?v=b8d1e5be8dd1';
+import { coreMemorySetting } from './core-memory.js?v=c3cc2e934d2f';
+import { isMemoryStep } from './memory-budget.js?v=c3cc2e934d2f';
+import { EVENT_SECONDS_STEPS } from './time-limits.js?v=c3cc2e934d2f';
+import { sanitizeHostMap } from './host-map.js?v=c3cc2e934d2f';
+import { DEFAULT_DEVICE, SCREEN_PRESETS, DEFAULT_CUSTOM_SCREEN, checkCustomScreen, resolveDevice } from './device-profile.js?v=c3cc2e934d2f';
+import { sanitizeLocation } from './runtime-permissions.js?v=c3cc2e934d2f';
+import { sanitizeRendererSetting } from './gpu-raster.js?v=c3cc2e934d2f';
+import { sanitizeMicrogServices } from './microg-services.js?v=c3cc2e934d2f';
+import { RELAY_AUTO_BASE, RELAY_AUTO_PROXY, RELAY_DEFAULT_PORT } from './relay-detect.js?v=c3cc2e934d2f';
+import { tunnelEndpoint } from './tcp-tunnel.js?v=c3cc2e934d2f';
+import { checkCustomIdentity } from './device-identity.js?v=c3cc2e934d2f';
+import { sanitizeAdsConfig } from './google-ads-config.js?v=c3cc2e934d2f';
+import { sanitizeNetworkCondition, DEFAULT_NETWORK_CONDITION } from './network-conditions.js?v=c3cc2e934d2f';
 // Per-viewer virtual-device settings, kept in localStorage (every access guarded: private windows / blocked storage must not break the page).
 const KEY = 'apk-lab-device-v1';
 const ALLOWED = { screen: [...SCREEN_PRESETS.map(p => p.id), 'custom'], orientation: ['portrait', 'landscape'], connectivity: ['online', 'offline', 'metered'], navigation: ['gesture', 'buttons'] };
@@ -41,7 +41,7 @@ export function proxyState(raw, detection = null, { inUse = null } = {}) {
     if (status === 'checking' || status === 'unknown') return { state: 'checking', text: `Looking for the APK Lab Relay on ${auto}…` };
     if (status === 'needs-permission') return { state: 'off', text: `No relay looked for yet: this browser asks before a page reaches your computer. "Look for the relay" asks once; until then the browser fetches directly (CORS applies).${running('')}`, action: 'look' };
     if (status === 'blocked') return { state: 'off', text: `No relay: this browser blocks the page from reaching your computer (site settings › Local network access), so the browser fetches directly (CORS applies).${running('')}`, action: 'look' };
-    return { state: 'off', text: `No relay running: the browser fetches directly (CORS applies). Start the APK Lab Relay on this computer (its program or node apk-lab-relay.cjs, from github.com/madmax-dev-br/apk-lab-relay; port ${RELAY_DEFAULT_PORT}) and the lab uses it by itself, or type a custom proxy here.${running('')}`, action: 'look' };
+    return { state: 'off', text: `No relay running: the browser fetches directly (CORS applies). Copy and run the command below in a terminal (port ${RELAY_DEFAULT_PORT}) and the lab finds it by itself, or type a custom proxy here.${running('')}`, action: 'look' };
   }
   const kept = sanitizeProxyUrl(typed), host = kept ? hostOfProxy(kept) : null;
   if (kept && host) return { state: 'on', text: `Custom proxy: the app's requests go through ${host}${kept.includes('{url}') ? '' : ' (the target URL is appended at the end)'}. In Network they show the PROXY badge. Empty the field to use the APK Lab Relay found on this computer.${running(kept)}` };

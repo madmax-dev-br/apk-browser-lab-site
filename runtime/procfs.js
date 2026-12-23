@@ -25,10 +25,10 @@
 // - /proc/meminfo: MemTotal, MemFree, MemAvailable (the device's memory and what the app's process does not hold of it, as ActivityManager.getMemoryInfo reports them);
 //   Buffers, Cached, SwapCached, SwapTotal and SwapFree are 0 (the virtual device has no page cache and no swap); the kernel's other counters are left out
 // Anything else under the app's process directory is ENOENT, and the trace says the lab does not model it (once per path).
-import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=b8d1e5be8dd1';
-import { DEVICE_CPUS, deviceCpus, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=b8d1e5be8dd1';
-import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=b8d1e5be8dd1';
-import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=b8d1e5be8dd1';
+import { ZYGOTE_EXECUTABLE } from './virtual-pids.js?v=c3cc2e934d2f';
+import { DEVICE_CPUS, deviceCpus, ARM64_HWCAP, ARM64_CNTFRQ_HZ, cpuListText, deviceCurrentCpu } from './device-identity.js?v=c3cc2e934d2f';
+import { mountsText, procVersionText, appSecurityContext } from './system-image.js?v=c3cc2e934d2f';
+import { processMappings, smapsRollupText, statmText, statusMemoryLines, processMemory, deviceMemory, processCpuMs, PAGE_SIZE } from './process-memory.js?v=c3cc2e934d2f';
 
 const ART_BLOCKED = (1n << 12n) | (1n << 2n) | (1n << 9n);   // SIGPIPE (13) | SIGQUIT (3) | SIGUSR1 (10) — matches src/arm64/signals.js ART_BLOCKED
 

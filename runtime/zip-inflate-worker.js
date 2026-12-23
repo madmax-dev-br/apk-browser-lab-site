@@ -1,7 +1,7 @@
 // Helper Worker of src/zip-inflate-pool.js: expands one deflated APK entry at a time (the same inflateEntry and crc32 as APKArchive, src/zip-entry.js) and sends the bytes back
 // transferred, with their CRC-32. It checks nothing itself: the VM Worker compares size and CRC with the entry's central-directory record and, on any error here, expands the
 // entry again on its own thread, so every failure has the message it always had.
-import { crc32, inflateEntryWithCrc, inflateEntryGzipVerified, warmCrc32, contentSum } from './zip-entry.js?v=b8d1e5be8dd1';
+import { crc32, inflateEntryWithCrc, inflateEntryGzipVerified, warmCrc32, contentSum } from './zip-entry.js?v=c3cc2e934d2f';
 
 let loadImageModule = null;
 // Started with the page, idle until an APK arrives: defer the first warmCrc32 round slightly so an immediately queued DEX job starts right away instead of blocking on warm-up.
@@ -82,7 +82,7 @@ self.onmessage = async ({ data }) => {
   // one file of a load image (src/load-image.js): read here from the origin private file system, its checksum taken, the bytes sent back transferred. The VM Worker compares the
   // checksum and the length with the image's header; an error names its kind (NotFoundError: the file is missing)
   if (data?.op === 'image-file') {
-    try { const { readImageFileHere } = loadImageModule ??= await import('./load-image.js?v=b8d1e5be8dd1'); const at = performance.now(), bytes = await readImageFileHere(data), sum = contentSum(bytes); self.postMessage({ id, bytes, sum, ms: performance.now() - at }, [bytes.buffer]); }
+    try { const { readImageFileHere } = loadImageModule ??= await import('./load-image.js?v=c3cc2e934d2f'); const at = performance.now(), bytes = await readImageFileHere(data), sum = contentSum(bytes); self.postMessage({ id, bytes, sum, ms: performance.now() - at }, [bytes.buffer]); }
     catch (error) { self.postMessage({ id, error: `${error?.name ?? 'Error'}: ${String(error?.message ?? error)}` }); }
     return;
   }

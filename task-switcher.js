@@ -276,9 +276,9 @@ export function createTaskSwitcher({ document: doc = document, $, vm, render, ba
     resume: () => resume(),
     /** What the system bar's buttons do (Back, Home, Recents), for a caller that is not a click on them: -> 'back' | 'home' | 'overview' | 'foreground' | null (nothing to do: no app on screen, or busy). */
     async navigate(button) {
+      if (button === 'home') { if (blocked()) return null; if (mode === 'overview' || !away()) { await leave('home'); return 'home'; } return null; }
       if (working || busy()) return null;
       if (button === 'back') { if (mode === 'overview') { await resume(); return 'foreground'; } if (away()) return null; if (canGoBack()) { await back(); return 'back'; } await leave('home'); return 'home'; }   // Back on the root Activity leaves the task in the background (Android 12+)
-      if (button === 'home') { if (mode === 'overview' || !away()) { await leave('home'); return 'home'; } return null; }
       if (button === 'recents') { if (mode === 'overview') { await resume(); return 'foreground'; } if (!away()) { await leave('overview'); return 'overview'; } return null; }
       return null;
     },

@@ -1,5 +1,5 @@
-import { APKError } from './apk-runtime.js?v=b8d1e5be8dd1';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=b8d1e5be8dd1';
+import { APKError } from './apk-runtime.js?v=c3cc2e934d2f';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=c3cc2e934d2f';
 const MANAGER = 'Landroid/content/ClipboardManager;', LEGACY = 'Landroid/text/ClipboardManager;';
 const CLIP = 'Landroid/content/ClipData;', ITEM = 'Landroid/content/ClipData$Item;', DESCRIPTION = 'Landroid/content/ClipDescription;';
 const LISTENER = 'Landroid/content/ClipboardManager$OnPrimaryClipChangedListener;';

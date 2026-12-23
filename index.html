@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('apkweb-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
-  <script>try{if(typeof Worker==='function'){var _u='./runtime/apk-worker-boot.js?v=b8d1e5be8dd1';var _w=new Worker(_u,{type:'module',name:'apk-dex-vm'});_w.postMessage({type:'prewarm'});window.__apkEarlyWorker={worker:_w,url:new URL(_u,location.href).href,prewarmed:true};}}catch{}</script>
+  <script>try{if(typeof Worker==='function'){var _u='./runtime/apk-worker-boot.js?v=c3cc2e934d2f';var _w=new Worker(_u,{type:'module',name:'apk-dex-vm'});_w.postMessage({type:'prewarm'});window.__apkEarlyWorker={worker:_w,url:new URL(_u,location.href).href,prewarmed:true};}}catch{}</script>
   <title>APK Browser Lab</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/apk-lab-icon-32.png">
   <link rel="apple-touch-icon" href="./icons/apk-lab-icon-180.png">
-  <style>@import url("./styles.css?v=b8d1e5be8dd1") layer(legacy);</style>
-  <link rel="stylesheet" href="./lab-tokens.css?v=b8d1e5be8dd1">
-  <link rel="stylesheet" href="./lab-theme.css?v=b8d1e5be8dd1">
-  <meta name="apk-browser-build" content="b8d1e5be8dd1">
+  <style>@import url("./styles.css?v=c3cc2e934d2f") layer(legacy);</style>
+  <link rel="stylesheet" href="./lab-tokens.css?v=c3cc2e934d2f">
+  <link rel="stylesheet" href="./lab-theme.css?v=c3cc2e934d2f">
+  <meta name="apk-browser-build" content="c3cc2e934d2f">
 </head>
 <body>
   <header class="topbar">
@@ -159,6 +159,14 @@
               </section>
               <section class="cp-sub" id="cp-sub-proxy" aria-labelledby="cp-sub-proxy-title"><h4 class="cp-subtitle" id="cp-sub-proxy-title">Proxy and relay</h4>
                 <div class="cp-item cp-stack" data-keywords="relay cors http"><label for="dev-proxy">Proxy (optional)</label><input id="dev-proxy" type="text" spellcheck="false" autocomplete="off" placeholder="empty: the APK Lab Relay, found by itself" aria-describedby="dev-proxy-note"><p id="dev-proxy-note" class="cp-note" role="status"></p></div>
+                <div class="mcp-config relay-setup" id="relay-setup" data-keywords="relay cors curl terminal start copy command node adb">
+                  <div class="mcp-config-head"><span id="relay-cmd-title">Start the relay in a terminal (Node.js 22+)</span><button id="relay-copy" type="button" class="cp-button primary">Copy command</button></div>
+                  <pre class="mcp-config-json" aria-labelledby="relay-cmd-title"><code id="relay-cmd-text"></code></pre>
+                  <div class="relay-cmd-foot">
+                    <label class="relay-cmd-opt" for="relay-cmd-adb"><input id="relay-cmd-adb" type="checkbox" role="switch"><span>Include <code>adb</code> device (<code>--platform android</code>)</span></label>
+                    <a class="relay-cmd-dl" href="tools/apk-lab-relay.cjs" download>Download script</a>
+                  </div>
+                </div>
                 <div class="cp-item" data-keywords="relay multiplex websocket"><label for="dev-relay-channel">Parallel relay channel</label><input id="dev-relay-channel" type="checkbox" role="switch" aria-describedby="dev-relay-channel-note"><p id="dev-relay-channel-note" class="cp-note" role="status"></p></div>
                 <p id="dev-relay-adb-note" class="cp-note" role="status" hidden></p>
                 <div class="cp-item cp-stack" data-keywords="mtls tls client certificate keystore keymanager"><label for="dev-client-cert">Client certificate (mTLS) <span id="dev-client-cert-state" class="mtls-pill" data-state="off" title="Whether the client certificate (mTLS) is on and was presented">Off</span></label><input id="dev-client-cert" type="text" spellcheck="false" autocomplete="off" placeholder="automatic; or hosts: api.example.com, mtls.example.com:8443" aria-describedby="dev-client-cert-note"><p id="dev-client-cert-status" class="cp-note" role="status"></p></div>
@@ -554,7 +562,7 @@
         </div>
       </aside>
       <section class="preview" aria-label="Running app">
-        <div class="preview-bar"><div class="preview-title"><span id="preview-name">App preview</span></div><div id="stage-device-controls" class="stage-device-controls" hidden><select id="stage-focus-select" class="stage-focus-select" aria-label="Focused device"></select><div class="stage-view-switch" role="group" aria-label="Device layout"><button id="stage-view-single" type="button" aria-pressed="true">Single</button><button id="stage-view-grid" type="button" aria-pressed="false">All</button></div></div><button id="stage-add-device" class="back-button stage-add-device" type="button" title="Manage or spawn additional virtual devices">+ Device</button><button id="device-photo" class="back-button dm-button" type="button" title="Take a photo of the screen (saved as a PNG)"><span class="dm-glyph" aria-hidden="true">◉</span><span class="dm-label">Photo</span></button><button id="device-record" class="back-button dm-button dm-record" type="button" aria-pressed="false"><span class="dm-dot" aria-hidden="true"></span><span class="dm-label">Record</span></button><button id="fullscreen-button" class="back-button fullscreen-button" type="button" title="Full screen: shows the enlarged device over the page (Esc closes). The VM resolution does not change" aria-pressed="false">Full screen</button><span id="plugin-toolbar" class="pb-toolbar" role="group" aria-label="Extension buttons" hidden></span><button id="debug-paused" class="ready-chip debug-paused-chip" type="button" hidden title="Paused in the debugger: open the Code tool">Paused in the debugger</button><button id="app-modified" class="ready-chip app-modified-chip" type="button" hidden aria-expanded="false" aria-controls="app-modified-panel">App modified · 0</button><span id="vm-warmup" class="ready-chip warm-chip" role="status" hidden></span><span id="screen-ready" class="ready-chip" role="status" hidden></span><span class="runtime-badge" id="runtime-badge"><span></span> Inactive</span></div>
+        <div class="preview-bar"><div class="preview-title"><span id="preview-name">App preview</span></div><div id="stage-device-controls" class="stage-device-controls" hidden><select id="stage-focus-select" class="stage-focus-select" aria-label="Focused device"></select><div class="stage-view-switch" role="group" aria-label="Device layout"><button id="stage-view-single" type="button" aria-pressed="true">Single</button><button id="stage-view-grid" type="button" aria-pressed="false">All</button></div></div><button id="stage-add-device" class="back-button stage-add-device" type="button" title="Manage or spawn additional virtual devices">+ Device</button><button id="home-button" class="back-button dm-button" type="button" aria-disabled="true" title="Home: leaves the app in the background and returns to the home screen (tap its icon to resume; its data stays). Also: swipe up from the bottom of the phone, or Alt+H"><span class="dm-glyph" aria-hidden="true">⌂</span><span class="dm-label">Home</span></button><button id="device-photo" class="back-button dm-button" type="button" title="Take a photo of the screen (saved as a PNG)"><span class="dm-glyph" aria-hidden="true">◉</span><span class="dm-label">Photo</span></button><button id="device-record" class="back-button dm-button dm-record" type="button" aria-pressed="false"><span class="dm-dot" aria-hidden="true"></span><span class="dm-label">Record</span></button><button id="fullscreen-button" class="back-button fullscreen-button" type="button" title="Full screen: shows the enlarged device over the page (Esc closes). The VM resolution does not change" aria-pressed="false">Full screen</button><span id="plugin-toolbar" class="pb-toolbar" role="group" aria-label="Extension buttons" hidden></span><button id="debug-paused" class="ready-chip debug-paused-chip" type="button" hidden title="Paused in the debugger: open the Code tool">Paused in the debugger</button><button id="app-modified" class="ready-chip app-modified-chip" type="button" hidden aria-expanded="false" aria-controls="app-modified-panel">App modified · 0</button><span id="vm-warmup" class="ready-chip warm-chip" role="status" hidden></span><span id="screen-ready" class="ready-chip" role="status" hidden></span><span class="runtime-badge" id="runtime-badge"><span></span> Inactive</span></div>
         <div id="app-modified-panel" class="app-modified-panel" role="region" aria-label="App modified: method changes in effect" hidden><p class="am-note">Changes chosen by the user are in effect: the app runs with them until they are removed (extensions' <code>lab.hook</code>, Controls › Debugging › Method returns, and the methods and APK files edited in the Code tool). Each one is counted, recorded in the trace and listed in the report.</p><ul id="app-modified-list" class="am-list"></ul></div>
         <div class="preview-stage" id="preview-stage">
           <button id="fullscreen-close" class="fullscreen-close" type="button" hidden title="Exit full screen (Esc)" aria-label="Exit full screen">✕</button>
@@ -621,7 +629,7 @@
     </div>
     <div class="tool-dock-bar" role="toolbar" aria-label="Diagnostic tools"><span id="dock-device-badge" class="dock-device-badge" hidden></span></div>
   </div>
-  <script type="module" src="./app-bundle.js?v=b8d1e5be8dd1"></script>
+  <script type="module" src="./app-bundle.js?v=c3cc2e934d2f"></script>
 <div id="em-dialog" class="em-scrim" hidden>
   <div class="em-card" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title" aria-describedby="em-dialog-help">
     <div class="em-card-head"><h2 id="em-dialog-title">Add mock</h2><button id="em-close" type="button" class="em-close" aria-label="Close without saving">×</button></div>

@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
-import { gcRoot, GC_ROOTS } from './heap-gc.js?v=b8d1e5be8dd1';
+import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
+import { gcRoot, GC_ROOTS } from './heap-gc.js?v=c3cc2e934d2f';
 
 // Shared plumbing of the system-service hosts (hardware-services-host.js, device-services-host.js, system-managers-host.js): a host contract registry plus the Context service
 // table -- each service has a Context.*_SERVICE name and a manager class; the manager object is a host object created once per runtime. Behaviour follows what an API 33 phone

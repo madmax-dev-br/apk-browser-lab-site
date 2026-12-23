@@ -10,13 +10,59 @@
 // ask, nothing is probed without the user's gesture (localNetworkAccess says 'prompt'; the page offers "Look for the relay"), so a visitor who never uses a relay is never asked.
 // A page served from this computer (127.0.0.1, localhost) needs no permission. VM-free; no process.*.
 
-/** Kept equal to DEFAULT_PORT / RELAY_NAME of apk-lab-relay's src/relay.cjs (tests/relay-detect.test.mjs checks it). */
+/** Kept equal to DEFAULT_PORT / RELAY_NAME / DEFAULT_ORIGINS of relay/relay.cjs (tests/relay-detect.test.mjs checks it). */
 export const RELAY_DEFAULT_PORT = 8787;
 export const RELAY_NAME = 'apk-lab-relay';
+export const RELAY_DEFAULT_ORIGINS = ['https://madmax-dev-br.github.io', 'http://127.0.0.1:8765', 'http://localhost:8765'];
+export const RELAY_SCRIPT_PATH = 'tools/apk-lab-relay.cjs';
 export const RELAY_AUTO_BASE = `http://127.0.0.1:${RELAY_DEFAULT_PORT}`;
 /** The Proxy the device uses for a relay found by itself. */
 export const RELAY_AUTO_PROXY = `${RELAY_AUTO_BASE}/?url={url}`;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+/** Absolute URL of the bundled single-file relay served alongside this lab page (`tools/apk-lab-relay.cjs`). */
+export function relayScriptUrl(href = globalThis.document?.baseURI || globalThis.location?.href) {
+  try {
+    const resolved = new URL(RELAY_SCRIPT_PATH, String(href ?? ''));
+    if (resolved.protocol === 'http:' || resolved.protocol === 'https:') return resolved.href;
+  } catch { /* fallback to relative path */ }
+  return RELAY_SCRIPT_PATH;
+}
+
+/** Loopback port typed into the Proxy field (e.g. `http://127.0.0.1:8788/?url={url}` -> 8788), or RELAY_DEFAULT_PORT. */
+export function relayPortFromProxy(proxyUrl) {
+  const typed = String(proxyUrl ?? '').trim();
+  if (!typed) return RELAY_DEFAULT_PORT;
+  try {
+    const parsed = new URL(typed.replace('{url}', 'x'));
+    if (parsed.protocol === 'http:' && LOOPBACK.has(parsed.hostname) && parsed.port) {
+      const port = Number(parsed.port);
+      if (Number.isInteger(port) && port >= 1 && port <= 65535) return port;
+    }
+  } catch { /* keep default port */ }
+  return RELAY_DEFAULT_PORT;
+}
+
+/**
+ * One-line terminal command that fetches this lab's bundled `tools/apk-lab-relay.cjs` via curl and runs it directly with Node.js >= 22
+ * (no files left on disk). Adds `--origin` only when this page is not one of the relay's built-in default origins, `--port` only when not 8787,
+ * and `--platform android` when the user wants the relay's adb bridge too.
+ */
+export function relayStartCommand({ scriptUrl = RELAY_SCRIPT_PATH, origin = null, port = RELAY_DEFAULT_PORT, adb = false } = {}) {
+  const args = [];
+  const portNum = Number(port);
+  let effectiveOrigin = origin && origin !== 'null' ? origin : null;
+  if (!effectiveOrigin) {
+    try {
+      const parsed = new URL(String(scriptUrl ?? ''));
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') effectiveOrigin = parsed.origin;
+    } catch { /* relative scriptUrl with no origin */ }
+  }
+  if (Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 && portNum !== RELAY_DEFAULT_PORT) args.push('--port', String(portNum));
+  if (effectiveOrigin && /^https?:\/\//.test(effectiveOrigin) && !RELAY_DEFAULT_ORIGINS.includes(effectiveOrigin)) args.push('--origin', effectiveOrigin);
+  if (adb) args.push('--platform', 'android');
+  return args.length ? `curl -fsSL ${scriptUrl} | node - ${args.join(' ')}` : `curl -fsSL ${scriptUrl} | node`;
+}
 
 /**
  * Whether this page may reach this computer without the browser asking: 'granted' (asked before, or a page served from this computer), 'prompt' (the browser would ask first),

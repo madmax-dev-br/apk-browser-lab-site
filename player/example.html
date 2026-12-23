@@ -6,8 +6,8 @@
   <title>APK Player · Integration</title>
   <meta name="description" content="Documentation of the APK Player component: embed it, load an APK, configure the device and every lab feature, plugins, events and security, with a live demo.">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('apkweb-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
-  <link rel="stylesheet" href="../site-pages.css?v=b8d1e5be8dd1">
-  <link rel="stylesheet" href="../lab-tokens.css?v=b8d1e5be8dd1">
+  <link rel="stylesheet" href="../site-pages.css?v=c3cc2e934d2f">
+  <link rel="stylesheet" href="../lab-tokens.css?v=c3cc2e934d2f">
   <style>
     /* The live demo: the player's slot and its controls. Everything else comes from site-pages.css. */
     .demo{display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);gap:20px;margin-top:16px}
@@ -533,10 +533,9 @@ const { text } = await player.screenState();</code></pre></div>
     <h3 id="cors-como-a-falha-aparece">How the failure shows up</h3>
     <p>The browser does not tell the page why a <code>fetch</code> failed: CORS refused, unreachable host and extension blocking give the same error. So the app receives what a device with no route would receive, <code>java.net.ConnectException: failed to connect to host/host (port 443): the browser reports unreachable hosts, CORS rejections and blocked requests identically (…)</code>. In the network log (the lab's <b>Network</b> panel, or <code>player.network.subscribe</code>) the entry has <code>outcome: "error"</code> and that message in <code>failure.message</code>; the panel adds the hint that only the browser console says what the cause was. The console shows “blocked by CORS policy” when it was CORS.</p>
     <h3 id="cors-relay-cors-local">1. APK Lab Relay</h3>
-    <p>A small program that runs on your computer and repeats each request from there, as the device would, answering the page with CORS. It is its own project, <code>github.com/madmax-dev-br/apk-lab-relay</code>: its latest release has the program for Windows, macOS and Linux, and the same relay as one Node.js script (Node 22 or newer):</p>
-    <div class="code"><pre><code>curl -LO https://github.com/madmax-dev-br/apk-lab-relay/releases/latest/download/apk-lab-relay.cjs
-node apk-lab-relay.cjs
-# APK Lab Relay 0.7.1 on http://127.0.0.1:8787 (only this computer can reach it)
+    <p>A small program that runs on your computer and repeats each request from there, as the device would, answering the page with CORS. It is bundled right alongside the lab (<a href="../tools/apk-lab-relay.cjs" download><code>tools/apk-lab-relay.cjs</code></a>, zero dependencies, Node.js 22+; desktop binaries are also published at <code>github.com/madmax-dev-br/apk-lab-relay/releases/latest</code>):</p>
+    <div class="code" data-name="APK Lab Relay (one command)" data-relay-cmd="../tools/apk-lab-relay.cjs"><pre><code>curl -fsSL https://madmax-dev-br.github.io/apk-browser-lab-site/tools/apk-lab-relay.cjs | node
+# APK Lab Relay 0.8.1 on http://127.0.0.1:8787 (only this computer can reach it)
 # Allowed pages: https://madmax-dev-br.github.io, http://127.0.0.1:8765, http://localhost:8765
 # Nothing to copy: the lab finds this relay by itself (leave Controls &gt; Network &gt; Proxy and relay empty).</code></pre></div>
     <p>On the lab page the relay is found by itself. The embedded player does not look for it: give it the relay's address, <code>http://127.0.0.1:8787/?url={url}</code>, as <code>proxyUrl</code> (on another port, the address the relay prints). <code>{url}</code> is where the lab puts the destination (encoded with <code>encodeURIComponent</code>; without <code>{url}</code>, the destination is appended at the end). The hosts are still decided by <code>allowedHosts</code>.</p>
@@ -817,7 +816,7 @@ await player.plugins.stop('components');</code></pre></div>
     </nav>
   </main>
 </div>
-<script type="module" src="../site-pages.js?v=b8d1e5be8dd1"></script>
+<script type="module" src="../site-pages.js?v=c3cc2e934d2f"></script>
 <script type="module">
   import { ApkPlayer } from './apk-player.js';
   const $ = id => document.getElementById(id);

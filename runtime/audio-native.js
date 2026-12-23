@@ -1,6 +1,6 @@
-import { Blocked } from './scheduler.js?v=b8d1e5be8dd1';
-import { bitsFloat } from './host-contract.js?v=b8d1e5be8dd1';
-import { readNativeBytes } from './unsafe-native.js?v=b8d1e5be8dd1';
+import { Blocked } from './scheduler.js?v=c3cc2e934d2f';
+import { bitsFloat } from './host-contract.js?v=c3cc2e934d2f';
+import { readNativeBytes } from './unsafe-native.js?v=c3cc2e934d2f';
 
 // The mixer behind android.media.AudioTrack (framework-aosp/lab-java/android/media/AudioTrack.java): one software track per Java AudioTrack.
 //   * written PCM is converted to float32 and queued (stream mode) or kept in the static buffer (static mode);

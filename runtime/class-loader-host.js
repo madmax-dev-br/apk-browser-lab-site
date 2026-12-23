@@ -1,10 +1,10 @@
-import { unsignedBytes } from './java-arrays.js?v=b8d1e5be8dd1';
-import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
-import { APKArchive } from './apk-archive.js?v=b8d1e5be8dd1';
-import { readNativeBytes } from './unsafe-native.js?v=b8d1e5be8dd1';
-import { DexFile, LOADER_ALIAS } from './apk-runtime.js?v=b8d1e5be8dd1';
-import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
-import { normalizePath } from './virtual-fs.js?v=b8d1e5be8dd1';
+import { unsignedBytes } from './java-arrays.js?v=c3cc2e934d2f';
+import { APKError } from './apk-error.js?v=c3cc2e934d2f';
+import { APKArchive } from './apk-archive.js?v=c3cc2e934d2f';
+import { readNativeBytes } from './unsafe-native.js?v=c3cc2e934d2f';
+import { DexFile, LOADER_ALIAS } from './apk-runtime.js?v=c3cc2e934d2f';
+import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
+import { normalizePath } from './virtual-fs.js?v=c3cc2e934d2f';
 
 // dalvik.system.{BaseDexClassLoader, InMemoryDexClassLoader, DexClassLoader, PathClassLoader, DexFile}: code that is only available at run time
 // (decrypted payloads, downloaded plugins). The DEX bytes are parsed by the same DexFile reader as APK classes and joined to the single VM class

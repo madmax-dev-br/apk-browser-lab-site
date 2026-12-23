@@ -18,8 +18,8 @@
 //   - a startActivity made by the background instance is dropped (reported in droppedStarts); one made by an Activity of the visible stack waits for the end of the render;
 //   - page input is not processed while the render runs (the Worker holds its one-operation slot, as during a launch or a click).
 // DOM-free, no process.*.
-import { validateMock, mockLabel, MAX_MOCKS } from './endpoint-mocks.js?v=b8d1e5be8dd1';
-import { readinessProbe, waitingFor, READY_QUIET_MS } from './screen-ready.js?v=b8d1e5be8dd1';
+import { validateMock, mockLabel, MAX_MOCKS } from './endpoint-mocks.js?v=c3cc2e934d2f';
+import { readinessProbe, waitingFor, READY_QUIET_MS } from './screen-ready.js?v=c3cc2e934d2f';
 
 const ACTIVITY = 'Landroid/app/Activity;', BUNDLE = 'Landroid/os/Bundle;';
 export const VARIANT_MODES = Object.freeze(['display', 'cover']);

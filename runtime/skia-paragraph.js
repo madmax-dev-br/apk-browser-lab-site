@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=b8d1e5be8dd1';
-import { APKError } from './apk-runtime.js?v=b8d1e5be8dd1';
+import { runtimeStateMap } from './runtime-state.js?v=c3cc2e934d2f';
+import { APKError } from './apk-runtime.js?v=c3cc2e934d2f';
 
 const fail = message => { throw new APKError(message, { kind: 'skia-paragraph-unsupported' }); };
 const DEFAULT_FAMILIES = Object.freeze(['Roboto']);

@@ -1,6 +1,6 @@
-import TABLES from './hidden-member-tables.js?v=b8d1e5be8dd1';
-import { APKError } from './apk-error.js?v=b8d1e5be8dd1';
-import { constantField } from './framework-constants.js?v=b8d1e5be8dd1';
+import TABLES from './hidden-member-tables.js?v=c3cc2e934d2f';
+import { APKError } from './apk-error.js?v=c3cc2e934d2f';
+import { constantField } from './framework-constants.js?v=c3cc2e934d2f';
 
 /**
  * Reflection over the members of host-modelled framework classes (Handler, Looper, Message, ActivityThread, Activity, View ...) that apps and libraries reach with

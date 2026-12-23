@@ -7,8 +7,8 @@
 //   deoptimize seamlessly back into interp.c with exact instruction/call counts and exact stack frames.
 // - Entry from interp.c uses Method.fast = FAST_COMPILED (31) | (tableIndex << 5): zero overhead on non-compiled methods.
 // - Browser-Worker-safe (shared & unshared memory, zero Node APIs, zero global 54k-class hierarchy scan).
-import { Module, Code, T, OP } from './wasm-encoder.js?v=b8d1e5be8dd1';
-import { buildCfg, emitStructured } from './dex-ir.js?v=b8d1e5be8dd1';
+import { Module, Code, T, OP } from './wasm-encoder.js?v=c3cc2e934d2f';
+import { buildCfg, emitStructured } from './dex-ir.js?v=c3cc2e934d2f';
 
 export const KIND = t => t === 'V' ? null : t === 'F' ? 'F' : t === 'J' ? 'J' : t === 'D' ? 'D' : (t[0] === 'L' || t[0] === '[') ? 'R' : 'I';
 export const WT = { I: T.i32, R: T.i32, Z: T.i32, F: T.f32, J: T.i64, D: T.f64 };

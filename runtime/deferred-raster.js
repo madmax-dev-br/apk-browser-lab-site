@@ -7,9 +7,9 @@
 // is still). A reduced raster that is read again at full density is replayed again from the same recording (`rasterStats.refined/refinedMs`), so a settled screen
 // ends at full density; a full raster is kept whatever the scale asked later (it is never worse). `r.displayRasterReducedServed` (an array, only while the Worker
 // takes a snapshot) collects the identity of the reduced rasters that went into it (the settle rule compares them between snapshots).
-import { bitmapRasterUsable } from './gpu-raster.js?v=b8d1e5be8dd1';
-import { getVectorGraphics } from './vector-native.js?v=b8d1e5be8dd1';
-import { closure, defineClosureKind, defineCompanionPart, SNAPSHOT_KIND } from './snapshot-kinds.js?v=b8d1e5be8dd1';
+import { bitmapRasterUsable } from './gpu-raster.js?v=c3cc2e934d2f';
+import { getVectorGraphics } from './vector-native.js?v=c3cc2e934d2f';
+import { closure, defineClosureKind, defineCompanionPart, SNAPSHOT_KIND } from './snapshot-kinds.js?v=c3cc2e934d2f';
 const reducedId = value => value.rasterId ?? value.rasterSerial ?? '?';
 // Only when the session ever selected the GPU renderer (r.gpuRaster exists): a content raster made by the other backend, or a GPU raster whose ImageBitmap left the
 // Worker and is no longer held by the page, is replayed again from the same recording. CPU-only sessions never reach this check.

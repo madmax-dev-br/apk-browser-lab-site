@@ -1,4 +1,4 @@
-import { defineWaitKind, waitFromData, deadlineData } from './scheduler.js?v=b8d1e5be8dd1';
+import { defineWaitKind, waitFromData, deadlineData } from './scheduler.js?v=c3cc2e934d2f';
 
 // Native methods of the original android.os.MessageQueue (frameworks/base/core/jni/android_os_MessageQueue.cpp, android-13.0.0_r1), bound to the VM scheduler.
 //

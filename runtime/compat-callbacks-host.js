@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=b8d1e5be8dd1';
-import { COMPAT_CHANGES } from './compat-config-data.js?v=b8d1e5be8dd1';
+import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
+import { COMPAT_CHANGES } from './compat-config-data.js?v=c3cc2e934d2f';
 
 // The app process's compatibility callbacks: on a device ActivityThread.handleBindApplication calls AppCompatCallbacks.install(data.disabledCompatChanges), which hands
 // libcore's android.compat.Compatibility a BehaviorChangeDelegate (Compatibility.setBehaviorChangeDelegate). From then on Compatibility.isChangeEnabled (and
