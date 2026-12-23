@@ -1,115 +1,116 @@
-import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=a57fbd9b203c';
-import { CORE_MEMORY_DEFAULT, checkCoreMemory, sanitizeCoreMemory, coreLayout, coreStartMessage } from './core-memory.js?v=a57fbd9b203c';
-import { createLogcat } from './logcat.js?v=a57fbd9b203c';
-import { createNetlog } from './netlog.js?v=a57fbd9b203c';
-import { nameSilentError } from './error-naming.js?v=a57fbd9b203c';
-import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=a57fbd9b203c';
-import { noteConfigImport } from './config-import-note.js?v=a57fbd9b203c';
-import { describeRedirects } from './host-map.js?v=a57fbd9b203c';
-import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=a57fbd9b203c';
-import { InflatePool } from './zip-inflate-pool.js?v=a57fbd9b203c';
-import { warmCrc32 } from './zip-entry.js?v=a57fbd9b203c';
-import { createMessageSink } from './audio-native.js?v=a57fbd9b203c';
-import { loadAPK } from './apk-loader.js?v=a57fbd9b203c';
-import { AndroidPlatform } from './android-platform.js?v=a57fbd9b203c';
-import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=a57fbd9b203c';
-import { FrameworkProvider } from './framework-provider.js?v=a57fbd9b203c';
-import { createRasterSender } from './raster-cache.js?v=a57fbd9b203c';
-import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=a57fbd9b203c';
-import { dispatchPointer, pressView } from './pointer-input-host.js?v=a57fbd9b203c';
-import { resolveDevice } from './device-profile.js?v=a57fbd9b203c';
-import { FrameworkResourceProvider } from './framework-resource-provider.js?v=a57fbd9b203c';
-import { ResourceConfigProvider } from './resource-config-provider.js?v=a57fbd9b203c';
-import { SkiaProvider } from './skia-provider.js?v=a57fbd9b203c';
-import { trimSkiaMemory } from './skia-canvas-host.js?v=a57fbd9b203c';
-import { trimDecodeCache } from './bitmap-codec-host.js?v=a57fbd9b203c';
-import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=a57fbd9b203c';
-import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=a57fbd9b203c';
-import { SemanticsPacer } from './semantics-pacing.js?v=a57fbd9b203c';
-import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=a57fbd9b203c';
-import { GpuRasterController, createWebGLRasterEngine, sanitizeRenderer } from './gpu-raster.js?v=a57fbd9b203c';
-import { freeWebGLContexts } from './webgl-contexts.js?v=a57fbd9b203c';
-import { readinessProbe, waitingFor, ScreenReadyTracker, READY_QUIET_MS } from './screen-ready.js?v=a57fbd9b203c';
-import { WarmupTracker, firstTimeWork } from './warmup.js?v=a57fbd9b203c';
-import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=a57fbd9b203c';
-import { holdDelay } from './frame-flow.js?v=a57fbd9b203c';
-import { disposeTextLayout } from './text-layout-native.js?v=a57fbd9b203c';
-import { IcuBreakProvider } from './icu-break-provider.js?v=a57fbd9b203c';
-import { SqliteProvider } from './sqlite-native.js?v=a57fbd9b203c';
-import { TzdataProvider } from './java-time-native.js?v=a57fbd9b203c';
-import { ZlibProvider } from './zip-native.js?v=a57fbd9b203c';
-import { SystemProgramsProvider } from './system-programs.js?v=a57fbd9b203c';
-import { IcuConverterProvider } from './icu-converter-native.js?v=a57fbd9b203c';
-import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=a57fbd9b203c';
-import { JavacryptoProvider } from './javacrypto-native.js?v=a57fbd9b203c';
-import { JniBridge } from './jni-host.js?v=a57fbd9b203c';
-import { disposeColorFilters } from './color-filter-native.js?v=a57fbd9b203c';
-import { disposeRegex } from './regex-native.js?v=a57fbd9b203c';
-import { disposeRenderNodes } from './rendernode-native.js?v=a57fbd9b203c';
-import { attachAppData, prefetchAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=a57fbd9b203c';
-import { APKError } from './apk-error.js?v=a57fbd9b203c';
-import { FrameProbe } from './frame-meter.js?v=a57fbd9b203c';
-import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=a57fbd9b203c';
+import { installWasmMemoryMeter, wasmMemoryUsage } from './wasm-memory-meter.js?v=42ab01ec5e8e';
+import { CORE_MEMORY_DEFAULT, checkCoreMemory, sanitizeCoreMemory, coreLayout, coreStartMessage } from './core-memory.js?v=42ab01ec5e8e';
+import { createLogcat } from './logcat.js?v=42ab01ec5e8e';
+import { createNetlog } from './netlog.js?v=42ab01ec5e8e';
+import { nameSilentError } from './error-naming.js?v=42ab01ec5e8e';
+import { applyTimeLimits, timeLimitsFor } from './time-limits.js?v=42ab01ec5e8e';
+import { noteConfigImport } from './config-import-note.js?v=42ab01ec5e8e';
+import { describeRedirects } from './host-map.js?v=42ab01ec5e8e';
+import { TimeBreakdown, createLoadTiming, timeReport } from './time-breakdown.js?v=42ab01ec5e8e';
+import { InflatePool } from './zip-inflate-pool.js?v=42ab01ec5e8e';
+import { warmCrc32 } from './zip-entry.js?v=42ab01ec5e8e';
+import { createMessageSink } from './audio-native.js?v=42ab01ec5e8e';
+import { loadAPK } from './apk-loader.js?v=42ab01ec5e8e';
+import { AndroidPlatform } from './android-platform.js?v=42ab01ec5e8e';
+import { heapLimitFor, BYTES_PER_OBJECT } from './memory-budget.js?v=42ab01ec5e8e';
+import { FrameworkProvider } from './framework-provider.js?v=42ab01ec5e8e';
+import { createRasterSender } from './raster-cache.js?v=42ab01ec5e8e';
+import { isFreedId, collectGarbage, createMarker } from './heap-gc.js?v=42ab01ec5e8e';
+import { dispatchPointer, pressView } from './pointer-input-host.js?v=42ab01ec5e8e';
+import { resolveDevice } from './device-profile.js?v=42ab01ec5e8e';
+import { FrameworkResourceProvider } from './framework-resource-provider.js?v=42ab01ec5e8e';
+import { ResourceConfigProvider } from './resource-config-provider.js?v=42ab01ec5e8e';
+import { SkiaProvider } from './skia-provider.js?v=42ab01ec5e8e';
+import { trimSkiaMemory } from './skia-canvas-host.js?v=42ab01ec5e8e';
+import { trimDecodeCache } from './bitmap-codec-host.js?v=42ab01ec5e8e';
+import { DEFAULT_POWER, sanitizePower, powerParams, planPluginServe, withScanDefaults, BATCH_QUERIES, BATCH_MAX } from './plugin-power.js?v=42ab01ec5e8e';
+import { createComposeSemanticsDriver, STALE_NODE_KIND } from './compose-semantics.js?v=42ab01ec5e8e';
+import { SemanticsPacer } from './semantics-pacing.js?v=42ab01ec5e8e';
+import { MOTION_SCALE_STEPS, SETTLED_SCALE_STEPS, MotionRasterPolicy, GESTURE_STALE_MS } from './motion-raster.js?v=42ab01ec5e8e';
+import { GpuRasterController, createWebGLRasterEngine, sanitizeRenderer } from './gpu-raster.js?v=42ab01ec5e8e';
+import { freeWebGLContexts } from './webgl-contexts.js?v=42ab01ec5e8e';
+import { readinessProbe, waitingFor, ScreenReadyTracker, READY_QUIET_MS } from './screen-ready.js?v=42ab01ec5e8e';
+import { WarmupTracker, firstTimeWork } from './warmup.js?v=42ab01ec5e8e';
+import { WorkerTaskLog, rasterMs } from './worker-task-log.js?v=42ab01ec5e8e';
+import { holdDelay, MIN_SPACING_MS } from './frame-flow.js?v=42ab01ec5e8e';
+import { disposeTextLayout } from './text-layout-native.js?v=42ab01ec5e8e';
+import { IcuBreakProvider } from './icu-break-provider.js?v=42ab01ec5e8e';
+import { SqliteProvider } from './sqlite-native.js?v=42ab01ec5e8e';
+import { TzdataProvider } from './java-time-native.js?v=42ab01ec5e8e';
+import { ZlibProvider } from './zip-native.js?v=42ab01ec5e8e';
+import { SystemProgramsProvider } from './system-programs.js?v=42ab01ec5e8e';
+import { IcuConverterProvider } from './icu-converter-native.js?v=42ab01ec5e8e';
+import { LazyNativeLibraryProvider } from './native-library-fetch.js?v=42ab01ec5e8e';
+import { JavacryptoProvider } from './javacrypto-native.js?v=42ab01ec5e8e';
+import { JniBridge } from './jni-host.js?v=42ab01ec5e8e';
+import { disposeColorFilters } from './color-filter-native.js?v=42ab01ec5e8e';
+import { disposeRegex } from './regex-native.js?v=42ab01ec5e8e';
+import { disposeRenderNodes } from './rendernode-native.js?v=42ab01ec5e8e';
+import { attachAppData, prefetchAppData, attachDeviceData, clearDeviceData, defaultBackend, appKeyFor } from './app-data-store.js?v=42ab01ec5e8e';
+import { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { FrameProbe } from './frame-meter.js?v=42ab01ec5e8e';
+import { ioYieldDue, ioYieldBudget, framePacedRequest } from './pump-yield.js?v=42ab01ec5e8e';
 
-let pluginQueriesModule = null, microgDeviceModule = null, launcherInfoModule = null, loadImageModule = null, prepareAheadModule = null, prepareMemoryModule = null, mediaCodecBackendModule = null, diagnosticsModules = null;
-const loadDiagnostics = async () => diagnosticsModules ??= await Promise.all([import('./report-summary.js?v=a57fbd9b203c'), import('./screen-state.js?v=a57fbd9b203c')]).then(([r, s]) => ({ reportSummary: r.reportSummary, buildScreenState: s.buildScreenState }));
+let pluginQueriesModule = null, microgDeviceModule = null, launcherInfoModule = null, loadImageModule = null, prepareAheadModule = null, prepareMemoryModule = null, baselineProfileModule = null, mediaCodecBackendModule = null, diagnosticsModules = null;
+const loadDiagnostics = async () => diagnosticsModules ??= await Promise.all([import('./report-summary.js?v=42ab01ec5e8e'), import('./screen-state.js?v=42ab01ec5e8e')]).then(([r, s]) => ({ reportSummary: r.reportSummary, buildScreenState: s.buildScreenState }));
 const lazySqlcipherProvider = {
   prepare(program, opts) {
     if (!program.classes.has('Lnet/zetetic/database/sqlcipher/SQLiteConnection;') && !program.classes.has('Lnet/sqlcipher/database/SQLiteDatabase;')) return null;
-    return import('./sqlcipher-native.js?v=a57fbd9b203c').then(({ SqlcipherProvider }) => (sharedSqlcipherProvider ??= new SqlcipherProvider()).prepare(program, opts));
+    return import('./sqlcipher-native.js?v=42ab01ec5e8e').then(({ SqlcipherProvider }) => (sharedSqlcipherProvider ??= new SqlcipherProvider()).prepare(program, opts));
   },
 };
-const loadPluginQueries = async () => pluginQueriesModule ??= await import('./plugin-queries.js?v=a57fbd9b203c');
-const loadMicrogDevice = async () => microgDeviceModule ??= await import('./microg-device.js?v=a57fbd9b203c');
-const loadLauncherInfo = async () => launcherInfoModule ??= await import('./launcher-info.js?v=a57fbd9b203c');
-const loadLoadImage = async () => loadImageModule ??= await import('./load-image.js?v=a57fbd9b203c');
-const loadPrepareAhead = async () => prepareAheadModule ??= await import('./prepare-ahead.js?v=a57fbd9b203c');
-const loadPrepareMemory = async () => prepareMemoryModule ??= await import('./prepare-memory.js?v=a57fbd9b203c');
-const loadMediaCodecBackend = async () => mediaCodecBackendModule ??= await import('./media-codec-backend.js?v=a57fbd9b203c');
+const loadPluginQueries = async () => pluginQueriesModule ??= await import('./plugin-queries.js?v=42ab01ec5e8e');
+const loadMicrogDevice = async () => microgDeviceModule ??= await import('./microg-device.js?v=42ab01ec5e8e');
+const loadLauncherInfo = async () => launcherInfoModule ??= await import('./launcher-info.js?v=42ab01ec5e8e');
+const loadLoadImage = async () => loadImageModule ??= await import('./load-image.js?v=42ab01ec5e8e');
+const loadPrepareAhead = async () => prepareAheadModule ??= await import('./prepare-ahead.js?v=42ab01ec5e8e');
+const loadPrepareMemory = async () => prepareMemoryModule ??= await import('./prepare-memory.js?v=42ab01ec5e8e');
+const loadBaselineProfile = async () => baselineProfileModule ??= await import('./baseline-profile.js?v=42ab01ec5e8e');
+const loadMediaCodecBackend = async () => mediaCodecBackendModule ??= await import('./media-codec-backend.js?v=42ab01ec5e8e');
 
 let apiGapScanModule = null, appStorageModule = null, appInvokeModule = null, composeInspectorModule = null, composeRecompositionsModule = null, renderVariantModule = null;
 let methodOverridesModule = null, methodHooksModule = null, ignoredActivitiesModule = null, endpointMocksModule = null, harReplayModule = null, blockedCallsModule = null, networkRoutesModule = null, composeLayoutBoundsModule = null, deepLinkHostModule = null, scrollInfoModule = null, telephonySmsModule = null, webViewBackendModule = null, googleAdsModule = null;
-const loadApiGapScan = async () => apiGapScanModule ??= await import('./api-gap-scan.js?v=a57fbd9b203c');
-const loadAppStorage = async () => appStorageModule ??= await import('./app-storage.js?v=a57fbd9b203c');
-const loadAppInvoke = async () => appInvokeModule ??= await import('./app-invoke.js?v=a57fbd9b203c');
-const loadComposeInspector = async () => composeInspectorModule ??= await import('./compose-inspector.js?v=a57fbd9b203c');
-const loadComposeRecompositions = async () => composeRecompositionsModule ??= await import('./compose-recompositions.js?v=a57fbd9b203c');
-const loadRenderVariant = async () => renderVariantModule ??= await import('./render-variant.js?v=a57fbd9b203c');
-const loadMethodOverrides = async () => methodOverridesModule ??= await import('./method-overrides.js?v=a57fbd9b203c');
-const loadMethodHooks = async () => methodHooksModule ??= await import('./method-hooks.js?v=a57fbd9b203c');
-const loadIgnoredActivities = async () => ignoredActivitiesModule ??= await import('./ignored-activities.js?v=a57fbd9b203c');
-const loadEndpointMocks = async () => endpointMocksModule ??= await import('./endpoint-mocks.js?v=a57fbd9b203c');
-const loadHarReplay = async () => harReplayModule ??= await import('./har-replay.js?v=a57fbd9b203c');
-const loadBlockedCalls = async () => blockedCallsModule ??= await import('./blocked-calls.js?v=a57fbd9b203c');
-const loadNetworkRoutes = async () => networkRoutesModule ??= await import('./network-routes.js?v=a57fbd9b203c');
-const loadComposeLayoutBounds = async () => composeLayoutBoundsModule ??= await import('./compose-layout-bounds.js?v=a57fbd9b203c');
-const loadDeepLinkHost = async () => deepLinkHostModule ??= await import('./deep-link-host.js?v=a57fbd9b203c');
-const loadScrollInfo = async () => scrollInfoModule ??= await import('./scroll-info.js?v=a57fbd9b203c');
-const loadTelephonySms = async () => telephonySmsModule ??= await import('./telephony-sms.js?v=a57fbd9b203c');
-const loadWebViewBackend = async () => webViewBackendModule ??= await import('./webview-backend.js?v=a57fbd9b203c');
-const loadGoogleAds = async () => googleAdsModule ??= await import('./google-ads-host.js?v=a57fbd9b203c');
+const loadApiGapScan = async () => apiGapScanModule ??= await import('./api-gap-scan.js?v=42ab01ec5e8e');
+const loadAppStorage = async () => appStorageModule ??= await import('./app-storage.js?v=42ab01ec5e8e');
+const loadAppInvoke = async () => appInvokeModule ??= await import('./app-invoke.js?v=42ab01ec5e8e');
+const loadComposeInspector = async () => composeInspectorModule ??= await import('./compose-inspector.js?v=42ab01ec5e8e');
+const loadComposeRecompositions = async () => composeRecompositionsModule ??= await import('./compose-recompositions.js?v=42ab01ec5e8e');
+const loadRenderVariant = async () => renderVariantModule ??= await import('./render-variant.js?v=42ab01ec5e8e');
+const loadMethodOverrides = async () => methodOverridesModule ??= await import('./method-overrides.js?v=42ab01ec5e8e');
+const loadMethodHooks = async () => methodHooksModule ??= await import('./method-hooks.js?v=42ab01ec5e8e');
+const loadIgnoredActivities = async () => ignoredActivitiesModule ??= await import('./ignored-activities.js?v=42ab01ec5e8e');
+const loadEndpointMocks = async () => endpointMocksModule ??= await import('./endpoint-mocks.js?v=42ab01ec5e8e');
+const loadHarReplay = async () => harReplayModule ??= await import('./har-replay.js?v=42ab01ec5e8e');
+const loadBlockedCalls = async () => blockedCallsModule ??= await import('./blocked-calls.js?v=42ab01ec5e8e');
+const loadNetworkRoutes = async () => networkRoutesModule ??= await import('./network-routes.js?v=42ab01ec5e8e');
+const loadComposeLayoutBounds = async () => composeLayoutBoundsModule ??= await import('./compose-layout-bounds.js?v=42ab01ec5e8e');
+const loadDeepLinkHost = async () => deepLinkHostModule ??= await import('./deep-link-host.js?v=42ab01ec5e8e');
+const loadScrollInfo = async () => scrollInfoModule ??= await import('./scroll-info.js?v=42ab01ec5e8e');
+const loadTelephonySms = async () => telephonySmsModule ??= await import('./telephony-sms.js?v=42ab01ec5e8e');
+const loadWebViewBackend = async () => webViewBackendModule ??= await import('./webview-backend.js?v=42ab01ec5e8e');
+const loadGoogleAds = async () => googleAdsModule ??= await import('./google-ads-host.js?v=42ab01ec5e8e');
 installWasmMemoryMeter();   // before anything is instantiated: every WebAssembly memory of this Worker is counted for the page's memory line (src/wasm-memory-meter.js)
 let hostCodecs = null;   // the device's video codecs are this Worker's WebCodecs (null: none); probed lazily when an APK needs video codecs or after launch/idle
 const getHostCodecs = () => (hostCodecs ??= loadMediaCodecBackend().then(m => m.probeWebCodecs(self)).catch(() => null));
-const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=a57fbd9b203c';
-const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=a57fbd9b203c';
-const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=a57fbd9b203c';
-const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=a57fbd9b203c';
-const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=a57fbd9b203c';
-const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=a57fbd9b203c';
-const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=a57fbd9b203c';
-const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=a57fbd9b203c';
-const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=a57fbd9b203c';
-const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=a57fbd9b203c';
-const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=a57fbd9b203c';
-const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=a57fbd9b203c';
-const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=a57fbd9b203c';
+const CONFIGURATION_PROFILE_URL = '../framework-aosp/profiles/configuration/framework.dex?v=42ab01ec5e8e';
+const SPEECH_PROFILE_URL = '../framework-aosp/profiles/speech/framework.dex?v=42ab01ec5e8e';
+const TELEPHONY_PROFILE_URL = '../framework-aosp/profiles/telephony/framework.dex?v=42ab01ec5e8e';
+const SERVICES_PROFILE_URL = '../framework-aosp/profiles/services/framework.dex?v=42ab01ec5e8e';
+const APACHE_HTTP_PROFILE_URL = '../framework-aosp/profiles/apache-http/framework.dex?v=42ab01ec5e8e';
+const MEDIA_PROFILE_URL = '../framework-aosp/profiles/media/framework.dex?v=42ab01ec5e8e';
+const CONCURRENT_PROFILE_URL = '../framework-aosp/profiles/concurrent/framework.dex?v=42ab01ec5e8e';
+const INVOKE_PROFILE_URL = '../framework-aosp/profiles/invoke/framework.dex?v=42ab01ec5e8e';
+const NET_PROFILE_URL = '../framework-aosp/profiles/net/framework.dex?v=42ab01ec5e8e';
+const APACHE_BOOT_PROFILE_URL = '../framework-aosp/profiles/apache-boot/framework.dex?v=42ab01ec5e8e';
+const COLOR_PROFILE_URL = '../framework-aosp/profiles/color/framework.dex?v=42ab01ec5e8e';
+const ACCOUNTS_PROFILE_URL = '../framework-aosp/profiles/accounts/framework.dex?v=42ab01ec5e8e';
+const LAYOUT_PROFILE_URL = '../framework-aosp/profiles/layouts/framework.dex?v=42ab01ec5e8e';
 const SKIA_ASSET_URL = '../vendor/canvaskit/0.42.0/';
-const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=a57fbd9b203c';
-const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.bin?v=a57fbd9b203c';
-const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=a57fbd9b203c';
-const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = 'a57fbd9b203c';
-const LAB_REVISION = 'a57fbd9b203c'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
+const RESOURCE_CONFIG_URL = '../framework-aosp/native-config/resource-config.wasm?v=42ab01ec5e8e';
+const FRAMEWORK_RESOURCE_URL = '../framework-resources/framework-resources.bin?v=42ab01ec5e8e';
+const FRAMEWORK_ASSET_URL = '../framework-aosp/framework.dex?v=42ab01ec5e8e';
+const NATIVE_LIBS_URL = '../vendor/native-libs/wasm32/', NATIVE_LIBS_REVISION = '42ab01ec5e8e';
+const LAB_REVISION = '42ab01ec5e8e'; // BUILD_LAB_REVISION (the build's revision: a load image written by another build is refused, src/load-image.js)
 
 let sharedSkiaProvider = null;
 let sharedSqlcipherProvider = null, sharedICUBreakProvider = null, sharedSqliteProvider = null, sharedTzdataProvider = null, sharedZlibProvider = null, sharedSystemProgramsProvider = null, sharedIcuConverterProvider = null;
@@ -147,11 +148,23 @@ function prepareListAfterLaunch() {
       state.key = prepareListKey(await apkFingerprint(files), LAB_REVISION); if (cancelled()) return;
       const kept = await readPrepareList(backend, state.key); if (cancelled()) return;
       if (kept) { state.savedClasses = kept.classes.length; target.record?.(`PREPARE from the last run (device setting): the list the last run of this APK kept, ${kept.classes.length} classes and ${kept.methods.length} methods, is prepared in quiet moments`); startPrepareAhead(kept); }
+      else if (files.has?.('assets/dexopt/baseline.prof')) {
+        try {
+          const [{ parseBaselineProfile }, profBytes] = await Promise.all([loadBaselineProfile(), files.readEntry('assets/dexopt/baseline.prof')]);
+          if (!cancelled() && profBytes?.length) {
+            const baseline = parseBaselineProfile(profBytes, target);
+            if (baseline) {
+              target.record?.(`PREPARE from APK ART baseline profile (assets/dexopt/baseline.prof v${baseline.version}): ${baseline.classes.length} classes and ${baseline.methods.length} methods across ${baseline.dexMatched}/${baseline.dexTotal} DEX files, prepared in quiet moments`);
+              startPrepareAhead(baseline);
+            }
+          }
+        } catch { /* corrupt or unsupported baseline profile never breaks a run */ }
+      }
       else target.record?.('PREPARE from the last run (device setting): no list kept for this APK yet; this run\'s is kept for the next one');
       while (!cancelled()) {
         await new Promise(resolve => setTimeout(resolve, state.savedAt || kept ? PREPARE_SAVE_EVERY_MS : PREPARE_FIRST_SAVE_MS)); if (cancelled()) return;
         if (target.prepareAhead && !target.prepareAhead.done) continue;   // the kept list is still being prepared: what the linker holds is mostly that list
-        await waitQuietForScan(cancelled); if (cancelled()) return;
+        await waitTrulyQuiet(cancelled, 1000); if (cancelled()) return;
         const profile = firstUseProfile(target); if (!profile) return;
         if (profile.classes.length < state.savedClasses + PREPARE_SAVE_GROWTH) continue;   // nothing new worth a write
         if (await writePrepareList(backend, state.key, profile)) { state.savedClasses = profile.classes.length; state.savedAt = Date.now(); }
@@ -174,12 +187,50 @@ function schedulePostLaunchTrim() {
   sharedSkiaProvider?.clearPrefetch?.();
   archive?.clearPrefetch?.();
   const target = runtime; if (!target) return;
-  const timer = setTimeout(() => {
-    if (runtime !== target || busy) return;
+  let attempts = 0;
+  const run = () => {
+    if (runtime !== target) return;
+    if (busy || !quietForScan(600)) {
+      if (++attempts < 6) { const t = setTimeout(run, 1000); t?.unref?.(); }
+      return;
+    }
     if (target.wasm?.stats?.collections === 0 || (target.wasm?.handles?.size ?? 0) > 4096) memoryTrim({ aggressive: false });
-    if (hostCodecs === null) getHostCodecs().then(codecs => { if (runtime === target && codecs && !busy) target.platform.camera?.attachCodecs(codecs); });
-  }, 1500);
+    if (hostCodecs === null && target._appUsesCameraOrMedia) getHostCodecs().then(codecs => { if (runtime === target && codecs && !busy) target.platform.camera?.attachCodecs(codecs); });
+  };
+  const timer = setTimeout(run, 1500);
   timer?.unref?.();
+}
+// Profile-guided dex2wasm compiled tier (vmcore/js/dex2wasm/linear.js): activates only for compute/loop-heavy workloads (high steps/call density) and compiles exclusively when quiet so scrolling stays hitch-free.
+let tierTimer = null, tierLastCompileAt = 0, tierPrevSteps = 0, tierPrevCalls = 0;
+function sampleAndMaybeTier(target) {
+  const engine = target?.wasm;
+  if (!engine || engine.realThreads !== null || target.methodOverrides !== null || target.debugger?.attached) return;
+  const comps = engine.tier?.stats?.compilations ?? 0;
+  if (comps >= 2 || engine.tier?.compiling || tierTimer !== null) return;
+  const totals = engine.threads?.totals?.();
+  if (!totals) return;
+  const dSteps = totals.steps - tierPrevSteps, dCalls = totals.calls - tierPrevCalls;
+  tierPrevSteps = totals.steps; tierPrevCalls = totals.calls;
+  // Only sample and compile when sustained loop density is high (>= 50 DEX instructions/call and >= 250k steps)
+  if (dSteps < 250000 || dSteps < dCalls * 50) return;
+  engine.sampleHotRing();
+  const now = performance.now();
+  if (engine._tierUncompiledSamples >= 120 && now - tierLastCompileAt >= (comps === 0 ? 500 : 4000)) {
+    scheduleDex2WasmTier(target, 600);
+  }
+}
+function scheduleDex2WasmTier(target, delayMs = 600) {
+  const engine = target?.wasm;
+  if (!engine || engine.realThreads !== null || target.methodOverrides !== null || target.debugger?.attached) return;
+  if ((engine.tier?.stats?.compilations ?? 0) >= 2 || engine.tier?.compiling || tierTimer !== null) return;
+  tierTimer = setTimeout(() => {
+    tierTimer = null;
+    if (runtime !== target || !target.wasm || target.wasm.realThreads !== null) return;
+    if (busy || !quietForScan(500)) { scheduleDex2WasmTier(target, 400); return; }
+    tierLastCompileAt = performance.now();
+    target.wasm.compileHotTier({ maxMethods: 120, maxDexInstructions: 8000, chunkMs: 4 }).catch(() => {});
+  }, delayMs);
+  tierTimer?.unref?.();
 }
 function loadImageAfterLaunch() {
   const session = loadImage, target = runtime; if (!session || !target || session.afterLaunch) return;
@@ -332,7 +383,10 @@ function currentSnapshot({ paced = false, pacedSemantics = paced, request = null
   if (!headless) motionRaster.noteSnapshot(reducedIds);
   snapshot.rasterReduced = rasterReduced;   // the page's idle rule waits for the full-density refinement
   if (!snapshot.closed && composeSemantics) {
-    const reuse = (headless && !forceSemantics) || (pacedSemantics && lastComposeSemantics && !semanticsPacer.take(signal.pendingFrames > 0 || signal.gestureActive || signal.inputMotion, runtime.platform.nextEventDelay?.() ?? Infinity));   // room: a due walk does not run over the app's next main-thread event (its next frame); headless computes semantics on demand
+    const moving = signal.pendingFrames > 0 || signal.gestureActive || signal.inputMotion;
+    // During active scroll/fling or continuous gesture motion, widen the semantics pacing gap to avoid periodic ~10 ms spikes mid-scroll; the instant motion settles, the owed refresh runs immediately.
+    const motionGapMs = (signal.gestureActive || signal.inputMotion || (signal.pendingFrames > 0 && motionRaster.moving?.())) ? 600 : undefined;
+    const reuse = (headless && !forceSemantics) || (pacedSemantics && lastComposeSemantics && !semanticsPacer.take(moving, runtime.platform.nextEventDelay?.() ?? Infinity, motionGapMs));   // room: a due walk does not run over the app's next main-thread event (its next frame); headless computes semantics on demand
     if (!reuse) { const startedAt = performance.now(); try { lastComposeSemantics = composeSemantics.snapshot(); lastComposeSemantics.version = ++semanticsVersion; } finally { semanticsPacer.taken(startedAt); workerTiming.semanticsWalks++; workerTiming.semanticsMs += performance.now() - startedAt; taskLog.note('semantics', performance.now() - startedAt); } } else workerTiming.semanticsReused++;
     snapshot.composeSemantics = lastComposeSemantics; if (reuse) snapshot.composeSemanticsStale = true;   // an earlier walk's tree (src/semantics-pacing.js): a reader that aims at a node asks for a fresh one ('semantics-refresh')
   }
@@ -528,9 +582,10 @@ function monitored(name, body) {
 // encode a frame the page would only replace before drawing it); the screen is owed one and it is sent when the ack arrives, or after FRAME_ACK_WAIT_MS
 // (a hidden tab or a page that dropped it never blocks the screen). Replies to page requests are never held back.
 const FRAME_ACK_WAIT_MS = 250;
-let eventSeq = 0, ackedSeq = 0, lastEventPostAt = 0, lastSnapshotAt = -Infinity, snapshotOwed = false, owedTimer = null;
+let eventSeq = 0, ackedSeq = 0, lastEventPostAt = 0, lastSnapshotAt = -Infinity, snapshotOwed = false, owedTimer = null, pageRefreshMs = 1000 / 60;
 const frameStats = { sent: 0, held: 0, acks: 0, ackSent: 0, ackBusy: 0 };
-const frameHold = () => { const now = performance.now(); return holdDelay(eventSeq, ackedSeq, now - lastEventPostAt, now - lastSnapshotAt, FRAME_ACK_WAIT_MS); };   // src/frame-flow.js
+const frameSpacingMs = () => Math.max(4, Math.min(MIN_SPACING_MS, pageRefreshMs * 0.72));
+const frameHold = () => { const now = performance.now(); return holdDelay(eventSeq, ackedSeq, now - lastEventPostAt, now - lastSnapshotAt, FRAME_ACK_WAIT_MS, frameSpacingMs()); };   // src/frame-flow.js
 const pageBehind = () => (headlessRender ? false : frameHold() !== null);
 let lastFramePostedAt = 0;   // when the page was last sent a frame (the API-gap scan waits for a quiet moment: startApiGapScan)
 function postRuntimeEvent() {
@@ -541,6 +596,7 @@ function postRuntimeEvent() {
   if (headlessRender) { lastHeadlessEventAt = lastFramePostedAt; lastHeadlessActivity = runtime.activity?.ref ?? null; }
   taskLog.begin('snapshot', runtime);
   try {
+    sampleAndMaybeTier(runtime);
     const snapshot = currentSnapshot({ paced: true }); snapshot.vmHealth.frames = { ...frameStats };
     lastEventPostAt = performance.now(); frameStats.sent++;
     if (snapshot.frameTiming) snapshot.frameTiming.postedAt = performance.timeOrigin + performance.now();   // the page measures the transfer from here (both clocks are epoch based)
@@ -559,9 +615,13 @@ function armOwedTimer() {
     busy = true; try { postRuntimeEvent(); } catch (error) { self.postMessage({ type: 'runtime-error', error: errorData(error) }); } finally { busy = false; scheduleEvents(); }
   }, Math.max(1, Math.ceil(delay ?? 0)));
 }
-function frameAcked(seq) {
+function frameAcked(seq, vsync = null) {
   frameStats.acks++; if (snapshotOwed && busy) frameStats.ackBusy++;
   if (Number.isSafeInteger(seq) && seq > ackedSeq) ackedSeq = Math.min(seq, eventSeq);
+  if (vsync && typeof vsync === 'object') {
+    if (Number.isFinite(vsync.refreshMs) && vsync.refreshMs >= 6.5 && vsync.refreshMs <= 20) pageRefreshMs = vsync.refreshMs;
+    runtime?.platform?.viewWindowHost?.syncVsync?.(vsync.at, vsync.refreshMs);
+  }
   if (snapshotOwed && !busy && runtime && pageBehind()) { armOwedTimer(); return; }   // still within the spacing: the timer is re-armed to its end, not to the ack wait
   if (snapshotOwed && !busy && runtime) { frameStats.ackSent++; busy = true; try { postRuntimeEvent(); } catch (error) { self.postMessage({ type: 'runtime-error', error: errorData(error) }); } finally { busy = false; scheduleEvents(); } }
 }
@@ -599,10 +659,10 @@ let debugSession = null;
 // The Code browser's service (src/code-service.js) and the debugger (src/debugger.js, src/debug-channel.js) are imported on their first message: a page that never opens the
 // Code tab nor attaches a debugger never loads them, and nothing of them runs per event, per load or per frame (the VM's own hooks test rt.debugger === null).
 let codeServiceModule = null, debuggerModules = null;
-const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=a57fbd9b203c');
+const loadCodeService = async () => codeServiceModule ??= await import('./code-service.js?v=42ab01ec5e8e');
 async function loadDebugger() {   // with the code service: a stop held in place blocks this Worker's messages, so the Code browser's reads must be servable from the debugger's channel
   if (debuggerModules) return debuggerModules;
-  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=a57fbd9b203c'), import('./debug-channel.js?v=a57fbd9b203c'), loadCodeService()]);
+  const [debuggerModule, channelModule] = await Promise.all([import('./debugger.js?v=42ab01ec5e8e'), import('./debug-channel.js?v=42ab01ec5e8e'), loadCodeService()]);
   return (debuggerModules ??= { JavaDebugger: debuggerModule.JavaDebugger, SharedDebugChannel: channelModule.SharedDebugChannel });
 }
 const DEBUG_REQUESTS = new Set(['debug-attach', 'debug-detach', 'debug-state', 'debug-set-breakpoint', 'debug-remove-breakpoint', 'debug-enable-breakpoint', 'debug-breakpoints', 'debug-pause', 'debug-resume',
@@ -648,7 +708,7 @@ function scheduleHeldPump() {
 }
 /** Milliseconds until the semantics refresh the pacer owes is due, or null: with the gap and the room the snapshot itself will see (currentSnapshot), so a wake for it finds a
  *  walk to take, not a tree to reuse again. */
-const semanticsRefreshDelay = eventDelay => { if (!semanticsPacer.stale) return null; const signal = motionSignal(); return semanticsPacer.refreshDelay(signal.pendingFrames > 0 || signal.gestureActive, eventDelay ?? Infinity); };
+const semanticsRefreshDelay = eventDelay => { if (!semanticsPacer.stale) return null; const signal = motionSignal(); const moving = signal.pendingFrames > 0 || signal.gestureActive; const motionGapMs = (signal.gestureActive || (signal.pendingFrames > 0 && motionRaster.moving?.())) ? 600 : undefined; return semanticsPacer.refreshDelay(moving, eventDelay ?? Infinity, motionGapMs); };
 function scheduleEvents() {
   if (debugSession !== null && debugSession.rt === runtime && debugSession.mainHeld) { cancelPump(); scheduleHeldPump(); return; }
   const afterPump0 = afterPump; afterPump = false; let afterYield = yieldRearm; yieldRearm = false;   // this call follows a pump the I/O yield cut (armPump)
@@ -680,7 +740,12 @@ function scheduleEvents() {
     self.postMessage({ type: 'runtime-busy' });   // the page must not treat the screen as settled while a scheduled VM event is being processed
     try {
       taskLog.begin('events', runtime);
+      const framesBefore = runtime.platform.viewWindowHost?.frameState?.().framesCommitted ?? 0;
+      const activityBefore = runtime.activity?.ref ?? null;
       const started = performance.now(), drained = monitored('scheduled event', () => drainReadyEvents(SETTLE_WINDOW_MS, { framePaced: true })); lastEventMs = Math.round(performance.now() - started); if (pumpLogged) { pumpLogged.ms = performance.now() - started; pumpLogged.end = drained.cut === false ? (drained.nextDelay === 0 ? 'frame' : 'drained') : String(drained.cut); pumpLogged.main = drained.mainProcessed; self.__apkPumpLog.push(pumpLogged); } if (drained.processed) { workerTiming.scheduledBatches++; workerTiming.scheduledMs += performance.now() - started; pace('batch', performance.now() - started); if (lastBatchAt) pace('gap', started - lastBatchAt); lastBatchAt = started; }
+      const framesAfter = runtime.platform.viewWindowHost?.frameState?.().framesCommitted ?? 0;
+      const activityAfter = runtime.activity?.ref ?? null;
+      const uiChanged = drained.mainProcessed || framesAfter !== framesBefore || activityAfter !== activityBefore || !!runtime.platform?.taskClosed;
       logcat.flush(); netlog.flush();
       workerTiming.ioYields = (workerTiming.ioYields ?? 0) + (drained.cut === 'io' ? 1 : 0); cutForIo = drained.cut === 'io' || (drained.cut === 'yield' && quietPumpYield);
       const quietYield = (drained.cut === 'io' || (drained.cut === 'yield' && quietPumpYield)) && !drained.mainProcessed && !snapshotOwed;   // only background slices ran and the pump yields to the network: no frame to show, the next pump follows at once (ioYieldMs)
@@ -691,7 +756,7 @@ function scheduleEvents() {
       if (readyFlip) runtime.platform.noteSettled?.();   // the last interaction's window can close (android-platform.js interactionWindow)
       const warmFlip = !drained.processed && warmTracker.flipDue(firstTimeWork(runtime), readyNow);   // the window passed with almost no first-time work: a fresh snapshot carries warmup.warming = false
       if (quietYield) { /* the page keeps the busy state of this pump until the next one ends */ }
-      else if (drained.processed || snapshotOwed || refining || readyFlip || warmFlip || semanticsRefreshDelay(runtime.platform.nextEventDelay()) === 0) {
+      else if ((drained.processed && uiChanged) || snapshotOwed || refining || readyFlip || warmFlip || semanticsRefreshDelay(runtime.platform.nextEventDelay()) === 0) {
         let headlessSkip = false;
         if (headlessRender && !snapshotOwed && !readyFlip && !warmFlip && !runtime.platform?.taskClosed && (runtime.activity?.ref ?? null) === lastHeadlessActivity) {
           const nextDelay = runtime.platform.nextEventDelay?.() ?? null;
@@ -717,8 +782,9 @@ function scheduleEvents() {
 // never stops animating). It runs once per opened APK, in slices that yield to the event loop so VM events and page requests are served in between. Read-only on the VM. A failure here
 // never reaches the run. Every slice waits for a quiet moment (no input and no frame for SCAN_QUIET_MS) so the scan fills the pauses instead of a scroll.
 const SCAN_QUIET_MS = 400, SCAN_POLL_MS = 100, SCAN_MAX_WAIT_MS = 250;   // an app that never stops animating still gets its scan: one slice (about 8 ms) at most every SCAN_MAX_WAIT_MS, a few percent of the Worker
-const quietForScan = () => { const now = performance.now(); return now - lastOperationAt >= SCAN_QUIET_MS && now - lastFramePostedAt >= SCAN_QUIET_MS && now - lastPointerAt >= SCAN_QUIET_MS; };
-const waitQuietForScan = cancelled => new Promise(resolve => { const since = performance.now(), check = () => (cancelled() || (!busy && (quietForScan() || performance.now() - since >= SCAN_MAX_WAIT_MS)) ? resolve() : setTimeout(check, SCAN_POLL_MS)); setTimeout(check, 0); });
+const quietForScan = (quietMs = SCAN_QUIET_MS) => { const now = performance.now(); return !runtime?.pointerGesture && now - lastOperationAt >= quietMs && now - lastFramePostedAt >= quietMs && now - lastPointerAt >= quietMs; };
+const waitQuietForScan = cancelled => new Promise(resolve => { const since = performance.now(), check = () => (cancelled() || (!busy && (quietForScan() || (!runtime?.pointerGesture && performance.now() - lastPointerAt >= 600 && performance.now() - since >= SCAN_MAX_WAIT_MS))) ? resolve() : setTimeout(check, SCAN_POLL_MS)); setTimeout(check, 0); });
+const waitTrulyQuiet = (cancelled, quietMs = 1000) => new Promise(resolve => { const check = () => (cancelled() || (!busy && quietForScan(quietMs)) ? resolve() : setTimeout(check, Math.max(SCAN_POLL_MS, 200))); setTimeout(check, 0); });
 function startApiGapScan() {
   const target = runtime; if (!target || !inventory) { self.postMessage({ type: 'api-gaps', report: null }); return; }   // nothing to scan: the page stops waiting
   if (target.apiGapScanStarted) { if (target.apiGapReport) self.postMessage({ type: 'api-gaps', report: target.apiGapReport }); return; }   // running (its message follows) or done (again, for a page that missed it)
@@ -966,16 +1032,23 @@ function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } skips 
             engine.prewarm?.(skia.typeface);
             prewarmedGpuEngine = { ck: skia.CanvasKit, engine };
             if (!prewarmedGpuLayerEngine && freeWebGLContexts() >= 3) {
-              const layerEngine = createWebGLRasterEngine(skia.CanvasKit, { resourceCacheLimitBytes: 8 * 1024 * 1024 });
-              prewarmedGpuLayerEngine = { ck: skia.CanvasKit, engine: layerEngine };
+              setTimeout(() => {
+                if (prewarmedGpuLayerEngine || runtime !== null || busy) return;
+                try {
+                  const layerEngine = createWebGLRasterEngine(skia.CanvasKit, { resourceCacheLimitBytes: 8 * 1024 * 1024 });
+                  layerEngine.prewarm?.(skia.typeface, { layer: true });
+                  prewarmedGpuLayerEngine = { ck: skia.CanvasKit, engine: layerEngine };
+                } catch {}
+              }, 80);
             }
           } catch {}
         }, 150);
       }
       if (runtime === null && !busy) {
-        // Warm ICU break & SQLite after critical Skia/framework assets finish so cold loads don't contend on HTTP/1.1 sockets or CPU cores.
+        // Warm ICU break, SQLite, and zlib Wasm after critical Skia/framework assets finish so cold loads don't contend on HTTP/1.1 sockets or CPU cores.
         const icuJob = providers.icuBreak?.load?.()?.catch?.(() => {});
         providers.sqlite?.load?.()?.catch?.(() => {});
+        providers.zlib?.load?.()?.catch?.(() => {});
         Promise.allSettled([skiaPrefetched?.textReady, icuJob]).then(() => {
           if (runtime === null && !busy) { try { skia.prewarmText?.(); } catch {} }
         });
@@ -992,9 +1065,9 @@ function warmAssets(wanted = {}) {   // wanted: { framework: false, ... } skips 
       }, 120);
     });
   }).catch(() => {});
-  (coreAttachPromise ??= import('../vmcore/js/attach.js?v=a57fbd9b203c')).then(core => {
+  (coreAttachPromise ??= import('../vmcore/js/attach.js?v=42ab01ec5e8e')).then(core => {
     if (self.__apkBootstrapCoreWasm) { core.primeCoreBytes?.(self.__apkBootstrapCoreWasm); self.__apkBootstrapCoreWasm = null; }
-    if (self.__apkBootstrapCoreCompiled) { core.primeCoreCompiled?.(self.__apkBootstrapCoreCompiled); self.__apkBootstrapCoreCompiled = null; }
+    if (self.__apkBootstrapCoreCompiled) { core.primeCoreCompiled?.(self.__apkBootstrapCoreCompiled, self.__apkBootstrapCoreVariant ?? null); self.__apkBootstrapCoreCompiled = null; }
     return core.prepareCore?.();
   }).then(ok => {
     if (!ok || prewarmedCoreMemory || runtime !== null || busy) return;
@@ -1024,7 +1097,8 @@ function warmLoadCode() {
     try { const p = new AndroidPlatform({}); p._materializeAllLazy(); } catch { /* a warm-up only */ }
     try { new Intl.DateTimeFormat('en-US', { timeZone: 'UTC' }).format(0); } catch { /* a warm-up only */ }
   }, 150);
-  setTimeout(() => { if (!runtime && !busy) { getHostCodecs(); loadDiagnostics().catch(() => {}); } }, 350);
+  setTimeout(() => { if (!runtime && !busy) { loadDiagnostics().catch(() => {}); } }, 350);
+  setTimeout(() => { if (!runtime && !busy) { getHostCodecs(); } }, 1500);
   for (const at of [250, 450, 650]) setTimeout(() => { if (!runtime && !busy) warmCrc32(); }, at);   // the manifest, resources.arsc and stored entries are checked here (src/zip-inflate-worker.js warms the helpers the same way)
 }
 
@@ -1036,7 +1110,7 @@ self.onmessage = async event => {
 };
 async function handleMessage({ data }) {
   if (data?.type === 'input-signal' && typeof SharedArrayBuffer === 'function' && data.buffer instanceof SharedArrayBuffer) { inputSignal = new Int32Array(data.buffer); return; }
-  if (data?.type === 'frame-ack') { frameAcked(data.seq); return; }
+  if (data?.type === 'frame-ack') { frameAcked(data.seq, data.vsync); return; }
   if (data?.type === 'api-gaps-request') { startApiGapScan(); return; }   // the page shows an error and wants the static API estimate for its diagnostics
   if (data?.type === 'camera') { cameraMessage(data.message); return; }   // the page's camera source (src/camera-lab.js): frames and the camera screen's answers only queue VM tasks
   if (data?.type === 'prewarm') { try { warmAssets(); } catch { /* left to load */ } return; }   // the page opened: fetch and compile the lab's assets while the user picks an APK
@@ -1395,8 +1469,11 @@ async function handleMessage({ data }) {
       if (appData) { await appData.close().catch(() => {}); } appData = null; appDataInfo = null; loadImage?.release(); loadImage = null;
       for (const persistence of deviceData) await persistence.close().catch(() => {}); deviceData = [];
       dropDebugSession();
+      clearTimeout(tierTimer); tierTimer = null; tierLastCompileAt = 0; tierPrevSteps = 0; tierPrevCalls = 0;
       if (runtime) { runtime.wasm?.dispose?.(); disposeRegex(runtime); disposeRenderNodes(runtime); disposeTextLayout(runtime); disposeColorFilters(runtime); runtime.platform?.disposeGles?.(); } runtime?.skiaHost?.dispose?.(); runtime?.gpuRaster?.dispose(); runtime = null; archive = null; inventory = null; rendererNote = null; reportedCensus = 0; composeSemantics = null; lastComposeSemantics = null; lastMetaAt = 0; lastExecSnapshot = null; lastHeavyHealth = null; lastMetaLists = null; lastAdsSeq = -1; semanticsPacer.stale = false; layoutExportKey = null; lastLayoutExport = null; headlessRender = false; resetHeadlessFastBudget(false); lastHeadlessEventAt = 0; lastHeadlessActivity = null;
-      if (!(data.buffer instanceof ArrayBuffer)) throw new TypeError('The Worker needs to receive an APK ArrayBuffer.');
+      const rawApkBuffer = data.buffer instanceof ArrayBuffer ? data.buffer : (typeof Blob !== 'undefined' && data.file instanceof Blob ? await data.file.arrayBuffer() : null);
+      if (!(rawApkBuffer instanceof ArrayBuffer)) throw new TypeError('The Worker needs to receive an APK ArrayBuffer or File.');
+      data.buffer = rawApkBuffer;
       // data.companionPackages: APK ArrayBuffers installed as further packages of the virtual device (src/package-registry.js, docs/MULTI-PACKAGE.md); absent = the app alone.
       if (data.companionPackages !== undefined && (!Array.isArray(data.companionPackages) || data.companionPackages.some(bytes => !(bytes instanceof ArrayBuffer)))) throw new TypeError('companionPackages must be a list of APK ArrayBuffers.');
       // the lab's own assets: this Worker's providers, all started at once by warmAssets (already when the page opened, if it sent 'prewarm'), unless the caller sent its own bytes
@@ -1419,7 +1496,7 @@ async function handleMessage({ data }) {
       if (!wantGpu && prewarmedGpuEngine) { try { prewarmedGpuEngine.engine.dispose(); } catch {} prewarmedGpuEngine = null; }
       if (!wantGpu && prewarmedGpuLayerEngine) { try { prewarmedGpuLayerEngine.engine.dispose(); } catch {} prewarmedGpuLayerEngine = null; }
       if (wantGpu && skiaProvider && !prewarmedGpuEngine) {
-        // Overlap WebGL/GrDirectContext creation (without the 43 ms shader prewarm, which belongs only in idle prewarm) with DEX inflation on the helper Workers.
+        // Overlap WebGL/GrDirectContext creation (without heavy shader prewarm, which belongs in idle prewarm) with DEX inflation on helper Workers.
         skiaProvider.load().then(skia => {
           if (skia?.CanvasKit && !prewarmedGpuEngine && runtime === null) {
             try {
@@ -1459,17 +1536,18 @@ async function handleMessage({ data }) {
       runtime.platform.glPresent = frame => self.postMessage({ type: 'gl-frame', frame }, frame.bitmap ? [frame.bitmap] : []);   // eglSwapBuffers of a window surface (src/gles-native.js): the picture goes to the page as it is, transferred
       loadTiming.mark('core');
       const needsCodecsAtLoad = (runtime.dex?.files ?? []).some(({ dex }) => dex.someType(['Landroid/media/MediaCodec', 'Landroid/media/CamcorderProfile;', 'Landroid/media/MediaRecorder;']));
+      runtime._appUsesCameraOrMedia = needsCodecsAtLoad || (runtime.dex?.files ?? []).some(({ dex }) => dex.someType(['Landroid/hardware/camera2/', 'Landroid/hardware/Camera;']));
       if (needsCodecsAtLoad) runtime.platform.camera?.attachCodecs(await getHostCodecs());
       else if (hostCodecs !== null) getHostCodecs().then(codecs => { if (runtime && codecs) runtime.platform._hostCodecs = codecs; });
       if (runtime.engine === 'wasm') {   // the WebAssembly core (docs/WASM-CORE-PLANO.md), before anything runs. A core that cannot start fails the load naming the other engine; the JavaScript VM is never substituted silently
         const preMem = loadCoreMemory; loadCoreMemory = null;
-        try { await (await (coreAttachPromise ??= import('../vmcore/js/attach.js?v=a57fbd9b203c'))).attachCore(runtime, { memory: coreMemoryOpt, preallocatedMemory: preMem, realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
+        try { await (await (coreAttachPromise ??= import('../vmcore/js/attach.js?v=42ab01ec5e8e'))).attachCore(runtime, { memory: coreMemoryOpt, preallocatedMemory: preMem, realThreads: data.realThreads === true, onRealThreadActivity: () => { if (!busy) scheduleEvents(); } }); }
         catch (error) { error.message = `${coreStartMessage(error)}`; throw error; }
       } else if (data.realThreads === true) {
         runtime.realThreadsStatus = { requested: true, active: false, reason: 'real multithreading requires the WebAssembly core engine (not the JavaScript VM)', workers: 0, cpuCount: 1 };
         runtime.record('REAL-THREADS unavailable: real multithreading requires the WebAssembly core engine — running with green threads on the JavaScript VM');
       }
-      if (runtime) runtime.helperPool = null;   // keep inflatePool alive for subsequent loads in this Worker (disposed on Worker close)
+      if (runtime) { runtime.helperPool = null; runtime.decodePool = pool?.available ? pool : null; }   // keep inflatePool alive for subsequent loads and off-thread background image decoding (disposed on Worker close)
       if (recompositionsWanted) (await loadComposeRecompositions()).startRecompositionCounting(result.runtime, { onChange: () => scheduleRecompositions() });   // the Layout panel was counting when this APK was loaded
       if (Array.isArray(data.methodOverrides) && data.methodOverrides.length) (await loadMethodOverrides()).applyMethodOverrides(result.runtime, data.methodOverrides); if (Array.isArray(data.ignoredActivities) && data.ignoredActivities.length) (await loadIgnoredActivities()).applyIgnoredActivities(result.runtime, data.ignoredActivities); if (Array.isArray(data.endpointMocks) && data.endpointMocks.length) (await loadEndpointMocks()).applyEndpointMocks(result.runtime, data.endpointMocks); if (data.harReplay?.enabled) (await loadHarReplay()).applyHarReplay(result.runtime, data.harReplay); /* before any app code runs */
       let adsState = null;

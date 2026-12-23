@@ -1,20 +1,20 @@
 // The compact block at the very top of "Copy diagnostics" and "Screen state": what a person photographing the screen needs first -- memory, who holds it, the one-line uncaught exceptions,
 // the main thread and the busiest methods. The long sections (threads, queue, profile, log) follow it.
-import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=a57fbd9b203c';
-import { staticRetentionLines } from './heap-gc.js?v=a57fbd9b203c';
-import { overrideSummaryLines } from './method-overrides.js?v=a57fbd9b203c';
-import { ignoredActivitiesLine } from './ignored-activities.js?v=a57fbd9b203c';
-import { endpointMockSummaryLines } from './endpoint-mocks.js?v=a57fbd9b203c';
-import { blockedCallSummaryLines } from './blocked-calls.js?v=a57fbd9b203c';
-import { harReplaySummaryLines } from './har-replay.js?v=a57fbd9b203c';
-import { networkConditionSummaryLine } from './network-conditions.js?v=a57fbd9b203c';
-import { configImportSummaryLines } from './config-import-note.js?v=a57fbd9b203c';
-import { networkRouteSummaryLines } from './network-routes.js?v=a57fbd9b203c';
-import { hostMapSummaryLines } from './host-map.js?v=a57fbd9b203c';
-import { attributeGap } from './worker-task-log.js?v=a57fbd9b203c';
-import { loadImageText } from './load-image.js?v=a57fbd9b203c';
-import { identityText } from './device-identity.js?v=a57fbd9b203c';
-import { adsSummaryLines } from './google-ads-host.js?v=a57fbd9b203c';
+import { TimeBreakdown, BUCKET, BUCKET_COUNT, bucketsText, loadTimingText } from './time-breakdown.js?v=42ab01ec5e8e';
+import { staticRetentionLines } from './heap-gc.js?v=42ab01ec5e8e';
+import { overrideSummaryLines } from './method-overrides.js?v=42ab01ec5e8e';
+import { ignoredActivitiesLine } from './ignored-activities.js?v=42ab01ec5e8e';
+import { endpointMockSummaryLines } from './endpoint-mocks.js?v=42ab01ec5e8e';
+import { blockedCallSummaryLines } from './blocked-calls.js?v=42ab01ec5e8e';
+import { harReplaySummaryLines } from './har-replay.js?v=42ab01ec5e8e';
+import { networkConditionSummaryLine } from './network-conditions.js?v=42ab01ec5e8e';
+import { configImportSummaryLines } from './config-import-note.js?v=42ab01ec5e8e';
+import { networkRouteSummaryLines } from './network-routes.js?v=42ab01ec5e8e';
+import { hostMapSummaryLines } from './host-map.js?v=42ab01ec5e8e';
+import { attributeGap } from './worker-task-log.js?v=42ab01ec5e8e';
+import { loadImageText } from './load-image.js?v=42ab01ec5e8e';
+import { identityText } from './device-identity.js?v=42ab01ec5e8e';
+import { adsSummaryLines } from './google-ads-host.js?v=42ab01ec5e8e';
 const dotted = type => String(type ?? '?').replace(/^L|;$/g, '').replaceAll('/', '.');
 const MiB = 1048576, BYTES_PER_OBJECT = 1600;
 

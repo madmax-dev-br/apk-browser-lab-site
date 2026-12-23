@@ -1,6 +1,6 @@
-import { APKError } from './apk-error.js?v=a57fbd9b203c';
-import { throwNew } from './java-throw.js?v=a57fbd9b203c';
-import { readNativeBytes } from './unsafe-native.js?v=a57fbd9b203c';
+import { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { throwNew } from './java-throw.js?v=42ab01ec5e8e';
+import { readNativeBytes } from './unsafe-native.js?v=42ab01ec5e8e';
 
 // Natives of java.util.zip behind the original libcore classes (android-13.0.0_r1):
 //   Inflater / Deflater / CRC32 / Adler32  -- Android's external/zlib compiled to WebAssembly (vendor/zlib); the wrappers follow ojluni Inflater.c, Deflater.c, CRC32.c, Adler32.c
@@ -62,6 +62,59 @@ class ZlibEngine {
     return pointer;
   }
   download(pointer, array, offset, count) { const view = this.bytes(), cells = array.cells; if (ArrayBuffer.isView(cells)) cells.set(view.subarray(pointer, pointer + count), offset); else for (let i = 0; i < count; i++) cells[offset + i] = (view[pointer + i] << 24) >> 24; }
+}
+
+const syncInflaters = new WeakMap();
+/**
+ * C-speed synchronous deflate-raw + CRC-32 inflater backed by the verified android-13 zlib Wasm module.
+ * Reuses one z_stream and scratch buffers across entries so APKArchive.readEntrySync avoids pure-JS inflateRaw
+ * and per-entry malloc/free churn. Returns { bytes, crc } or throws on corrupt deflate streams.
+ */
+export function createSyncRawInflater(zlibBackend) {
+  if (!zlibBackend?.module) return null;
+  let cached = syncInflaters.get(zlibBackend.module);
+  if (cached) return cached;
+  const imports = {
+    apkweb_zip: { fd_close: () => 0, fd_size: () => -1n, fd_pread: () => -9 },
+    wasi_snapshot_preview1: { fd_pread: () => 52, fd_close: () => 0, fd_write: () => 52, fd_seek: () => 52 },
+    env: { emscripten_notify_memory_growth() {} },
+  };
+  const x = new WebAssembly.Instance(zlibBackend.module, imports).exports;
+  x._initialize?.();
+  const strm = x.zl_new();
+  if (!strm || x.zl_inflate_init(strm, 1) !== Z_OK) { if (strm) x.zl_free(strm); return null; }
+  let inPtr = 0, inCap = 0, outPtr = 0, outCap = 0;
+  const ensureIn = n => {
+    if (n <= inCap) return inPtr;
+    if (inPtr) x.free(inPtr);
+    const cap = Math.max(65536, n);
+    inPtr = x.malloc(cap); inCap = inPtr ? cap : 0;
+    return inPtr;
+  };
+  const ensureOut = n => {
+    if (n <= outCap) return outPtr;
+    if (outPtr) x.free(outPtr);
+    const cap = Math.max(65536, n);
+    outPtr = x.malloc(cap); outCap = outPtr ? cap : 0;
+    return outPtr;
+  };
+  const inflate = (compressed, expectedSize) => {
+    if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || expectedSize > 32 * 1024 * 1024 || compressed.length > 32 * 1024 * 1024) return null;
+    if (expectedSize === 0 && compressed.length <= 2) return null;
+    const ip = ensureIn(Math.max(1, compressed.length)), op = ensureOut(Math.max(1, expectedSize));
+    if (!ip || !op) return null;
+    if (x.zl_inflate_reset(strm) !== Z_OK) return null;
+    new Uint8Array(x.memory.buffer, ip, compressed.length).set(compressed);
+    const ret = x.zl_inflate(strm, ip, compressed.length, op, expectedSize);
+    const produced = expectedSize - (x.zl_avail_out(strm) | 0);
+    if (ret !== Z_STREAM_END || produced !== expectedSize) return null;
+    const crc = x.zl_crc32(0, op, expectedSize) >>> 0;
+    const bytes = new Uint8Array(expectedSize);
+    bytes.set(new Uint8Array(x.memory.buffer, op, expectedSize));
+    return { bytes, crc };
+  };
+  syncInflaters.set(zlibBackend.module, inflate);
+  return inflate;
 }
 
 const engines = new WeakMap();

@@ -1,9 +1,9 @@
 // Shared Android device renderer: Views/Compose/WindowManager snapshot -> DOM, input forwarding, system bars. Used verbatim by the lab page (app.js)
 // and by the embeddable player frame (player/frame.js); each supplies the page-specific chrome through `hooks`.
-import { updateWebViewSlot } from './webview-slot.js?v=a57fbd9b203c';
-import { createWebViewManager, webViewIds } from './webview-frame.js?v=a57fbd9b203c';
-import { isTrustedRasterURL } from './raster-cache.js?v=a57fbd9b203c';
-import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=a57fbd9b203c';
+import { updateWebViewSlot } from './webview-slot.js?v=42ab01ec5e8e';
+import { createWebViewManager, webViewIds } from './webview-frame.js?v=42ab01ec5e8e';
+import { isTrustedRasterURL } from './raster-cache.js?v=42ab01ec5e8e';
+import { gestureHost, claimKind, DRAG_SLOP } from './pointer-claim.js?v=42ab01ec5e8e';
 /** The CSS transform of a View's 3x3 matrix (android.graphics.Matrix order): matrix() when it is affine; matrix3d(), the homography of the plane z = 0, when it has a
  *  perspective row (a View rotated about its X or Y axis: src/camera-transform.js). */
 export function cssTransform(m) {
@@ -121,18 +121,37 @@ const runtimeFrames = { pending: null, requested: false, vmBusy: false, coalesce
 // and the VM's newest snapshot would wait for one forever. The page then held a stale screen (the last frame it drew, "Screen ready" never arriving), which is what an MCP client or
 // a plugin reads while nobody is looking at the tab. With the timer the state stays current; a visible page still draws on the display's own frame.
 const FRAME_FALLBACK_MS = 250;
+let lastRafTs = 0, rafIntervals = [], measuredRefreshMs = null;
+const noteRafTimestamp = ts => {
+  if (!Number.isFinite(ts) || ts <= 0) return;
+  if (lastRafTs > 0) {
+    const dt = ts - lastRafTs;
+    if (dt >= 6 && dt <= 22) {
+      rafIntervals.push(dt);
+      if (rafIntervals.length > 9) rafIntervals.shift();
+      if (rafIntervals.length >= 4) {
+        const sorted = [...rafIntervals].sort((a, b) => a - b);
+        const med = sorted[sorted.length >> 1];
+        // Quantize to common display refresh intervals (144/120/90/60 Hz) to avoid jittering the VM frame grid.
+        measuredRefreshMs = med < 7.6 ? 1000 / 144 : med < 9.7 ? 1000 / 120 : med < 13.5 ? 1000 / 90 : 1000 / 60;
+      }
+    }
+  }
+  lastRafTs = ts;
+};
 const nextFrame = globalThis.requestAnimationFrame ? callback => {
   let done = false, frame = 0, timer = 0;
-  const run = () => { if (done) return; done = true; clearTimeout(timer); globalThis.cancelAnimationFrame?.(frame); callback(); };
-  frame = globalThis.requestAnimationFrame(run); timer = setTimeout(run, FRAME_FALLBACK_MS);
-} : callback => setTimeout(callback, 16);
-function flushRuntimeSnapshot(vm) {
+  const run = ts => { if (done) return; done = true; clearTimeout(timer); globalThis.cancelAnimationFrame?.(frame); if (Number.isFinite(ts)) noteRafTimestamp(ts); callback(Number.isFinite(ts) ? ts : null); };
+  frame = globalThis.requestAnimationFrame(run); timer = setTimeout(() => run(null), FRAME_FALLBACK_MS);
+} : callback => setTimeout(() => callback(null), 16);
+function flushRuntimeSnapshot(vm, rafTs = null) {
   runtimeFrames.requested = false; const snapshot = runtimeFrames.pending; runtimeFrames.pending = null;
   if (!snapshot || state.runtime !== vm) return;
   const drawStarted = nowMs();
   try { renderSnapshot(snapshot); } catch (error) { reportAPKError(error, 'Failed to render a VM callback'); }
   runtimeFrames.drawMs += nowMs() - drawStarted;
-  vm.ackFrame?.(runtimeFrames.seq);   // drawn (or failed): the Worker may take the next snapshot
+  const vsync = Number.isFinite(rafTs) && Number.isFinite(globalThis.performance?.timeOrigin) ? { at: globalThis.performance.timeOrigin + rafTs, refreshMs: measuredRefreshMs } : null;
+  vm.ackFrame?.(runtimeFrames.seq, vsync);   // drawn (or failed): the Worker may take the next snapshot and phase-lock to rAF
 }
 /** Route the Worker client's asynchronous snapshots/errors (timers, animations) into this view. */
 function bindVM(vm) {
@@ -147,8 +166,8 @@ function bindVM(vm) {
     runtimeFrames.pending = snapshot;
     if (!runtimeFrames.requested) {
       runtimeFrames.requested = true;
-      if (snapshot?.headless) queueMicrotask(() => flushRuntimeSnapshot(vm));
-      else nextFrame(() => flushRuntimeSnapshot(vm));
+      if (snapshot?.headless) queueMicrotask(() => flushRuntimeSnapshot(vm, null));
+      else nextFrame(ts => flushRuntimeSnapshot(vm, ts));
     }
   };
   vm.onRuntimeError = error => { if (state.runtime === vm) reportAPKError(error, 'Asynchronous callback interrupted'); };
@@ -531,7 +550,17 @@ function createView(view, parentKind = '', parentLaidOut = false, clipOwnBounds 
   // VM-drawn background Drawable (original ripple/inset/9-patch DEX) replaces the web control's own decoration.
   if (view.laidOut && view.bounds) { element.style.minHeight = '0'; element.style.minWidth = '0'; }
   if (view.drawableSVG && ['input', 'button'].includes(kind)) { element.style.border = '0'; element.style.borderRadius = '0'; element.style.boxShadow = 'none'; element.style.backgroundColor = 'transparent'; }
-  if (view.textRaster && ['text', 'button'].includes(kind)) {
+  const pixelText = isPixelLayer(view.textRaster) && ['text', 'button'].includes(kind);
+  if (pixelText) {
+    const drawing = view.textRaster;
+    const box = view.textPadding || view.compoundPadding || view.padding, left = box?.left || 0, top = (box?.top || 0) + (view.textOffsetY || 0) + (view.textParagraph?.padTop || 0);
+    const ps = drawing.pixelScale;
+    if (ps !== undefined && !(ps >= 1 && ps <= 4)) throw new Error('Invalid text raster scale received from the VM.');
+    const cssW = ps && ps > 1 ? drawing.width / ps : drawing.width, cssH = ps && ps > 1 ? drawing.height / ps : drawing.height;
+    if (!element.style.position) element.style.position = 'relative'; element.style.isolation = 'isolate';
+    paintPixelLayer(element, '_textLayer', drawing, runtimeFrames, 'android-text-layer', `position:absolute;left:${left}px;top:${top}px;width:${cssW}px;height:${cssH}px;pointer-events:none;z-index:-1`);
+    element.style.color = 'transparent'; element.style.textShadow = 'none';
+  } else if (view.textRaster && ['text', 'button'].includes(kind)) {
     const drawing = view.textRaster;
     if (!pngURLOk(drawing.dataURL) || !Number.isFinite(drawing.width) || !Number.isFinite(drawing.height)) throw new Error('Invalid paragraph PNG received from the VM.');
     const box = view.textPadding || view.compoundPadding || view.padding, image = `url("${drawing.dataURL}")`, size = `${drawing.width}px ${drawing.height}px`, position = `${box?.left || 0}px ${(box?.top || 0) + (view.textOffsetY || 0) + (view.textParagraph?.padTop || 0)}px`;
@@ -546,7 +575,7 @@ function createView(view, parentKind = '', parentLaidOut = false, clipOwnBounds 
     }
     element.style.color = 'transparent'; element.style.textShadow = 'none';
   }
-  if (element._textLayer && !(pixelDrawable && view.textRaster && ['text', 'button'].includes(kind))) { element._textLayer.remove(); element._textLayer = null; }
+  if (element._textLayer && !(pixelText || (pixelDrawable && view.textRaster && ['text', 'button'].includes(kind)))) { element._textLayer.remove(); element._textLayer = null; }
   const gravity = view.gravity > 0 ? view.gravity : 0;
   if ((gravity & 7) === 1) { element.style.textAlign = 'center'; if (kind === 'linear') element.style.alignItems = 'center'; }
   if ((gravity & 7) === 5) { element.style.textAlign = 'right'; if (kind === 'linear') element.style.alignItems = 'flex-end'; }
@@ -1263,16 +1292,25 @@ function renderSnapshot(snapshot) {
   renderWindowSurfaces(surfaces);
   webviews?.sweep(webViewIds(snapshot.views));
   // PhoneWindow background from the Activity theme (android:windowBackground, resolved by the VM through the real theme).
-  { const content = $('android-content'), background = snapshot.views.find(view => !view.windowSurface)?.windowBackground; content.style.background = ''; content.style.backgroundColor = '#fff'; content.style.backgroundImage = '';
-    if (background?.kind === 'color') { const a = background.argb >>> 0; content.style.backgroundColor = `rgba(${(a >>> 16) & 255},${(a >>> 8) & 255},${a & 255},${(a >>> 24) / 255})`; }
-    else if (background?.kind === 'drawable') { const drawing = background.drawing; let url; if (drawing.kind === 'raster') { url = drawing.dataURL; if (!pngURLOk(url)) throw new Error('Invalid window background raster.'); } else { const svg = drawing.svg; if (typeof svg !== 'string' || svg.length > 2 * 1024 * 1024 || !svg.trimStart().startsWith('<svg')) throw new Error('Invalid window background vector.'); url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; } content.style.backgroundImage = `url("${url}")`; content.style.backgroundSize = '100% 100%'; content.style.backgroundRepeat = 'no-repeat'; } }
+  { const content = $('android-content'), background = snapshot.views.find(view => !view.windowSurface)?.windowBackground;
+    const bgKey = !background ? 'none' : background.kind === 'color' ? `c:${background.argb >>> 0}` : `d:${background.drawing?.kind}:${background.drawing?.dataURL ?? background.drawing?.svg ?? ''}`;
+    if (content._lastWindowBgKey !== bgKey) {
+      content._lastWindowBgKey = bgKey;
+      content.style.background = ''; content.style.backgroundColor = '#fff'; content.style.backgroundImage = '';
+      if (background?.kind === 'color') { const a = background.argb >>> 0; content.style.backgroundColor = `rgba(${(a >>> 16) & 255},${(a >>> 8) & 255},${a & 255},${(a >>> 24) / 255})`; }
+      else if (background?.kind === 'drawable') { const drawing = background.drawing; let url; if (drawing.kind === 'raster') { url = drawing.dataURL; if (!pngURLOk(url)) throw new Error('Invalid window background raster.'); } else { const svg = drawing.svg; if (typeof svg !== 'string' || svg.length > 2 * 1024 * 1024 || !svg.trimStart().startsWith('<svg')) throw new Error('Invalid window background vector.'); url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; } content.style.backgroundImage = `url("${url}")`; content.style.backgroundSize = '100% 100%'; content.style.backgroundRepeat = 'no-repeat'; }
+    }
+  }
   for (const key of [...state.shadowElements.keys()]) if (!liveShadowKeys.has(key)) state.shadowElements.delete(key);
   renderNativeCanvasOverlays(snapshot.views);
   syncNativeScroll(snapshot.views);
   const semanticsStarted = nowMs(), composeReady = renderComposeSemantics(snapshot); runtimeFrames.semanticsMs += nowMs() - semanticsStarted;
   renderActionModes(snapshot.actionModes);
-  $('android-content').inert = surfaces.some(view => view.windowSurface.modal && view.windowSurface.visible !== false); $('android-window-layer').inert = false;
-  $('android-content').style.padding = '0';
+  const modalInert = surfaces.some(view => view.windowSurface.modal && view.windowSurface.visible !== false);
+  const contentEl = $('android-content');
+  if (contentEl.inert !== modalInert) contentEl.inert = modalInert;
+  $('android-window-layer').inert = false;
+  if (contentEl.style.padding !== '0px' && contentEl.style.padding !== '0') contentEl.style.padding = '0';
   state.apkRunning = true; $('android-device').hidden = state.mode !== 'apk'; $('android-device').inert = state.mode !== 'apk'; if (!state.stickyError) hideError();   // a background thread's failure stays on screen (onThreadFailure)
   hooks.rendered?.(snapshot, composeReady);
   updateTrace(snapshot);

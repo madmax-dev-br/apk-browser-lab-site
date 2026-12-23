@@ -64,28 +64,28 @@
 // ---- Threads (vmcore/js/core-threads.js): every Java thread a core Thread record of its own, green, driven by the JavaScript VM's Scheduler; this.t is the current thread's.
 // Not done here: real threads (Workers); JNI natives in the same memory; a stack trace of an exception created in a nested run stops at the nested run's base frame.
 
-import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=a57fbd9b203c';
-import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS, NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY } from './natives.js?v=a57fbd9b203c';
-import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=a57fbd9b203c';
-import { HandleTable } from './handles.js?v=a57fbd9b203c';
-import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=a57fbd9b203c';
-import { coreImports } from './boundary-imports.js?v=a57fbd9b203c';
-import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT, HOST_STATE_INTERN_TABLE, INTERN_TABLE_SLOTS, HOST_STATE_SAFE_LOCALES } from './host-linking.js?v=a57fbd9b203c';
-import { setFastSha256, clearFastSha256 } from '../../runtime/crypto-host.js?v=a57fbd9b203c';
-import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=a57fbd9b203c';
-import { scanHostRoots } from '../../runtime/heap-gc.js?v=a57fbd9b203c';
-import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=a57fbd9b203c';
-import { BUCKET } from '../../runtime/time-breakdown.js?v=a57fbd9b203c';
-import { timedExports, timedBridge } from './core-timing.js?v=a57fbd9b203c';
-import { HostFreeStretches } from './host-free-stretches.js?v=a57fbd9b203c';
-import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=a57fbd9b203c';
-import { Blocked } from '../../runtime/scheduler.js?v=a57fbd9b203c';
-import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=a57fbd9b203c';
-import { RealThreadPool } from './real-threads.js?v=a57fbd9b203c';
-import { CoreDebugAdapter } from './core-debug.js?v=a57fbd9b203c';
-import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=a57fbd9b203c';
-import { PaintRecords } from './paint-record.js?v=a57fbd9b203c';
-import { CanvasRecords } from './canvas-record.js?v=a57fbd9b203c';
+import { Linker, CLASS, METHOD, STATUS } from './linker.js?v=42ab01ec5e8e';
+import { CORE_NATIVES, NATIVE_COUNT, BRIDGE_NATIVES, BOX_CLASSES, BOX_LETTERS, CURRENT_THREAD_KEY, THREAD_GET_ID_KEY, NATIVE_TRACE_GET_ENABLED_TAGS, NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY } from './natives.js?v=42ab01ec5e8e';
+import { RecordSpace, ObjectFacade, ArrayFacade } from './record-facade.js?v=42ab01ec5e8e';
+import { HandleTable } from './handles.js?v=42ab01ec5e8e';
+import { Exceptions, EVENT_ERRONEOUS, EVENT_WAITED, ERRONEOUS_STORED, ERRONEOUS_PENDING, ERRONEOUS_STOPPED } from './exceptions.js?v=42ab01ec5e8e';
+import { coreImports } from './boundary-imports.js?v=42ab01ec5e8e';
+import { installHostLinking, methodReference, HOST_STATE_THREAD, HOST_STATE_ACCESSIBILITY_MGR, HOST_STATE_ACCESSIBILITY_ENABLED, HOST_STATE_BINDER_TX, HOST_STATE_CLOCK_FAST, HOST_STATE_CLOCK_SKEW, HOST_STATE_CLOCK_READS, HOST_STATE_CLOCK_ORIGIN, HOST_STATE_CLOCK_FROZEN_AT, HOST_STATE_UNSAFE_FIELDS, HOST_STATE_UNSAFE_FIELD_COUNT, HOST_STATE_INTERN_TABLE, INTERN_TABLE_SLOTS, HOST_STATE_SAFE_LOCALES } from './host-linking.js?v=42ab01ec5e8e';
+import { setFastSha256, clearFastSha256 } from '../../runtime/crypto-host.js?v=42ab01ec5e8e';
+import { hookedMethodKeys } from '../../runtime/method-overrides.js?v=42ab01ec5e8e';
+import { scanHostRoots } from '../../runtime/heap-gc.js?v=42ab01ec5e8e';
+import { APKError, JavaException, LOOPER_PLUMBING, FRAMEWORK_NATIVE_GONE } from '../../runtime/apk-runtime.js?v=42ab01ec5e8e';
+import { BUCKET } from '../../runtime/time-breakdown.js?v=42ab01ec5e8e';
+import { timedExports, timedBridge } from './core-timing.js?v=42ab01ec5e8e';
+import { HostFreeStretches } from './host-free-stretches.js?v=42ab01ec5e8e';
+import { PendingCall, Invoke } from '../../runtime/interpreter.js?v=42ab01ec5e8e';
+import { Blocked } from '../../runtime/scheduler.js?v=42ab01ec5e8e';
+import { CoreThreads, CORE_STATUS, MAIN_SUSPEND } from './core-threads.js?v=42ab01ec5e8e';
+import { RealThreadPool } from './real-threads.js?v=42ab01ec5e8e';
+import { CoreDebugAdapter } from './core-debug.js?v=42ab01ec5e8e';
+import { coreLayout, CORE_MEMORY_DEFAULT } from '../../runtime/core-memory.js?v=42ab01ec5e8e';
+import { PaintRecords } from './paint-record.js?v=42ab01ec5e8e';
+import { CanvasRecords } from './canvas-record.js?v=42ab01ec5e8e';
 
 const MiB = 1 << 20;
 /** Ids handed to hosts between two collections, at least (host-bridge.js requestCollection): about 30-60 MiB of facades and table entries in the Worker. */
@@ -105,7 +105,8 @@ export const LINKER_LIMITS = Object.freeze({ maxMethods: 1 << 19, maxClasses: 1 
 export const THREAD = Object.freeze({ vm: 0, stackBase: 4, stackEnd: 8, status: 12, detail: 16, interrupt: 20, ringIndex: 24, quantumCut: 28, steps: 32, maxSteps: 40, result: 48, calls: 56, peakDepth: 64,
   tlabTop: 68, tlabEnd: 72, stackTop: 2128, frame: 2132, pc: 2136, depth: 2140, throwing: 2144, maxDepth: 2148, spinWatch: 2228, spinDue: 2232, javaThread: 2236, javaThreadIdValid: 2240, javaThreadId: 2248, args: 2304, javaStack: 4096, javaStackBytes: 2 * MiB });
 const GC = Object.freeze({ base: 4, end: 8, startBits: 12, threadCap: 44, rootCap: 56, roots: 52, rootCount: 60, reports: 76, reportCap: 80, reportCount: 84, reportOverflow: 88, freed: 92, freedCap: 96, freedCount: 100,
-  allocated: 112, trigger: 116, collectRequested: 120, collections: 124, liveObjects: 128, liveBytes: 132, freedObjects: 136, freedBytes: 140, marked: 152, badRefs: 168, stress: 436, threadsState: 440, slowPaths: 444, grow: 196, SIZE: 448 });
+  allocated: 112, trigger: 116, collectRequested: 120, collections: 124, liveObjects: 128, liveBytes: 132, freedObjects: 136, freedBytes: 140, marked: 152, badRefs: 168, largestFree: 188, grow: 196, stress: 436, threadsState: 440, slowPaths: 444,
+  youngBits: 448, youngAllocated: 452, minorCollections: 456, minorActive: 460, SIZE: 472 });
 const GROW = Object.freeze({ limit: 0, holeBytes: 4, holeCount: 8, wanted: 16 });   // gc.h GcGrow
 /** Dynamic memory: the heap grows by at least this much at a time, and the other threads' records are taken from the area this many at a time. */
 const ARENA_STEP = 16 * MiB, GUEST_BLOCK = 8;
@@ -166,7 +167,9 @@ export class WasmEngine {
     this.WIDE_HIGH = runtime.argumentWords(['J'], [0n])[1];   // the JavaScript VM's marker of a long/double's second register
     this.pins = []; this.patched = []; this.patchEpoch = 0; this.usedBridge = null; this.hostDepth = 0; this.sites = new Map(); this.methodInfos = new WeakMap(); this.lastError = null; this.stopReason = null; this.fieldSites = new Map(); this.parked = null;
     this.suspendToken = null; this.suspendableRun = null; this.suspended = null;   // the main thread's event that may suspend, the one in progress, the one suspended (suspendable)
-    this.stats = { bridged: 0, frames: 0, steps: 0, nested: 0, nativeSites: 0, collections: 0, hostCollections: 0, markMs: 0, sweepMs: 0, companionScans: 0, pinsAtCollection: 0, rootIds: 0, grows: 0, grownBytes: 0, freedObjects: 0, freedBytes: 0 };   // freedObjects/freedBytes: summed over every collection (the core keeps the last one's)
+    this.stats = { bridged: 0, frames: 0, steps: 0, nested: 0, nativeSites: 0, collections: 0, minorCollections: 0, hostCollections: 0, markMs: 0, sweepMs: 0, companionScans: 0, pinsAtCollection: 0, rootIds: 0, grows: 0, grownBytes: 0, freedObjects: 0, freedBytes: 0 };   // freedObjects/freedBytes: summed over every collection (the core keeps the last one's)
+    this._minorStreak = 0; this._forceFullNext = false;
+    this.tier = null; this._tierCounts = new Map(); this._tierLastRings = new Map(); this._tierUncompiledSamples = 0; this._tierSampleBudget = 24000; this._tierModulePromise = null;
     installHostLinking(this.linker, runtime, { staticValue: (reference, slot) => this.writeValue(slot, reference.type, runtime.readStatic(reference)) });
     this.installRouting();
   }
@@ -194,6 +197,7 @@ export class WasmEngine {
   }
   /** Routes every hooked key's laid-out record (a class not laid out yet is routed when it is: installRouting) and gives the unhooked ones their kind back. */
   syncRouting() {
+    this.tier?.invalidate();
     const wanted = hookedMethodKeys(this.runtime);
     for (const [key, mi] of this.routedRecords) if (!wanted.has(key)) this.unroute(mi);
     this.routedKeys = wanted;
@@ -226,7 +230,7 @@ export class WasmEngine {
     Atomics.store(this.u32, (mi.address + METHOD.kind) >>> 2, mi.routedKind === 0 ? 0 : METHOD_KIND_UNLINKED);   // linked before: its code is still in place; otherwise it links on its next call
   }
   /** The debugger's view of the core (src/debugger.js): breakpoints in the linked code, the debugger's statuses, the frames in memory. */
-  debugAdapter(dbg) { this.realThreads?.recallAll(); return new CoreDebugAdapter(this, dbg); }
+  debugAdapter(dbg) { this.tier?.invalidate(); this.realThreads?.recallAll(); return new CoreDebugAdapter(this, dbg); }
   /** The record whose body runs for `method`: its own, or the twin of a routed one (same DEX code, its own copy linked on first call; not in its class's method table). */
   bodyInfo(method) {
     const hookBody = method.dex?.hookBody;   // a smali body a plugin wrote (src/method-hooks.js): a record of its own over the hook's DEX
@@ -271,6 +275,7 @@ export class WasmEngine {
       field: (t, object, caller, constant, op, reg) => this.hostField(t >>> 0, object >>> 0, caller >>> 0, constant >>> 0, op >>> 0, reg >>> 0) };
     const stretches = this.stretches, imports = coreImports(memory, stretches === null ? hostImports : stretches.wrapImports(hostImports));   // measuring host-free stretches: the same functions with the accounting around them, chosen here once
     const { exports: rawExports } = await WebAssembly.instantiate(module, imports), timed = timedExports(rawExports, this.runtime.tb), exports = stretches === null ? timed : stretches.wrapExports(timed);   // the core's runs own the clock (vmcore/js/core-timing.js)
+    this.rawExports = rawExports;
     this.x = exports;
     if (exports.vm_native_count() !== NATIVE_COUNT) throw new Error(`vmcore: core.wasm has ${exports.vm_native_count()} natives, vmcore/js/natives.js lists ${NATIVE_COUNT}`);
     const LAYOUT = this.layout; this.mainRecord = LAYOUT.THREADS;
@@ -338,7 +343,7 @@ export class WasmEngine {
     const idOf = handles.idOf.bind(handles), handleOf = handles.handleOf.bind(handles);
     handles.idOf = address => { const known = handles.idByAddress.get(address); if (known !== undefined || address === 0) return known ?? 0; const id = idOf(address); exports.gc_export(h, address); return id; };
     handles.handleOf = address => { if (address !== 0) engine.pins.push(address); return handleOf(address); };
-    const space = this.space = new RecordSpace(memory, { handles, autoRebind: false });
+    const space = this.space = new RecordSpace(memory, { handles, autoRebind: false, onReferenceStore: (owner, target) => { if (target !== 0) this.dirty(owner, 4); } });
     space.markCard = address => this.dirty(address, 4);   // a reference payload's store (referenceFacade)
     space.layouts = new LazyLayouts(this);
     space.strings.bind({ classAddress: () => linker.stringClassAddress, allocate: length => this.allocString(length), exportRecord: address => exports.gc_export(h, address) });
@@ -712,8 +717,12 @@ export class WasmEngine {
   }
   /** The card-table bytes of [address, address + bytes) (gc.h: what a reference store into a record marks). */
   dirty(address, bytes) {
-    const base = this.r32(this.h + GC.base), cards = this.r32(this.h + 432), u8 = new Uint8Array(this.memory.buffer);
-    for (let c = (address - base) >> 9, last = (address + bytes - 1 - base) >> 9; c <= last; c++) u8[cards + c] = 1;
+    const base = this.r32(this.h + GC.base), span = this.r32(this.h + GC.end) - base;
+    const off = (address - base) >>> 0;
+    if (off >= span) return;
+    const cards = this.r32(this.h + 432), u8 = this.space.fresh().u8;
+    const endOff = Math.min(span - 1, off + bytes - 1);
+    for (let c = off >>> 9, last = endOff >>> 9; c <= last; c++) u8[cards + c] = 1;
   }
 
   /** The laid-out method of a DEX method object (a definition's `method`, or a method reference), or null. */
@@ -1418,7 +1427,51 @@ export class WasmEngine {
     }
   }
   /** The bound natives go back to the trampoline (the routing may answer differently now). */
-  unbindNatives() { for (const mi of this.patched) { mi.kind = METHOD_KIND_UNBOUND; this.w32(mi.address + METHOD.kind, METHOD_KIND_UNBOUND); } this.patched.length = 0; }
+  unbindNatives() { this.tier?.invalidate(); for (const mi of this.patched) { mi.kind = METHOD_KIND_UNBOUND; this.w32(mi.address + METHOD.kind, METHOD_KIND_UNBOUND); } this.patched.length = 0; }
+  /** Cheaply samples up to 512 recently invoked methods from active thread ring buffers (zero interpreter overhead). */
+  sampleHotRing() {
+    if (!this.mainRecord || this.realThreads !== null || this.runtime.methodOverrides !== null || this.runtime.debugger?.attached) return 0;
+    const u32 = this.u32, counts = this._tierCounts, list = this.linker.methodList, lastRings = this._tierLastRings;
+    let added = 0;
+    const sampleOne = t => {
+      if (!t) return;
+      const at = t >>> 2, idx = u32[at + (24 >> 2)] >>> 0;
+      const prev = lastRings.get(t) ?? 0;
+      const delta = Math.min(512, (idx - prev) >>> 0);
+      if (delta === 0) return;
+      const start = (idx - delta) >>> 0, ringBase = at + (80 >> 2);
+      for (let i = 0; i < delta; i++) {
+        const mid = u32[ringBase + ((start + i) & 511)] >>> 0;
+        if (!mid) continue;
+        counts.set(mid, (counts.get(mid) ?? 0) + 1);
+        const mi = list[mid];
+        if (mi !== undefined && mi.hasCode && !mi.routed && u32[(mi.address + METHOD.kind) >>> 2] === 0 && u32[(mi.address + METHOD.fast) >>> 2] === 0) {
+          this._tierUncompiledSamples++;
+          added++;
+        }
+      }
+      lastRings.set(t, idx);
+    };
+    sampleOne(this.mainRecord);
+    const threads = this.runtime.scheduler?.threads;
+    if (threads) for (let i = 0; i < threads.length; i++) { const ct = threads[i]?.core?.t; if (ct && ct !== this.mainRecord) sampleOne(ct); }
+    if (this._tierSampleBudget > 0) this._tierSampleBudget = Math.max(0, this._tierSampleBudget - added);
+    return added;
+  }
+  /** Lazily loads vmcore/js/dex2wasm/linear.js and compiles the hottest sampled methods (or explicit `seedMethods`). */
+  async compileHotTier(options = {}) {
+    if (this.realThreads !== null || this.runtime.methodOverrides !== null || this.runtime.debugger?.attached) return null;
+    if (this.tier === null) {
+      const { Dex2WasmTier } = await (this._tierModulePromise ??= import('./dex2wasm/linear.js?v=42ab01ec5e8e'));
+      if (this.tier === null) {
+        this.tier = new Dex2WasmTier(this, options);
+        this.tier.counts = this._tierCounts;
+      }
+    }
+    this.sampleHotRing();
+    this._tierUncompiledSamples = 0;
+    return this.tier.compileMethods(options.seedMethods ?? null, options);
+  }
   /** A host's error as env.bridge's status: a Java exception is thrown in the core; a stop of an inner run keeps its status; anything else stops the run (HOST_FAILED). */
   failed(error, t) {
     if (error instanceof JavaException || error?.name === 'JavaException') {
@@ -1546,12 +1599,30 @@ export class WasmEngine {
   }
   collectNow(reason) {
     const x = this.x, h = this.h, linker = this.linker, handles = this.handles, space = this.space, t0 = performance.now();
+    const youngAlloc = this.r32(h + GC.youngAllocated);
+    const useMinor = reason === 'run' && !this.stress && !this.stressHost && this.fixedTrigger === undefined && !this._forceFullNext
+      && this._minorStreak < 5 && this.r32(h + GC.liveObjects) >= 2048 && youngAlloc > 0 && typeof x.gc_begin_minor === 'function';
     const addresses = new Set(), visit = id => { const address = handles.addressById.get(id); if (address !== undefined) addresses.add(address); };
     let phase = 'roots';
     // the scan of JavaScript host state is its own bucket of the time breakdown, apart from the core's collector: entered once for the root walk, once per round of companions and of
     // ephemeron values (a clock read pair per round, not per companion: the per-address lookups between two companions are in it too)
     const tb = this.runtime.tb; let scanner, scanFrom = tb.enter(BUCKET.SCAN);
-    try { scanner = scanHostRoots(this.runtime, id => { if (phase === 'roots') visit(id); else { const address = handles.addressById.get(id); if (address !== undefined) x.gc_mark_root(h, address); } }); } finally { tb.leave(scanFrom); }
+    try {
+      scanner = scanHostRoots(this.runtime, id => { if (phase === 'roots') visit(id); else { const address = handles.addressById.get(id); if (address !== undefined) x.gc_mark_root(h, address); } });
+      if (useMinor) {
+        // Old exported objects are implicitly live during a minor collection and do not enter `reports`, so scan their JS companions & ephemeron values for old->young refs.
+        for (const f of space.facades.values()) {
+          scanner.scanCompanion(f);
+          if (f.fieldExtra) scanner.scan(f.fieldExtra);
+        }
+        const epMaps = this.runtime.ephemeronMaps;
+        if (epMaps) {
+          for (const map of epMaps) for (const [key, value] of map) {
+            if (typeof key === 'number' && value !== null && typeof value === 'object' && handles.addressById.has(key)) scanner.scan(value);
+          }
+        }
+      }
+    } finally { tb.leave(scanFrom); }
     const rootsMs = performance.now() - t0, rootNodes = scanner.nodes(); let companions = 0;
     for (const address of this.pins) addresses.add(address);
     this.stats.pinsAtCollection = Math.max(this.stats.pinsAtCollection, this.pins.length); this.stats.rootIds = addresses.size;
@@ -1561,7 +1632,7 @@ export class WasmEngine {
     const singles = [...addresses]; let next = 0;
     while (n < cap && next < singles.length) { u32[at + 2 * n] = singles[next++]; u32[at + 2 * n + 1] = 0; n++; }
     this.w32(h + GC.rootCount, n);
-    x.gc_begin(h);
+    if (useMinor) x.gc_begin_minor(h); else x.gc_begin(h);
     for (; next < singles.length; next++) x.gc_mark_root(h, singles[next]);
     x.gc_drain(h);
     // ephemerons: the companions of the exported records marked so far, and the values of the runtime's ephemeron maps (heap-gc.js ephemeronMap: an entry lives while the
@@ -1569,6 +1640,7 @@ export class WasmEngine {
     phase = 'companions';
     const ephemeronMaps = this.runtime.ephemeronMaps ?? new Set(), scannedValues = new Set();
     const ephemerons = () => {
+      if (useMinor) return false;   // all live ephemeron values were already scanned in the minor root pass above
       let progress = false; scanFrom = tb.enter(BUCKET.SCAN);
       try {
         for (const map of ephemeronMaps) for (const [key, value] of map) {
@@ -1587,38 +1659,53 @@ export class WasmEngine {
       if (overflow) { for (const address of handles.idByAddress.keys()) if (x.gc_is_marked(h, address)) marked.push(address); }
       else for (let i = 0; i < count; i++) marked.push(this.u32[reports + i]);
       x.gc_reports_clear(h);
-      scanFrom = tb.enter(BUCKET.SCAN);
-      try {
-        for (const address of marked) {
-          const id = handles.idByAddress.get(address), f = id === undefined ? undefined : space.facades.get(id);
-          if (f === undefined) continue;
-          this.stats.companionScans++; companions++; scanner.scanCompanion(f); if (f.fieldExtra) scanner.scan(f.fieldExtra);   // a companion of primitives only is read in place (heap-gc.js scanCompanion)
-        }
-      } finally { tb.leave(scanFrom); }
-      x.gc_drain(h);
+      if (!useMinor) {
+        scanFrom = tb.enter(BUCKET.SCAN);
+        try {
+          for (const address of marked) {
+            const id = handles.idByAddress.get(address), f = id === undefined ? undefined : space.facades.get(id);
+            if (f === undefined) continue;
+            this.stats.companionScans++; companions++; scanner.scanCompanion(f); if (f.fieldExtra) scanner.scan(f.fieldExtra);   // a companion of primitives only is read in place (heap-gc.js scanCompanion)
+          }
+        } finally { tb.leave(scanFrom); }
+        x.gc_drain(h);
+      }
     }
     const t1 = performance.now();
     const missed = (this.auditHostScan ?? (globalThis.__apkwebGcAudit === true || globalThis.process?.env?.APKWEB_GC_AUDIT === '1')) ? this.auditMarks(ephemeronMaps) : null;
     const tw = performance.now();   // the audit's walk is in neither the mark nor the sweep time
     x.gc_weak(h);
     const release = () => { const freed = this.r32(h + GC.freed) >>> 2, count = this.r32(h + GC.freedCount); for (let i = 0; i < count; i++) { const address = this.u32[freed + i]; space.release(address); this.exceptions.records.delete(address); } };
-    while (x.gc_sweep(h)) { release(); x.gc_freed_clear(h); }
+    if (useMinor) {
+      while (x.gc_sweep_minor(h)) { release(); x.gc_freed_clear(h); }
+    } else {
+      while (x.gc_sweep(h)) { release(); x.gc_freed_clear(h); }
+    }
     release(); x.gc_freed_clear(h);
     const internTab = this.r32(this.linker.hostState + HOST_STATE_INTERN_TABLE);
     if (internTab) this.u32.fill(0, internTab >>> 2, (internTab >>> 2) + INTERN_TABLE_SLOTS);
     const safeLoc = (this.linker.hostState + HOST_STATE_SAFE_LOCALES) >>> 2;
     this.u32[safeLoc] = this.u32[safeLoc + 1] = this.u32[safeLoc + 2] = this.u32[safeLoc + 3] = 0;
-    this.stats.freedObjects += this.r32(h + GC.freedObjects); this.stats.freedBytes += this.r32(h + GC.freedBytes);   // the sweep's results (gc.c sweep), for VMDebug's runtime stats (src/vm-debug-host.js)
+    const freedBytes = this.r32(h + GC.freedBytes);
+    this.stats.freedObjects += this.r32(h + GC.freedObjects); this.stats.freedBytes += freedBytes;   // the sweep's results (gc.c sweep), for VMDebug's runtime stats (src/vm-debug-host.js)
+    if (useMinor) {
+      this._minorStreak++;
+      this._forceFullNext = freedBytes * 7 < youngAlloc;   // if minor freed < ~14% of young bytes, escalate next collection to full GC
+      this.stats.minorCollections++;
+    } else {
+      this._minorStreak = 0;
+      this._forceFullNext = false;
+    }
     for (const map of ephemeronMaps) for (const key of [...map.keys()]) if (typeof key === 'number' && !handles.addressById.has(key)) map.delete(key);   // the key died: so does the entry
     const rt = this.runtime;   // an array's native address is valid only while the array is alive (as src/heap-gc.js pruneAfterMark does on the JavaScript VM)
     if (rt.nativeArrays?.size) { for (const [address, value] of [...rt.nativeArrays]) if (!value || !handles.addressById.has(value.ref)) rt.nativeArrays.delete(address); rt.nativeRanges = rt.nativeRanges.filter(range => range.value && handles.addressById.has(range.value.ref)); }
     if (this.fixedTrigger !== undefined) this.w32(h + GC.trigger, this.fixedTrigger);
     this.paceArena();
     const t2 = performance.now();
-    handles.issuedSinceCollection = 0; handles.collectAfter = Math.max(HANDLE_PACE_MIN, handles.size);   // the next one after as many new ids as survived (at least HANDLE_PACE_MIN)
+    if (!useMinor) { handles.issuedSinceCollection = 0; handles.collectAfter = Math.max(HANDLE_PACE_MIN, handles.size); }
     this.runtime.nativeCollected?.();
-    this.stats.collections++; if (reason !== 'run') this.stats.hostCollections++; this.stats.markMs += t1 - t0; this.stats.sweepMs += t2 - tw;
-    this.lastCollection = { reason, live: this.r32(h + GC.liveObjects), freed: this.r32(h + GC.freedObjects), badRefs: this.r32(h + GC.badRefs), roots: addresses.size, markMs: t1 - t0, sweepMs: t2 - tw,
+    this.stats.collections++; if (reason !== 'run' && reason !== 'run-full') this.stats.hostCollections++; this.stats.markMs += t1 - t0; this.stats.sweepMs += t2 - tw;
+    this.lastCollection = { reason, minor: useMinor, live: this.r32(h + GC.liveObjects), freed: this.r32(h + GC.freedObjects), badRefs: this.r32(h + GC.badRefs), roots: addresses.size, markMs: t1 - t0, sweepMs: t2 - tw,
       rootsMs, rootNodes, companions, companionsFlat: scanner.companionsFlat(), companionNodes: scanner.nodes() - rootNodes, ...(missed !== null ? { audited: true, auditMs: tw - t1 } : {}) };   // the host scan: the root walk, and the companions of the marked records (flat: read in place)
     { const ring = globalThis.__apkwebCollections ??= []; ring.push({ at: Math.round(t0), handles: handles.size, ...this.lastCollection }); if (ring.length > 256) ring.shift(); }   // measurement aid (scripts/validation/giant-flow.mjs, profile-launch.mjs): the last collections of this Worker
     if (missed?.length) {
@@ -1887,38 +1974,65 @@ function enumFacade() {
 let threadLocalFacadeClass = null;
 function threadLocalFacade() {
   if (threadLocalFacadeClass !== null) return threadLocalFacadeClass;
-  const setMru = (space, at, curAddr, val) => {
-    if (curAddr !== 0 && (val === null || typeof val === 'string' || (typeof val === 'object' && typeof val.ref === 'number'))) {
-      const vAddr = val === null ? 0 : space.refWord(val);
-      space.u32[(at + 8) >> 2] = curAddr;
-      space.u32[(at + 12) >> 2] = vAddr;
-      space.markCard?.(at); space.markCard?.(at + 8); if (vAddr !== 0) space.markCard?.(at + 12);
-      if (space.onReferenceStore !== null) { space.onReferenceStore(at, curAddr); if (vAddr !== 0) space.onReferenceStore(at, vAddr); }
-      return true;
+  const TL_SLOTS = 4, TL_BASE = 8, TL_STATE = 40, TL_DIRTY = 44;
+  const isStorable = val => val === null || typeof val === 'string' || (typeof val === 'object' && typeof val.ref === 'number');
+  const writeSlot = (space, at, slotIdx, curAddr, val) => {
+    const off = at + TL_BASE + (slotIdx << 3);
+    const vAddr = val === null ? 0 : space.refWord(val);
+    space.u32[off >> 2] = curAddr;
+    space.u32[(off + 4) >> 2] = vAddr;
+    space.markCard?.(at); space.markCard?.(off); if (vAddr !== 0) space.markCard?.(off + 4);
+    if (space.onReferenceStore !== null) { space.onReferenceStore(at, curAddr); if (vAddr !== 0) space.onReferenceStore(at, vAddr); }
+  };
+  const clearSlots = (space, at) => {
+    const base = (at + TL_BASE) >> 2;
+    for (let i = 0; i < TL_SLOTS * 2; i++) space.u32[base + i] = 0;
+    space.u32[(at + TL_DIRTY) >> 2] = 0;
+  };
+  const cacheInSlots = (space, at, curAddr, val) => {
+    if (curAddr === 0 || !isStorable(val)) return false;
+    let free = -1;
+    for (let i = 0; i < TL_SLOTS; i++) {
+      const th = space.u32[(at + TL_BASE + (i << 3)) >> 2];
+      if (th === curAddr) { writeSlot(space, at, i, curAddr, val); return true; }
+      if (th === 0 && free < 0) free = i;
     }
-    space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
-    return false;
+    writeSlot(space, at, free >= 0 ? free : 0, curAddr, val);
+    return true;
   };
   const flushMru = (self, space, at, state) => {
     if (state !== 4) return state;
-    const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
-    if (tAddr !== 0 && self._tlMap) {
-      const th = space.refValue(tAddr);
-      self._tlMap.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr));
+    const dirty = space.u32[(at + TL_DIRTY) >> 2];
+    if (self._tlMap) {
+      for (let i = 0; i < TL_SLOTS; i++) {
+        if (dirty !== 0 && (dirty & (1 << i)) === 0) continue;
+        const off = (at + TL_BASE + (i << 3)) >> 2;
+        const tAddr = space.u32[off], vAddr = space.u32[off + 1];
+        if (tAddr !== 0) {
+          const th = space.refValue(tAddr);
+          self._tlMap.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr));
+        }
+      }
     }
-    Atomics.store(space.i32, (at + 16) >> 2, 2);
+    space.u32[(at + TL_DIRTY) >> 2] = 0;
+    Atomics.store(space.i32, (at + TL_STATE) >> 2, 2);
     return 2;
   };
   threadLocalFacadeClass = class ThreadLocalFacade extends ObjectFacade {
     tlGet(thread) {
       const space = this.space, at = this.address;
-      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + TL_STATE) >> 2));
       if (state === 0) return undefined;
       const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
       if (state === 1) {
-        if (curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
-          const vAddr = space.u32[(at + 12) >> 2];
-          return vAddr === 0 ? null : space.refValue(vAddr);
+        if (curAddr !== 0) {
+          for (let i = 0; i < TL_SLOTS; i++) {
+            const off = (at + TL_BASE + (i << 3)) >> 2;
+            if (space.u32[off] === curAddr) {
+              const vAddr = space.u32[off + 1];
+              return vAddr === 0 ? null : space.refValue(vAddr);
+            }
+          }
         }
         return undefined;
       }
@@ -1926,46 +2040,70 @@ function threadLocalFacade() {
       const key = thread?.ref ?? thread;
       if (!map.has(key)) return undefined;
       const val = map.get(key) ?? null;
-      if (state === 2 && curAddr !== 0) setMru(space, at, curAddr, val);
+      if (state === 2 && curAddr !== 0) cacheInSlots(space, at, curAddr, val);
       return val;
     }
     tlSet(thread, value) {
       const space = this.space, at = this.address;
-      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + TL_STATE) >> 2));
       const val = value === 0 || value == null ? null : value;
       const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
-      if (state === 0 || (state === 1 && curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr)) {
-        if (setMru(space, at, curAddr, val)) { Atomics.store(space.i32, (at + 16) >> 2, 1); return; }
+      if ((state === 0 || state === 1) && curAddr !== 0 && isStorable(val)) {
+        let free = -1;
+        for (let i = 0; i < TL_SLOTS; i++) {
+          const th = space.u32[(at + TL_BASE + (i << 3)) >> 2];
+          if (th === curAddr) { writeSlot(space, at, i, curAddr, val); Atomics.store(space.i32, (at + TL_STATE) >> 2, 1); return; }
+          if (th === 0 && free < 0) free = i;
+        }
+        if (free >= 0) { writeSlot(space, at, free, curAddr, val); Atomics.store(space.i32, (at + TL_STATE) >> 2, 1); return; }
       }
       let map = this._tlMap;
       if (map === undefined) {
         map = new Map();
         if (state === 1) {
-          const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
-          if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+          for (let i = 0; i < TL_SLOTS; i++) {
+            const off = (at + TL_BASE + (i << 3)) >> 2;
+            const tAddr = space.u32[off], vAddr = space.u32[off + 1];
+            if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+          }
         }
         this._tlMap = map;
       }
       map.set(thread?.ref ?? thread, val);
       if (state !== 3) {
-        setMru(space, at, curAddr, val);
-        Atomics.store(space.i32, (at + 16) >> 2, 2);
+        if (!cacheInSlots(space, at, curAddr, val)) {
+          // uncacheable JS value for curAddr: evict any stale cached entry for curAddr so C won't serve stale value
+          if (curAddr !== 0) for (let i = 0; i < TL_SLOTS; i++) {
+            const off = (at + TL_BASE + (i << 3)) >> 2;
+            if (space.u32[off] === curAddr) { space.u32[off] = 0; space.u32[off + 1] = 0; }
+          }
+        }
+        Atomics.store(space.i32, (at + TL_STATE) >> 2, 2);
       }
     }
     tlRemove(thread) {
       const space = this.space, at = this.address;
-      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + TL_STATE) >> 2));
       if (state === 0) return;
       const curAddr = thread !== null && typeof thread === 'object' ? space.refWord(thread) : 0;
       if (state === 1) {
-        if (curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
-          Atomics.store(space.i32, (at + 16) >> 2, 0);
-          space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+        if (curAddr !== 0) {
+          let live = false;
+          for (let i = 0; i < TL_SLOTS; i++) {
+            const off = (at + TL_BASE + (i << 3)) >> 2;
+            const th = space.u32[off];
+            if (th === curAddr) { space.u32[off] = 0; space.u32[off + 1] = 0; }
+            else if (th !== 0) live = true;
+          }
+          if (!live) Atomics.store(space.i32, (at + TL_STATE) >> 2, 0);
         }
         return;
       }
-      if (state === 2 && curAddr !== 0 && space.u32[(at + 8) >> 2] === curAddr) {
-        space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      if (state === 2 && curAddr !== 0) {
+        for (let i = 0; i < TL_SLOTS; i++) {
+          const off = (at + TL_BASE + (i << 3)) >> 2;
+          if (space.u32[off] === curAddr) { space.u32[off] = 0; space.u32[off + 1] = 0; }
+        }
       }
       this._tlMap?.delete(thread?.ref ?? thread);
     }
@@ -1973,30 +2111,33 @@ function threadLocalFacade() {
   Object.defineProperty(threadLocalFacadeClass.prototype, 'threadLocalValues', {
     get() {
       const space = this.space, at = this.address;
-      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + 16) >> 2));
+      const state = flushMru(this, space, at, Atomics.load(space.i32, (at + TL_STATE) >> 2));
       if (state === 3) return this._tlMap;
       if (state === 0) return undefined;
       let map = this._tlMap;
       if (map === undefined) {
         map = new Map();
-        const tAddr = space.u32[(at + 8) >> 2], vAddr = space.u32[(at + 12) >> 2];
-        if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+        for (let i = 0; i < TL_SLOTS; i++) {
+          const off = (at + TL_BASE + (i << 3)) >> 2;
+          const tAddr = space.u32[off], vAddr = space.u32[off + 1];
+          if (tAddr !== 0) { const th = space.refValue(tAddr); map.set(th?.ref ?? th, vAddr === 0 ? null : space.refValue(vAddr)); }
+        }
         this._tlMap = map;
       }
-      Atomics.store(space.i32, (at + 16) >> 2, 3);
-      space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      Atomics.store(space.i32, (at + TL_STATE) >> 2, 3);
+      clearSlots(space, at);
       return map;
     },
     set(map) {
       const space = this.space, at = this.address;
       if (map === undefined) {
-        Atomics.store(space.i32, (at + 16) >> 2, 0);
-        space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+        Atomics.store(space.i32, (at + TL_STATE) >> 2, 0);
+        clearSlots(space, at);
         delete this._tlMap;
         return;
       }
-      Atomics.store(space.i32, (at + 16) >> 2, 3);
-      space.u32[(at + 8) >> 2] = 0; space.u32[(at + 12) >> 2] = 0;
+      Atomics.store(space.i32, (at + TL_STATE) >> 2, 3);
+      clearSlots(space, at);
       this._tlMap = map;
     },
     configurable: true,

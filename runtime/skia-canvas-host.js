@@ -1,23 +1,23 @@
-import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=a57fbd9b203c';
-import { runtimeStateMap } from './runtime-state.js?v=a57fbd9b203c';
-import {APKError} from './apk-runtime.js?v=a57fbd9b203c';
-import {getVectorGraphics,preConcatCanvasMatrix,MAX_CANVAS_COMMANDS} from './vector-native.js?v=a57fbd9b203c';
-import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=a57fbd9b203c';
-import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=a57fbd9b203c';
-import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=a57fbd9b203c';
-import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=a57fbd9b203c';
-import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=a57fbd9b203c';
-import {makeSkiaColorFilter} from './color-filter-native.js?v=a57fbd9b203c';
-import {createBitmapHost} from './bitmap-host.js?v=a57fbd9b203c';
-import { gcRoot, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=a57fbd9b203c';
-import {sha256Hex} from './sha256-sync.js?v=a57fbd9b203c';
-import {colorLongToArgb} from './color-long.js?v=a57fbd9b203c';
-import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=a57fbd9b203c';
-import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=a57fbd9b203c';
-import {renderNodeByHandle} from './rendernode-native.js?v=a57fbd9b203c';
-import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=a57fbd9b203c';
-import {BUCKET} from './time-breakdown.js?v=a57fbd9b203c';
-import { bitmapExtentProblem } from './bitmap-extent.js?v=a57fbd9b203c';
+import { addCleaner, defineCleanerKind, defineSkiaClass, defineSkiaKind, describeSkia } from './snapshot-kinds.js?v=42ab01ec5e8e';
+import { runtimeStateMap } from './runtime-state.js?v=42ab01ec5e8e';
+import {APKError} from './apk-runtime.js?v=42ab01ec5e8e';
+import {getVectorGraphics,preConcatCanvasMatrix,MAX_CANVAS_COMMANDS} from './vector-native.js?v=42ab01ec5e8e';
+import {getSolidPaint,getPaintState,pushPaintState,recordedPaint} from './paint-host.js?v=42ab01ec5e8e';
+import {createMatrixAllocationHost,getMatrixValues,disposeMatrixScratch} from './matrix-native.js?v=42ab01ec5e8e';
+import {measureSkiaRun,measureSkiaRunAdvances,measureSkiaTextBounds,drawSkiaTextRun,drawSkiaTextRunCommand,measureSkiaShapedText,disposeShapedRuns,parseFontFeatureSettings} from './skia-paragraph.js?v=42ab01ec5e8e';
+import {DEFAULT_SYSTEM_FAMILY,systemFamilyOf} from './system-fonts.js?v=42ab01ec5e8e';
+import {getRenderNodeSnapshot,getRenderNodeReadOnly,renderNodeShadowCaster,renderLightInfo,renderNodeStretchMatrix,disposeRenderNodeScratch} from './rendernode-native.js?v=42ab01ec5e8e';
+import {makeSkiaColorFilter} from './color-filter-native.js?v=42ab01ec5e8e';
+import {createBitmapHost} from './bitmap-host.js?v=42ab01ec5e8e';
+import { gcRoot, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=42ab01ec5e8e';
+import {sha256Hex} from './sha256-sync.js?v=42ab01ec5e8e';
+import {colorLongToArgb} from './color-long.js?v=42ab01ec5e8e';
+import {sfntMember,sfntAxes,sfntStyle,sfntBounds} from './sfnt.js?v=42ab01ec5e8e';
+import {GpuRasterError,bitmapRasterUsable,SHARED_MAX} from './gpu-raster.js?v=42ab01ec5e8e';
+import {renderNodeByHandle} from './rendernode-native.js?v=42ab01ec5e8e';
+import {transformPaint,transformColor,transformColorInverse,bitmapPalette,fillColorsPalette,bitmapShouldInvert,invertLightnessPixels,invertLightnessColor,nodeTransform} from './force-dark.js?v=42ab01ec5e8e';
+import {BUCKET} from './time-breakdown.js?v=42ab01ec5e8e';
+import { bitmapExtentProblem } from './bitmap-extent.js?v=42ab01ec5e8e';
 const PATH='Landroid/graphics/Path;',CANVAS='Landroid/graphics/Canvas;';
 const MAX_REPLAY_COMMANDS=262144;
 const isClosingDrawOp=op=>op==='layerEnd'||op==='reorderEnd'||op==='usageEnd';
@@ -592,8 +592,8 @@ function rasterizeSkiaCanvasTimed(runtime,backend,graphics,receiver,width,height
 // is new on every frame) skips the key for the next KEY_SKIPS rasters of that extent and is replayed without being cached: on a large screen the key alone took about a millisecond
 // per frame and never hit. The next raster after the skips computes the key again, and one hit ends the streak. The pixels are the same either way (the cache only returns the
 // raster of an identical recording); what changes is that a raster replayed while skipping is not kept for a later identical frame.
-const KEY_MISS_STREAK=3,KEY_SKIPS=12,KEY_STREAKS=runtimeStateMap('src/skia-canvas-host.js raster key streaks');
-const keyStreak=(runtime,slot)=>{let streaks=KEY_STREAKS.get(runtime);if(streaks===undefined)KEY_STREAKS.set(runtime,streaks=new Map());let streak=streaks.get(slot);if(streak===undefined){if(streaks.size>=256)streaks.clear();streaks.set(slot,streak={misses:0,skips:0});}return streak;};
+const KEY_MISS_STREAK=3,KEY_SKIPS=12,KEY_SKIPS_MAX=60,KEY_STREAKS=runtimeStateMap('src/skia-canvas-host.js raster key streaks');
+const keyStreak=(runtime,slot)=>{let streaks=KEY_STREAKS.get(runtime);if(streaks===undefined)KEY_STREAKS.set(runtime,streaks=new Map());let streak=streaks.get(slot);if(streak===undefined){if(streaks.size>=256)streaks.clear();streaks.set(slot,streak={misses:0,skips:0,skipLimit:KEY_SKIPS});}return streak;};
 function rasterizeSkiaCanvasGpu(runtime,backend,graphics,receiver,width,height,options){
  const gpu=runtime.gpuRaster,png=options.transport!=='gpu'&&options.transport!=='gpu-bitmap',cpuOptions=options.transport==='gpu-png'?(({transport,...rest})=>Object.keys(rest).length?rest:undefined)(options):{...options,transport:'rgba'};   // the CPU request this one stands for (same key as on a CPU session); png: a raster read back on the Worker (a View layer: 'gpu-png' as a PNG, 'gpu-rgba' as raw pixels), not a frame transferred as an ImageBitmap
  if(gpu?.active!=='gpu'||!gpu.engine)return rasterizeSkiaCanvas(runtime,backend,graphics,receiver,width,height,cpuOptions);
@@ -601,12 +601,12 @@ function rasterizeSkiaCanvasGpu(runtime,backend,graphics,receiver,width,height,o
  if(options.transport==='gpu-bitmap'&&!gpu.layerEngine()){gpu.apply(runtime);return rasterizeSkiaCanvas(runtime,backend,graphics,receiver,width,height,{...options,transport:'gpu-rgba'});}   // no second context for the layers: they are read back on the main one
  const stats=runtime.rasterStats??={calls:0,rasterized:0,hits:0,keyMs:0,replayMs:0,encodeMs:0};stats.calls++;
  const state=graphics.get(runtime.object(receiver).nativeCanvasHandle,'canvas');
- const streak=keyStreak(runtime,png?`p${width}x${height}`:`g${width}x${height}`),skip=streak.misses>=KEY_MISS_STREAK&&streak.skips<KEY_SKIPS;
+ const streak=keyStreak(runtime,png?`p${width}x${height}`:`g${width}x${height}`),skip=streak.misses>=KEY_MISS_STREAK&&streak.skips<streak.skipLimit;
  if(skip){streak.skips++;stats.keysSkipped=(stats.keysSkipped??0)+1;}
  const t0=performance.now();
  const body=runtime.rasterCacheDisabled||skip?null:rasterKeyBody(runtime,graphics,state,width);stats.keyMs+=performance.now()-t0;
- const cache=runtime.rasterCache??=new Map(),usable=key=>cache.has(key)&&(png||bitmapRasterUsable(runtime,cache.get(key).result)),hit=key=>{const entry=cache.get(key);cache.delete(key);cache.set(key,entry);stats.hits++;streak.misses=0;return entry;};
- if(body!==null){streak.skips=0;streak.misses++;}   // a hit below sets it back to 0
+ const cache=runtime.rasterCache??=new Map(),usable=key=>cache.has(key)&&(png||bitmapRasterUsable(runtime,cache.get(key).result)),hit=key=>{const entry=cache.get(key);cache.delete(key);cache.set(key,entry);stats.hits++;streak.misses=0;streak.skips=0;streak.skipLimit=KEY_SKIPS;return entry;};
+ if(body!==null){streak.skips=0;streak.misses++;if(streak.misses>KEY_MISS_STREAK)streak.skipLimit=Math.min(KEY_SKIPS_MAX,streak.skipLimit*2);}   // exponential backoff during sustained scrolling; a hit below resets it to 0
  if(body!==null&&(options.scale??1)<1){const {scale,...rest}=options,fullKey=rasterKeyPrefix(width,height,rest)+body;if(usable(fullKey)){stats.fullForReduced=(stats.fullForReduced??0)+1;return {...hit(fullKey).result};}}
  const key=body===null?null:rasterKeyPrefix(width,height,options)+body;
  if(key!==null&&usable(key))return {...hit(key).result};

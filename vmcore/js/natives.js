@@ -122,6 +122,8 @@ export const NATIVE_KEYS = [
   null,   // BRIDGE_NATIVES: Arrays.copyOf([Ljava/lang/Object;ILjava/lang/Class;)[Ljava/lang/Object;
   null,   // Framework native: VMRuntime.newUnpaddedArray(Ljava/lang/Class;I)Ljava/lang/Object;
   null,   // BRIDGE_NATIVES: Array.newInstance(Ljava/lang/Class;I)Ljava/lang/Object;
+  // Wave 15: boxed String valueOf fast-paths
+  null, null, null, null,
 ];
 const BRIDGE_FIRST = NATIVE_KEYS.indexOf(`${STRING}-><init>([CII)V`) + 1;   // natives.h NATIVE_BOX_VALUE_OF_B
 const IDENTITY_FIRST = NATIVE_KEYS.indexOf('Ljava/lang/Integer;->hashCode(I)I') + 1;   // natives.h NATIVE_THREAD_CURRENT
@@ -186,6 +188,7 @@ const L4_FIRST = L1_FIRST + 18;   // natives.h NATIVE_ENUM_NAME
 const W4_FIRST = L4_FIRST + 10;   // natives.h NATIVE_RANDOM_INIT_SEED
 const W14_FIRST = NATIVE_KEYS.indexOf(`${STRING}->toCharArray()[C`) + 1;   // natives.h NATIVE_STRING_INTERN
 export const NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY = W14_FIRST + 3;
+const W15_FIRST = W14_FIRST + 5;   // natives.h NATIVE_DOUBLE_VALUE_OF_STR
 export const ENUM = 'Ljava/lang/Enum;', ENUM_ORDINAL_METHOD = 'ordinal()I';
 export const RANDOM = 'Ljava/util/Random;';
 export const THREAD_LOCAL = 'Ljava/lang/ThreadLocal;';
@@ -367,6 +370,11 @@ export const BRIDGE_NATIVES = new Map([
   ['Ljava/util/Arrays;->copyOf([Ljava/lang/Object;ILjava/lang/Class;)[Ljava/lang/Object;', { id: W14_FIRST + 2 }],
   ['Ldalvik/system/VMRuntime;->newUnpaddedArray(Ljava/lang/Class;I)Ljava/lang/Object;', { id: NATIVE_VMRUNTIME_NEW_UNPADDED_ARRAY }],
   ['Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class;I)Ljava/lang/Object;', { id: W14_FIRST + 4 }],
+  // Wave 15: boxed String valueOf fast-paths
+  ['Ljava/lang/Double;->valueOf(Ljava/lang/String;)Ljava/lang/Double;', { id: W15_FIRST }],
+  ['Ljava/lang/Float;->valueOf(Ljava/lang/String;)Ljava/lang/Float;', { id: W15_FIRST + 1 }],
+  ['Ljava/lang/Integer;->valueOf(Ljava/lang/String;)Ljava/lang/Integer;', { id: W15_FIRST + 2 }],
+  ['Ljava/lang/Long;->valueOf(Ljava/lang/String;)Ljava/lang/Long;', { id: W15_FIRST + 3 }],
 ]);
 /** The String constructors the core serves (the linker rewrites calls of them to INVOKE_STRING_INIT, classes.h). */
 export const STRING_CONSTRUCTORS = new Set(NATIVE_KEYS.filter(key => key?.startsWith(`${STRING}-><init>`)));

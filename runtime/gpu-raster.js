@@ -18,7 +18,7 @@
 // WebGL context with one shared, grow-only drawing buffer and leave as ImageBitmaps the page crops onto a canvas (`{ transport: 'gpu-bitmap' }`: no read-back, no PNG; docs/INTERACTION-PERFORMANCE.md
 // section 32); a layer over SHARED_MAX is read back as raw RGBA (`gpu-rgba`). Without a page (Node, the servers) they are read back and encoded as the PNG of before (`gpu-png`).
 // What stays on the CPU even with GPU selected: Bitmap pixel reads (Bitmap.getPixel/compress, typed surfaces) and the other PNG rasters (shadows, nine-patches, text).
-import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=a57fbd9b203c';
+import { trackWebGLContext, releaseWebGLContext, freeWebGLContexts, liveWebGLContexts, lossCause, WORKER_WEBGL_CONTEXTS } from './webgl-contexts.js?v=42ab01ec5e8e';
 export const RENDERERS = Object.freeze(['cpu', 'gpu']);
 export const DEFAULT_RENDERER = 'cpu';   // what a caller that names no renderer gets (the Worker, Node, the servers): nothing of the GPU path is created
 /** The renderer of the device settings (the lab page and the player) when none was chosen: the GPU replay, which falls back to CPU by itself where WebGL is not available in the Worker. */
@@ -130,10 +130,10 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
     memory() { let cache = null; try { cache = typeof gr._getResourceCacheUsageBytes === 'function' ? gr._getResourceCacheUsageBytes() : null; } catch { cache = null; } return { drawingBufferBytes: width * height * 4, skiaCacheBytes: Number.isFinite(cache) ? cache : null, frames }; },
     /** Purges unlocked GPU textures/buffers from Skia's Ganesh resource cache while preserving active limit. */
     trim() { if (disposed || lost) return; try { gr.setResourceCacheLimitBytes?.(0); gr.setResourceCacheLimitBytes?.(resourceCacheLimitBytes); } catch { /* lost context */ } },
-    /** Pre-compiles Skia Ganesh's common GLSL shader programs (rect, rrect, stroke, image, text) on this GrDirectContext off the first-frame path. */
-    prewarm(typeface = null) {
+    /** Pre-compiles Skia Ganesh's common GLSL shader programs (rect, rrect, drrect, blur shadow, stroke, gradients, image+clip+tint, text, RuntimeEffect) on this GrDirectContext off the first-frame path. */
+    prewarm(typeface = null, { layer = false } = {}) {
       if (disposed || lost) return;
-      let target = null, paint = null, font = null, img = null, path = null, cf = null, mf = null, shader = null, layerPaint = null;
+      let target = null, paint = null, font = null, img = null, path = null, cf = null, mf = null, blurMf = null, shader = null, shader3 = null, radial = null, rtEffect = null, rtShader = null, layerPaint = null;
       try {
         target = this.begin(16, 16);
         const c = target.getCanvas();
@@ -144,7 +144,9 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
         paint.setStyle(CK.PaintStyle.Fill);
         c.drawRect4f(0, 0, 8, 8, paint);
         const rr = CK.RRectXY(CK.LTRBRect(1, 1, 14, 14), 3, 3);
+        const innerRr = CK.RRectXY(CK.LTRBRect(3, 3, 12, 12), 2, 2);
         c.drawRRect(rr, paint);
+        if (typeof c.drawDRRect === 'function') c.drawDRRect(rr, innerRr, paint);
         c.drawCircle(8, 8, 4, paint);
         c.save();
         c.clipRRect(rr, CK.ClipOp.Intersect, true);
@@ -156,13 +158,30 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
           path = pb.detachAndDelete();
           c.drawPath(path, paint);
         }
+        // Elevation shadow / blur mask filter (Material cards & sheets)
+        if (typeof CK.MaskFilter?.MakeBlur === 'function' && CK.BlurStyle?.Normal !== undefined) {
+          blurMf = CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, 3, true);
+          if (blurMf) {
+            paint.setMaskFilter(blurMf);
+            c.drawRRect(rr, paint);
+            paint.setMaskFilter(null);
+          }
+        }
         paint.setStyle(CK.PaintStyle.Stroke);
         paint.setStrokeWidth(1);
         c.drawRRect(rr, paint);
+        if (typeof c.drawLine === 'function') c.drawLine(1, 8, 15, 8, paint);
+        if (path) c.drawPath(path, paint);
         paint.setStyle(CK.PaintStyle.Fill);
         if (typeof CK.Shader?.MakeLinearGradient === 'function') {
           shader = CK.Shader.MakeLinearGradient([0, 0], [16, 16], [CK.Color4f(0, 0, 0, 1), CK.Color4f(1, 1, 1, 1)], null, CK.TileMode.Clamp);
           if (shader) { paint.setShader(shader); c.drawRect4f(0, 0, 16, 16, paint); paint.setShader(null); }
+          shader3 = CK.Shader.MakeLinearGradient([0, 0], [16, 16], [CK.Color4f(0, 0, 0, 1), CK.Color4f(0.5, 0.5, 0.5, 1), CK.Color4f(1, 1, 1, 1)], [0, 0.5, 1], CK.TileMode.Clamp);
+          if (shader3) { paint.setShader(shader3); c.drawRRect(rr, paint); paint.setShader(null); }
+        }
+        if (typeof CK.Shader?.MakeRadialGradient === 'function') {
+          radial = CK.Shader.MakeRadialGradient([8, 8], 8, [CK.Color4f(0, 0, 0, 1), CK.Color4f(0, 0, 0, 0)], null, CK.TileMode.Clamp);
+          if (radial) { paint.setShader(radial); c.drawCircle(8, 8, 6, paint); paint.setShader(null); }
         }
         if (typeof CK.ColorFilter?.MakeBlend === 'function') {
           cf = CK.ColorFilter.MakeBlend(CK.Color(0, 0, 0, 1), CK.BlendMode.SrcIn);
@@ -173,9 +192,24 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
         c.saveLayer(layerPaint);
         c.drawRect4f(2, 2, 10, 10, paint);
         c.restore();
-        if (typeface) {
+        // Material ripple RuntimeEffect pipeline warm-up (avoids first-tap SkSL+GLSL stall)
+        if (typeof CK.RuntimeEffect?.Make === 'function') {
+          rtEffect = CK.RuntimeEffect.Make('uniform float u; half4 main(float2 p){ return half4(u, 0.0, 0.0, 0.25); }');
+          if (rtEffect && typeof rtEffect.makeShader === 'function') {
+            rtShader = rtEffect.makeShader([0.5]);
+            if (rtShader) { paint.setShader(rtShader); c.drawRRect(rr, paint); paint.setShader(null); }
+          }
+        }
+        if (typeface && !layer) {
           font = new CK.Font(typeface, 12);
           c.drawText('H', 1, 12, paint, font);
+          paint.setAlphaf(0.6);
+          c.drawText('a', 6, 12, paint, font);
+          paint.setAlphaf(1);
+          c.save();
+          c.clipRRect(rr, CK.ClipOp.Intersect, true);
+          c.drawText('g', 2, 12, paint, font);
+          c.restore();
         }
         img = CK.MakeImage({ width: 2, height: 2, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Opaque, colorSpace: CK.ColorSpace.SRGB }, new Uint8Array(16), 8);
         if (img) {
@@ -183,6 +217,16 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
           c.drawImageOptions(img, 0, 0, CK.FilterMode.Linear, CK.MipmapMode.None, paint);
           c.drawImageRect(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), paint);
           c.drawImageRectOptions(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), CK.FilterMode.Linear, CK.MipmapMode.None, paint);
+          // Rounded image card / avatar (clipRRect + drawImageRectOptions)
+          c.save();
+          c.clipRRect(rr, CK.ClipOp.Intersect, true);
+          c.drawImageRectOptions(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(1, 1, 14, 14), CK.FilterMode.Linear, CK.MipmapMode.None, paint);
+          c.restore();
+          // Tinted icon (SrcIn ColorFilter + image) and semi-transparent image
+          if (cf) { paint.setColorFilter(cf); c.drawImageRectOptions(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), CK.FilterMode.Linear, CK.MipmapMode.None, paint); paint.setColorFilter(null); }
+          paint.setAlphaf(0.5);
+          c.drawImageRectOptions(img, CK.LTRBRect(0, 0, 2, 2), CK.LTRBRect(0, 0, 8, 8), CK.FilterMode.Linear, CK.MipmapMode.None, paint);
+          paint.setAlphaf(1);
           if (typeof CK.ColorFilter?.MakeMatrix === 'function') {
             mf = CK.ColorFilter.MakeMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
             if (mf) { paint.setColorFilter(mf); c.drawImage(img, 0, 0, paint); paint.setColorFilter(null); }
@@ -194,6 +238,11 @@ export function createWebGLRasterEngine(CK, { createCanvas = null, resourceCache
         try { img?.delete(); } catch {}
         try { font?.delete(); } catch {}
         try { layerPaint?.delete(); } catch {}
+        try { rtShader?.delete(); } catch {}
+        try { rtEffect?.delete(); } catch {}
+        try { radial?.delete(); } catch {}
+        try { shader3?.delete(); } catch {}
+        try { blurMf?.delete(); } catch {}
         try { mf?.delete(); } catch {}
         try { cf?.delete(); } catch {}
         try { shader?.delete(); } catch {}

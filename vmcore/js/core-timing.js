@@ -4,7 +4,7 @@
 //  - A bridged crossing (the env.bridge import) is counted. One crossing in TIME_SAMPLE_CROSSINGS reads the clock at its entry and exit: what it took, minus what the bucket stack charged to
 //    other buckets inside it (the host call's own time, timed by TimeBreakdown.callBegin/callEnd), is the glue of that crossing. The mean glue times the crossings counted is the glue
 //    time the core bucket holds (TimeBreakdown.derive), so the default path reads the clock for 1 crossing in 32 (and the host call of each, and 1 call in 32 of each call site), not for every call. In precise mode (the survey flag) every crossing is timed.
-import { BUCKET, TIME_SAMPLE_CROSSINGS, measurementOverhead, overheadNow, clockNow } from '../../runtime/time-breakdown.js?v=a57fbd9b203c';
+import { BUCKET, TIME_SAMPLE_CROSSINGS, measurementOverhead, overheadNow, clockNow } from '../../runtime/time-breakdown.js?v=42ab01ec5e8e';
 
 const RUNS = ['run', 'run_nested', 'resume', 'resume_host'];
 const GAP = TIME_SAMPLE_CROSSINGS / 2;   // the next sampled crossing is GAP + (0..GAP-1) crossings away (mean TIME_SAMPLE_CROSSINGS - 0.5): jittered, so a loop of fixed length cannot alias with the sampling
@@ -26,7 +26,7 @@ export function timedExports(exports, tb) {
 /** env.bridge with the crossing count and the sampled glue measurement. */
 export function timedBridge(tb, bridge) {
   let countdown = GAP, seed = 0x9e3779b9;
-  const timer = setTimeout(measurementOverhead, 3000); timer?.unref?.();   // the calibration of what the measurement costs, once, after launch settles (until then estimates stand in)
+  // Calibration (measurementOverhead) runs lazily on demand when diagnostic summaries are formatted (src/time-breakdown.js), avoiding a 33 ms busy-spin 3 s after launch.
   return (methodId, call, thread) => {
     ++tb.crossings;
     if (--countdown > 0 && tb.precise !== true) return bridge(methodId, call, thread);

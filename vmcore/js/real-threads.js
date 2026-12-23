@@ -76,7 +76,7 @@ export class RealThreadPool {
   /** Spawns all Core Workers and waits until each instantiated core.wasm over the shared memory. */
   async start() {
     const engine = this.engine, ts = engine.threads.ts, ownerRecord = engine.mainRecord, argsOffset = engine.argsOffset;
-    const url = new URL('./real-thread-worker.js?v=a57fbd9b203c', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
+    const url = new URL('./real-thread-worker.js?v=42ab01ec5e8e', import.meta.url);   // BUILD_REAL_THREAD_WORKER_URL
     const nodeWorkers = this.env === 'node' ? nodeModule('node:worker_threads') : null;
     Atomics.store(this.ctrl, CTRL_OWNER_NOTIFY, 1);
     // Tell core.wasm (interp.c execute()) that parallel Workers are active so every thread uses atomic lock words, acquire/release loads, and stop-the-world checks.
@@ -258,8 +258,10 @@ export class RealThreadPool {
         result = 0;
       } else if (op === OP_COLLECT) {
         this.stats.collects++;
-        if (a1 !== 0) result = this.engine.makeRoomForRun() ? 0 : 1;
-        else { this.engine.collect('run'); result = 0; }
+        if (a1 !== 0) {
+          if (this.engine.lastCollection?.minor) { this.engine.collect('run-full'); result = 0; }
+          else result = this.engine.makeRoomForRun() ? 0 : 1;
+        } else { this.engine.collect('run'); result = 0; }
       }
     } catch (error) {
       const vmThread = op === OP_BRIDGE ? this.threadByRecord(a2) : this.threadByRecord(a0);

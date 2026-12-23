@@ -1,6 +1,6 @@
-import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
-import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=a57fbd9b203c';
-import { closure, defineClosureKind } from './snapshot-kinds.js?v=a57fbd9b203c';
+import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
+import { gcRoot, GC_ROOTS, ephemeronMap } from './heap-gc.js?v=42ab01ec5e8e';
+import { closure, defineClosureKind } from './snapshot-kinds.js?v=42ab01ec5e8e';
 
 const VIEW='Landroid/view/View;', CHOREOGRAPHER='Landroid/view/Choreographer;', TOKEN='Lapkweb/bridge/WindowToken;',DISPLAY='Landroid/view/Display;';
 const RUNNABLE='Ljava/lang/Runnable;', CALLBACK='Landroid/view/Choreographer$FrameCallback;';
@@ -25,7 +25,10 @@ defineClosureKind('window view callback',(runtime,{callback})=>()=>{runtime.reco
 export function createViewWindowHost(platform){
  // Choreographer.sFrameDelay is a legacy animation setting, not the VSYNC interval.
  // The host's state is one object (`state`, on the host), so that a snapshot sees it (docs/SNAPSHOT-RESTORE.md stage 4): what a closure's own variables held is invisible to any walk.
- const frameInterval=1000/60, pendingViews=gcRoot(new Map()), pendingFrames=gcRoot([]), tokens=gcRoot(new Map());const S={legacyFrameDelay:10n,framesRun:0,traversalsRun:0,callbacksRun:0,display:null,choreographer:null,handler:null,frameTime:null,lastFrameMs:0,currentPhase:-1,pendingViewCount:0,focusDepth:0,inTouchMode:true,focusQueryNodes:0};
+ let frameInterval=1000/60, vsyncPhase=0, vsyncLocked=false;
+ const nextVsync=(afterMs)=>{ if(!vsyncLocked)return Math.ceil((afterMs+0.000001)/frameInterval)*frameInterval; const k=Math.ceil((afterMs-vsyncPhase+0.000001)/frameInterval); return vsyncPhase+k*frameInterval; };
+ const latestVsync=(nowMs)=>{ if(!vsyncLocked)return Math.floor(nowMs/frameInterval)*frameInterval; const k=Math.floor((nowMs-vsyncPhase)/frameInterval); return vsyncPhase+k*frameInterval; };
+ const pendingViews=gcRoot(new Map()), pendingFrames=gcRoot([]), tokens=gcRoot(new Map());const S={legacyFrameDelay:10n,framesRun:0,traversalsRun:0,callbacksRun:0,display:null,choreographer:null,handler:null,frameTime:null,lastFrameMs:0,currentPhase:-1,pendingViewCount:0,focusDepth:0,inTouchMode:true,focusQueryNodes:0};
  const focusedWindows=gcRoot(new Map()),focusQueryStack=new Set(); /* config_defaultInTouchMode is true on a touchscreen device: a window starts in touch mode and leaves it on a key press */
  const rootOf=(runtime,receiver)=>{let current=receiver;const seen=new Set();while(runtime.object(current).parent){if(seen.has(current.ref)||seen.size>=4096)error('Cyclic/excessive View window hierarchy');seen.add(current.ref);current=runtime.object(current).parent;}return current;};
  const frameOf=(runtime,receiver)=>{const root=rootOf(runtime,receiver);const context=runtime.object(receiver).context;return platform.allFrames().find(frame=>same(frame.root,root)||frame.window&&same(runtime.object(frame.window).decor,root)||same(frame.activity,context))||null;};
@@ -72,7 +75,7 @@ export function createViewWindowHost(platform){
   if(nullish(callback))runtime.throwJava('Ljava/lang/NullPointerException;','View.post requires Runnable');runtime.object(callback);
   const record={receiver,callback,delay:Math.max(0,Number(delay)),onAnimation};if(!Number.isFinite(record.delay)||record.delay>2147483647)error('View callback delay exceeds web clock range');
   if(!isAttached(runtime,receiver)){const list=pendingViews.get(receiver.ref)??[];if(S.pendingViewCount>=1024)error('Aggregate detached View callback queue exceeds1024');list.push(record);S.pendingViewCount++;pendingViews.set(receiver.ref,list);return;}
-  const now=platform.clock.now(),when=onAnimation?Math.ceil((Math.max(now,S.lastFrameMs)+record.delay+0.000001)/frameInterval)*frameInterval:now+record.delay;
+  const now=platform.clock.now(),when=onAnimation?nextVsync(Math.max(now,S.lastFrameMs)+record.delay):now+record.delay;
   schedule(runtime,when,closure(runtime,'window view callback',{callback}),{windowCallback:record,roots:[callback]});
  };
  const ensureFrameEvent=(runtime,when)=>{
@@ -82,7 +85,7 @@ export function createViewWindowHost(platform){
  };
  // one frame of the 60 Hz clock: the frame event's body (a Message of the main queue, made again from its `when` by a restored process)
  const runFrame=(runtime,when)=>{
-   const vsync=Math.max(when,Math.floor(platform.clock.now()/frameInterval)*frameInterval);/* Choreographer skips frames it was too late for: the frame time is the latest vsync not after now */platform.framesSkipped=(platform.framesSkipped??0)+Math.max(0,Math.round((vsync-when)/frameInterval));/* vsyncs this frame was too late for */if(S.lastFrameMs>0&&vsync-S.lastFrameMs<frameInterval*1.5)platform.framesConsecutive=(platform.framesConsecutive??0)+1;/* frames one vsync after the previous: the animation ran at the full rate there */S.lastFrameMs=vsync;platform.lastFrameMs=vsync;S.frameTime=BigInt(Math.round(vsync*1000000));runtime.record(`FRAME ${S.frameTime} [explicit60HzwebVMclock]`);S.framesRun++;
+   const vsync=Math.max(when,latestVsync(platform.clock.now()));/* Choreographer skips frames it was too late for: the frame time is the latest vsync not after now */platform.framesSkipped=(platform.framesSkipped??0)+Math.max(0,Math.round((vsync-when)/frameInterval));/* vsyncs this frame was too late for */if(S.lastFrameMs>0&&vsync-S.lastFrameMs<frameInterval*1.5)platform.framesConsecutive=(platform.framesConsecutive??0)+1;/* frames one vsync after the previous: the animation ran at the full rate there */S.lastFrameMs=vsync;platform.lastFrameMs=vsync;S.frameTime=BigInt(Math.round(vsync*1000000));runtime.record(`FRAME ${S.frameTime} [explicit60HzwebVMclock]`);S.framesRun++;
    let animationClockLocked=false;
    const animationClock=(name,parameters,values)=>runtime.dispatch({owner:'Landroid/view/animation/AnimationUtils;',name,parameters,result:'V',signature:`(${parameters.join('')})V`},runtime.argumentWords(parameters,values),'static');
    try{if(runtime.dex.bootClasses?.has('Landroid/view/animation/AnimationUtils;')){animationClock('lockAnimationClock',['J'],[S.frameTime/1000000n]);animationClockLocked=true;}for(S.currentPhase=0;S.currentPhase<=4;S.currentPhase++){const due=pendingFrames.filter(x=>x.when<=when&&x.phase===S.currentPhase);for(const item of due)pendingFrames.splice(pendingFrames.indexOf(item),1);
@@ -97,14 +100,26 @@ export function createViewWindowHost(platform){
   const amount=Math.max(0,Number(delay));if(!Number.isFinite(amount)||amount>2147483647)error('Frame delay exceeds web clock range');
   if(pendingFrames.length>=1024)error('Frame callback limit exceeded');
   const now=platform.clock.now(),sameFrame=S.frameTime!==null&&runnable&&phase>S.currentPhase&&amount===0;
-  const when=sameFrame?S.lastFrameMs:Math.ceil((Math.max(now,S.lastFrameMs)+amount+0.000001)/frameInterval)*frameInterval;
+  const when=sameFrame?S.lastFrameMs:nextVsync(Math.max(now,S.lastFrameMs)+amount);
   const entry={callback,token,runnable,phase,when};pendingFrames.push(entry);
   if(sameFrame)return;
   ensureFrameEvent(runtime,when);
  };
  /** A JS callback run in the next frame's traversal phase (RenderThread animators): `fn(runtime, frameTimeMs)`. */
- const planJsFrame=(runtime,fn,phase=3)=>{ if(pendingFrames.length>=1024)error('Frame callback limit exceeded'); const when=Math.ceil((Math.max(platform.clock.now(),S.lastFrameMs)+0.000001)/frameInterval)*frameInterval; pendingFrames.push({js:fn,callback:null,token:null,runnable:false,phase,when}); ensureFrameEvent(runtime,when); };
- return { runFrame, planJsFrame, noteTraversalCommitted: () => { S.traversalsRun = (S.traversalsRun || 0) + 1; }, framesPending: () => pendingFrames.length, frameState: () => ({ framesRun: S.framesRun, traversalsRun: S.traversalsRun || 0, framesCommitted: S.framesRun + (S.traversalsRun || 0), callbacksRun: S.callbacksRun, pendingFrames: pendingFrames.length, nextFrameAt: pendingFrames.reduce((min, x) => Math.min(min, x.when), Infinity), lastFrameMs: S.lastFrameMs, detachedCallbacks: S.pendingViewCount }), state: Object.assign(S, { pendingViews, pendingFrames, tokens, focusedWindows }), [GC_ROOTS](visit) { visit(S.display); visit(S.choreographer); visit(S.handler); },
+ const planJsFrame=(runtime,fn,phase=3)=>{ if(pendingFrames.length>=1024)error('Frame callback limit exceeded'); const when=nextVsync(Math.max(platform.clock.now(),S.lastFrameMs)); pendingFrames.push({js:fn,callback:null,token:null,runnable:false,phase,when}); ensureFrameEvent(runtime,when); };
+ /** Phase-locks Choreographer to the page's real requestAnimationFrame vsync and display refresh interval (no-op when not called, preserving deterministic 60 Hz clocks in tests). */
+ const syncVsync=(vsyncAtEpochMs,refreshMs)=>{
+  if(Number.isFinite(refreshMs)&&refreshMs>=6.5&&refreshMs<=20)frameInterval=refreshMs;
+  if(Number.isFinite(vsyncAtEpochMs)){
+   const nowEpoch=(globalThis.performance?.timeOrigin??0)+(globalThis.performance?.now?.()??0);
+   const nowClock=platform.clock.now();
+   // Target ~2 ms ahead of the display's rAF so frames arrive right before composite rather than beating against it.
+   const rawPhase=((vsyncAtEpochMs-nowEpoch)+nowClock-2)%frameInterval;
+   vsyncPhase=rawPhase<0?rawPhase+frameInterval:rawPhase;
+   vsyncLocked=true;
+  }
+ };
+ return { runFrame, planJsFrame, syncVsync, noteTraversalCommitted: () => { S.traversalsRun = (S.traversalsRun || 0) + 1; }, framesPending: () => pendingFrames.length, frameState: () => ({ framesRun: S.framesRun, traversalsRun: S.traversalsRun || 0, framesCommitted: S.framesRun + (S.traversalsRun || 0), callbacksRun: S.callbacksRun, pendingFrames: pendingFrames.length, nextFrameAt: pendingFrames.reduce((min, x) => Math.min(min, x.when), Infinity), lastFrameMs: S.lastFrameMs, detachedCallbacks: S.pendingViewCount, frameInterval }), state: Object.assign(S, { pendingViews, pendingFrames, tokens, focusedWindows }), [GC_ROOTS](visit) { visit(S.display); visit(S.choreographer); visit(S.handler); },
   supports:key=>keys.has(key),
   interfaces:type=>type===TOKEN?['Landroid/os/IBinder;']:[],
   parent:type=>type===TOKEN||type===DISPLAY?'Ljava/lang/Object;':null,
@@ -123,7 +138,7 @@ export function createViewWindowHost(platform){
     if(name==='setFrameDelay'){S.legacyFrameDelay=BigInt.asIntN(64,BigInt(args[0]));return;}
     if(name==='getInstance')return S.choreographer??=runtime.makeObject(CHOREOGRAPHER);
     runtime.object(receiver);
-    if(name==='getFrameIntervalNanos')return 16666667n;
+    if(name==='getFrameIntervalNanos')return BigInt(Math.round(frameInterval*1000000));
     if(name==='getFrameTimeNanos'||name==='getFrameTime'){if(S.frameTime===null)runtime.throwJava('Ljava/lang/IllegalStateException;','Must only be called as part of a frame callback');return name==='getFrameTime'?S.frameTime/1000000n:S.frameTime;}
     if(name==='removeFrameCallback'){for(let i=pendingFrames.length-1;i>=0;i--)if(!pendingFrames[i].runnable&&same(pendingFrames[i].callback,args[1]))pendingFrames.splice(i,1);return;}
     if(name==='removeCallbacks'){const phase=args[1];if(phase<0||phase>4)runtime.throwJava('Ljava/lang/IllegalArgumentException;','Invalid callback phase');for(let i=pendingFrames.length-1;i>=0;i--){const item=pendingFrames[i];if(item.runnable&&item.phase===phase&&(nullish(args[2])||same(item.callback,args[2]))&&(nullish(args[3])||same(item.token,args[3])||item.token===args[3]))pendingFrames.splice(i,1);}return;}

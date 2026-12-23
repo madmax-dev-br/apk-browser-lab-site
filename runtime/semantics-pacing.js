@@ -17,15 +17,15 @@
 export const RATIO = 8, MAX_GAP_MS = 400, MOTION_GAP_MS = 200, LATE_OK_MS = 6, DEFER_MAX_MS = 200;
 export class SemanticsPacer {
   constructor(now = () => performance.now()) { this.now = now; this.cost = 0; this.at = -Infinity; this.stale = false; }
-  gap(motion = false) { return Math.min(MAX_GAP_MS, Math.max(motion ? MOTION_GAP_MS : 0, RATIO * this.cost)); }
+  gap(motion = false, motionGapMs = MOTION_GAP_MS) { return Math.min(Math.max(MAX_GAP_MS, motion ? motionGapMs : 0), Math.max(motion ? motionGapMs : 0, RATIO * this.cost)); }
   /** Milliseconds until a fresh tree is due (0 when it is due now or has never been taken). */
-  wait(motion = false) { return this.at === -Infinity ? 0 : Math.max(0, this.at + this.gap(motion) - this.now()); }
+  wait(motion = false, motionGapMs = MOTION_GAP_MS) { return this.at === -Infinity ? 0 : Math.max(0, this.at + this.gap(motion, motionGapMs) - this.now()); }
   /** Milliseconds a due walk still waits because it would overrun the next main-thread event (`room` ms away); 0 when it has room, none is scheduled, or it has waited DEFER_MAX_MS. */
-  deferral(motion = false, room = Infinity) { return this.at === -Infinity || room === null || this.cost <= room + LATE_OK_MS ? 0 : Math.max(0, this.at + this.gap(motion) + DEFER_MAX_MS - this.now()); }
+  deferral(motion = false, room = Infinity, motionGapMs = MOTION_GAP_MS) { return this.at === -Infinity || room === null || this.cost <= room + LATE_OK_MS ? 0 : Math.max(0, this.at + this.gap(motion, motionGapMs) + DEFER_MAX_MS - this.now()); }
   /** True when the tree of this scheduled event must be fresh (`motion`: the screen is moving, see MOTION_GAP_MS; `room`: ms until the next main-thread event, see DEFER_MAX_MS); otherwise the caller reuses the last one and the pacer remembers that a refresh is owed. */
-  take(motion = false, room = Infinity) { if (this.wait(motion) <= 0 && this.deferral(motion, room) <= 0) return true; this.stale = true; return false; }
+  take(motion = false, room = Infinity, motionGapMs = MOTION_GAP_MS) { if (this.wait(motion, motionGapMs) <= 0 && this.deferral(motion, room, motionGapMs) <= 0) return true; this.stale = true; return false; }
   /** A walk of the tree finished (any reason): its cost sets the next gap and nothing is owed. */
   taken(startedAt) { const end = this.now(); this.cost = end - startedAt; this.at = end; this.stale = false; }
   /** Milliseconds until a refresh is owed and due, or null when nothing is owed. */
-  refreshDelay(motion = false, room = Infinity) { if (!this.stale) return null; const wait = this.wait(motion); return wait > 0 ? wait : this.deferral(motion, room); }
+  refreshDelay(motion = false, room = Infinity, motionGapMs = MOTION_GAP_MS) { if (!this.stale) return null; const wait = this.wait(motion, motionGapMs); return wait > 0 ? wait : this.deferral(motion, room, motionGapMs); }
 }

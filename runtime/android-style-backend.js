@@ -1,9 +1,9 @@
-import {prepareCpuAnimatedVector} from './animated-vector-native.js?v=a57fbd9b203c';
-import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
-import { ephemeronMap } from './heap-gc.js?v=a57fbd9b203c';
-import { hasNinePatchChunk } from './ninepatch-drawable-host.js?v=a57fbd9b203c';
-import { sniffMime } from './bitmap-codec-host.js?v=a57fbd9b203c';
-import { XML_ATTRIBUTE_GETTERS, XML_ATTRIBUTE_ENUMS } from './xml-attribute-readers.js?v=a57fbd9b203c';
+import {prepareCpuAnimatedVector} from './animated-vector-native.js?v=42ab01ec5e8e';
+import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
+import { ephemeronMap } from './heap-gc.js?v=42ab01ec5e8e';
+import { hasNinePatchChunk } from './ninepatch-drawable-host.js?v=42ab01ec5e8e';
+import { sniffMime } from './bitmap-codec-host.js?v=42ab01ec5e8e';
+import { XML_ATTRIBUTE_GETTERS, XML_ATTRIBUTE_ENUMS } from './xml-attribute-readers.js?v=42ab01ec5e8e';
 const RESOURCES = 'Landroid/content/res/Resources;', THEME = 'Landroid/content/res/Resources$Theme;', TYPED_ARRAY = 'Landroid/content/res/TypedArray;', ASSETS = 'Landroid/content/res/AssetManager;', XML = 'Landroid/content/res/XmlBlock$Parser;';
 const VALUE = 'Landroid/util/TypedValue;';
 const NO_DRAWABLE = Symbol('no drawable');   // loadFileDrawable: a file that is neither XML nor an image (Resources.getDrawable answers null)

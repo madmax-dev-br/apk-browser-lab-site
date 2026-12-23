@@ -1,9 +1,9 @@
 // The APK's ZIP container (central directory, bounded entry expansion with CRC checks), apart from the loader so the page can open an archive (an App Bundle's
 // base module, src/aab-bundle.js) without loading the VM. src/apk-loader.js re-exports it. Imports only the light ZIP helpers and APKError.
-import { APKError } from './apk-error.js?v=a57fbd9b203c';
-import { BinaryReader } from './binary-reader.js?v=a57fbd9b203c';
-import { inflateRaw } from './inflate.js?v=a57fbd9b203c';
-import { crc32, inflateEntry } from './zip-entry.js?v=a57fbd9b203c';
+import { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { BinaryReader } from './binary-reader.js?v=42ab01ec5e8e';
+import { inflateRaw } from './inflate.js?v=42ab01ec5e8e';
+import { crc32, inflateEntry } from './zip-entry.js?v=42ab01ec5e8e';
 
 const fail = message => { throw new APKError(message); };
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -83,7 +83,12 @@ export class APKArchive {
         this.prefetched.delete(name);
         data = ahead.ready.bytes; crc = ahead.ready.crc;
       } else {
-        try { data = inflateRaw(compressed, e.size); } catch (error) { fail(`Unable to decompress ${name}: ${error.message}`); }
+        const wasmRes = this.syncInflater ? this.syncInflater(compressed, e.size) : null;
+        if (wasmRes) {
+          data = wasmRes.bytes; crc = wasmRes.crc;
+        } else {
+          try { data = inflateRaw(compressed, e.size); } catch (error) { fail(`Unable to decompress ${name}: ${error.message}`); }
+        }
       }
     }
     if (data.length !== e.size || (crc ?? crc32(data)) !== e.crc) fail(`APK entry size/CRC mismatch: ${name}`);

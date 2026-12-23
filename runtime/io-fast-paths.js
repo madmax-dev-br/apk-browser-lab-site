@@ -1,4 +1,4 @@
-import { currentThread } from './interpreter.js?v=a57fbd9b203c';
+import { currentThread } from './interpreter.js?v=42ab01ec5e8e';
 
 /**
  * Host fast paths for three small framework methods that sit on every file read and write (FileInputStream/FileOutputStream/RandomAccessFile -> IoBridge -> BlockGuardOs): a tiny libcore

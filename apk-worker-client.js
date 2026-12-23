@@ -1,10 +1,10 @@
-import { createWebAudioPlayer } from './web-audio-player.js?v=a57fbd9b203c';
-import { createRasterReceiver } from './raster-cache.js?v=a57fbd9b203c';
-import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=a57fbd9b203c';
-import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=a57fbd9b203c';
+import { createWebAudioPlayer } from './web-audio-player.js?v=42ab01ec5e8e';
+import { createRasterReceiver } from './raster-cache.js?v=42ab01ec5e8e';
+import { sanitizePower, DEFAULT_POWER } from './plugin-power.js?v=42ab01ec5e8e';
+import { createDebugChannelBuffer, sendDebugCommand } from './debug-channel.js?v=42ab01ec5e8e';
 const INPUT_SIGNAL_TYPES = new Set(['pointer', 'click', 'press', 'input', 'check', 'scroll', 'scrollby', 'compose-action', 'ime', 'focus', 'action-item', 'back']);
 export class APKWorkerClient {
-  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=a57fbd9b203c', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
+  constructor({ workerURL = new URL('./runtime/apk-worker-boot.js?v=42ab01ec5e8e', import.meta.url), workerFactory, loadTimeoutMs = 120000, eventTimeoutMs = 45000 } = {}) {
     this.workerURL = workerURL;
     this.customFactory = typeof workerFactory === 'function';
     this.workerFactory = workerFactory || ((url) => {
@@ -133,7 +133,10 @@ export class APKWorkerClient {
   }
   async load(buffer, { onProgress, arm64Native = false, arm64Translate = true, glesCpu = false, hardwareWindow = true, schedulingOf25 = false, prepareFromLastRun = true, nativeVersionMismatch = false, device = null, frameworkDex = null, frameworkResources = null, resourceConfigBytes = null, resourceConfigMetadata = null, tolerateMissing = 'off', strictCrash = false, keepData = true, clearData = false, storageDb = null, webview = true, memoryMiB = 0, methodOverrides = [], ignoredActivities = [], endpointMocks = [], eventSeconds = 0, permissions = null, adsConfig = null, motionRaster = true, rasterScale = undefined, rasterNavigation = false, rasterSettled = 1, logcatStreaming = false, renderer = 'cpu', headlessRender = false, engine = 'js', coreMemory = null, realThreads = false, microg = false, microgServices = null, customIdentity = null, textScale = 1, loadImage = false } = {}) {
     this.cancel(null, { keepFresh: true }); this.rasters.reset(); this.apiGaps = null; this.apiGapWaiters = null; this.fresh = false;   // a Worker started by prewarm() that has run nothing yet is kept: its assets are loading or loaded
-    const response = await this.request('load', { buffer, nativeVersionMismatch: nativeVersionMismatch === true, device, frameworkDex, frameworkResources, resourceConfigBytes, resourceConfigMetadata, tolerateMissing, strictCrash, keepData, clearData, storageDb: typeof storageDb === 'string' && storageDb ? storageDb : null, webview, memoryMiB, methodOverrides, ignoredActivities, endpointMocks, eventSeconds, permissions, adsConfig: adsConfig && typeof adsConfig === 'object' ? adsConfig : null, motionRaster, rasterScale, rasterNavigation, rasterSettled, logcatStreaming, renderer: renderer === 'gpu' ? 'gpu' : 'cpu', headlessRender: headlessRender === true, engine: engine === 'wasm' ? 'wasm' : 'js', coreMemory, realThreads: realThreads === true, arm64Native: arm64Native === true, arm64Translate: arm64Translate !== false, glesCpu: glesCpu === true, hardwareWindow: hardwareWindow !== false, schedulingOf25: schedulingOf25 === true, prepareFromLastRun: prepareFromLastRun !== false, microg: microg === true, microgServices: microgServices && typeof microgServices === 'object' ? { ...microgServices } : null, customIdentity: customIdentity && typeof customIdentity === 'object' ? { ...customIdentity } : null, textScale: [1, 2, 3, 4].includes(textScale) ? textScale : 1, loadImage: loadImage === true }, { onProgress, timeoutMs: this.loadTimeoutMs, transfer: [buffer, ...(frameworkDex ? [frameworkDex] : []), ...(resourceConfigBytes ? [resourceConfigBytes] : [])] });
+    const isBlob = typeof Blob !== 'undefined' && buffer instanceof Blob;
+    const payloadInput = isBlob ? { file: buffer } : { buffer };
+    const transfer = [...(!isBlob && buffer instanceof ArrayBuffer ? [buffer] : []), ...(frameworkDex ? [frameworkDex] : []), ...(resourceConfigBytes ? [resourceConfigBytes] : [])];
+    const response = await this.request('load', { ...payloadInput, nativeVersionMismatch: nativeVersionMismatch === true, device, frameworkDex, frameworkResources, resourceConfigBytes, resourceConfigMetadata, tolerateMissing, strictCrash, keepData, clearData, storageDb: typeof storageDb === 'string' && storageDb ? storageDb : null, webview, memoryMiB, methodOverrides, ignoredActivities, endpointMocks, eventSeconds, permissions, adsConfig: adsConfig && typeof adsConfig === 'object' ? adsConfig : null, motionRaster, rasterScale, rasterNavigation, rasterSettled, logcatStreaming, renderer: renderer === 'gpu' ? 'gpu' : 'cpu', headlessRender: headlessRender === true, engine: engine === 'wasm' ? 'wasm' : 'js', coreMemory, realThreads: realThreads === true, arm64Native: arm64Native === true, arm64Translate: arm64Translate !== false, glesCpu: glesCpu === true, hardwareWindow: hardwareWindow !== false, schedulingOf25: schedulingOf25 === true, prepareFromLastRun: prepareFromLastRun !== false, microg: microg === true, microgServices: microgServices && typeof microgServices === 'object' ? { ...microgServices } : null, customIdentity: customIdentity && typeof customIdentity === 'object' ? { ...customIdentity } : null, textScale: [1, 2, 3, 4].includes(textScale) ? textScale : 1, loadImage: loadImage === true }, { onProgress, timeoutMs: this.loadTimeoutMs, transfer });
     this.appData = response.appData ?? null; this.microgData = response.microgData ?? null; this.renderer = response.renderer ?? null; this.realThreads = response.realThreads ?? null; this.adsState = response.adsState ?? null;
     return { inventory: response.inventory, appData: this.appData, microgData: this.microgData, renderer: this.renderer, realThreads: this.realThreads, adsState: this.adsState };
   }
@@ -161,7 +164,7 @@ export class APKWorkerClient {
       if (first) { try { this.worker.postMessage({ type: 'api-gaps-request' }); } catch { /* the Worker is gone */ } }
     });
   }
-  ackFrame(seq) { try { this.worker?.postMessage({ type: 'frame-ack', seq }); } catch { /* the Worker is gone */ } }
+  ackFrame(seq, vsync = null) { try { this.worker?.postMessage(vsync ? { type: 'frame-ack', seq, vsync } : { type: 'frame-ack', seq }); } catch { /* the Worker is gone */ } }
   /** A request answered from the Worker's message loop between two VM events, outside the one-operation slot (method overrides, permission state): resolves with the reply, rejects when there is no Worker or it stays silent. */
   sideCall(type, payload = {}, timeoutMs = 8000) {
     if (!this.worker) return Promise.reject(new Error('No APK is loaded in the VM.'));

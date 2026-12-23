@@ -2,7 +2,7 @@ export const CA_CERTIFICATES_SOURCE = Object.freeze({"project":"platform/system/
 let _p = null;
 const _l = () => {
   if (_p) return _p;
-  const u = new URL("./data/ca-certificates.json?v=a57fbd9b203c", import.meta.url).href;
+  const u = new URL("./data/ca-certificates.json?v=42ab01ec5e8e", import.meta.url).href;
   const hit = globalThis.__apkDataCache?.get(u);
   if (hit !== undefined) { globalThis.__apkDataCache.delete(u); return (_p = typeof hit === 'string' ? JSON.parse(hit) : hit); }
   const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null);

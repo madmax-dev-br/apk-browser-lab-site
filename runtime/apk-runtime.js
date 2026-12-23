@@ -1,47 +1,47 @@
-import { procFdFile } from './libcore-io-native.js?v=a57fbd9b203c';
-import { snapshotSymbol } from './snapshot-kinds.js?v=a57fbd9b203c';
-import { runtimeStateMap } from './runtime-state.js?v=a57fbd9b203c';
-import STATIC_SHIMS from './shim-static-methods.js?v=a57fbd9b203c';
-import { VMClock } from './vm-clock.js?v=a57fbd9b203c';
-import { hookCall, RUN_BODY } from './method-overrides.js?v=a57fbd9b203c';
-import { OperationMonitor } from './operation-monitor.js?v=a57fbd9b203c';
-import { ExecutionProfile } from './execution-profile.js?v=a57fbd9b203c';
-import { SamplingProfiler } from './sampling-profiler.js?v=a57fbd9b203c';
-import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=a57fbd9b203c';
-import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=a57fbd9b203c';
-import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=a57fbd9b203c';
-import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=a57fbd9b203c';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=a57fbd9b203c';
-import { unicodeNumericValue } from './unicode-numeric-data.js?v=a57fbd9b203c';
-import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=a57fbd9b203c';
-import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=a57fbd9b203c';
-import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=a57fbd9b203c';
-import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=a57fbd9b203c';
-import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=a57fbd9b203c';
-import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=a57fbd9b203c';
-import { APKError } from './apk-error.js?v=a57fbd9b203c';
-import { invokePolymorphic } from './method-handles.js?v=a57fbd9b203c';
-import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=a57fbd9b203c';
-import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=a57fbd9b203c';
-import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=a57fbd9b203c';
-import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=a57fbd9b203c';
-import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=a57fbd9b203c';
-import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=a57fbd9b203c';
-import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=a57fbd9b203c';
-import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=a57fbd9b203c';
+import { procFdFile } from './libcore-io-native.js?v=42ab01ec5e8e';
+import { snapshotSymbol } from './snapshot-kinds.js?v=42ab01ec5e8e';
+import { runtimeStateMap } from './runtime-state.js?v=42ab01ec5e8e';
+import STATIC_SHIMS from './shim-static-methods.js?v=42ab01ec5e8e';
+import { VMClock } from './vm-clock.js?v=42ab01ec5e8e';
+import { hookCall, RUN_BODY } from './method-overrides.js?v=42ab01ec5e8e';
+import { OperationMonitor } from './operation-monitor.js?v=42ab01ec5e8e';
+import { ExecutionProfile } from './execution-profile.js?v=42ab01ec5e8e';
+import { SamplingProfiler } from './sampling-profiler.js?v=42ab01ec5e8e';
+import { PROTECTED_NATIVE_LIBRARY } from './protected-native.js?v=42ab01ec5e8e';
+import { annotationHash, annotationEquals, annotationToString } from './annotation-proxy.js?v=42ab01ec5e8e';
+import { charsetRegistryCreation, charsetRegistryRegistration } from './charset-native.js?v=42ab01ec5e8e';
+import { canonicalCharset, decodeBytes, encodeString, SUPPORTED_CODECS } from './string-codec.js?v=42ab01ec5e8e';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=42ab01ec5e8e';
+import { unicodeNumericValue } from './unicode-numeric-data.js?v=42ab01ec5e8e';
+import { textLayoutRegistryBridge, TEXT_LAYOUT_CLEANER } from './text-layout-native.js?v=42ab01ec5e8e';
+import { ICU_BREAK, ICU_BREAK_INSTANCE, ICU_BREAK_KEYS, invokeICUBreak } from './icu-break-host.js?v=42ab01ec5e8e';
+import { COLOR_FILTER_CLEANER, colorFilterRegistryBridge } from './color-filter-native.js?v=42ab01ec5e8e';
+import { RENDER_NODE_CLEANER, renderNodeRegistryBridge } from './rendernode-native.js?v=42ab01ec5e8e';
+import { HARDWARE_BUFFER_CLEANER, hardwareBufferRegistryBridge } from './hardware-buffer-native.js?v=42ab01ec5e8e';
+import { REGEX_CLEANER, regexRegistryBridge } from './regex-native.js?v=42ab01ec5e8e';
+import { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { invokePolymorphic } from './method-handles.js?v=42ab01ec5e8e';
+import { newCells, cellsFrom, copyCells, unsignedBytes, ELEMENT_BYTES, NO_FIELDS } from './java-arrays.js?v=42ab01ec5e8e';
+import { ObjectRecord, Shape, EMPTY_SHAPE, EMPTY_SLOTS } from './object-shapes.js?v=42ab01ec5e8e';
+import { collectGarbage, collectionDue, collectionKind, auditGeneration, heapCensus, freedBy, cellsOf, gcBlockReason, directFrames } from './heap-gc.js?v=42ab01ec5e8e';
+import { constantField, constantFields, nonConstantField, knownClass } from './framework-constants.js?v=42ab01ec5e8e';
+import { FAST_PATHS, FALLTHROUGH } from './io-fast-paths.js?v=42ab01ec5e8e';
+import { TimeBreakdown, BUCKET } from './time-breakdown.js?v=42ab01ec5e8e';
+import { hiddenReflection, hiddenFields, hiddenMethods, hiddenStatic, isTabled, ACCESSORS as HIDDEN_ACCESSORS } from './hidden-members.js?v=42ab01ec5e8e';
+import { PendingCall, Invoke, runNested, runSlice, bindSupport, currentThread, JIT_THRESHOLD, JIT_LOOPS, T2_THRESHOLD, foldDirectCalls } from './interpreter.js?v=42ab01ec5e8e';
 const TIER2 = globalThis.process?.env?.APKWEB_TIER2 === '1';   // the direct compiled form (interpreter.js, "Direct form"): an experiment, off unless APKWEB_TIER2=1 (Node) or runtime.tier2 = true with a runtime.t2Threshold (docs/INTERACTION-PERFORMANCE.md, section 9)
-import { Scheduler, Blocked } from './scheduler.js?v=a57fbd9b203c';
-import { ProcessStartPending } from './package-registry.js?v=a57fbd9b203c';
-import { bootClassLacksMember } from './boot-class-members.js?v=a57fbd9b203c';
-export { APKError } from './apk-error.js?v=a57fbd9b203c';
-import { BinaryReader } from './binary-reader.js?v=a57fbd9b203c';
-import { recordCollection } from './runtime-stats.js?v=a57fbd9b203c';
-import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=a57fbd9b203c';
-import { scrollsItself } from './scrolling-view.js?v=a57fbd9b203c';
-import { drawsItself } from './pointer-input-host.js?v=a57fbd9b203c';
+import { Scheduler, Blocked } from './scheduler.js?v=42ab01ec5e8e';
+import { ProcessStartPending } from './package-registry.js?v=42ab01ec5e8e';
+import { bootClassLacksMember } from './boot-class-members.js?v=42ab01ec5e8e';
+export { APKError } from './apk-error.js?v=42ab01ec5e8e';
+import { BinaryReader } from './binary-reader.js?v=42ab01ec5e8e';
+import { recordCollection } from './runtime-stats.js?v=42ab01ec5e8e';
+import { isComposeOwner, COMPOSE_OWNER_NAME } from './compose-owner.js?v=42ab01ec5e8e';
+import { scrollsItself } from './scrolling-view.js?v=42ab01ec5e8e';
+import { drawsItself } from './pointer-input-host.js?v=42ab01ec5e8e';
 const ZERO_INSETS = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
 const SNAP_VIEW_TYPE_CACHE = runtimeStateMap('src/apk-runtime.js snap view types');
-import { deviceCpuCount } from './device-identity.js?v=a57fbd9b203c';
+import { deviceCpuCount } from './device-identity.js?v=42ab01ec5e8e';
 export { BinaryReader };
 
 /* A bounded, local DEX interpreter. Android callbacks execute their original instructions. */
@@ -2220,7 +2220,7 @@ export const LATE_RUNTIME_PROPERTIES = Object.freeze([
   'gcHeavyPaths', 'gcTopRoots', 'gcFreedRing', 'gcPhases', 'gcNextAt', 'gcMinAlloc', 'gcOldSize', 'gcMinorMs', 'gcPressure', 'gcCellPressure', 'gcLastNextId', 'arrayBytes', 'gcStats', 'gcLastEnd',
   'gcLastMs', 'gcTotalMs', 'gcMinorHeld', 'gcMinorStats', 'gcNurseryNow', 'gcSafepointTries', 'libcoreIo', 'hostStaticValues', 'rasterCacheDisabled', 'rasterCacheVerify', 'strictCrash',
   'androidxVersions', 'packagedBuildIds', 'reactNativeVersion', 'hermesBytecodeVersion', 'apkSigningCertificates', 'apkFileSource', 'helperPool', 'apkEntrySize', 'gcExtraRoots', 'gcEnabled', 'propertyValuesHolderJni', 'pointerGesture',
-  'lastPointerTime', 'sliceLog', 'nativeCollectionHooks', 'reflectionGaps', 'hostWindowManagerGlobal', 'textColorFailures', 'avdRtState', 'textRasterScale', 'platformTrust',
+  'lastPointerTime', 'sliceLog', 'nativeCollectionHooks', 'reflectionGaps', 'hostWindowManagerGlobal', 'textColorFailures', 'avdRtState', 'textRasterScale', 'platformTrust', '_snapCounterSpecs',
 ]);
 export class APKRuntime {
   constructor(dex, { apkEntries = new Set(), apkReader = null, apkEntryRange = null, launcherActivity = null, unsupportedFeatures = [], nativeLibraries = [], apiLevel = 33, platform = null, resources = null, nativeBindings = new Map(), skia = null, icuBreakBackend = null, sqliteBackend = null, tzdata = null, zlibBackend = null, icuConverterBackend = null, maxCallDepth = 2048, maxHeapObjects = 262144, maxInstructionsPerEvent = 100000000, maxEventWallMs = 0, tolerateMissingVoid = false, tolerateMissing = tolerateMissingVoid ? 'void' : 'off', engine = 'js' } = {}) {
@@ -3072,7 +3072,7 @@ export class APKRuntime {
       if (!kind) fail(`Unsupported renderer view: ${vtype}`);
       const isTextKind = kind === 'text' || kind === 'button' || kind === 'input' || kind === 'check';
       if (isTextKind) texts.push(v.text);
-      if (includeRasters && v.textLayoutPending) platform?.viewLayoutHost?.materializeTextRaster?.(this, value);
+      if (includeRasters && (v.textLayoutPending || v.textParagraphPending)) platform?.viewLayoutHost?.materializeTextRaster?.(this, value);
       const contentRaster = includeRasters ? (v.contentRaster ? { ...v.contentRaster } : null) : null;
       const overlaySVG = includeRasters ? v.overlaySVG : null;
       const rawChildren = v.overlay || v.vg?.disappearing?.length ? [...v.children, ...(platform?.extraChildren?.(this, value) ?? [])] : v.children;
@@ -3119,18 +3119,26 @@ export class APKRuntime {
         children: builtChildren };
     };
     const roots = this.platform?.viewRoots?.(this, { includeBackground: includeRasters }) ?? [{ root: this.root, window: null }];
-    const views = roots.map(({root, window, windowBackground}) => ({ ...build(root), ...(window ? { windowSurface: window } : {}), ...(windowBackground ? { windowBackground } : {}) })), counters = Object.create(null), activity = this.object(this.activity), seenClasses = new Set();
+    const views = roots.map(({root, window, windowBackground}) => ({ ...build(root), ...(window ? { windowSurface: window } : {}), ...(windowBackground ? { windowBackground } : {}) })), counters = Object.create(null), activity = this.object(this.activity);
     this.platform?.forceDarkHost?.snapshot(this, views);   // force dark: the colours the page draws itself (src/force-dark-host.js)
-    let owner = this.activityType;
-    while (owner && !seenClasses.has(owner)) {
-      seenClasses.add(owner); const cls = this.classes.get(owner);
-      if (cls) for (const entry of cls.fields) {
-        const field = cls.dex.field(entry.index); if (field.type !== 'I') continue;
-        const key = Object.hasOwn(counters, field.name) ? `${dottedName(field.owner)}.${field.name}` : field.name;
-        counters[key] = activity.fields.get(field.key) ?? 0;
+    let counterSpecs = this._snapCounterSpecs?.get(this.activityType);
+    if (counterSpecs === undefined) {
+      counterSpecs = [];
+      const seenClasses = new Set(), seenNames = new Set();
+      let owner = this.activityType;
+      while (owner && !seenClasses.has(owner)) {
+        seenClasses.add(owner); const cls = this.classes.get(owner);
+        if (cls) for (const entry of cls.fields) {
+          const field = cls.dex.field(entry.index); if (field.type !== 'I') continue;
+          const key = seenNames.has(field.name) ? `${dottedName(field.owner)}.${field.name}` : field.name;
+          seenNames.add(field.name);
+          counterSpecs.push([key, field.key]);
+        }
+        owner = this.parent(owner);
       }
-      owner = this.parent(owner);
+      (this._snapCounterSpecs ??= new Map()).set(this.activityType, counterSpecs);
     }
+    for (let i = 0; i < counterSpecs.length; i++) { const [key, fieldKey] = counterSpecs[i]; counters[key] = activity.fields.get(fieldKey) ?? 0; }
     const actionModesHost = platform ? (platform.peekHost ? platform.peekHost('actionModes') : platform.actionModes) : null;
     return { systemBars: platform?.systemBarsHost?.snapshot?.(this) ?? null, orientationLock: platform?.orientationLock?.() ?? null, actionModes: actionModesHost?.snapshot?.(this) ?? [], activityName: dottedName(this.activityType), activityPackage: platform?.activityPackage && this.activityType ? (entry => entry.main ? platform.packageName : entry.name)(platform.activityPackage(this, this.activityType)) : null, views, texts, counters, clicks: this.clicks, ...(includeTrace ? { trace: [...this.trace] } : {}), closed: false, canGoBack: !!navigation.canGoBack, navigation, ...headlessFlag, ...(includeExecution ? this.executionSnapshot() : {}) };
   }

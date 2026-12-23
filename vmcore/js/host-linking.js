@@ -39,17 +39,17 @@
 //  5. Constructors of Throwable classes without DEX code are host methods like any other (not METHOD_THROWABLE_INIT): the JavaScript VM's constructor bridges keep the message,
 //     cause and captured stack on the record, which here is the companion, where Throwable's host methods read them.
 
-import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD, STRING_BUILDER, STRING_BUFFER, THREAD_LOCAL, RANDOM } from './natives.js?v=a57fbd9b203c';
-import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=a57fbd9b203c';
-import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=a57fbd9b203c';
-import { setInfoMethod } from './linker.js?v=a57fbd9b203c';
+import { BOX_CLASSES, ATOMIC_INTEGER, ATOMIC_REFERENCE, PAINT, PAINT_NATIVES, CANVAS, CANVAS_NATIVES, UPDATER_CLASSES, ATOMIC_REFERENCE_ARRAY, ATOMIC_LONG, ATOMIC_BOOLEAN, ENUM, ENUM_ORDINAL_METHOD, STRING_BUILDER, STRING_BUFFER, THREAD_LOCAL, RANDOM } from './natives.js?v=42ab01ec5e8e';
+import { PAINT_RECORD, CLASS_PAINT_RECORD, PAINT_REFERENCES, PAINT_ENUM_SLOTS, HOST_STATE_PAINT_ENUMS } from './paint-record.js?v=42ab01ec5e8e';
+import { CANVAS_RECORD, CLASS_CANVAS_RECORD, CLASS_CANVAS_HARDWARE } from './canvas-record.js?v=42ab01ec5e8e';
+import { setInfoMethod } from './linker.js?v=42ab01ec5e8e';
 
 const OBJECT = 'Ljava/lang/Object;', STRING = 'Ljava/lang/String;';
 // natives.h HostState: boxClass[8] then boxCache[8], atomicIntegerClass, the thread identity (HOST_STATE_THREAD); the box payload sizes; the kinds with a boxPrimitive cache (B S C I J)
 export const HOST_STATE_THREAD = { valid: 72, object: 76, idValid: 80, id: 88 };
 export const HOST_STATE_STRING_BUILDER = 140, HOST_STATE_CHAR_ARRAY = 144, HOST_STATE_ACCESSIBILITY_MGR = 148, HOST_STATE_ACCESSIBILITY_ENABLED = 152;
 export const HOST_STATE_BINDER_TX = 156, HOST_STATE_CLOCK_FAST = 160, HOST_STATE_CLOCK_SKEW = 168;
-export const HOST_STATE_THREAD_LOCAL = 176, HOST_STATE_UNSAFE_FIELDS = 180, HOST_STATE_UNSAFE_FIELD_COUNT = 184, HOST_STATE_CLOCK_READS = 188, HOST_STATE_CLOCK_ORIGIN = 192, HOST_STATE_CLOCK_FROZEN_AT = 200, HOST_STATE_OBJECT_CLASS = 208, HOST_STATE_SB_APPEND_OBJ_HELPER = 212, HOST_STATE_RANDOM = 216, HOST_STATE_STRING_BUFFER = 220, HOST_STATE_INTERN_TABLE = 224, HOST_STATE_SAFE_LOCALES = 232;
+export const HOST_STATE_THREAD_LOCAL = 176, HOST_STATE_UNSAFE_FIELDS = 180, HOST_STATE_UNSAFE_FIELD_COUNT = 184, HOST_STATE_CLOCK_READS = 188, HOST_STATE_CLOCK_ORIGIN = 192, HOST_STATE_CLOCK_FROZEN_AT = 200, HOST_STATE_OBJECT_CLASS = 208, HOST_STATE_SB_APPEND_OBJ_HELPER = 212, HOST_STATE_RANDOM = 216, HOST_STATE_STRING_BUFFER = 220, HOST_STATE_INTERN_TABLE = 224, HOST_STATE_TIER_ENTER = 228, HOST_STATE_SAFE_LOCALES = 232;
 export const INTERN_TABLE_SLOTS = 1024;
 const CLASS_THREAD_LOCAL_RECORD = 1 << 19;
 const THREAD_LOCAL_METHODS = new Set(['get()Ljava/lang/Object;', 'set(Ljava/lang/Object;)V', 'remove()V']);
@@ -142,8 +142,8 @@ export function installHostLinking(linker, runtime, { staticValue }) {
     } else if (type === ENUM && !info.isInterface) {   // (7): `enumOrdinal` (+8/+12) and `enumName` (+16/+20, GC-traced); every enum class below it inherits it
       info.instanceSize = 24; info.refs = [16]; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
       if (!this.enumOrdinalDeclared) this.w32(hostState + HOST_STATE_ENUM, info.address); info.memoryProperty = 'enumOrdinal';
-    } else if (type === THREAD_LOCAL && !info.isInterface) {   // cached single-thread (thread at +8, value at +12, state at +16); subclasses inherit it
-      info.instanceSize = 24; info.refs = [8, 12]; this.w32(info.address + CLASS_INSTANCE_SIZE, 24); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
+    } else if (type === THREAD_LOCAL && !info.isInterface) {   // 4-slot inline (thread, value) cache at +8..+39, state at +40, dirty mask at +44; subclasses inherit it
+      info.instanceSize = 48; info.refs = [8, 12, 16, 20, 24, 28, 32, 36]; this.w32(info.address + CLASS_INSTANCE_SIZE, 48); this.w32(info.address + CLASS_REF_MAP, this.countedList(info.refs));
       this.w32(info.address + CLASS_FLAGS, this.r32(info.address + CLASS_FLAGS) | CLASS_THREAD_LOCAL_RECORD);
       this.w32(hostState + HOST_STATE_THREAD_LOCAL, info.address); info.memoryProperty = 'threadLocal'; info.threadLocalRecord = true;
     } else if (info.superInfo?.threadLocalRecord && !info.isInterface) {

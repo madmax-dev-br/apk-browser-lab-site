@@ -1,4 +1,4 @@
-import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
+import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
 
 const VIEW = 'Landroid/view/View;', MATRIX = 'Landroid/graphics/Matrix;';
 const keys = new Set(['getLocationOnScreen([I)V', 'getLocationOnScreen()[I', 'getLocationInWindow([I)V', 'transformFromViewToWindowSpace([I)V', 'transformMatrixToGlobal(Landroid/graphics/Matrix;)V'].map(signature => VIEW + '->' + signature));

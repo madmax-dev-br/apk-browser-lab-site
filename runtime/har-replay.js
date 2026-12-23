@@ -1,8 +1,8 @@
 // Offline HAR 1.2 Replay engine (DOM-free, no process.*): shared by the Worker (matching, delivery) and the page/MCP (parsing, capture).
 // Precedence in NetworkBridge: Blocked calls -> Plugin lab.route -> Endpoint mocks -> HAR Replay -> Real network.
 // Never silent: every hit is counted and marked `harReplay` in the network log, the first hit writes a Logcat warning, and the summary lists active state.
-import { REASONS } from './virtual-http-socket.js?v=a57fbd9b203c';
-import { SENSITIVE_HEADERS, redactHarHeaders } from './netlog.js?v=a57fbd9b203c';
+import { REASONS } from './virtual-http-socket.js?v=42ab01ec5e8e';
+import { SENSITIVE_HEADERS, redactHarHeaders } from './netlog.js?v=42ab01ec5e8e';
 
 export const MAX_HAR_ENTRIES = 2000;
 export const UNMATCHED_POLICIES = ['passthrough', 'fail', 'error'];

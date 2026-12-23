@@ -1,5 +1,5 @@
-import { runtimeStateMap } from './runtime-state.js?v=a57fbd9b203c';
-import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
+import { runtimeStateMap } from './runtime-state.js?v=42ab01ec5e8e';
+import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
 
 const fail = message => { throw new APKError(message, { kind: 'skia-paragraph-unsupported' }); };
 const DEFAULT_FAMILIES = Object.freeze(['Roboto']);
@@ -82,12 +82,35 @@ const unresolved = paragraph => paragraph.unresolvedCodepoints().filter(drawable
 /** The widest paragraph layout: 2^24 px, where float32 positions still step by whole pixels (Android's own TextView.VERY_WIDE is 2^20). */
 const MAX_PARAGRAPH_WIDTH = 16777216;
 const base64 = bytes => { let binary = ''; for (let offset = 0; offset < bytes.length; offset += 16384) binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384)); return btoa(binary); };
+const PARA_SURFACE_POOL = new WeakMap();
+const PARA_POOL_MAX = 4;
+function obtainParaSurface(CK, w, h) {
+  let pool = PARA_SURFACE_POOL.get(CK);
+  if (pool) {
+    const key = `${w}x${h}`, hit = pool.get(key);
+    if (hit) { pool.delete(key); return hit; }
+  }
+  return CK.MakeSurface(w, h);
+}
+function releaseParaSurface(CK, w, h, surface) {
+  if (!surface || w * h > 1024 * 1024) { try { surface?.dispose(); } catch {} return; }
+  let pool = PARA_SURFACE_POOL.get(CK);
+  if (!pool) PARA_SURFACE_POOL.set(CK, pool = new Map());
+  const key = `${w}x${h}`;
+  if (pool.has(key)) { surface.dispose(); return; }
+  pool.set(key, surface);
+  if (pool.size > PARA_POOL_MAX) {
+    const [oldKey, old] = pool.entries().next().value;
+    pool.delete(oldKey);
+    old.dispose();
+  }
+}
 
 /** Original SkParagraph CPU implementation from the verified CanvasKit bundle.
  * This is an explicit web text backend, not Android StaticLayout/Minikin. No OS
  * fonts, character-width estimates, or silently substituted glyphs are used.
  */
-export function measureSkiaParagraph(backend, text, { width, textSize = 14, weight = 400, italic = false, direction = 0, color = 0xff000000, maxLines = null, raster = false, alignment = 'start', ellipsis = null, families = null, fontVariations = null, nativeTypeface = null, letterSpacing = 0, shadow = null, lineSpacing = null, rasterScale = 1 } = {}) {
+export function measureSkiaParagraph(backend, text, { width, textSize = 14, weight = 400, italic = false, direction = 0, color = 0xff000000, maxLines = null, raster = false, rasterPixels = false, alignment = 'start', ellipsis = null, families = null, fontVariations = null, nativeTypeface = null, letterSpacing = 0, shadow = null, lineSpacing = null, rasterScale = 1 } = {}) {
   // TextView text properties the paragraph carries (textViewApi.paragraphStyle): letterSpacing in pixels between the glyphs (Paint.setLetterSpacing is in ems), shadow as
   // Paint.setShadowLayer { radius, dx, dy, color }, lineSpacing { add, mult, firstTop } as StaticLayout applies android:lineSpacingExtra / lineSpacingMultiplier (below).
   if (!Number.isFinite(letterSpacing) || Math.abs(letterSpacing) > 512) fail('Paragraph letter spacing exceeds the web text backend limits');
@@ -141,25 +164,37 @@ export function measureSkiaParagraph(backend, text, { width, textSize = 14, weig
       // rasterScale: the page's device pixels per dp (the VM lays out at 1 px per dp): the same layout drawn that much larger, shown at its layout size (width / height stay the
       // layout's; the PNG has scale times the pixels), so a text is as sharp as the page's own glyphs. 1 for a surface whose pixels are the layout's (a Canvas, a test).
       const scale = [1, 2, 3, 4].includes(rasterScale) && rasterWidth * rasterHeight * rasterScale * rasterScale <= 4 * 1024 * 1024 ? rasterScale : 1;
-      const surface = CK.MakeSurface(rasterWidth * scale, rasterHeight * scale);
+      const pw = rasterWidth * scale, ph = rasterHeight * scale;
+      const surface = obtainParaSurface(CK, pw, ph);
       if (!surface) fail('Skia paragraph raster allocation failed');
       let image;
       try {
-        const canvas = surface.getCanvas(); canvas.clear(CK.TRANSPARENT); if (scale !== 1) canvas.scale(scale, scale);
-        if (!extras) canvas.drawParagraph(paragraph, 0, 0);
-        else {
-          let shift = 0;
-          lines.forEach((line, index) => {
-            const top = line.baseline - line.ascent, bottom = index + 1 < lines.length ? lines[index + 1].baseline - lines[index + 1].ascent : paragraph.getHeight();
-            canvas.save(); canvas.clipRect(CK.LTRBRect(0, top + shift, rasterWidth, bottom + shift), CK.ClipOp.Intersect, false); canvas.drawParagraph(paragraph, 0, shift); canvas.restore();
-            shift += extras[index] ?? 0;
-          });
-        }
-        surface.flush();
-        image = surface.makeImageSnapshot(); const bytes = image.encodeToBytes();
-        if (!bytes || bytes.length > 8 * 1024 * 1024) fail('Invalid or excessive paragraph PNG');
-        result.raster = { kind: 'raster', dataURL: 'data:image/png;base64,' + base64(bytes), width: rasterWidth, height: rasterHeight, ...(scale !== 1 ? { scale } : {}) };
-      } finally { image?.delete(); surface.dispose(); }
+        const canvas = surface.getCanvas();
+        const saved = canvas.save();
+        try {
+          canvas.clear(CK.TRANSPARENT); if (scale !== 1) canvas.scale(scale, scale);
+          if (!extras) canvas.drawParagraph(paragraph, 0, 0);
+          else {
+            let shift = 0;
+            lines.forEach((line, index) => {
+              const top = line.baseline - line.ascent, bottom = index + 1 < lines.length ? lines[index + 1].baseline - lines[index + 1].ascent : paragraph.getHeight();
+              canvas.save(); canvas.clipRect(CK.LTRBRect(0, top + shift, rasterWidth, bottom + shift), CK.ClipOp.Intersect, false); canvas.drawParagraph(paragraph, 0, shift); canvas.restore();
+              shift += extras[index] ?? 0;
+            });
+          }
+          surface.flush();
+          image = surface.makeImageSnapshot();
+          if (rasterPixels) {
+            const pixels = image.readPixels(0, 0, { width: pw, height: ph, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB });
+            if (!pixels) fail('Skia paragraph pixel read-back failed');
+            result.raster = { kind: 'rgba-raster', width: pw, height: ph, pixels: Uint8Array.from(pixels), drawCalls: 1, ...(scale !== 1 ? { pixelScale: scale } : {}) };
+          } else {
+            const bytes = image.encodeToBytes();
+            if (!bytes || bytes.length > 8 * 1024 * 1024) fail('Invalid or excessive paragraph PNG');
+            result.raster = { kind: 'raster', dataURL: 'data:image/png;base64,' + base64(bytes), width: rasterWidth, height: rasterHeight, ...(scale !== 1 ? { scale } : {}) };
+          }
+        } finally { canvas.restoreToCount(saved); }
+      } finally { image?.delete(); releaseParaSurface(CK, pw, ph, surface); }
     }
     return result;
   } finally { paragraph?.delete(); builder?.delete(); }

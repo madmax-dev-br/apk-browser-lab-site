@@ -1,8 +1,8 @@
-import { APKError } from './apk-runtime.js?v=a57fbd9b203c';
-import { breakParagraphs } from './text-layout-native.js?v=a57fbd9b203c';
-import { measureSkiaParagraph } from './skia-paragraph.js?v=a57fbd9b203c';
-import { gcRoot, ephemeronMap } from './heap-gc.js?v=a57fbd9b203c';
-import { getVectorGraphics } from './vector-native.js?v=a57fbd9b203c';
+import { APKError } from './apk-runtime.js?v=42ab01ec5e8e';
+import { breakParagraphs } from './text-layout-native.js?v=42ab01ec5e8e';
+import { measureSkiaParagraph } from './skia-paragraph.js?v=42ab01ec5e8e';
+import { gcRoot, ephemeronMap } from './heap-gc.js?v=42ab01ec5e8e';
+import { getVectorGraphics } from './vector-native.js?v=42ab01ec5e8e';
 const VIEW = 'Landroid/view/View;', GROUP = 'Landroid/view/ViewGroup;', SPEC = 'Landroid/view/View$MeasureSpec;', ALGORITHMS = 'Landroid/view/ViewMeasureAlgorithms;', CHILD = 'Landroid/view/ViewGroupMeasureAlgorithms;';
 const SIZE = 0x00ffffff, STATE = 0xff000000;
 const keys = new Set(), add = (owner, methods) => methods.forEach(method => keys.add(owner + '->' + method));
@@ -278,7 +278,7 @@ export function createViewLayoutHost(platform) {
     const extents = platform.textViewApi.compoundExtents(runtime, receiver);   // TextView.onMeasure: the left / right drawables set a minimum height, the top / bottom ones a minimum width
     if (extents) { textHeight = Math.max(textHeight, extents.leftHeight, extents.rightHeight); textWidth = Math.max(textWidth, extents.topWidth, extents.bottomWidth); }
     let height = textHeight + (padding.top || 0) + (padding.bottom || 0), width = textWidth + (padding.left || 0) + (padding.right || 0), blockHeight = bottom - top + (lines.length - 1) * lineHeight;
-    view.textRaster = null; view.textParagraph = null; view.textLayout = null;
+    view.textRaster = null; view.textParagraph = null; view.textLayout = null; view.textParagraphPending = null;
     let paragraph = null, textLayout = null;
     let minWidth = Math.max(view.minimumWidth || 0, limits?.minWidth ?? 0), minHeight = view.minimumHeight || 0;
     const table = platform.resources?.frameworkTable, button = runtime.isSubtype(view.type, 'Landroid/widget/Button;');
@@ -350,11 +350,20 @@ export function createViewLayoutHost(platform) {
       // TextView.onMeasure builds its Layout at the width the view ends up with (want = width - compound padding), not at the text's: a text narrower than android:minWidth or
       // than a fixed / match_parent width is aligned (gravity center, end) inside that width. Line breaks were decided at contentWidth; a wider box only moves the lines.
       const finalInner = (algorithm(runtime, ALGORITHMS, 'resolveSizeAndState', '(III)I', [Math.max(paragraphWidth, minWidth), wSpec, 0]) & SIZE) - (padding.left || 0) - (padding.right || 0);
-      paragraph = measureSkiaParagraph(runtime.skia, brokenText ?? text, { width: Math.max(contentWidth, finalInner), textSize: font.textSize, weight: info.weight, italic: info.italic, families: info.families ?? null, fontVariations: info.fontVariations ?? null, nativeTypeface: info.custom ? info.face : null, direction: view.layoutDirection || 0, maxLines: view.maxLines ?? null, ellipsis: where === 'END' && view.maxLines != null ? '\u2026' : null, color: forceDarkText(runtime, receiver, paragraphColor(runtime, receiver)), alignment: paragraphAlignment(runtime, receiver), raster: true, rasterScale: runtime.textRasterScale ?? 1, ...extra });
+      const paraText = brokenText ?? text;
+      const paraOpts = { width: Math.max(contentWidth, finalInner), textSize: font.textSize, weight: info.weight, italic: info.italic, families: info.families ?? null, fontVariations: info.fontVariations ?? null, nativeTypeface: info.custom ? info.face : null, direction: view.layoutDirection || 0, maxLines: view.maxLines ?? null, ellipsis: where === 'END' && view.maxLines != null ? '\u2026' : null, color: forceDarkText(runtime, receiver, paragraphColor(runtime, receiver)), alignment: paragraphAlignment(runtime, receiver), rasterScale: runtime.textRasterScale ?? 1, ...extra };
+      const deferParaRaster = runtime.layerPixels === true;
+      paragraph = measureSkiaParagraph(runtime.skia, paraText, { ...paraOpts, raster: !deferParaRaster });
       width = paragraphWidth;
       blockHeight = Math.ceil(paragraph.height) + padTop + padBottom;
       height = blockHeight + (padding.top || 0) + (padding.bottom || 0);
-      view.textRaster = paragraph.raster;
+      if (deferParaRaster) {
+        view.textRaster = null;
+        view.textParagraphPending = { text: paraText, opts: paraOpts };
+      } else {
+        view.textRaster = paragraph.raster;
+        view.textParagraphPending = null;
+      }
       const { raster, ...rest } = paragraph; view.textParagraph = { ...rest, padTop, padBottom, extra };
     }
     if (view.minLines != null) {
@@ -446,9 +455,18 @@ export function createViewLayoutHost(platform) {
     isInLayout(runtime, receiver) { if (!layouts.size || !runtime.object(receiver).attached) return false; const root = rootFor(runtime, receiver); return !!(root && layouts.get(root.ref)?.inLayout); },
     detail: runtime => ({ pending, queued, roots: [...pendingRoots.values(), ...detachedRoots.values()].map(root => ({ ref: root.ref, type: runtime.object(root).type, attached: !!runtime.object(root).attached, queued: queuedRoots.has(root.ref) })) }),
     relayoutRoot(runtime, root) { request(runtime, root); },
-    /** Materializes a deferred text-layout raster on demand (when headless mode renders a frame). */
+    /** Materializes a deferred text-layout or SkParagraph raster on demand (when headless mode or browser layerPixels renders a frame). */
     materializeTextRaster(runtime, receiver) {
-      const view = runtime.object(receiver), pending = view.textLayoutPending;
+      const view = runtime.object(receiver);
+      if (view.textParagraphPending) {
+        const para = view.textParagraphPending;
+        view.textParagraphPending = null;
+        const measuredPara = measureSkiaParagraph(runtime.skia, para.text, { ...para.opts, raster: true, rasterPixels: runtime.layerPixels === true });
+        if (measuredPara.raster?.kind === 'rgba-raster') measuredPara.raster.rasterId = 't' + (runtime.rasterUid = (runtime.rasterUid ?? 0) + 1);
+        view.textRaster = measuredPara.raster ?? null;
+        return view.textRaster;
+      }
+      const pending = view.textLayoutPending;
       if (!pending || !platform.composeCanvasHost?.drawTextLayout) return view.textRaster ?? null;
       const BITMAP = 'Landroid/graphics/Bitmap;', CONFIG = 'Landroid/graphics/Bitmap$Config;', CANVAS = 'Landroid/graphics/Canvas;';
       if (view.textLayoutRasterKey !== pending.key || !view.textLayoutRaster) {

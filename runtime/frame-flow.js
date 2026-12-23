@@ -11,9 +11,9 @@ export const FRAMES_IN_FLIGHT = 2, MIN_SPACING_MS = 12;
  * and unacknowledged (until an acknowledgement, or `ackWaitMs` after the last one sent: a page that dropped one or a hidden tab never blocks the screen for longer), and while
  * the last snapshot sent is younger than MIN_SPACING_MS.
  */
-export function holdDelay(sentSeq, ackedSeq, sinceLastEventMs, sinceLastSnapshotMs, ackWaitMs) {
+export function holdDelay(sentSeq, ackedSeq, sinceLastEventMs, sinceLastSnapshotMs, ackWaitMs, minSpacingMs = MIN_SPACING_MS) {
   const unacknowledged = sentSeq - ackedSeq;
   if (unacknowledged >= FRAMES_IN_FLIGHT && sinceLastEventMs < ackWaitMs) return ackWaitMs - sinceLastEventMs;
-  if (sinceLastSnapshotMs < MIN_SPACING_MS) return MIN_SPACING_MS - sinceLastSnapshotMs;
+  if (sinceLastSnapshotMs < minSpacingMs) return minSpacingMs - sinceLastSnapshotMs;
   return null;
 }

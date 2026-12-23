@@ -24,7 +24,7 @@ __reg({
 "runtime/zip-inflate-worker.js": [(__e, __r, __m) => {
 
 const { crc32, inflateEntryWithCrc, inflateEntryGzipVerified, warmCrc32, contentSum } = __r("runtime/zip-entry.js");
-let loadImageModule=null;
+let loadImageModule=null,imageCodecsModule=null,imageCodecsState=null;
 let busyWork=false;
 setTimeout(async()=>{for(let round=0;round<3&&!busyWork;round++){warmCrc32();if(!busyWork)await new Promise(resolve=>setTimeout(resolve,150));}},400);
 function precomputeDexIndex(bytes){
@@ -95,8 +95,49 @@ try{self.postMessage({id,crc:crc32(data.bytes)});}
 catch(error){self.postMessage({id,error:String(error?.message??error)});}
 return;
 }
+if(data?.op==='decode-image'){
+try{
+const mod=imageCodecsModule??=await import('./image-codecs.js?v=42ab01ec5e8e');
+const baseURL=data.codecBaseURL;
+if(!imageCodecsState||imageCodecsState.baseURL!==baseURL){
+imageCodecsState={baseURL,promise:mod.loadLabCodecs({baseURL:new URL(baseURL),includeAvif:false}).then(r=>r.codecs)};
+}
+const codecs=await imageCodecsState.promise;
+const bytes=new Uint8Array(data.bytes),mime=data.mime,sample=Math.max(1,data.sample|0);
+let result=null;
+if(mime==='image/jpeg'){
+const info=codecs.jpegInfo(bytes);
+if(!info)result=false;
+else{
+const{native,rest}=mod.jpegNativeScale(sample),scaledWidth=Math.ceil(info.width/native),scaledHeight=Math.ceil(info.height/native);
+const width=mod.sampledDimension(scaledWidth,rest),height=mod.sampledDimension(scaledHeight,rest);
+const decoded=codecs.jpegDecode(bytes,native);
+if(!decoded)result=false;
+else{
+const picked=mod.samplePixels(decoded.rgba,decoded.width,decoded.height,rest);
+result={width,height,srcWidth:info.width,srcHeight:info.height,alpha:false,label:`libjpeg-turbo 2.1.0${native>1?` DCT 1/${native}`:''}${rest>1?` sampled ${rest}`:''}`,rgba:picked.rgba};
+}
+}
+}else if(mime==='image/webp'){
+const info=codecs.webpInfo(bytes);
+if(!info)result=false;
+else if(!info.hasAnimation){
+const width=mod.sampledDimension(info.width,sample),height=mod.sampledDimension(info.height,sample);
+const decoded=codecs.webpDecode(bytes,true);
+if(!decoded)result=false;
+else{
+const picked=mod.samplePixels(decoded.rgba,decoded.width,decoded.height,sample);
+result={width,height,srcWidth:info.width,srcHeight:info.height,alpha:info.hasAlpha,label:`libwebp 1.2.2${sample>1?` sampled ${sample}`:''}`,rgba:picked.rgba};
+}
+}
+}
+if(result&&result.rgba)self.postMessage({id,result},[result.rgba.buffer]);
+else self.postMessage({id,result});
+}catch(error){self.postMessage({id,error:String(error?.message??error)});}
+return;
+}
 if(data?.op==='image-file'){
-try{const{readImageFileHere}=loadImageModule??=await import('./load-image.js?v=a57fbd9b203c');const at=performance.now(),bytes=await readImageFileHere(data),sum=contentSum(bytes);self.postMessage({id,bytes,sum,ms:performance.now()-at},[bytes.buffer]);}
+try{const{readImageFileHere}=loadImageModule??=await import('./load-image.js?v=42ab01ec5e8e');const at=performance.now(),bytes=await readImageFileHere(data),sum=contentSum(bytes);self.postMessage({id,bytes,sum,ms:performance.now()-at},[bytes.buffer]);}
 catch(error){self.postMessage({id,error:`${error?.name??'Error'}: ${String(error?.message??error)}`});}
 return;
 }
@@ -110,7 +151,7 @@ else self.postMessage({id,bytes,crc:outCrc},[bytes.buffer]);
 }catch(error){self.postMessage({id,error:String(error?.message??error)});}
 };
 
-}, new URL("./zip-inflate-worker.js?v=a57fbd9b203c", __base).href],
+}, new URL("./zip-inflate-worker.js?v=42ab01ec5e8e", __base).href],
 "runtime/inflate.js": [(__e, __r, __m) => {
 __def(__e, { inflateRaw: () => inflateRaw });
 
@@ -349,7 +390,7 @@ if(outPosition!==expectedSize)throw new Error('Inflated size mismatch');
 return out;
 }
 
-}, new URL("./inflate.js?v=a57fbd9b203c", __base).href],
+}, new URL("./inflate.js?v=42ab01ec5e8e", __base).href],
 "runtime/zip-entry.js": [(__e, __r, __m) => {
 __def(__e, { crc32: () => crc32, crc32Combine: () => crc32Combine, warmCrc32: () => warmCrc32, ContentSum: () => ContentSum, contentSum: () => contentSum, inflateEntryGzipVerified: () => inflateEntryGzipVerified, inflateEntryWithCrc: () => inflateEntryWithCrc, inflateEntry: () => inflateEntry });
 
@@ -485,7 +526,7 @@ for(const chunk of chunks){data.set(chunk,p);p+=chunk.length;}
 return data;
 }
 
-}, new URL("./zip-entry.js?v=a57fbd9b203c", __base).href],
+}, new URL("./zip-entry.js?v=42ab01ec5e8e", __base).href],
 "runtime/apk-error.js": [(__e, __r, __m) => {
 __def(__e, { APKError: () => APKError });
 
@@ -493,6 +534,6 @@ class APKError extends Error{
 constructor(message,details=null){super(message);this.name='APKError';if(details)this.details=details;}
 }
 
-}, new URL("./apk-error.js?v=a57fbd9b203c", __base).href],
+}, new URL("./apk-error.js?v=42ab01ec5e8e", __base).href],
 });
 __r("runtime/zip-inflate-worker.js");
