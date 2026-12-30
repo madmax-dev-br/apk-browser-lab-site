@@ -1,8 +1,8 @@
-import { APKError } from './apk-error.js?v=c3cc2e934d2f';
-import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=c3cc2e934d2f';
-import { buildElfDescriptor } from './native-descriptor.js?v=c3cc2e934d2f';
-import { sha256Hex } from './sha256-sync.js?v=c3cc2e934d2f';
-import { xhrFetchSync, definePrefetch } from './native-library-fetch.js?v=c3cc2e934d2f';
+import { APKError } from './apk-error.js?v=e5e21944a6d0';
+import { NativeLibraryProvider, BASE_SONAME } from './jni-host.js?v=e5e21944a6d0';
+import { buildElfDescriptor } from './native-descriptor.js?v=e5e21944a6d0';
+import { sha256Hex } from './sha256-sync.js?v=e5e21944a6d0';
+import { xhrFetchSync, definePrefetch } from './native-library-fetch.js?v=e5e21944a6d0';
 
 // The native half of Android's public-key / TLS stack: System.loadLibrary("javacrypto") from the original Conscrypt classes in the framework DEX
 // (com.android.org.conscrypt.NativeCryptoJni) is served by the lab's wasm32 modules libjavacrypto.so, libssl.so and libcrypto.so, built from AOSP's own

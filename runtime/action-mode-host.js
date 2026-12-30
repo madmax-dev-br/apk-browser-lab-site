@@ -1,7 +1,7 @@
-import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
-import { APKError } from './apk-error.js?v=c3cc2e934d2f';
-import { gcRoot } from './heap-gc.js?v=c3cc2e934d2f';
-import { definePopupWindowMembers } from './popup-window-needs.js?v=c3cc2e934d2f';
+import { createHostRegistry } from './host-contract.js?v=e5e21944a6d0';
+import { APKError } from './apk-error.js?v=e5e21944a6d0';
+import { gcRoot } from './heap-gc.js?v=e5e21944a6d0';
+import { definePopupWindowMembers } from './popup-window-needs.js?v=e5e21944a6d0';
 
 // Action modes and their menus, with the semantics of android-13.0.0_r1:
 //   * View.startActionMode / ViewGroup.startActionModeForChild (View.java, ViewGroup.java: the typed / legacy call dance with SENTINEL_ACTION_MODE) carry the request up the parent

@@ -1,5 +1,5 @@
-import { createHostRegistry } from './host-contract.js?v=c3cc2e934d2f';
-import { APKError } from './apk-error.js?v=c3cc2e934d2f';
+import { createHostRegistry } from './host-contract.js?v=e5e21944a6d0';
+import { APKError } from './apk-error.js?v=e5e21944a6d0';
 
 // Public android.view.View API (API 33) that the platform View model did not carry, with the semantics of android-13.0.0_r1 View.java. Grouped by topic below; state lives on the
 // View's host object (`r.object(view)`), the same place the other view hosts keep theirs.

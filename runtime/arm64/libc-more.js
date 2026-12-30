@@ -1,14 +1,14 @@
 // A further part of bionic for the ARM64 process (src/arm64/libc.js, libc-extra.js): stdio data pointers, POSIX semaphores, vectored I/O, stream helpers, string
 // helpers, time parsing, network-interface queries, floating-point environment and the *_chk wrappers. fork, POSIX
 // timers and inotify are not provided by the lab and fail by name.
-import { deviceMemory, bootUptimeMs } from '../process-memory.js?v=c3cc2e934d2f';
-import { APKError } from '../apk-error.js?v=c3cc2e934d2f';
-import { DEVICE_CPU_COUNT, deviceCurrentCpu } from '../device-identity.js?v=c3cc2e934d2f';
-import { BLOCKED } from './cpu.js?v=c3cc2e934d2f';
-import { formatC, variadic } from './libc.js?v=c3cc2e934d2f';
-import { lookup, deviceInterfaces } from '../libcore-io-native.js?v=c3cc2e934d2f';
-import { restrictedNetlink } from './netlink.js?v=c3cc2e934d2f';
-import { utf8 } from './text.js?v=c3cc2e934d2f';
+import { deviceMemory, bootUptimeMs } from '../process-memory.js?v=e5e21944a6d0';
+import { APKError } from '../apk-error.js?v=e5e21944a6d0';
+import { DEVICE_CPU_COUNT, deviceCurrentCpu } from '../device-identity.js?v=e5e21944a6d0';
+import { BLOCKED } from './cpu.js?v=e5e21944a6d0';
+import { formatC, variadic } from './libc.js?v=e5e21944a6d0';
+import { lookup, deviceInterfaces } from '../libcore-io-native.js?v=e5e21944a6d0';
+import { restrictedNetlink } from './netlink.js?v=e5e21944a6d0';
+import { utf8 } from './text.js?v=e5e21944a6d0';
 
 export function addMoreLibc(lib, { runtime } = {}) {
   const x = (c, i) => c.x[i], n = (c, i) => Number(c.x[i]), s32 = (c, i) => Number(BigInt.asIntN(32, c.x[i]));

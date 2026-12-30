@@ -6,10 +6,10 @@
 // entry (a libc or JNI function the lab provides, src/arm64/libc.js, src/arm64/jni.js; code reaches it through the 16-byte stub src/arm64/process.js gives each one): branching there calls the JavaScript body with the AAPCS64 argument
 // registers and returns to X30. An encoding this interpreter does not implement stops the run with an Arm64Unsupported error naming the encoding: nothing is
 // emulated by approximation.
-import { APKError } from '../apk-error.js?v=c3cc2e934d2f';
-import { ARM64_CNTFRQ_HZ } from '../device-identity.js?v=c3cc2e934d2f';
-import { executeNeon } from './neon.js?v=c3cc2e934d2f';
-import { DecodeCache } from './decode-cache.js?v=c3cc2e934d2f';
+import { APKError } from '../apk-error.js?v=e5e21944a6d0';
+import { ARM64_CNTFRQ_HZ } from '../device-identity.js?v=e5e21944a6d0';
+import { executeNeon } from './neon.js?v=e5e21944a6d0';
+import { DecodeCache } from './decode-cache.js?v=e5e21944a6d0';
 
 export const M64 = (1n << 64n) - 1n, M32 = 0xffffffffn;
 export const HOST_BASE = 0x7f0000000000;   // host entries: HOST_BASE + 16 * index (never mapped memory)

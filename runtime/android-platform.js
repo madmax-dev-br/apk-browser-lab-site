@@ -1,148 +1,148 @@
-import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=c3cc2e934d2f';
-import { createPackageRegistry } from './package-registry.js?v=c3cc2e934d2f';
-import { hostDefinitions, hostSchemaVersion } from './host-contract.js?v=c3cc2e934d2f';
-import { Invoke } from './interpreter.js?v=c3cc2e934d2f';
-import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=c3cc2e934d2f';
-import { createComposeCanvasHost } from './compose-canvas-host.js?v=c3cc2e934d2f';
-import { createViewTransformHost } from './view-transform-host.js?v=c3cc2e934d2f';
-import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=c3cc2e934d2f';
-import { createViewOutlineHost } from './view-outline-host.js?v=c3cc2e934d2f';
-import { createShaderHost } from './shader-host.js?v=c3cc2e934d2f';
-import { createSystemBarsHost } from './system-bars-host.js?v=c3cc2e934d2f';
-import { createDeviceStateHost } from './device-state-host.js?v=c3cc2e934d2f';
-import { createJobSchedulerHost } from './job-scheduler-host.js?v=c3cc2e934d2f';
-import { createPendingIntentHost } from './pending-intent-host.js?v=c3cc2e934d2f';
-import { createTelephonySms } from './telephony-sms.js?v=c3cc2e934d2f';
-import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=c3cc2e934d2f';
-import { resolveIntentFields } from './intent-resolver.js?v=c3cc2e934d2f';
-import { createBinderHost } from './binder-host.js?v=c3cc2e934d2f';
-import { createInputManagerHost } from './input-native.js?v=c3cc2e934d2f';
-import { createBackDispatcherHost } from './back-dispatcher-host.js?v=c3cc2e934d2f';
-import { createRenderThreadAnimators } from './rt-animators.js?v=c3cc2e934d2f';
-import { renderNodeByHandle } from './rendernode-native.js?v=c3cc2e934d2f';
-import { resolveDevice } from './device-profile.js?v=c3cc2e934d2f';
-import { configurationFor } from './device-configuration.js?v=c3cc2e934d2f';
-import { createViewCoordinateHost } from './view-coordinate-host.js?v=c3cc2e934d2f';
-import { createEditableTextHost } from './editable-text-host.js?v=c3cc2e934d2f';
-import { createComponentCallbacksHost } from './component-callbacks-host.js?v=c3cc2e934d2f';
-import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=c3cc2e934d2f';
-import { createLocaleServiceHost } from './locale-service-host.js?v=c3cc2e934d2f';
-import { APKError, dottedName } from './apk-runtime.js?v=c3cc2e934d2f';
-import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=c3cc2e934d2f';
-import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=c3cc2e934d2f';
+import { APP_PID, ZYGOTE_PID } from './virtual-pids.js?v=e5e21944a6d0';
+import { createPackageRegistry } from './package-registry.js?v=e5e21944a6d0';
+import { hostDefinitions, hostSchemaVersion } from './host-contract.js?v=e5e21944a6d0';
+import { Invoke } from './interpreter.js?v=e5e21944a6d0';
+import { PACKAGE_VALUE_PARENTS } from './package-value-fields.js?v=e5e21944a6d0';
+import { createComposeCanvasHost } from './compose-canvas-host.js?v=e5e21944a6d0';
+import { createViewTransformHost } from './view-transform-host.js?v=e5e21944a6d0';
+import { createViewPropertyAnimatorHost } from './view-property-animator-host.js?v=e5e21944a6d0';
+import { createViewOutlineHost } from './view-outline-host.js?v=e5e21944a6d0';
+import { createShaderHost } from './shader-host.js?v=e5e21944a6d0';
+import { createSystemBarsHost } from './system-bars-host.js?v=e5e21944a6d0';
+import { createDeviceStateHost } from './device-state-host.js?v=e5e21944a6d0';
+import { createJobSchedulerHost } from './job-scheduler-host.js?v=e5e21944a6d0';
+import { createPendingIntentHost } from './pending-intent-host.js?v=e5e21944a6d0';
+import { createTelephonySms } from './telephony-sms.js?v=e5e21944a6d0';
+import { ActivityStarter, activityInfoOf, FLAG as LAUNCH_FLAG } from './activity-starter.js?v=e5e21944a6d0';
+import { resolveIntentFields } from './intent-resolver.js?v=e5e21944a6d0';
+import { createBinderHost } from './binder-host.js?v=e5e21944a6d0';
+import { createInputManagerHost } from './input-native.js?v=e5e21944a6d0';
+import { createBackDispatcherHost } from './back-dispatcher-host.js?v=e5e21944a6d0';
+import { createRenderThreadAnimators } from './rt-animators.js?v=e5e21944a6d0';
+import { renderNodeByHandle } from './rendernode-native.js?v=e5e21944a6d0';
+import { resolveDevice } from './device-profile.js?v=e5e21944a6d0';
+import { configurationFor } from './device-configuration.js?v=e5e21944a6d0';
+import { createViewCoordinateHost } from './view-coordinate-host.js?v=e5e21944a6d0';
+import { createEditableTextHost } from './editable-text-host.js?v=e5e21944a6d0';
+import { createComponentCallbacksHost } from './component-callbacks-host.js?v=e5e21944a6d0';
+import { createViewStateHost, saveWindowHierarchyState, restoreWindowHierarchyState } from './view-state-host.js?v=e5e21944a6d0';
+import { createLocaleServiceHost } from './locale-service-host.js?v=e5e21944a6d0';
+import { APKError, dottedName } from './apk-runtime.js?v=e5e21944a6d0';
+import { HOST_STYLEABLES, LAYOUTS_PROFILE_ATTRIBUTES, ANDROID_13_LAST_ATTRIBUTE_ID } from './host-styleables.js?v=e5e21944a6d0';
+import { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT } from './original-attribute-page-gaps.js?v=e5e21944a6d0';
 export { ORIGINAL_ATTRIBUTES_WITHOUT_PAGE_EFFECT };
-import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=c3cc2e934d2f';
-import { createViewTreeHost } from './view-tree-host.js?v=c3cc2e934d2f';
-import { createDialogWindowHost } from './dialog-window-host.js?v=c3cc2e934d2f';
-import { createStrictModeHost } from './strictmode-host.js?v=c3cc2e934d2f';
-import { createVmDebugHost } from './vm-debug-host.js?v=c3cc2e934d2f';
-import { createProgressBarApiHost } from './progress-bar-api-host.js?v=c3cc2e934d2f';
-import { createViewGroupApiHost } from './viewgroup-api-host.js?v=c3cc2e934d2f';
-import { createViewInternalsHost } from './view-internals-host.js?v=c3cc2e934d2f';
-import { createWindowManagerGlobal } from './window-manager-global.js?v=c3cc2e934d2f';
-import { createViewWindowHost } from './view-window-host.js?v=c3cc2e934d2f';
-import { defineCompanionAccessors } from './snapshot-kinds.js?v=c3cc2e934d2f';
-import { sideTable } from './runtime-state.js?v=c3cc2e934d2f';
+import { AndroidXmlHost, XML_METHODS } from './android-xml-host.js?v=e5e21944a6d0';
+import { createViewTreeHost } from './view-tree-host.js?v=e5e21944a6d0';
+import { createDialogWindowHost } from './dialog-window-host.js?v=e5e21944a6d0';
+import { createStrictModeHost } from './strictmode-host.js?v=e5e21944a6d0';
+import { createVmDebugHost } from './vm-debug-host.js?v=e5e21944a6d0';
+import { createProgressBarApiHost } from './progress-bar-api-host.js?v=e5e21944a6d0';
+import { createViewGroupApiHost } from './viewgroup-api-host.js?v=e5e21944a6d0';
+import { createViewInternalsHost } from './view-internals-host.js?v=e5e21944a6d0';
+import { createWindowManagerGlobal } from './window-manager-global.js?v=e5e21944a6d0';
+import { createViewWindowHost } from './view-window-host.js?v=e5e21944a6d0';
+import { defineCompanionAccessors } from './snapshot-kinds.js?v=e5e21944a6d0';
+import { sideTable } from './runtime-state.js?v=e5e21944a6d0';
 // a View companion's accessors over its own fields (AndroidPlatform.installViewFieldAccessors), installed again on a restored companion without writing a field
 // the XML tag and parser session a LayoutParams was built from (generateLayoutParams(AttributeSet)), kept with the record: a side table travels with its key in a snapshot
 const LAYOUT_PARAMS_SOURCE = sideTable('src/android-platform.js layout params source');
 defineCompanionAccessors('nativeFieldAccessors', ['padding', 'context', 'minimumWidth', 'minimumHeight', 'androidId', 'parent'], (runtime, view) => runtime.platform.installViewFieldAccessors(runtime, view, { initial: false }));
-import { createVectorCanvasHost } from './vector-native.js?v=c3cc2e934d2f';
-import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=c3cc2e934d2f';
-import { createContentResolverHost } from './content-resolver-host.js?v=c3cc2e934d2f';
-import { createDrawableViewHost } from './drawable-view-host.js?v=c3cc2e934d2f';
-import { createDeviceServicesHost } from './device-services-host.js?v=c3cc2e934d2f';
-import { createSystemServicesHost } from './system-services-host.js?v=c3cc2e934d2f';
-import { createJavaIoHost } from './java-io-host.js?v=c3cc2e934d2f';
-import { createClassLoaderHost } from './class-loader-host.js?v=c3cc2e934d2f';
-import { createAppServicesHost } from './app-services-host.js?v=c3cc2e934d2f';
-import { createConcurrencyHost } from './concurrency-host.js?v=c3cc2e934d2f';
-import { createMethodHandlesHost } from './method-handles.js?v=c3cc2e934d2f';
-import { createLooperHost } from './looper-host.js?v=c3cc2e934d2f';
-import { createDateTimeHost } from './datetime-host.js?v=c3cc2e934d2f';
+import { createVectorCanvasHost } from './vector-native.js?v=e5e21944a6d0';
+import { createPaintHost, BLUR_STYLE, BLUR_STYLE_NAMES } from './paint-host.js?v=e5e21944a6d0';
+import { createContentResolverHost } from './content-resolver-host.js?v=e5e21944a6d0';
+import { createDrawableViewHost } from './drawable-view-host.js?v=e5e21944a6d0';
+import { createDeviceServicesHost } from './device-services-host.js?v=e5e21944a6d0';
+import { createSystemServicesHost } from './system-services-host.js?v=e5e21944a6d0';
+import { createJavaIoHost } from './java-io-host.js?v=e5e21944a6d0';
+import { createClassLoaderHost } from './class-loader-host.js?v=e5e21944a6d0';
+import { createAppServicesHost } from './app-services-host.js?v=e5e21944a6d0';
+import { createConcurrencyHost } from './concurrency-host.js?v=e5e21944a6d0';
+import { createMethodHandlesHost } from './method-handles.js?v=e5e21944a6d0';
+import { createLooperHost } from './looper-host.js?v=e5e21944a6d0';
+import { createDateTimeHost } from './datetime-host.js?v=e5e21944a6d0';
 const LOCALE_CONSTANTS = { US: 'en-US', UK: 'en-GB', ENGLISH: 'en', ROOT: 'und', CANADA: 'en-CA', CANADA_FRENCH: 'fr-CA', FRANCE: 'fr-FR', FRENCH: 'fr', GERMAN: 'de', GERMANY: 'de-DE', ITALIAN: 'it', ITALY: 'it-IT', JAPAN: 'ja-JP', JAPANESE: 'ja', KOREA: 'ko-KR', KOREAN: 'ko', CHINA: 'zh-CN', CHINESE: 'zh', PRC: 'zh-CN', SIMPLIFIED_CHINESE: 'zh-CN', TAIWAN: 'zh-TW', TRADITIONAL_CHINESE: 'zh-TW' };
-import { createNumberFormatHost } from './number-format-host.js?v=c3cc2e934d2f';
-import { createCookieHost } from './cookie-host.js?v=c3cc2e934d2f';
-import { createViewApiHost } from './view-api-host.js?v=c3cc2e934d2f';
-import { createActionModeHost } from './action-mode-host.js?v=c3cc2e934d2f';
-import { createTextViewApiHost } from './textview-api-host.js?v=c3cc2e934d2f';
-import { createIntentApiHost } from './intent-api-host.js?v=c3cc2e934d2f';
-import { createImageDecoderHost } from './image-decoder-host.js?v=c3cc2e934d2f';
-import { createAnimatedImageHost } from './animated-image-host.js?v=c3cc2e934d2f';
-import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=c3cc2e934d2f';
-import { createToastHost } from './toast-host.js?v=c3cc2e934d2f';
-import { createIcuTextHost } from './icu-text-host.js?v=c3cc2e934d2f';
-import { createMiscPlatformHost } from './misc-platform-host.js?v=c3cc2e934d2f';
-import { createRemoteViewsHost } from './remote-views-host.js?v=c3cc2e934d2f';
-import { createPackageManagerApiHost } from './package-manager-api-host.js?v=c3cc2e934d2f';
-import { createPackageValueObjectsHost } from './package-value-objects.js?v=c3cc2e934d2f';
-import { createNetworkInfoHost } from './network-info-host.js?v=c3cc2e934d2f';
-import { createApkChecksumsHost } from './apk-checksums-host.js?v=c3cc2e934d2f';
-import { createContentResolverApiHost } from './content-resolver-api-host.js?v=c3cc2e934d2f';
-import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=c3cc2e934d2f';
-import { createImageViewApiHost } from './image-view-api-host.js?v=c3cc2e934d2f';
-import { createUriApiHost } from './uri-api-host.js?v=c3cc2e934d2f';
-import { createFormatterHost } from './formatter-host.js?v=c3cc2e934d2f';
-import { createJcaHost } from './jca-host.js?v=c3cc2e934d2f';
-import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=c3cc2e934d2f';
-import { createIcuBidiHost } from './icu-bidi-host.js?v=c3cc2e934d2f';
-import { createSecurityHost } from './security-host.js?v=c3cc2e934d2f';
-import { createReflectionHost } from './reflection-host.js?v=c3cc2e934d2f';
-import { createSerializationHost } from './serialization-host.js?v=c3cc2e934d2f';
-import { createBitmapCodecHost } from './bitmap-codec-host.js?v=c3cc2e934d2f';
-import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=c3cc2e934d2f';
-import { createImageViewHost } from './image-view-host.js?v=c3cc2e934d2f';
-import { createWebViewHost } from './webview-host.js?v=c3cc2e934d2f';
-import { createContentExtrasHost } from './content-extras-host.js?v=c3cc2e934d2f';
-import { createPreferenceManagerHost } from './preference-manager-host.js?v=c3cc2e934d2f';
-import { createProcessHost } from './process-host.js?v=c3cc2e934d2f';
-import { createStatsHost } from './stats-host.js?v=c3cc2e934d2f';
-import { createTelephonyHost } from './telephony-host.js?v=c3cc2e934d2f';
-import { createSurfaceTextureHost } from './surface-texture-host.js?v=c3cc2e934d2f';
-import { createCameraHost } from './camera-host.js?v=c3cc2e934d2f';
-import { createScaleGestureHost } from './scale-gesture-host.js?v=c3cc2e934d2f';
-import { createBuildHost } from './build-host.js?v=c3cc2e934d2f';
-import { createSensorHost } from './sensor-host.js?v=c3cc2e934d2f';
-import { createGeocoderHost } from './geocoder-host.js?v=c3cc2e934d2f';
-import { createCoreLangHost } from './core-lang-host.js?v=c3cc2e934d2f';
-import { createResourcesExtrasHost } from './resources-extras-host.js?v=c3cc2e934d2f';
-import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=c3cc2e934d2f';
-import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=c3cc2e934d2f';
-import { createManagersExtrasHost } from './managers-extras-host.js?v=c3cc2e934d2f';
-import { createAccountSessionsHost } from './account-sessions.js?v=c3cc2e934d2f';
-import { createStrictMathHost } from './strict-math-host.js?v=c3cc2e934d2f';
-import { createLocaleExtrasHost } from './locale-extras-host.js?v=c3cc2e934d2f';
-import { createUnicodeHost } from './unicode-host.js?v=c3cc2e934d2f';
-import { createMessageFormatHost } from './message-format-host.js?v=c3cc2e934d2f';
-import { createSettingsHost } from './settings-host.js?v=c3cc2e934d2f';
-import { createHardwareServicesHost } from './hardware-services-host.js?v=c3cc2e934d2f';
-import { createPermissionHost } from './permission-host.js?v=c3cc2e934d2f';
-import { createPeripheralServicesHost } from './peripheral-services-host.js?v=c3cc2e934d2f';
-import { createStorageServicesHost } from './storage-services-host.js?v=c3cc2e934d2f';
-import { createSharedStorageHost } from './shared-storage-host.js?v=c3cc2e934d2f';
-import { createSystemManagersHost } from './system-managers-host.js?v=c3cc2e934d2f';
-import { createJavaServicesHost } from './java-services-host.js?v=c3cc2e934d2f';
-import { DEVICE_FEATURES } from './service-kit.js?v=c3cc2e934d2f';
-import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=c3cc2e934d2f';
-import { createViewTouchHost } from './view-touch-host.js?v=c3cc2e934d2f';
-import { createMagnifierHost } from './magnifier-host.js?v=c3cc2e934d2f';
-import { createDisplayHost } from './display-host.js?v=c3cc2e934d2f';
-import { createNotificationHost } from './notification-host.js?v=c3cc2e934d2f';
-import { createDatabaseSupportHost } from './database-support-host.js?v=c3cc2e934d2f';
-import { VMClock } from './vm-clock.js?v=c3cc2e934d2f';
-import { createWindowInsetsHost } from './window-insets-host.js?v=c3cc2e934d2f';
-import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=c3cc2e934d2f';
-import { createViewLayoutHost } from './view-layout-host.js?v=c3cc2e934d2f';
-import { createInputMethodServiceHost } from './input-method-service-host.js?v=c3cc2e934d2f';
-import { createAutofillServiceHost } from './autofill-service-host.js?v=c3cc2e934d2f';
-import { createClipboardServiceHost } from './clipboard-service-host.js?v=c3cc2e934d2f';
-import { createViewInputHost } from './view-input-host.js?v=c3cc2e934d2f';
-import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=c3cc2e934d2f';
-import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=c3cc2e934d2f';
-import { maybeCollect, ephemeronMap, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=c3cc2e934d2f';
-import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=c3cc2e934d2f';
-import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=c3cc2e934d2f';
-import { CONTRACT_HOST_COUNT, LAZY_HOST_SLOTS, LAZY_SLOT_PROPS, LAZY_HOST_ALIASES, LAZY_OWNER_SLOTS, LAZY_PARENTS, LAZY_FALLBACK_PARENTS, LAZY_TYPE_INTERFACES, LAZY_ALLOCATABLE, LAZY_INST_FIELD_OWNERS, LAZY_HOST_INTERFACES, LAZY_SERVICE_NAMES, LAZY_SERVICE_CLASSES, LAZY_NULL_SERVICES } from './lazy-host-index.js?v=c3cc2e934d2f';
+import { createNumberFormatHost } from './number-format-host.js?v=e5e21944a6d0';
+import { createCookieHost } from './cookie-host.js?v=e5e21944a6d0';
+import { createViewApiHost } from './view-api-host.js?v=e5e21944a6d0';
+import { createActionModeHost } from './action-mode-host.js?v=e5e21944a6d0';
+import { createTextViewApiHost } from './textview-api-host.js?v=e5e21944a6d0';
+import { createIntentApiHost } from './intent-api-host.js?v=e5e21944a6d0';
+import { createImageDecoderHost } from './image-decoder-host.js?v=e5e21944a6d0';
+import { createAnimatedImageHost } from './animated-image-host.js?v=e5e21944a6d0';
+import { createPlatformDataClassesHost } from './platform-data-classes-host.js?v=e5e21944a6d0';
+import { createToastHost } from './toast-host.js?v=e5e21944a6d0';
+import { createIcuTextHost } from './icu-text-host.js?v=e5e21944a6d0';
+import { createMiscPlatformHost } from './misc-platform-host.js?v=e5e21944a6d0';
+import { createRemoteViewsHost } from './remote-views-host.js?v=e5e21944a6d0';
+import { createPackageManagerApiHost } from './package-manager-api-host.js?v=e5e21944a6d0';
+import { createPackageValueObjectsHost } from './package-value-objects.js?v=e5e21944a6d0';
+import { createNetworkInfoHost } from './network-info-host.js?v=e5e21944a6d0';
+import { createApkChecksumsHost } from './apk-checksums-host.js?v=e5e21944a6d0';
+import { createContentResolverApiHost } from './content-resolver-api-host.js?v=e5e21944a6d0';
+import { createActivityApiHost, forcedOrientationOf, orientationLockOf } from './activity-api-host.js?v=e5e21944a6d0';
+import { createImageViewApiHost } from './image-view-api-host.js?v=e5e21944a6d0';
+import { createUriApiHost } from './uri-api-host.js?v=e5e21944a6d0';
+import { createFormatterHost } from './formatter-host.js?v=e5e21944a6d0';
+import { createJcaHost } from './jca-host.js?v=e5e21944a6d0';
+import { createCompatCallbacksHost } from './compat-callbacks-host.js?v=e5e21944a6d0';
+import { createIcuBidiHost } from './icu-bidi-host.js?v=e5e21944a6d0';
+import { createSecurityHost } from './security-host.js?v=e5e21944a6d0';
+import { createReflectionHost } from './reflection-host.js?v=e5e21944a6d0';
+import { createSerializationHost } from './serialization-host.js?v=e5e21944a6d0';
+import { createBitmapCodecHost } from './bitmap-codec-host.js?v=e5e21944a6d0';
+import { createBitmapDrawableHost } from './bitmap-drawable-host.js?v=e5e21944a6d0';
+import { createImageViewHost } from './image-view-host.js?v=e5e21944a6d0';
+import { createWebViewHost } from './webview-host.js?v=e5e21944a6d0';
+import { createContentExtrasHost } from './content-extras-host.js?v=e5e21944a6d0';
+import { createPreferenceManagerHost } from './preference-manager-host.js?v=e5e21944a6d0';
+import { createProcessHost } from './process-host.js?v=e5e21944a6d0';
+import { createStatsHost } from './stats-host.js?v=e5e21944a6d0';
+import { createTelephonyHost } from './telephony-host.js?v=e5e21944a6d0';
+import { createSurfaceTextureHost } from './surface-texture-host.js?v=e5e21944a6d0';
+import { createCameraHost } from './camera-host.js?v=e5e21944a6d0';
+import { createScaleGestureHost } from './scale-gesture-host.js?v=e5e21944a6d0';
+import { createBuildHost } from './build-host.js?v=e5e21944a6d0';
+import { createSensorHost } from './sensor-host.js?v=e5e21944a6d0';
+import { createGeocoderHost } from './geocoder-host.js?v=e5e21944a6d0';
+import { createCoreLangHost } from './core-lang-host.js?v=e5e21944a6d0';
+import { createResourcesExtrasHost } from './resources-extras-host.js?v=e5e21944a6d0';
+import { createSimpleTimeZoneHost } from './simple-timezone-host.js?v=e5e21944a6d0';
+import { createActivityManagerExtrasHost } from './activity-manager-extras-host.js?v=e5e21944a6d0';
+import { createManagersExtrasHost } from './managers-extras-host.js?v=e5e21944a6d0';
+import { createAccountSessionsHost } from './account-sessions.js?v=e5e21944a6d0';
+import { createStrictMathHost } from './strict-math-host.js?v=e5e21944a6d0';
+import { createLocaleExtrasHost } from './locale-extras-host.js?v=e5e21944a6d0';
+import { createUnicodeHost } from './unicode-host.js?v=e5e21944a6d0';
+import { createMessageFormatHost } from './message-format-host.js?v=e5e21944a6d0';
+import { createSettingsHost } from './settings-host.js?v=e5e21944a6d0';
+import { createHardwareServicesHost } from './hardware-services-host.js?v=e5e21944a6d0';
+import { createPermissionHost } from './permission-host.js?v=e5e21944a6d0';
+import { createPeripheralServicesHost } from './peripheral-services-host.js?v=e5e21944a6d0';
+import { createStorageServicesHost } from './storage-services-host.js?v=e5e21944a6d0';
+import { createSharedStorageHost } from './shared-storage-host.js?v=e5e21944a6d0';
+import { createSystemManagersHost } from './system-managers-host.js?v=e5e21944a6d0';
+import { createJavaServicesHost } from './java-services-host.js?v=e5e21944a6d0';
+import { DEVICE_FEATURES } from './service-kit.js?v=e5e21944a6d0';
+import { createTypefaceBuilderHost } from './typeface-builder-host.js?v=e5e21944a6d0';
+import { createViewTouchHost } from './view-touch-host.js?v=e5e21944a6d0';
+import { createMagnifierHost } from './magnifier-host.js?v=e5e21944a6d0';
+import { createDisplayHost } from './display-host.js?v=e5e21944a6d0';
+import { createNotificationHost } from './notification-host.js?v=e5e21944a6d0';
+import { createDatabaseSupportHost } from './database-support-host.js?v=e5e21944a6d0';
+import { VMClock } from './vm-clock.js?v=e5e21944a6d0';
+import { createWindowInsetsHost } from './window-insets-host.js?v=e5e21944a6d0';
+import { createAccessibilityServiceHost } from './accessibility-service-host.js?v=e5e21944a6d0';
+import { createViewLayoutHost } from './view-layout-host.js?v=e5e21944a6d0';
+import { createInputMethodServiceHost } from './input-method-service-host.js?v=e5e21944a6d0';
+import { createAutofillServiceHost } from './autofill-service-host.js?v=e5e21944a6d0';
+import { createClipboardServiceHost } from './clipboard-service-host.js?v=e5e21944a6d0';
+import { createViewInputHost } from './view-input-host.js?v=e5e21944a6d0';
+import { AndroidStyleBackend, STYLE_METHODS } from './android-style-backend.js?v=e5e21944a6d0';
+import { WEB_DEVICE_CONFIGURATION } from './resource-config-provider.js?v=e5e21944a6d0';
+import { maybeCollect, ephemeronMap, markNoJavaRefs, withGcRootOwner } from './heap-gc.js?v=e5e21944a6d0';
+import { BackgroundFloor, BACKGROUND_FLOOR_SLICE_MAX_MS } from './background-floor.js?v=e5e21944a6d0';
+import { SYSTEM_PACKAGE, systemActivityDeclaration, resolvedSystemDeclaration, systemActivityNames } from './system-activities.js?v=e5e21944a6d0';
+import { CONTRACT_HOST_COUNT, LAZY_HOST_SLOTS, LAZY_SLOT_PROPS, LAZY_HOST_ALIASES, LAZY_OWNER_SLOTS, LAZY_PARENTS, LAZY_FALLBACK_PARENTS, LAZY_TYPE_INTERFACES, LAZY_ALLOCATABLE, LAZY_INST_FIELD_OWNERS, LAZY_HOST_INTERFACES, LAZY_SERVICE_NAMES, LAZY_SERVICE_CLASSES, LAZY_NULL_SERVICES } from './lazy-host-index.js?v=e5e21944a6d0';
 const LAZY_OWNER_MAP = new Map(Object.entries(LAZY_OWNER_SLOTS));
 const LAZY_PARENTS_MAP = new Map(Object.entries(LAZY_PARENTS));
 const LAZY_FALLBACK_PARENTS_MAP = new Map(Object.entries(LAZY_FALLBACK_PARENTS));
@@ -2589,7 +2589,8 @@ export class AndroidPlatform {
         this.invoke(runtime, { owner: 'Landroid/view/View;', name: 'setLayoutParams' }, [args[1], params]);
         this.viewGroupApi.transitionAddChild(runtime, receiver, args[1]);   // ViewGroup.addViewInner: "mTransition.addChild(this, child)" before the child joins mChildren
         child.parent = receiver; object.children.splice(at, 0, args[1]);
-        if (object.attached) this.attachTree(runtime, args[1], true);
+        // ViewGroup.addViewInner: defer child attach while FLAG_PREVENT_DISPATCH_ATTACHED_TO_WINDOW is set during the parent's own dispatchAttachedToWindow.
+        if (object.attached && !object.preventDispatchAttached) this.attachTree(runtime, args[1], true);
         runtime.dispatch({ owner: 'Landroid/view/ViewGroup;', name: 'onViewAdded', signature: '(Landroid/view/View;)V', parameters: ['Landroid/view/View;'], result: 'V' }, [receiver, args[1]], 'virtual'); this.notifyHierarchyChange(runtime, receiver, args[1], true); this.requestDraw(runtime, receiver);
         if (inLayout && !preventLayout) this.viewLayoutHost.invoke(runtime, { name: 'requestLayout' }, [args[1]]);
         else if (!inLayout && runtime.objectOverride(object.type, 'requestLayout()V')) runtime.dispatch({ owner: object.type, name: 'requestLayout', signature: '()V', parameters: [], result: 'V' }, [receiver], 'virtual');   // a Java ViewGroup (RelativeLayout) learns of the change through its own requestLayout, laid out yet or not
@@ -2855,30 +2856,48 @@ export class AndroidPlatform {
     // ViewGroup.dispatchAttachedToWindow runs the parent first; dispatchDetachedFromWindow runs the children first (Compose's AndroidViewHolder needs its owner while detaching).
     if (!attached) for (const child of [...object.children]) this.attachTree(runtime, child, false, seen);
     if (!!object.attached !== attached) {
-      // View.dispatchDetachedFromWindow keeps mAttachInfo (isAttachedToWindow() == true) through onDetachedFromWindow and the OnAttachStateChangeListeners; it is cleared last.
-      if (attached) object.attached = true;
-      this.viewWindowHost.afterAttach(runtime, ref, attached);
-      this.insetsHost.afterAttach(runtime, ref, attached);
-      this.viewLayoutHost.afterAttach(runtime, ref, attached);
-      this.viewInputHost.afterAttach(runtime, ref, attached);
-      // View.dispatchDetachedFromWindow: the window is gone for the view (onWindowVisibilityChanged(GONE), onVisibilityAggregated(false)) before onDetachedFromWindow.
-      if (!attached) { this.visibilityCallback(runtime, ref, 'onWindowVisibilityChanged', '(I)V', ['I'], [8]); if (this.viewShown(runtime, ref)) this.visibilityCallback(runtime, ref, 'onVisibilityAggregated', '(Z)V', ['Z'], [0]); }
-      runtime.dispatch({ owner: object.type, name: attached ? 'onAttachedToWindow' : 'onDetachedFromWindow', signature: '()V', parameters: [], result: 'V' }, [ref], 'virtual');
-      this.drawableViewHost.afterAttach(runtime, ref, attached);
-      if (!attached && object.pb) this.progressBarApi.afterAttach(runtime, ref, attached);
-      // View.dispatchAttachedToWindow / dispatchDetachedFromWindow: "if (mOverlay != null) mOverlay.getOverlayView().dispatch..."
-      if (object.overlay) { const group = this.viewApi.overlayView(runtime, ref); if (group) this.attachTree(runtime, group, attached, seen, attached ? object.visibility ?? 0 : null); }
-      this.viewTreeHost.afterAttach(runtime, ref, attached);
-      for (const listener of [...(object.attachListeners || [])]) runtime.dispatch({ owner: runtime.object(listener).type, name: attached ? 'onViewAttachedToWindow' : 'onViewDetachedFromWindow', signature: '(Landroid/view/View;)V', parameters: ['Landroid/view/View;'], result: 'V' }, [listener, ref], 'virtual');
-      // View.dispatchAttachedToWindow, after onAttachedToWindow and the attach listeners: the window's visibility, then the aggregated one for a shown view.
-      // Then onVisibilityChanged(this, visibility) directly on the view (not dispatchVisibilityChanged: the subtree is attached view by view and each one gets its own call).
-      if (attached) {
-        this.visibilityCallback(runtime, ref, 'onWindowVisibilityChanged', '(I)V', ['I'], [0]); if (this.viewShown(runtime, ref)) this.visibilityCallback(runtime, ref, 'onVisibilityAggregated', '(Z)V', ['Z'], [1]);
-        this.visibilityCallback(runtime, ref, 'onVisibilityChanged', '(Landroid/view/View;I)V', ['Landroid/view/View;', 'I'], [ref, visibility]);
+      // ViewGroup.dispatchAttachedToWindow sets FLAG_PREVENT_DISPATCH_ATTACHED_TO_WINDOW before super.dispatchAttachedToWindow() and clears it before dispatching to children.
+      const prevPrevent = !!object.preventDispatchAttached;
+      if (attached) object.preventDispatchAttached = true;
+      try {
+        // View.dispatchDetachedFromWindow keeps mAttachInfo (isAttachedToWindow() == true) through onDetachedFromWindow and the OnAttachStateChangeListeners; it is cleared last.
+        if (attached) object.attached = true;
+        this.viewWindowHost.afterAttach(runtime, ref, attached);
+        this.insetsHost.afterAttach(runtime, ref, attached);
+        this.viewLayoutHost.afterAttach(runtime, ref, attached);
+        this.viewInputHost.afterAttach(runtime, ref, attached);
+        // View.dispatchAttachedToWindow: a pre-existing overlay attaches before onAttachedToWindow().
+        if (attached && object.overlay) { const group = this.viewApi.overlayView(runtime, ref); if (group && !runtime.object(group).attached) this.attachTree(runtime, group, true, seen, visibility); }
+        // View.dispatchDetachedFromWindow: the window is gone for the view (onWindowVisibilityChanged(GONE), onVisibilityAggregated(false)) before onDetachedFromWindow.
+        if (!attached) { this.visibilityCallback(runtime, ref, 'onWindowVisibilityChanged', '(I)V', ['I'], [8]); if (this.viewShown(runtime, ref)) this.visibilityCallback(runtime, ref, 'onVisibilityAggregated', '(Z)V', ['Z'], [0]); }
+        runtime.dispatch({ owner: object.type, name: attached ? 'onAttachedToWindow' : 'onDetachedFromWindow', signature: '()V', parameters: [], result: 'V' }, [ref], 'virtual');
+        this.drawableViewHost.afterAttach(runtime, ref, attached);
+        if (!attached && object.pb) this.progressBarApi.afterAttach(runtime, ref, attached);
+        this.viewTreeHost.afterAttach(runtime, ref, attached);
+        for (const listener of [...(object.attachListeners || [])]) runtime.dispatch({ owner: runtime.object(listener).type, name: attached ? 'onViewAttachedToWindow' : 'onViewDetachedFromWindow', signature: '(Landroid/view/View;)V', parameters: ['Landroid/view/View;'], result: 'V' }, [listener, ref], 'virtual');
+        // View.dispatchAttachedToWindow, after onAttachedToWindow and the attach listeners: the window's visibility, then the aggregated one for a shown view.
+        // Then onVisibilityChanged(this, visibility) directly on the view (not dispatchVisibilityChanged: the subtree is attached view by view and each one gets its own call).
+        if (attached) {
+          this.visibilityCallback(runtime, ref, 'onWindowVisibilityChanged', '(I)V', ['I'], [0]); if (this.viewShown(runtime, ref)) this.visibilityCallback(runtime, ref, 'onVisibilityAggregated', '(Z)V', ['Z'], [1]);
+          this.visibilityCallback(runtime, ref, 'onVisibilityChanged', '(Landroid/view/View;I)V', ['Landroid/view/View;', 'I'], [ref, visibility]);
+        }
+        if (!attached) {
+          object.attached = false;
+          // View.dispatchDetachedFromWindow: overlay detaches after mAttachInfo is cleared.
+          if (object.overlay) { const group = this.viewApi.overlayView(runtime, ref); if (group) this.attachTree(runtime, group, false, seen); }
+        }
+      } finally {
+        if (attached) object.preventDispatchAttached = prevPrevent;
       }
-      if (!attached) object.attached = false;
     }
-    if (attached) for (const child of [...object.children]) this.attachTree(runtime, child, true, seen, Math.max(visibility ?? 0, runtime.object(child).visibility ?? 0));
+    if (attached && object.attached && !object.preventDispatchAttached) {
+      for (const child of [...object.children]) {
+        if (!object.attached) break;
+        const childObj = runtime.object(child);
+        if (!sameRef(childObj.parent, ref) || childObj.attached) continue;
+        this.attachTree(runtime, child, true, seen, Math.max(visibility ?? 0, childObj.visibility ?? 0));
+      }
+    }
   }
   // The visibility callbacks of View (onWindowVisibilityChanged, onVisibilityChanged, onVisibilityAggregated) reach the classes that override them: a Chronometer or TextClock starts and
   // stops its ticking there, an app's own View its animation. View's own bodies are hooks whose effects (drawable visibility, scroll bars) the lab applies where the state changes.

@@ -1,6 +1,6 @@
-import { bitsFloat, floatBits } from './host-contract.js?v=c3cc2e934d2f';
-import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=c3cc2e934d2f';
-import { icuCharMirror, icuEastAsianWidth } from './unicode-character-data.js?v=c3cc2e934d2f';
+import { bitsFloat, floatBits } from './host-contract.js?v=e5e21944a6d0';
+import { androidCharacterDirectionality } from './unicode-bidi-data.js?v=e5e21944a6d0';
+import { icuCharMirror, icuEastAsianWidth } from './unicode-character-data.js?v=e5e21944a6d0';
 
 // Native methods of original-source framework classes whose JNI halves are plain computation:
 //   android.text.AndroidCharacter   frameworks/base/core/jni/android_text_AndroidCharacter.cpp (android-13.0.0_r1), ICU data from the Android 13 ICU (Unicode 14)

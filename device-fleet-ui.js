@@ -1,8 +1,8 @@
 // Sidebar Devices tab, stage layout switchers, and per-device slot headers.
-import { COMPACT_CORE_MEMORY, DEFAULT_PROFILE_ID } from './device-fleet.js?v=c3cc2e934d2f';
-import { CORE_MEMORY_DEFAULT } from './core-memory.js?v=c3cc2e934d2f';
-import { resolveDevice } from './device-settings.js?v=c3cc2e934d2f';
-import { workerMemoryParts } from './worker-memory.js?v=c3cc2e934d2f';
+import { COMPACT_CORE_MEMORY, DEFAULT_PROFILE_ID } from './device-fleet.js?v=e5e21944a6d0';
+import { CORE_MEMORY_DEFAULT } from './core-memory.js?v=e5e21944a6d0';
+import { resolveDevice } from './device-settings.js?v=e5e21944a6d0';
+import { workerMemoryParts } from './worker-memory.js?v=e5e21944a6d0';
 
 const MIB = 1048576;
 const ramText = health => {

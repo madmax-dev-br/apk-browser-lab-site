@@ -1,5 +1,5 @@
-import { lookupCharset } from './charset-native.js?v=c3cc2e934d2f';
-import { unsharedBytes } from './java-arrays.js?v=c3cc2e934d2f';
+import { lookupCharset } from './charset-native.js?v=e5e21944a6d0';
+import { unsharedBytes } from './java-arrays.js?v=e5e21944a6d0';
 
 // java.lang.String <-> byte[] conversion for the charsets of the curated Android13 ICU profile
 // (UTF-8, UTF-16, UTF-16BE, UTF-16LE, UTF-32, UTF-32BE, UTF-32LE, ISO-8859-1, US-ASCII), following the Android/Java REPLACE actions:
